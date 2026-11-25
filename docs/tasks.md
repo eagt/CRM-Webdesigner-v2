@@ -12,8 +12,9 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 
 ## Phase 0: Project foundation
 
-- [ ] **P0.1** Scaffold Next.js (App Router, TypeScript strict) with pnpm. No `any` lint rule (`@typescript-eslint/no-explicit-any` as error).
-- [ ] **P0.2** Tooling: ESLint, Prettier, Vitest (unit), Playwright (e2e and screenshots). Fill in the `Commands` block in `CLAUDE.md`.
+- [x] **P0.1** Scaffold Next.js (App Router, TypeScript strict) with pnpm. No `any` lint rule (`@typescript-eslint/no-explicit-any` as error).
+- [x] **P0.2** Tooling: ESLint, Prettier, Vitest (unit), Playwright (e2e and screenshots). Fill in the `Commands` block in `CLAUDE.md`.
+  - Screenshot setup at the required widths is part of P0.2a.
 - [ ] **P0.2a** Test infrastructure: integration tests run against local Supabase with a reset and seed per run; RLS test helpers that sign in as each role and as a user of a second organisation; axe accessibility checks wired into component tests; Playwright screenshot setup at the required widths; Claude API and scraper mocks or recorded fixtures. One command runs the full suite (typecheck, lint, all tests). One sample test of each kind passes.
 - [ ] **P0.3** Supabase project setup: local dev via Supabase CLI, migrations folder, generated DB types, `.env.example` (no secrets committed).
 - [ ] **P0.4** **(pulled forward)** RLS baseline: every table created from now on has RLS enabled with deny-by-default. A migration test fails if any table lacks RLS.
