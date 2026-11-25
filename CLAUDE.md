@@ -31,6 +31,32 @@ Full detail: `docs/project-brief.md`
 - Never commit secrets. Use `.env` files and keep `.env` in `.gitignore`.
 - Small commits with clear messages. Work in the order of the build order in the brief (section 8).
 
+## Task tracking
+
+The task list is `docs/tasks.md`. It follows the brief's build order.
+
+- Before starting work, find the task in `docs/tasks.md` and work on it in order.
+- When a task meets the definition of done below, tick its checkbox (`- [ ]` → `- [x]`) in the same commit as the work. Put the task ID in the commit message (for example `feat(P1.2): section content schemas`).
+- Never tick a task whose tests are missing or failing. If a task is only partly done, leave it unticked and add a short note under it saying what's left.
+- If work turns up a new task, add it to the right phase in `docs/tasks.md` instead of doing it silently.
+- When every task in a phase is ticked, check the phase's "Done when" line before starting the next phase.
+
+## Testing (required for every task)
+
+Tests are part of every task, not a separate phase. A task is done only when:
+
+1. **Tests exist for the new behaviour.** Use the right level:
+   - Unit tests (Vitest) for logic: schemas, migrations, token and palette maths, contrast checks, diffing, AI output parsing.
+   - Integration tests for anything that touches the database or storage: repository functions, version history, and **RLS policies** (every role, plus cross-organisation access).
+   - Component tests plus **axe accessibility checks** for every section component and editor UI.
+   - **Screenshot tests** (Playwright) at 320, 360, 390, 430, 768, 1024 and 1280px for every section variant and template.
+   - End-to-end tests (Playwright) for each user flow when a phase completes it (questionnaire → site, edit → version, review, export, publish).
+2. **Bugs get a test.** Every bug fix comes with a test that fails before the fix and passes after it.
+3. **The full suite passes locally** (typecheck, lint, all tests), not just the new tests.
+4. **CI is green** on the commit or PR.
+5. **AI calls are not hit in tests.** Use recorded fixtures or mocks for the Claude API and the scraper, so tests are repeatable and free.
+6. **Tests are never deleted or skipped to make the suite pass.** If a test is wrong, fix it and explain why in the commit message.
+
 ## Commands
 
 Placeholders. Fill in real commands once the project is scaffolded.
