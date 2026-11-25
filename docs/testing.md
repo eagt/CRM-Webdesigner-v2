@@ -30,6 +30,12 @@ Run only one Playwright invocation at a time on this machine.
 - Tests that create data clean up after themselves. The next run resets anyway.
 - When P1.5 seeds the agency as organisation #1, add an integration test that asserts it exists, so a broken seed is caught.
 
+## RLS baseline (P0.4)
+
+Migration `20261125233647_rls_baseline.sql` adds an event trigger that enables RLS on every table created in `public` (`CREATE TABLE`, `CREATE TABLE AS`, `SELECT INTO`, partitioned tables). With RLS on and no policy, `anon` and `authenticated` get nothing, so a table is only reachable once a migration adds an explicit policy. Migrations should still write `alter table ... enable row level security` themselves, so the intent shows in review.
+
+`tests/integration/rls-baseline.test.ts` fails if any table in `public` has RLS off (`tablesWithoutRls` in `tests/helpers/rls-audit.ts`), and checks the auto-enable and the deny-by-default behaviour. If it fails after your migration, enable RLS on the named table and add the policies it needs.
+
 ## RLS test helpers
 
 `tests/helpers/rls.ts` signs in as real Supabase Auth users, so policies run exactly as in the app (PostgREST with a user JWT).

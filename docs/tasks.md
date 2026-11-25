@@ -18,7 +18,7 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 - [x] **P0.2a** Test infrastructure: integration tests run against local Supabase with a reset and seed per run; RLS test helpers that sign in as each role and as a user of a second organisation; axe accessibility checks wired into component tests; Playwright screenshot setup at the required widths; Claude API and scraper mocks or recorded fixtures. One command runs the full suite (typecheck, lint, all tests). One sample test of each kind passes.
 - [x] **P0.3** Supabase project setup: local dev via Supabase CLI, migrations folder, generated DB types, `.env.example` (no secrets committed).
   - Local only. A hosted Supabase project (for Vercel previews and production) is not created yet; it is needed by P0.6, so ask before creating it.
-- [ ] **P0.4** **(pulled forward)** RLS baseline: every table created from now on has RLS enabled with deny-by-default. A migration test fails if any table lacks RLS.
+- [x] **P0.4** **(pulled forward)** RLS baseline: every table created from now on has RLS enabled with deny-by-default. A migration test fails if any table lacks RLS.
 - [ ] **P0.5** CI on GitHub Actions: typecheck, lint, unit, integration (with Supabase), accessibility, screenshot and e2e tests, and build on every PR and push to `main`. A failing check blocks merging.
   - Screenshot baselines are committed per platform (`-darwin` today). CI needs `-linux` baselines generated and committed first; see `docs/testing.md`.
 - [ ] **P0.6** Vercel project linked with preview deploys per PR.
