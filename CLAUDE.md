@@ -69,12 +69,17 @@ Tests are part of every task, not a separate phase. A task is done only when:
 
 ## Commands
 
-Placeholders. Fill in real commands once the project is scaffolded.
+```
+install:   pnpm install
+dev:       pnpm dev
+build:     pnpm build
+typecheck: pnpm typecheck
+lint:      pnpm lint
+format:    pnpm format         (check only: pnpm format:check)
+test:      pnpm test           (Vitest unit tests; watch mode: pnpm test:watch)
+e2e:       pnpm test:e2e       (Playwright; builds and serves the app on port 3100)
+```
 
-```
-install: TODO
-dev:     TODO
-build:   TODO
-test:    TODO
-lint:    TODO
-```
+Integration, accessibility and screenshot tests, and a single command that runs the whole suite, arrive with P0.2a. Update this block as each lands.
+
+Requires Node `^22.12 || ^24 || >=26` and pnpm 11.

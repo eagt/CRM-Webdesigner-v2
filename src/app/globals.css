@@ -1,0 +1,10 @@
+/* Placeholder. Design tokens and CSS custom properties arrive in Phase 2 (P2.1, P2.4). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
