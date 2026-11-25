@@ -1,0 +1,8 @@
+{
+  "name": "hero-copy",
+  "description": "Placeholder recorded response: hero copy as JSON text. Replace with real recorded questionnaire-to-spec output when P3.3 lands.",
+  "response": {
+    "text": "{\"headline\":\"Fresh bread, baked every morning\",\"subheadline\":\"Sourdough and pastries from our family bakery in Leeds.\",\"cta\":{\"label\":\"Visit us\",\"href\":\"#contact\"}}",
+    "usage": { "input_tokens": 412, "output_tokens": 63 }
+  }
+}

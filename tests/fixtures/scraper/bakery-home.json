@@ -1,0 +1,11 @@
+{
+  "url": "https://bakery.example/",
+  "status": 200,
+  "title": "Oakfield Bakery",
+  "html": "<html lang=\"en\"><head><title>Oakfield Bakery</title></head><body><header><nav><a href=\"/menu\">Menu</a><a href=\"/contact\">Contact</a></nav></header><main><h1>Fresh bread, baked every morning</h1><p>Sourdough and pastries from our family bakery.</p><img src=\"/img/loaf.jpg\" alt=\"A sourdough loaf\"></main></body></html>",
+  "text": "Menu Contact Fresh bread, baked every morning Sourdough and pastries from our family bakery.",
+  "links": ["https://bakery.example/menu", "https://bakery.example/contact"],
+  "images": [
+    { "src": "https://bakery.example/img/loaf.jpg", "alt": "A sourdough loaf" }
+  ]
+}

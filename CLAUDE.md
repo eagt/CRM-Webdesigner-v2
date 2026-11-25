@@ -70,23 +70,26 @@ Tests are part of every task, not a separate phase. A task is done only when:
 ## Commands
 
 ```
-install:   pnpm install
-dev:       pnpm dev
-build:     pnpm build
-typecheck: pnpm typecheck
-lint:      pnpm lint
-format:    pnpm format         (check only: pnpm format:check)
-test:      pnpm test           (Vitest unit tests; watch mode: pnpm test:watch)
-e2e:       pnpm test:e2e       (Playwright; builds and serves the app on port 3100)
-db:start:  pnpm db:start       (local Supabase in Docker; needs Docker running)
-db:stop:   pnpm db:stop
-db:status: pnpm db:status      (prints the local URLs and keys for .env.local)
-db:reset:  pnpm db:reset       (re-applies supabase/migrations, then supabase/seed.sql)
-db:types:  pnpm db:types       (regenerates src/types/database.types.ts; run after every migration)
+install:        pnpm install
+dev:            pnpm dev
+build:          pnpm build
+typecheck:      pnpm typecheck
+lint:           pnpm lint
+format:         pnpm format         (check only: pnpm format:check)
+test:           pnpm test           (Vitest unit + component tests, with axe; watch mode: pnpm test:watch)
+integration:    pnpm test:integration   (needs `pnpm db:start`; resets this project's local database first)
+e2e:            pnpm test:e2e       (Playwright; builds and serves the app on port 3100)
+screenshots:    pnpm test:screenshots   (Playwright at 320/360/390/430/768/1024/1280px; update baselines: pnpm test:screenshots:update)
+full suite:     pnpm test:all       (typecheck, lint, format check, all tests; run before every commit)
+db:start:       pnpm db:start       (local Supabase in Docker; needs Docker running)
+db:stop:        pnpm db:stop
+db:status:      pnpm db:status      (prints the local URLs and keys for .env.local)
+db:reset:       pnpm db:reset       (re-applies supabase/migrations, then supabase/seed.sql)
+db:types:       pnpm db:types       (regenerates src/types/database.types.ts; run after every migration)
 ```
 
 Local Supabase uses ports 54620 to 54629, so it can run beside other Supabase projects. Studio (dashboard) is on at http://127.0.0.1:54623. Analytics (log viewer) is off in `supabase/config.toml` because it needs a lot of memory and nothing uses it. If `pnpm db:start` times out on Studio while several other Supabase stacks are running, stop the other stacks or set `[studio] enabled = false`.
 
-Integration, accessibility and screenshot tests, and a single command that runs the whole suite, arrive with P0.2a. Update this block as each lands.
+How the test kinds work, RLS helpers, mocks and fixtures: `docs/testing.md`.
 
 Requires Node `^22.12 || ^24 || >=26` and pnpm 11.
