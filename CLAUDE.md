@@ -36,10 +36,20 @@ Full detail: `docs/project-brief.md`
 The task list is `docs/tasks.md`. It follows the brief's build order.
 
 - Before starting work, find the task in `docs/tasks.md` and work on it in order.
-- When a task meets the definition of done below, tick its checkbox (`- [ ]` → `- [x]`) in the same commit as the work. Put the task ID in the commit message (for example `feat(P1.2): section content schemas`).
+- When a task meets the definition of done below, tick its checkbox (`- [ ]` → `- [x]`) in the same branch and pull request as the work. Put the task ID in the commit message (for example `feat(P1.2): section content schemas`).
 - Never tick a task whose tests are missing or failing. If a task is only partly done, leave it unticked and add a short note under it saying what's left.
 - If work turns up a new task, add it to the right phase in `docs/tasks.md` instead of doing it silently.
 - When every task in a phase is ticked, check the phase's "Done when" line before starting the next phase.
+
+## Branching and pull requests
+
+- **One branch per task.** Group several tasks in one branch only when they're small, closely related and tested together. One pull request should be reviewable in about 15 minutes.
+- **Never commit code straight to `main`.** Always branch from an up-to-date `main`.
+- **Branch names:** task ID plus a short description, in lowercase with hyphens. For example `p1.2-section-schemas`, or `p0.3-p0.4-supabase-rls` for a group.
+- **Pull requests:** the title starts with the task ID or IDs (for example `P1.2: Section content schemas`). The body lists the tasks covered, what was tested, and anything left for later. The pull request includes the ticked checkboxes in `docs/tasks.md`.
+- **Merging:** merge only when CI is green and the definition of done is met. Squash-merge, so each task is one commit on `main`. Delete the branch after merging.
+- **Phase complete:** when a phase's "Done when" check passes, tag `main` (for example `phase-1-done`) and push the tag.
+- **Branch protection:** once CI exists (P0.5), protect `main` on GitHub so it requires a pull request and passing checks, and blocks direct pushes.
 
 ## Testing (required for every task)
 

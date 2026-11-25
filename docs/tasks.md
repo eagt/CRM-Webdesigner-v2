@@ -6,7 +6,7 @@ Follows the build order in `docs/project-brief.md` section 8, with one added pha
 
 Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top to bottom; a task may only depend on tasks above it.
 
-**Definition of done (applies to every task):** the code is written, tests for it exist and pass, the full suite and CI are green, and the checkbox is ticked (`- [x]`) in the same commit, with the task ID in the commit message. A task without passing tests is not done. Full rules are in the "Task tracking" and "Testing" sections of `CLAUDE.md`.
+**Definition of done (applies to every task):** the code is written, tests for it exist and pass, the full suite and CI are green, and the checkbox is ticked (`- [x]`) in the same pull request, with the task ID in the commit message. A task without passing tests is not done. Full rules are in the "Task tracking", "Branching and pull requests" and "Testing" sections of `CLAUDE.md`.
 
 ---
 
