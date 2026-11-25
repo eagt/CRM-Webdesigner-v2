@@ -1,0 +1,207 @@
+# Webdesigner CRM: Task List
+
+Follows the build order in `docs/project-brief.md` section 8, with one added phase (0, scaffolding) and a few cross-cutting tasks pulled earlier where retrofitting later would be expensive. Those are marked **(pulled forward)**.
+
+**Tenancy decision (2026-11-25):** built for a single agency, but the data model is ready for multiple agencies. Every tenant-owned table carries `organisation_id`, and every RLS policy checks the organisation before the role. The agency is organisation #1. Multi-agency product features wait until a real second agency exists (see "Deferred: multi-agency" at the end).
+
+Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top to bottom; a task may only depend on tasks above it.
+
+---
+
+## Phase 0: Project foundation
+
+- [ ] **P0.1** Scaffold Next.js (App Router, TypeScript strict) with pnpm. No `any` lint rule (`@typescript-eslint/no-explicit-any` as error).
+- [ ] **P0.2** Tooling: ESLint, Prettier, Vitest (unit), Playwright (e2e and screenshots). Fill in the `Commands` block in `CLAUDE.md`.
+- [ ] **P0.3** Supabase project setup: local dev via Supabase CLI, migrations folder, generated DB types, `.env.example` (no secrets committed).
+- [ ] **P0.4** **(pulled forward)** RLS baseline: every table created from now on has RLS enabled with deny-by-default. A migration test fails if any table lacks RLS.
+- [ ] **P0.5** CI on GitHub Actions: typecheck, lint, unit tests, build on every PR.
+- [ ] **P0.6** Vercel project linked with preview deploys per PR.
+- [ ] **P0.7** Folder conventions: `src/spec` (schema), `src/sections` (components), `src/renderer`, `src/editor`, `src/crm`, `src/ai`, `src/export`.
+
+**Done when:** a blank app deploys to a Vercel preview from a PR with green CI.
+
+---
+
+## Phase 1: Site spec schema and versioning
+
+- [ ] **P1.1** Zod schema for the full spec outline (brief section 5): `meta`, `source`, `design`, `pages[]`, `sections[]`, `mediaLibrary[]`, `galleries[]`, `blog`, `navigation`, `forms[]`, `redirects[]`. Infer TypeScript types from it.
+- [ ] **P1.2** Section content schemas as a discriminated union on `type`, with a `variant` field. Define all 12 core types now (Hero, About, Services, Features, Pricing, Testimonials, Team, Gallery, FAQ, Contact, CTA, Footer) plus `blogPost` and `custom` placeholders, so the schema doesn't break later.
+- [ ] **P1.3** Spec `schemaVersion` field and a migration runner (`migrateSpec(old) → current`) for future schema changes.
+- [ ] **P1.4** Forms schema enforces a third-party endpoint URL (no first-party form handling).
+- [ ] **P1.5** DB tables: `organisations`, `projects`, `sites`, `site_versions` (immutable rows: full spec snapshot, author, timestamp, change summary). Every table except `organisations` has a non-null `organisation_id` foreign key. RLS enabled per P0.4. Seed the agency as organisation #1.
+- [ ] **P1.5a** Organisation settings: `organisation_settings` (agency name, logo, email sender name and address, support contact, feature flags such as client text edits, limits). Nothing agency-specific is hard-coded in the app.
+- [ ] **P1.6** Spec repository layer: `getSite`, `saveSite` (validates with Zod on read and write, writes a new version row on every save), `listVersions`, `restoreVersion` (creates a new version, never mutates history).
+- [ ] **P1.7** Version diff utility (which sections/fields changed between two versions) for history views later.
+- [ ] **P1.8** Fixtures: 2 to 3 valid example specs plus invalid ones; unit tests for schema, migrations, and versioning.
+
+**Done when:** a spec can be saved, versioned, diffed and restored, and an invalid spec is rejected at every boundary.
+
+---
+
+## Phase 2: Design token layer and first core sections
+
+- [ ] **P2.1** Token schema and defaults: colours, fonts, modular type scale, spacing scale (4, 8, 16, 24, 32, 48, 64, 96), radius, shadows, button style.
+- [ ] **P2.2** Palette generator: one primary colour → full palette (secondary, background, text, states).
+- [ ] **P2.3** Contrast checker (WCAG 2.2 AA, 4.5:1 text) with auto-adjust of shade and a warning API.
+- [ ] **P2.4** Tokens → CSS custom properties; fluid type with `clamp()`, body text at least 16px; breakpoints 640/768/1024/1280/1536 (+ optional 480).
+- [ ] **P2.5** Curated Google Fonts list with heading/body pairings and font-mood tags (modern, classic, playful).
+- [ ] **P2.6** Lint rule or check that section components contain no hard-coded colours, fonts or spacing.
+- [ ] **P2.7** Build 4 core sections mobile-first: **Hero, About/Services, Contact (with third-party form), Footer**. Each has at least 2 variants.
+- [ ] **P2.8** Site renderer: spec → pages → sections. **(pulled forward)** Must be able to render statically (no runtime calls to our servers), so export in phase 9 reuses it.
+- [ ] **P2.9** Accessibility baseline: 44px touch targets, visible focus states, semantic landmarks; axe checks in tests.
+- [ ] **P2.10** **(pulled forward)** Screenshot tests at 320, 360, 390, 430, 768, 1024, 1280px for every section variant.
+
+**Done when:** a fixture spec renders as a responsive, AA-compliant site with screenshot tests passing.
+
+---
+
+## Phase 3: Questionnaire path
+
+- [ ] **P3.1** Questionnaire steps and UI: business basics, services, audience, tone, pages wanted, **Brand style** (logo, brand colour, font mood, optional named font).
+- [ ] **P3.2** Store answers in `source.questionnaireAnswers` (kept for re-generation).
+- [ ] **P3.3** Claude API integration: server-side client, prompt to map answers → spec (structured output), validated with Zod; retry/repair on invalid output.
+- [ ] **P3.4** Brand style → tokens (palette generator, font pairing by mood).
+- [ ] **P3.5** First template: preset token bundle + section variants + default section order.
+- [ ] **P3.6** Generation flow UX: progress state, error handling, regenerate one section or the whole site.
+- [ ] **P3.7** Cost and rate limits for AI calls; log token usage per project.
+- [ ] **P3.8** Spam protection on the public questionnaire (Turnstile or hCaptcha), if exposed publicly.
+- [ ] **P3.9** e2e test: questionnaire → saved v1 spec → rendered preview.
+
+**Done when:** a user completes the questionnaire and sees a rendered, versioned site in minutes.
+
+---
+
+## Phase 4: Editor
+
+- [ ] **P4.1** Editor shell: page list, section list, live preview pane.
+- [ ] **P4.2** Section reorder (drag and drop + keyboard accessible), add section from library, change variant.
+- [ ] **P4.3** Inline/side-panel copy editing driven by each section's content schema (forms generated from Zod).
+- [ ] **P4.4** Media library: upload to Supabase Storage under an `org/<organisation_id>/` path prefix with storage RLS scoped to the organisation, alt text (required), dimensions, credit/licence note; responsive image sizes.
+- [ ] **P4.5** Design token editor: pick from scales only (no free-form values); contrast warnings inline.
+- [ ] **P4.6** Device previews: phone, tablet, desktop.
+- [ ] **P4.7** Save model: autosave drafts, explicit "save version" with summary; undo/redo in session.
+- [ ] **P4.8** Version history panel: list, diff view, restore.
+- [ ] **P4.9** Navigation, SEO defaults and per-page SEO overrides editing.
+- [ ] **P4.10** Concurrency guard: detect and warn when two people edit the same site (optimistic version check).
+
+**Done when:** the team can reorder sections, edit copy and tokens, preview on three devices, and restore old versions.
+
+---
+
+## Phase 5: Auth and roles
+
+- [ ] **P5.1** Supabase Auth: email magic link and/or password; invite flow.
+- [ ] **P5.2** Data model: `memberships` (organisation_id, user, role: admin / team / client; a role is held per organisation, not globally), `project_assignments`, `section_grants`, `capability_grants` (design tokens, add/reorder, delete, publish, restore).
+- [ ] **P5.3** RLS policies implementing the brief's permissions table for every table (projects, sites, versions, media, comments). Each policy checks organisation membership first, then role and grants, via shared SQL helper functions (e.g. `is_org_member(org_id)`, `has_role(org_id, role)`).
+- [ ] **P5.4** Enforce "clients can never delete" at DB level (no DELETE policy for clients, plus trigger guard on spec updates that remove sections/content).
+- [ ] **P5.5** Section-level grants for team members enforced on save (server validates the diff against grants, not only the UI).
+- [ ] **P5.6** Admin UI: manage users, invites, assignments and grants.
+- [ ] **P5.7** UI gating matches permissions (hide/disable actions), as a second layer after RLS.
+- [ ] **P5.8** RLS test suite: one test per row of the permissions table, per role. Include cross-organisation tests: seed a second test organisation and prove no user can read or write the other organisation's rows or files.
+
+**Done when:** every row of the permissions table is enforced in Postgres and covered by a test.
+
+---
+
+## Phase 6: Client review
+
+- [ ] **P6.1** Client portal: list own projects, view preview, view version history (read-only).
+- [ ] **P6.2** Comments pinned to a section (and optionally a point on the preview), threaded, resolvable.
+- [ ] **P6.3** Project-level notes.
+- [ ] **P6.4** Review states: request review → approve / request changes, recorded per version.
+- [ ] **P6.5** Transactional email (Resend or Postmark): review requested, comment added, changes approved. Sender name, logo and footer come from `organisation_settings`.
+- [ ] **P6.6** In-app notifications/activity feed per project.
+
+**Done when:** a client can comment on sections and approve or request changes, and the team is notified.
+
+---
+
+## Phase 7: URL scraping path
+
+- [ ] **P7.1** Scraper choice and integration (Playwright or Firecrawl): fetch pages, respect robots.txt, limits on page count and time.
+- [ ] **P7.2** Extract content structure, images, navigation, colours and fonts from the source site.
+- [ ] **P7.3** Claude mapping: scraped content → spec sections (Zod-validated, with repair).
+- [ ] **P7.4** Import media into the media library (with licence note "imported from source"), generate missing alt text.
+- [ ] **P7.5** Confirm step: user reviews extracted colours and fonts (snapped to tokens and contrast-checked) before generation.
+- [ ] **P7.6** Build `redirects[]` from old URLs to new slugs.
+- [ ] **P7.7** Store `source.sourceUrl` for re-generation; handle failures (blocked sites, JS-heavy sites, timeouts).
+- [ ] **P7.8** SSRF protection on the URL input (block private IPs, internal hosts).
+
+**Done when:** pasting a real URL produces an editable, versioned site with its colours, content and redirects.
+
+---
+
+## Phase 8: Remaining section types
+
+- [ ] **P8.1** Remaining core sections: Features, Pricing, Testimonials, Team, Gallery, FAQ, CTA (each with variants, screenshot and axe tests).
+- [ ] **P8.2** Galleries: `galleries[]` with captions; responsive columns (1 → 2 at 480px, more above).
+- [ ] **P8.3** Custom sections built from an allowed block set (heading, text, image, button, columns), still tokens-only.
+- [ ] **P8.4** Blog: posts with Markdown body and frontmatter fields, post list and post pages, tags/categories, pagination, draft/published status.
+- [ ] **P8.5** Blog editor in the CRM (Markdown with preview).
+- [ ] **P8.6** Update AI mappings (questionnaire and URL) to use the new section types.
+
+**Done when:** all 12 core sections, galleries, custom sections and the blog render and are editable.
+
+---
+
+## Phase 9: Export package
+
+- [ ] **P9.1** Static site build from the spec using the phase 2 renderer: HTML, CSS, assets, runs on any host.
+- [ ] **P9.2** Images folder with all media; rewrite links to relative paths.
+- [ ] **P9.3** Include full spec JSON.
+- [ ] **P9.4** Blog export: one Markdown file per post with frontmatter, plus a single JSON and CSV for import.
+- [ ] **P9.5** Redirect map file(s) (generic plus common host formats, e.g. Netlify `_redirects`, Vercel, `.htaccess`).
+- [ ] **P9.6** Forms check: verify every form posts to a third-party endpoint; README explains changing the endpoint.
+- [ ] **P9.7** Export README: hosting, domain/DNS move guide, font and media licence notes.
+- [ ] **P9.8** Export UI and permissions: admin anytime; client self-serve or requested via admin on plan exit; export audit log.
+- [ ] **P9.9** Test: exported zip served by a plain static server has no requests to our domains (automated check).
+
+**Done when:** an exported zip runs offline on a static server with working forms, images and redirects.
+
+---
+
+## Phase 10: More templates and DESIGN.md support
+
+- [ ] **P10.1** Add 3 to 5 more templates (token bundles + variants + section order), each screenshot-tested.
+- [ ] **P10.2** Template picker in questionnaire and editor; switching template keeps content.
+- [ ] **P10.3** DESIGN.md parser: extract colours, fonts, spacing and guidelines into `design.tokens` and `design.designMd`, snapped to scales.
+- [ ] **P10.4** DESIGN.md validation report: what was applied, what was adjusted (e.g. contrast), what was ignored.
+- [ ] **P10.5** Optional custom font upload (licence confirmation required).
+
+**Done when:** a user can pick from several templates or upload a DESIGN.md and get a compliant token set.
+
+---
+
+## Phase 11: Publishing, domains and client text edits
+
+- [ ] **P11.1** Publish/unpublish flow with permission checks; pre-publish gate runs contrast and screenshot checks.
+- [ ] **P11.2** Hosting for published sites (decide: ours vs client's; see open questions) and serving by site ID/domain.
+- [ ] **P11.3** Custom domains: add domain, DNS instructions, verification, SSL (e.g. Vercel domains API).
+- [ ] **P11.4** SEO output: sitemap.xml, robots.txt, canonical URLs, OG images, redirects applied.
+- [ ] **P11.5** Client text-edit workflow (opt-in per project): text fields only, edits land as pending changes.
+- [ ] **P11.6** Team approval queue for pending client edits: approve → new version, reject → note to client.
+- [ ] **P11.7** Status lifecycle in `meta.status`: draft → in review → published.
+
+**Done when:** a site can go live on a custom domain, and opted-in clients can propose text edits that the team approves.
+
+---
+
+## Cross-cutting (run alongside all phases)
+
+- [ ] **X.1** Resolve open questions (brief section 9): client edits plan gating, hosting model, paid plans. (Single vs multi-agency: decided, see tenancy decision at the top.)
+- [ ] **X.2** Error monitoring and logging (e.g. Sentry).
+- [ ] **X.3** Security review before any public exposure (auth, RLS, SSRF, uploads, AI prompt injection from scraped content).
+- [ ] **X.4** Client billing and plans (after X.1 is decided). Billing records hang off the organisation, so a future agency-billing layer can sit above them.
+- [ ] **X.5** Keep `CLAUDE.md` commands and conventions up to date.
+
+---
+
+## Deferred: multi-agency (only when a real second agency exists)
+
+None of these require changing existing tables or policies, provided the tenancy decision above is followed.
+
+- [ ] **D.1** Public sign-up and agency (organisation) creation, onboarding.
+- [ ] **D.2** Agency billing: plans, seat and site limits (via `organisation_settings` flags and limits).
+- [ ] **D.3** Organisation switcher for users who belong to more than one agency.
+- [ ] **D.4** White-label branding and custom domain for the CRM and client portal itself.
+- [ ] **D.5** Super-admin console across all organisations (support, usage, suspension).
