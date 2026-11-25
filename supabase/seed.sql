@@ -1,0 +1,2 @@
+-- Seed data for local development and tests. Runs after migrations on `pnpm db:reset`.
+-- The agency (organisation #1) is seeded here once P1.5 creates the tables.

@@ -6,3 +6,4 @@ test-results/
 pnpm-lock.yaml
 next-env.d.ts
 docs/
+src/types/database.types.ts

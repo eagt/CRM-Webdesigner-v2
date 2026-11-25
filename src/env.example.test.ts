@@ -1,0 +1,45 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const example = readFileSync(join(process.cwd(), ".env.example"), "utf8");
+
+function entries(text: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const line of text.split("\n")) {
+    const match = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(line.trim());
+    if (match) map.set(match[1], match[2]);
+  }
+  return map;
+}
+
+describe(".env.example", () => {
+  const vars = entries(example);
+
+  it("documents every variable the Supabase setup needs", () => {
+    expect([...vars.keys()]).toEqual(
+      expect.arrayContaining([
+        "NEXT_PUBLIC_SUPABASE_URL",
+        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+        "SUPABASE_SECRET_KEY",
+        "DATABASE_URL",
+      ]),
+    );
+  });
+
+  it("holds no key or token values (secrets are never committed)", () => {
+    for (const name of [
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+      "SUPABASE_SECRET_KEY",
+    ]) {
+      expect(vars.get(name)).toBe("");
+    }
+    expect(example).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}/); // JWT
+    expect(example).not.toMatch(/sb_(publishable|secret)_\w+/);
+  });
+
+  it("points local URLs at this project's own ports, not the 543xx defaults", () => {
+    expect(vars.get("NEXT_PUBLIC_SUPABASE_URL")).toContain(":54621");
+    expect(vars.get("DATABASE_URL")).toContain(":54622");
+  });
+});
