@@ -122,6 +122,18 @@ await expectNoA11yViolations(container);
 - `registry.test.tsx` also checks the styling contract on rendered markup (every class is styled in a listed stylesheet, only `section-*` and section-block names, no `style` element, any inline custom property is in the contract), that `sectionStylesheets` lists every `.css` file in `src/sections`, the heading levels (`h1` only in the hero, no skipped level), and renders every implemented section of the valid fixture specs.
 - jsdom has no layout: whether the CSS looks right is for the screenshot tests (P2.10).
 
+### Site renderer tests (P2.8)
+
+`tests/renderer/` holds the spec-to-page tests; `e2e/site.spec.ts` the browser check. `tests/renderer/helpers.ts` loads the valid fixtures with `import.meta.glob` (not `tests/spec/fixtures.ts`, which builds a file URL that jsdom cannot read), so the same helpers run in the unit and the component project. `editedSpec(name, edit)` changes a fixture as plain JSON and then parses it with the real schema, so a test can only build a spec the renderer might receive.
+
+- `links.test.ts`: `pageHref` in both styles (root with and without a base path, relative from any depth), `pageFilePath`, `createHrefOf` for page, anchor and external targets and for a missing page.
+- `head.test.ts`: title template, page overrides, description, `noIndex`, og image (site, page, none, path plus domain), favicon, `lang`, and the font address: curated, none for the export, none and named for an unlisted Google family (which would throw if the address were built), none for uploads.
+- `page.test.ts`: slugs and the home page, hidden sections skipped (and shown with `includeHidden`), types without a component skipped with their reason, footers after the main sections, navigation with the current page, base path and relative links, the section context, and that the spec is not changed.
+- `html.test.ts`: the static document (doctype, `lang`, title, description, og and favicon tags), the stylesheet order (tokens, page rules, then the section files in `sectionStylesheets` order) and that it is not HTML-escaped, `stylesheetHref`, no Google request when `fonts: "none"`, one `h1` and the landmarks in order, determinism for every fixture page and with reversed key order, escaping of hostile text, and the boundary (the invalid fixtures, `null`, `{}` and the like throw a `ZodError`). For every valid fixture page: no address, `src` or form `action` on one of our domains (`FIRST_PARTY_DOMAINS` and patterns from `@/spec`), forms post only to the spec's endpoints, and relative links in the export form.
+- `page-a11y.test.tsx` (component project): every page of every valid fixture, as the complete document of the live site and of the export, loaded into jsdom and checked with `expectNoA11yViolations(document.documentElement, { page: true, iframes: false })`. The stylesheet is linked (`stylesheetHref`), not inline, so jsdom does not try to parse every rule. Colour contrast needs a browser (P2.9 and the screenshot pass).
+- `e2e/site.spec.ts`: the dev site at `/dev/site/<fixture>/<slug>` has the spec's `lang` and title, one `h1`, the landmarks, the token and section CSS applied, working navigation with `aria-current`, a nested page, a hidden footer left out, a 404 for an unknown fixture or page, and `noindex`.
+- The P2.6 check and the import boundaries cover the new files: `src/renderer` may import `@/sections` and `@/spec`, and nothing from `editor`, `crm`, `ai` or `export`.
+
 ## Screenshots
 
 `screenshots/*.spec.ts` run once per width: 320, 360, 390, 430, 768, 1024 and 1280px (`screenshots/widths.ts`, one Playwright project each). Baselines are saved next to the spec in `*-snapshots/`, named per width and platform.

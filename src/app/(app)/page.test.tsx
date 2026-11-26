@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { expectNoA11yViolations } from "../../tests/helpers/axe";
+import { expectNoA11yViolations } from "../../../tests/helpers/axe";
 import Home from "./page";
 
 describe("Home page", () => {
