@@ -26,7 +26,7 @@ import {
  *   every media id used in `content` must also be listed in the envelope's
  *   `media` (so `media` is a reliable index of what the section uses).
  * - Variants are closed lists. Adding a variant later is additive (no
- *   migration); renaming or removing one needs a migration (P1.3).
+ *   migration); renaming or removing one needs a migration (see `migrations.ts`).
  */
 
 // ---------------------------------------------------------------------------

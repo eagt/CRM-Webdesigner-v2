@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { siteSpecSchema, specBlocks } from "@/spec";
+import { CURRENT_SCHEMA_VERSION, siteSpecSchema, specBlocks } from "@/spec";
 import { at, brokenSpec, validSpec, type Json } from "./helpers";
 
 /** Paths of every issue, joined with dots, for readable assertions. */
@@ -74,6 +74,7 @@ describe("valid specs", () => {
 
 describe("every key is required unless marked optional (no defaults)", () => {
   it.each([
+    "schemaVersion",
     "meta",
     "source",
     "design",
@@ -93,6 +94,32 @@ describe("every key is required unless marked optional (no defaults)", () => {
 
   it.each([null, undefined, "spec", 42, []])("rejects %j", (input) => {
     expect(siteSpecSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe("schemaVersion", () => {
+  it("is the current version in the fixture, and separate from meta.version", () => {
+    const spec = validSpec();
+    expect(spec.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(at(spec, "meta")).toHaveProperty("version");
+    expect(at(spec, "meta")).not.toHaveProperty("schemaVersion");
+  });
+
+  it.each([0, 2, CURRENT_SCHEMA_VERSION + 1, "1", 1.5, null, true])(
+    "rejects schemaVersion %j (the schema only accepts the current version)",
+    (value) => {
+      const spec = brokenSpec((s) => {
+        s.schemaVersion = value;
+      });
+      expectRejectedAt(spec, "schemaVersion");
+    },
+  );
+
+  it("does not accept the schema version inside meta", () => {
+    const spec = brokenSpec((s) => {
+      at(s, "meta").schemaVersion = CURRENT_SCHEMA_VERSION;
+    });
+    expectRejectedAt(spec, "meta");
   });
 });
 

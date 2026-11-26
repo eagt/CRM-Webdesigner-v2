@@ -15,6 +15,7 @@ import {
 } from "./primitives";
 import { mediaItemSchema, type MediaAccepts } from "./media";
 import { sectionRefs, sectionSchema } from "./sections";
+import { CURRENT_SCHEMA_VERSION } from "./version";
 
 /**
  * The site spec (brief section 5): the single source of truth for one site.
@@ -23,7 +24,7 @@ import { sectionRefs, sectionSchema } from "./sections";
  * validation error, never silently dropped. Reason: the spec is saved as
  * versioned snapshots, so stripping a key on write would lose data without
  * anyone noticing, and a typo in a field name (`desciption`) would pass as
- * valid. When the shape changes, `migrateSpec` (P1.3) moves old specs to the
+ * valid. When the shape changes, `migrateSpec` moves old specs to the
  * new shape instead of relying on lenient parsing.
  *
  * No defaults: every key is required unless marked `.optional()`, so what is
@@ -61,7 +62,7 @@ const metaSchema = z.strictObject({
     .optional(),
   favicon: mediaIdSchema.optional(),
   seo: seoDefaultsSchema,
-  /** Spec revision counter. Not the schema version (P1.3 adds `schemaVersion`). */
+  /** Spec revision counter. Not the schema version (that is top-level `schemaVersion`). */
   version: z.number().int().min(1),
   updatedAt: isoDateTimeSchema,
   /** User id of the last editor. */
@@ -280,6 +281,14 @@ function duplicates(ids: readonly string[]): Set<string> {
 
 export const siteSpecSchema = z
   .strictObject({
+    /**
+     * Version of the spec SHAPE, so saved specs can be moved forward by
+     * `migrateSpec`. It sits at the top, outside `meta`, because it must be
+     * readable before anything else in an old spec is trusted. This schema
+     * only accepts the current version: an older spec goes through
+     * `migrateSpec` first. (Not `meta.version`, the revision counter.)
+     */
+    schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
     meta: metaSchema,
     source: sourceSchema,
     design: designSchema,

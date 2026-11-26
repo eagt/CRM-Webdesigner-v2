@@ -15,7 +15,15 @@ import type {
   SiteSpec,
   SiteStatus,
 } from "@/spec";
-import { siteSpecSchema } from "@/spec";
+import type { z } from "zod";
+import {
+  CURRENT_SCHEMA_VERSION,
+  createMigrator,
+  migrateSpec,
+  siteSpecSchema,
+  SpecMigrationError,
+} from "@/spec";
+import type { MigrationStep, SpecJson, SpecMigrationErrorCode } from "@/spec";
 
 // These are type-level tests. Vitest runs them as no-ops; the real check is
 // `pnpm typecheck` (tsc), which fails if an inferred type drifts from what
@@ -24,6 +32,7 @@ import { siteSpecSchema } from "@/spec";
 describe("types inferred from the schema", () => {
   it("SiteSpec has exactly the top-level blocks of the spec outline", () => {
     expectTypeOf<keyof SiteSpec>().toEqualTypeOf<
+      | "schemaVersion"
       | "meta"
       | "source"
       | "design"
@@ -199,5 +208,62 @@ describe("types inferred from the schema", () => {
     expectTypeOf<
       SectionOf<"testimonials">["content"]["items"][number]["video"]
     >().toEqualTypeOf<string | undefined>();
+  });
+
+  it("schemaVersion is the current version as a literal, apart from meta.version", () => {
+    expectTypeOf<SiteSpec["schemaVersion"]>().toEqualTypeOf<
+      typeof CURRENT_SCHEMA_VERSION
+    >();
+    expectTypeOf<SiteSpec["schemaVersion"]>().toEqualTypeOf<1>();
+    expectTypeOf<SiteSpec["meta"]["version"]>().toEqualTypeOf<number>();
+    expectTypeOf<SiteSpec["meta"]>().not.toHaveProperty("schemaVersion");
+  });
+});
+
+describe("types of the migration runner", () => {
+  it("migrateSpec takes anything and returns a SiteSpec", () => {
+    expectTypeOf(migrateSpec).parameters.toEqualTypeOf<[input: unknown]>();
+    expectTypeOf(migrateSpec).returns.toEqualTypeOf<SiteSpec>();
+  });
+
+  it("a step takes and returns loosely typed JSON, never SiteSpec", () => {
+    expectTypeOf<MigrationStep>().toEqualTypeOf<(spec: SpecJson) => SpecJson>();
+    expectTypeOf<SpecJson>().not.toEqualTypeOf<SiteSpec>();
+  });
+
+  it("createMigrator returns the output type of the schema it is given", () => {
+    const migrate = createMigrator({
+      current: 1,
+      steps: {},
+      schema: siteSpecSchema,
+    });
+    expectTypeOf(migrate).returns.toEqualTypeOf<SiteSpec>();
+    const loose = createMigrator({
+      current: 1,
+      steps: {},
+      schema: undefined as unknown as z.ZodType<{ a: number }>,
+    });
+    expectTypeOf(loose).returns.toEqualTypeOf<{ a: number }>();
+  });
+
+  it("SpecMigrationError carries a closed code, versions and issues", () => {
+    expectTypeOf<
+      SpecMigrationError["code"]
+    >().toEqualTypeOf<SpecMigrationErrorCode>();
+    expectTypeOf<SpecMigrationErrorCode>().toEqualTypeOf<
+      | "not_an_object"
+      | "missing_version"
+      | "invalid_version"
+      | "future_version"
+      | "step_failed"
+      | "invalid_spec"
+    >();
+    expectTypeOf<SpecMigrationError["fromVersion"]>().toEqualTypeOf<
+      number | undefined
+    >();
+    expectTypeOf<
+      SpecMigrationError["currentVersion"]
+    >().toEqualTypeOf<number>();
+    expectTypeOf<SpecMigrationError>().toExtend<Error>();
   });
 });

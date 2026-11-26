@@ -13,20 +13,35 @@ The site spec: Zod schemas, the TypeScript types inferred from them, spec versio
 - `schema.ts`: `siteSpecSchema` (the whole spec, brief section 5), the block schemas in `specBlocks`, the cross-block rules, and the inferred types (`SiteSpec`, `Page`, ...). Import from `@/spec`.
 - `sections.ts`: `sectionSchema`, a discriminated union on `type` (the 12 core types plus the `blogPost` and `custom` placeholders), `sectionVariants` (allowed variants per type), `sectionTypes`, `sectionRefs` and the types `Section`, `SectionType` and `SectionOf<"hero">`.
 - `media.ts`: `mediaItemSchema`, a union of image and video entries (`kind`), the four video sources, and the types `MediaItem`, `ImageMedia`, `VideoMedia`, `MediaKind`.
+- `version.ts`: `CURRENT_SCHEMA_VERSION`, the version of the spec shape this code writes (1).
+- `migrate.ts`: `migrateSpec(input) -> SiteSpec`, the runner `createMigrator`, the step types and `SpecMigrationError`. See "Schema version and migrations" below.
+- `migrations.ts`: `specMigrations`, the real history: one pure step per version. Empty while version 1 is current.
 - `primitives.ts`: ids, slugs, URLs, colours and link targets shared by the two files above. Internal; not exported from `@/spec`.
 
 ## Rules for the schema
 
-- **Strict objects.** An unknown key is an error, never silently dropped. Stripping on write would lose data without anyone noticing, and a typo in a field name would pass. When the shape changes, add a migration (P1.3) instead of loosening the schema.
+- **Strict objects.** An unknown key is an error, never silently dropped. Stripping on write would lose data without anyone noticing, and a typo in a field name would pass. When the shape changes, add a migration (see below) instead of loosening the schema.
 - **No defaults.** Every key is required unless marked `.optional()`, so what is parsed is exactly what is stored.
 - **Cross-block rules** live in the `superRefine` on `siteSpecSchema`: ids and slugs are unique, and references (media ids, navigation page ids) resolve. Issues carry the path of the offending item.
 - Types are inferred (`z.infer`), never written by hand. `tests/spec/types.test.ts` pins them; `pnpm typecheck` runs it.
 - Tests put sample specs in `tests/fixtures/spec/`. Edit a copy of a valid one to make an invalid one (see `tests/spec/helpers.ts`).
 
+## Schema version and migrations
+
+- **`schemaVersion`** is the first key of the spec, outside `meta`. It is the version of the spec's _shape_. `meta.version` is something else: the revision counter of one site. Never mix them up.
+- `siteSpecSchema` accepts only the current version. Anything read from storage, an import or an API goes through **`migrateSpec(input)`**, which returns a validated `SiteSpec` or throws `SpecMigrationError`. Never `parse` a stored spec directly.
+- **Version 1** is the current shape. Nothing was saved before P1.3, so the earlier drafts of the shape (before `kind` on media and `visual` on hero, about and CTA) need no migration.
+- **A spec with no `schemaVersion` is rejected** (`missing_version`), not assumed to be current. No default, same as the rest of the schema. Whatever produces specs (the questionnaire mapping, the scraper mapping, fixtures) must write the field.
+- **A spec newer than this code is rejected** (`future_version`) before anything else in it is read. Never guessed at, never downgraded.
+- **Steps** are pure functions, one per version, keyed by the version they start from (`specMigrations = { 1: v1 -> v2, ... }`) and applied in order. The runner sets `schemaVersion` after each step; a step does not. Each step gets a deep copy, so the caller's object is never changed. The result is always validated with `siteSpecSchema`.
+- **Error codes** (`SpecMigrationError.code`): `not_an_object`, `missing_version`, `invalid_version`, `future_version`, `step_failed` (with `cause`), `invalid_spec` (with `issues`, each with its path). It also carries `fromVersion` and `currentVersion`.
+- **Changing the shape** so that an earlier saved spec becomes invalid (renaming or removing a key, tightening a rule, renaming or removing a variant): bump `CURRENT_SCHEMA_VERSION`, change the schema, add the step to `specMigrations`, and keep a spec of the old version in `tests/fixtures/spec/` with a test. Additive changes (an optional key, a new variant) need none of this. `createMigrator` refuses to build with a missing or extra step, so a bump without its step fails on first import. Never edit or remove an old step.
+- Tests use `createMigrator` with their own test-only steps (`tests/spec/migrate.test.ts`), so ordering is proven without inventing real history.
+
 ## Sections
 
 - Every section has the same envelope (`id`, `type`, `variant`, `content`, `media`, `visible`, `anchorId`). `type` selects the content schema and the allowed variants.
-- **Variants are closed lists** (`sectionVariants`). Adding one is additive; renaming or removing one needs a migration (P1.3).
+- **Variants are closed lists** (`sectionVariants`). Adding one is additive; renaming or removing one needs a migration.
 - **Text is plain text**, never HTML; paragraphs are separated by a blank line. A required text is non-empty. An optional text is absent or non-empty, never `""`.
 - **Ids in content** (media, page, form, gallery) are checked in `siteSpecSchema`. A media id used in `content` must also be listed in the section's `media`, so `media` stays a reliable index of what a section uses. `sectionRefs(section)` lists them.
 - **Media slots say what they accept.** `visual` (hero, about, CTA) and gallery items take an image or a video; every other slot (logo, avatar, photo, og image, favicon, blog cover...) takes an image only. A video's poster must be an image.
