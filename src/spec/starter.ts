@@ -1,3 +1,4 @@
+import { brandToTokens } from "./brand";
 import {
   PAGE_OPTIONS,
   questionnaireAnswersSchema,
@@ -6,7 +7,6 @@ import {
   type QuestionnaireAnswers,
 } from "./questionnaire";
 import { siteSpecSchema, type SiteSpec } from "./schema";
-import { createDefaultTokens } from "./tokens";
 import { CURRENT_SCHEMA_VERSION } from "./version";
 
 /**
@@ -19,8 +19,8 @@ import { CURRENT_SCHEMA_VERSION } from "./version";
  * - One page per page asked for, in the order of `PAGE_OPTIONS`, **with no
  *   sections yet**: the content is P3.3's (AI) and the default section order
  *   P3.5's (template). The header links to every page.
- * - Design tokens are the defaults, `template` is `"custom"`: the brand style
- *   becomes tokens in P3.4.
+ * - Design tokens: the brand style (`brandToTokens`, P3.4) over the defaults,
+ *   `template` is `"custom"` until a template (P3.5) is chosen.
  *
  * Pure and deterministic: the caller passes the id, the time and the author.
  * The repository replaces `meta.id`, `meta.version`, `meta.updatedAt` and
@@ -87,7 +87,7 @@ export function starterSpec(
       updatedBy,
     },
     source: questionnaireSource(checked),
-    design: { template: "custom", tokens: createDefaultTokens() },
+    design: { template: "custom", tokens: brandToTokens(checked.brand).tokens },
     pages: pages.map((page) => ({
       id: `page_${page}`,
       slug: slugOf(page),

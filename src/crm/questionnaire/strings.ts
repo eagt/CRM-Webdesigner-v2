@@ -263,9 +263,12 @@ export const FONT_FEEDBACK = {
     heading === body
       ? `We will use ${heading} for headings and text.`
       : `We will use ${heading} for headings and ${body} for text.`,
-  curated: (family: string) => `${family} is on our font list. We will use it.`,
-  curatedOffMood: (family: string, mood: string) =>
-    `${family} is on our font list, but it is not usually chosen for a ${mood} look. We will still use it.`,
+  curated: (family: string, usedFor: string) =>
+    `${family} is on our font list. We will use it for ${usedFor}.`,
+  curatedOffMood: (family: string, mood: string, usedFor: string) =>
+    `${family} is on our font list, but it is not usually chosen for a ${mood} look. We will still use it for ${usedFor}.`,
+  curatedOther: (other: string) =>
+    ` ${other} will be used for the rest, as it suits the mood you chose.`,
   unlisted: (name: string, heading: string, body: string) =>
     `We do not have "${name}" on our font list. We will use ${
       heading === body ? heading : `${heading} and ${body}`

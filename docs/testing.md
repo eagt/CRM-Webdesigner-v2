@@ -179,6 +179,10 @@ All in `tests/ai/`, unit project, no network (the real client is tested with an 
 - `generate.test.ts`: one call when valid (usage from the fixture); an invalid answer sent back with the issues and a valid repair accepted; give up after the repairs with the last issues and the tokens of every call; `maxRepairs: 0`; an extra tool call answered; retry with doubling backoff and `retry-after`; retry limit; no retry for a 401; no tool call (text, refusal); truncation; invalid answers refused before any call; input not mutated; and `generateSpecFromAnswers` for the full and the minimal answers.
 - `apply.test.ts`: the spec is valid and built from code (ids, variants, hero button target, contact details, footers), unique section ids, anchor target on a one-page site, no contact for no details (and the warning), the starter's source, tokens, navigation and titles kept, frozen inputs and key order, and that every page renders with its text, escaped.
 
+### Brand style to tokens (P3.4)
+
+`tests/spec/brand.test.ts` (unit): `brandColors` (default palette when no colour, a fresh object, a good colour kept exactly, a pale one moved with only the primary changed, and over a 735-colour grid: valid, passes every AA check, and `adjusted` set exactly when the primary moved), `brandFonts` (default pairing per mood, a listed name for both roles, heading-only and body-only fonts, an off-mood font used, an unlisted name never used, and for every listed font in every mood: valid tokens, listed families, a loadable Google address), `brandToTokens` (only colours and fonts differ from the defaults, the type scale untouched, the fixtures' tokens, determinism, no shared state, CSS that carries the colour), and that `starterSpec` stores these tokens. The feedback tests in `tests/crm/questionnaire-draft.test.ts` check the messages.
+
 ## Continuous integration (P0.5)
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`. Three jobs run in parallel on `ubuntu-24.04`:

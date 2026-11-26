@@ -174,3 +174,13 @@ A form may only post to a third-party service, so an exported site never depends
 - **Stored in the spec (P3.2):** `source.questionnaireAnswers` uses `storedQuestionnaireAnswersSchema`: a JSON object, and one with `answersVersion` must be valid answers (so an invalid set is reported at `source.questionnaireAnswers.<path>`). An object without `answersVersion` is "legacy" and accepted as before, so there is **no `schemaVersion` bump**: a bump is for changes that make an earlier saved spec invalid, and none could hold `answersVersion` before. The inferred type is still a JSON object; `readQuestionnaireAnswers(source)` returns the typed answers or `null` (URL site, or legacy), and `questionnaireSource(answers)` builds a source from validated answers. A later bump may remove the legacy form.
 - **`starterSpec(answers, { siteId, now, updatedBy })`** (`starter.ts`) is the first spec of a questionnaire site, with no AI and no template: meta and SEO from the business, the answers in `source`, one page per page asked for (no sections yet), header links, default tokens, template `custom`. Pure and deterministic. P3.3 fills sections, P3.4 sets tokens from `brand`, P3.5 adds the default section order.
 - Tests: `tests/spec/questionnaire.test.ts`, `tests/spec/starter.test.ts`; fixtures `tests/fixtures/questionnaire/` (`bakery`, `minimal`) and the invalid spec fixture `bad-questionnaire-answers`.
+
+## Brand style to tokens
+
+`brand.ts` (P3.4) maps the questionnaire's `brand` answers to `design.tokens`. Pure and deterministic; the result passes `tokensSchema`, every colour pair passes `checkContrast`, and every font is on the curated list.
+
+- **`brandColors(colour | undefined)`**: `adjustColors(generatePalette(colour))`. A colour that already reads well is kept as chosen; one that is too light is moved to the nearest passing shade and reported as `adjusted: { from, to }`. No colour: the default palette.
+- **`brandFonts({ fontMood, fontName? })`**: the mood's first pairing with no name or an unlisted name (an unlisted family is never used); a listed name for the roles it suits (both when it suits both, otherwise that role only, the other from the pairing). Also returns `choice` (`resolveFontChoice`) for the UI's message.
+- **`brandToTokens(brand)`**: default tokens with only `colors` and `fonts` replaced. The type scale, spacing, radius, shadows, buttons and motion are not touched, so a large ratio is never paired with `fluid: false`. `starterSpec` calls it.
+- The logo is not mapped (a media item needs dimensions and alt text: P4.4). No schema change, no `schemaVersion` bump.
+- Tests: `tests/spec/brand.test.ts`.
