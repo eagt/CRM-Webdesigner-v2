@@ -70,6 +70,7 @@ The task list is `docs/tasks.md`. It follows the brief's build order.
 - Never tick a task whose tests are missing or failing. If a task is only partly done, leave it unticked and add a short note under it saying what's left.
 - If work turns up a new task, add it to the right phase in `docs/tasks.md` instead of doing it silently.
 - When every task in a phase is ticked, check the phase's "Done when" line before starting the next phase.
+- **Next-task prompt:** after a task's squash-merge, once CI on `main` is confirmed green, end the reply with a ready-to-paste prompt (in one code block) for the next unticked task in `docs/tasks.md`. Build it from the files, not from memory, and use the same structure as the previous prompt: files to read first; the task and a suggested branch name; context (what was just merged, with PR number and commit, and decisions later tasks must keep); scope boundaries (which later tasks own what); tests; and the machine rules (one browser session at a time, don't stop other Supabase stacks, `pnpm test:all` before committing, ask before merging, tags pushed by the owner, stop after the task). If the task is the last in its phase, say so and name the "Done when" check and tag. The prompt itself ends with this same instruction, so the chain continues.
 
 ## Branching and pull requests
 
