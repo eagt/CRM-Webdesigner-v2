@@ -2,10 +2,10 @@
  * Colour maths for the palette generator (P2.2). Pure functions over 6-digit
  * hex strings; no dependency, no React, no network.
  *
- * Internal, like `primitives.ts`: it is not exported from `@/spec`. P2.3
- * builds the public contrast checker (the AA rule, auto-adjust and warnings)
- * on `relativeLuminance` and `contrastRatio` here instead of writing a second
- * copy of the formula.
+ * Internal, like `primitives.ts`: it is not exported from `@/spec`, except
+ * `contrastRatio`, which `contrast.ts` (P2.3, the contrast checker) re-exports.
+ * The checker, the shade adjuster and the warnings are built on it instead of
+ * a second copy of the formula.
  *
  * Two colour models are used:
  * - **sRGB** is what a hex string means and what WCAG measures contrast in.

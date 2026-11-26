@@ -43,6 +43,7 @@ Run only one Playwright invocation at a time on this machine.
 - `tests/integration/spec-fixtures.test.ts`: the same fixtures against the real tables: create, save twice, read, diff, restore, list; and the invalid ones refused on write, unreadable on read, and (no `schemaVersion`) refused by the database. The old-version fixtures are stored raw (`SiteFixtures.rawSite`) and must read back migrated while the stored row stays as written, and a save on top of one writes version 2 in the current schema. It commits rows and removes them with `SiteFixtures`, as `site-repository.test.ts` does.
 - `tests/spec/tokens.test.ts` (P2.1) covers the token schema, the scales and `DEFAULT_TOKENS`; `tests/spec/migrations.test.ts` covers the real migration steps (the 1 → 2 step, with the old-version fixtures).
 - `tests/spec/palette.test.ts` and `tests/spec/color.test.ts` (P2.2) cover the palette generator and its colour maths: determinism, validity against the colours schema over a 4,096-colour grid, a hue sweep and hand-picked extremes, the documented contrast on the background (text 14:1, secondary 6:1, states 4.8:1), the relationships between colours, and that `DEFAULT_TOKENS.colors` has the generator's shape and passes AA. The contrast formula is checked against reference numbers that do not come from the code (21:1, #767676 at 4.54:1, the P2.1 hand figures).
+- `tests/spec/contrast.test.ts` (P2.3) covers the contrast checker, the shade adjuster, the warning API and `adjustColors`: the WCAG thresholds exactly at the boundary (`#767676` / `#777777` for 4.5:1, `#949494` / `#959595` for 3:1), every pair the checker measures, `DEFAULT_TOKENS` and every `generatePalette` output over the 4,096-colour grid (only the primary may be flagged, and exactly when it is under the ratio), light, dark, grey and yellow primaries, the adjuster against a brute-force search (reaches the ratio, keeps the hue, smallest step, deterministic, no-solution) and that nothing mutates its input. The test carries its own copy of the WCAG formula as an oracle, and known published pairs as reference numbers.
 - Adding a rule: add an invalid fixture and its `invalidCases` entry. Adding a section type or variant: use it in a valid fixture. Raising the schema version: add an `old-versions/v<N>-<name>.json` for every older version.
 
 ## RLS baseline (P0.4)
@@ -98,7 +99,7 @@ await expectNoA11yViolations(container);
 ```
 
 - Pass `{ page: true }` only when rendering a whole page, so landmark rules apply. Section components sit inside a page's landmarks, so `region` is off by default.
-- `color-contrast` is off in these tests because jsdom has no layout, so axe cannot compute colours. Contrast is covered by the contrast checker (P2.3) and the screenshot pass.
+- `color-contrast` is off in these tests because jsdom has no layout, so axe cannot compute colours. Contrast is covered by the contrast checker (`tests/spec/contrast.test.ts`, P2.3, on the colour tokens) and the screenshot pass.
 
 ## Screenshots
 
