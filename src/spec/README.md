@@ -17,6 +17,7 @@ The site spec: Zod schemas, the TypeScript types inferred from them, spec versio
 - `version.ts`: `CURRENT_SCHEMA_VERSION`, the version of the spec shape this code writes (1).
 - `migrate.ts`: `migrateSpec(input) -> SiteSpec`, the runner `createMigrator`, the step types and `SpecMigrationError`. See "Schema version and migrations" below.
 - `migrations.ts`: `specMigrations`, the real history: one pure step per version. Empty while version 1 is current.
+- `diff.ts`: `diffSpecs(before, after) -> SpecDiff`, `isSpecDiffEmpty`, `REVISION_META_KEYS` and the result types (`ValueChange`, `CollectionDiff`, `SectionsDiff`...). See "Version diff" below.
 - `primitives.ts`: ids, slugs, URLs, colours and link targets shared by the two files above. Internal; not exported from `@/spec`.
 
 ## Rules for the schema
@@ -38,6 +39,28 @@ The site spec: Zod schemas, the TypeScript types inferred from them, spec versio
 - **Error codes** (`SpecMigrationError.code`): `not_an_object`, `missing_version`, `invalid_version`, `future_version`, `step_failed` (with `cause`), `invalid_spec` (with `issues`, each with its path). It also carries `fromVersion` and `currentVersion`.
 - **Changing the shape** so that an earlier saved spec becomes invalid (renaming or removing a key, tightening a rule, renaming or removing a variant): bump `CURRENT_SCHEMA_VERSION`, change the schema, add the step to `specMigrations`, and keep a spec of the old version in `tests/fixtures/spec/` with a test. Additive changes (an optional key, a new variant) need none of this. `createMigrator` refuses to build with a missing or extra step, so a bump without its step fails on first import. Never edit or remove an old step.
 - Tests use `createMigrator` with their own test-only steps (`tests/spec/migrate.test.ts`), so ordering is proven without inventing real history.
+
+## Version diff
+
+`diffSpecs(before, after)` takes two validated `SiteSpec` values (the history panel, P4.8, gets them from two `getVersion` calls) and returns plain, JSON-safe data. It is pure, never mutates its inputs, and every value in the result is a copy, so it can be sent to the browser or kept after the specs are gone. `isSpecDiffEmpty(diff)` says whether anything differs.
+
+**Result shape** (every part is always present, empty when nothing changed):
+
+- `meta`, `source`, `design`, `navigation`, `blog.settings`: a list of `ValueChange`, with paths relative to that block (`design`: `["tokens", "colors", "primary"]`).
+- `pages`, `mediaLibrary`, `galleries`, `blog.posts`, `forms`, `redirects`: a `CollectionDiff` with `added`, `removed`, `moved` and `changed`. Items are matched by id (redirects by `from`), all unique under the schema. `added` and `removed` carry the whole value and its position; `moved` has `from` and `to`; `changed` has the id and the `ValueChange` list (paths relative to the item). For `pages`, values leave out `sections`. `moved` means the item's position in its list changed.
+- `sections`: `added`, `removed`, `moved` and `changed`, with the page and position of each. A section that went to another page, or moved within its page, is `moved`, never `removed` plus `added`. A section that moved and was edited is in both `moved` and `changed`.
+- `ValueChange` is `added` (has `after`), `removed` (has `before`) or `changed` (both), with a `path`. An optional object that appears or disappears is one change for the whole object, not one per key.
+
+**Decisions:**
+
+- **Revision fields are ignored.** `meta.version`, `meta.updatedAt` and `meta.updatedBy` (`REVISION_META_KEYS`) are rewritten by the repository on every write (`stampRevision`), so they differ between any two saved versions and say nothing about content. Reporting them would make every diff non-empty, even a restore of identical content or a save with no edit, and a history view could not say "no content changes". Who saved a version, when and as which number is already on the `SiteVersion` the caller holds. `schemaVersion` is not compared either (both sides are migrated to the current one on read). `meta.id` and every other `meta` field are reported.
+- **Sections are matched by `id` across the whole site** (the schema makes ids unique site-wide). Pages, media, galleries, forms and blog posts are matched by their `id`. Nothing else in a spec has a unique key, so no other field is used as one (a form field's `id`, a gallery item's `mediaId` and a navigation label are not guaranteed unique).
+- **List items have no id, and are not matched by position.** Matching by position would report every item after an inserted one as changed. Lists inside a block (list items in section content, navigation links, form fields, gallery items, tags, spacing steps, a section's `media` list) are aligned by content: items that are equal on both sides stay put (longest common subsequence), and in each stretch between two equal items the leftovers are paired by position and compared field by field. So an edited item shows as the changed field (`["content", "items", 1, "answer"]`), an inserted or deleted item is one `added` or `removed`, and **reordering a list shows as an item removed and added again**, because list items have no identity to prove they are the same item. If per-item ids are added to the schema later (an optional key is additive), matching by them is a change inside `diff.ts` only; the result shape stays.
+- **Path rule:** a path is the position in the newer spec. The one exception is a `removed` list item, which has no position there, so it carries its position in the older spec.
+- **Moves are the minimum.** Of the items that exist on both sides, those outside the longest run that kept its relative order are reported, so moving one section far away is one move and adding or removing a neighbour never creates a move. For sections only those that stayed on the same page are compared within a page. When two items swap, one is reported (the one outside that run). Moving a whole page does not move its sections.
+- **Order is stable.** Object keys are visited alphabetically, so the result does not depend on how the JSON was written (Postgres `jsonb` reorders keys). `added`, `moved` and `changed` are in the newer spec's order, `removed` in the older one's.
+- Free-form JSON (`source.questionnaireAnswers`, `design.designMd`) goes through the same value rules.
+- No dependency: it is plain code over JSON. Tests: `tests/spec/diff.test.ts`.
 
 ## Form endpoints
 

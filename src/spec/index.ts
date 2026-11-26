@@ -1,3 +1,4 @@
+export * from "./diff";
 export * from "./endpoint";
 export * from "./media";
 export * from "./migrate";
