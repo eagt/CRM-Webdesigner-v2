@@ -1,3 +1,4 @@
+export * from "./endpoint";
 export * from "./media";
 export * from "./migrate";
 export * from "./migrations";

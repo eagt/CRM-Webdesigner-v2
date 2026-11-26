@@ -82,6 +82,11 @@ describe("types inferred from the schema", () => {
     expectTypeOf<SiteSpec["navigation"]["header"]>().toEqualTypeOf<NavLink[]>();
   });
 
+  it("a form endpoint is still a plain string (P1.4 checks the value, not the type)", () => {
+    expectTypeOf<Form["endpoint"]>().toEqualTypeOf<string>();
+    expectTypeOf<Form>().toHaveProperty("endpoint");
+  });
+
   it("design values are names or scales, not free-form CSS", () => {
     expectTypeOf<DesignTokens["radius"]>().toEqualTypeOf<
       "none" | "sm" | "md" | "lg" | "full"

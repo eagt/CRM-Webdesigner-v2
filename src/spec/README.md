@@ -13,6 +13,7 @@ The site spec: Zod schemas, the TypeScript types inferred from them, spec versio
 - `schema.ts`: `siteSpecSchema` (the whole spec, brief section 5), the block schemas in `specBlocks`, the cross-block rules, and the inferred types (`SiteSpec`, `Page`, ...). Import from `@/spec`.
 - `sections.ts`: `sectionSchema`, a discriminated union on `type` (the 12 core types plus the `blogPost` and `custom` placeholders), `sectionVariants` (allowed variants per type), `sectionTypes`, `sectionRefs` and the types `Section`, `SectionType` and `SectionOf<"hero">`.
 - `media.ts`: `mediaItemSchema`, a union of image and video entries (`kind`), the four video sources, and the types `MediaItem`, `ImageMedia`, `VideoMedia`, `MediaKind`.
+- `endpoint.ts`: `endpointProblem` and `ownDomainProblem` (why a form endpoint is not allowed, or `null`), and the first-party host lists `FIRST_PARTY_DOMAINS` and `FIRST_PARTY_HOST_PATTERNS`. See "Form endpoints" below.
 - `version.ts`: `CURRENT_SCHEMA_VERSION`, the version of the spec shape this code writes (1).
 - `migrate.ts`: `migrateSpec(input) -> SiteSpec`, the runner `createMigrator`, the step types and `SpecMigrationError`. See "Schema version and migrations" below.
 - `migrations.ts`: `specMigrations`, the real history: one pure step per version. Empty while version 1 is current.
@@ -37,6 +38,17 @@ The site spec: Zod schemas, the TypeScript types inferred from them, spec versio
 - **Error codes** (`SpecMigrationError.code`): `not_an_object`, `missing_version`, `invalid_version`, `future_version`, `step_failed` (with `cause`), `invalid_spec` (with `issues`, each with its path). It also carries `fromVersion` and `currentVersion`.
 - **Changing the shape** so that an earlier saved spec becomes invalid (renaming or removing a key, tightening a rule, renaming or removing a variant): bump `CURRENT_SCHEMA_VERSION`, change the schema, add the step to `specMigrations`, and keep a spec of the old version in `tests/fixtures/spec/` with a test. Additive changes (an optional key, a new variant) need none of this. `createMigrator` refuses to build with a missing or extra step, so a bump without its step fails on first import. Never edit or remove an old step.
 - Tests use `createMigrator` with their own test-only steps (`tests/spec/migrate.test.ts`), so ordering is proven without inventing real history.
+
+## Form endpoints
+
+A form may only post to a third-party service, so an exported site never depends on our servers (core principle 2). `forms[].endpoint` must pass `endpointProblem` (schema level, so `specBlocks.form` checks it alone) and `ownDomainProblem` (in the `siteSpecSchema` `superRefine`, because it needs `meta.domain`). Issues are at `forms.N.endpoint`.
+
+- **Block-list plus https, not an allow-list of providers.** Any form service works (Formspree, Basin, Web3Forms, Getform...). The rule proves an endpoint is not ours, not that it is a real form service.
+- **Rejected:** `http://`; a username or password in the URL (it would be saved in the spec and shipped in the exported page); any IP address (this covers loopback, private, link-local, IPv4-mapped IPv6 and the decimal, hex and octal spellings, because the browser's URL parser turns them into one form first); `localhost`, single-label hosts and local-only endings (`.local`, `.internal`, `.lan`...); our hosts; the site's own `meta.domain`, its `www.` form and every subdomain. Relative and `//host` URLs are not absolute URLs, so the URL schema rejects them.
+- **Not rejected:** a non-default port on a third-party host. Only the host decides who is contacted, and `localhost:3000` is caught by its host.
+- **Our hosts** are `FIRST_PARTY_DOMAINS` (host and subdomains; today `supabase.co`) and `FIRST_PARTY_HOST_PATTERNS` (our Vercel project and team names, whose preview hosts we do not choose). Real host names, not secrets. **When the app gets a custom domain, add it to `FIRST_PARTY_DOMAINS`.**
+- **Judged on the text only.** No DNS lookups, because this folder never uses the network. A name that merely resolves to a private address (such as `127.0.0.1.nip.io`) passes here; P9.6 re-checks at export.
+- **No version bump:** tightening this rule makes some earlier specs invalid, which the rule in "Schema version and migrations" says needs a bump and a step. Not needed here because no spec has ever been saved (no table, no repository; P1.5 and P1.6 are not built), so nothing exists that could now be invalid. Once specs are stored, a change like this does need the bump.
 
 ## Sections
 

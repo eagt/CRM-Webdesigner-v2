@@ -13,6 +13,7 @@ import {
   sitePathSchema,
   slugSchema,
 } from "./primitives";
+import { endpointProblem, ownDomainProblem } from "./endpoint";
 import { mediaItemSchema, type MediaAccepts } from "./media";
 import { sectionRefs, sectionSchema } from "./sections";
 import { CURRENT_SCHEMA_VERSION } from "./version";
@@ -241,15 +242,22 @@ const formFieldSchema = z.strictObject({
   options: z.array(z.string().min(1)).optional(),
 });
 
+/**
+ * Third-party form endpoint (Formspree, Basin, Web3Forms...), so a form never
+ * depends on our servers (core principle 2). https only, no credentials, a
+ * host name (no IP address, nothing local), and not one of our hosts: see
+ * `endpoint.ts`. A rule that needs the whole spec (the site's own
+ * `meta.domain`) is in `siteSpecSchema`.
+ */
+const formEndpointSchema = httpUrlSchema.superRefine((endpoint, ctx) => {
+  const problem = endpointProblem(endpoint);
+  if (problem) ctx.addIssue({ code: "custom", message: problem });
+});
+
 const formSchema = z.strictObject({
   id: idSchema,
   fields: z.array(formFieldSchema).min(1),
-  /**
-   * Third-party form endpoint (Formspree, Basin, Web3Forms...).
-   * PLACEHOLDER(P1.4): any http(s) URL is accepted here. P1.4 rejects
-   * first-party endpoints.
-   */
-  endpoint: httpUrlSchema,
+  endpoint: formEndpointSchema,
   successMessage: z.string().min(1),
 });
 
@@ -466,6 +474,13 @@ export const siteSpecSchema = z
         }
       }),
     );
+
+    // A form must not post to the site's own domain (it would need our
+    // servers or the client's host, and break on export).
+    spec.forms.forEach((form, f) => {
+      const problem = ownDomainProblem(form.endpoint, spec.meta.domain);
+      if (problem) fail(["forms", f, "endpoint"], problem);
+    });
 
     // A select field needs choices.
     spec.forms.forEach((form, f) =>
