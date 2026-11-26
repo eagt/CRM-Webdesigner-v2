@@ -1,0 +1,118 @@
+# CI for every pull request and every push to main (P0.5).
+#
+# Free-plan budget (private repo): about 2,000 Linux minutes a month, 500 MB of
+# artifacts, 10 GB of cache. So: Ubuntu runners only, three parallel jobs, pnpm
+# and Playwright browsers cached, the app built once, artifacts only on failure.
+# Sources are listed in docs/testing.md.
+#
+# GitHub branch protection is not available on a private repo on the free plan,
+# so a red run does not block the merge button. The rule in CLAUDE.md does:
+# never squash-merge until all three jobs are green.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same branch cancels the older run, so minutes are not
+# spent on commits that are already out of date.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Pinned to match the version used locally.
+  SUPABASE_CLI_VERSION: 2.117.0
+
+jobs:
+  # Typecheck, lint, format check, unit and component tests (axe included).
+  static:
+    name: Static checks and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm test
+
+  # Integration and RLS tests against a local Supabase stack in the runner.
+  integration:
+    name: Integration tests (Supabase)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - run: pnpm install --frozen-lockfile
+      # Skip containers no test uses, to save pull and start-up time. Add one
+      # back here when a task needs it (for example realtime).
+      - name: Start local Supabase
+        run: supabase start -x studio,mailpit,imgproxy,edge-runtime,postgres-meta,logflare,vector,supavisor,realtime
+      # The global setup resets the database (migrations, then seed.sql).
+      - run: pnpm test:integration
+      - name: Supabase logs on failure
+        if: failure()
+        run: docker ps -a && for c in $(docker ps -aq); do echo "=== $c"; docker logs --tail 50 "$c" 2>&1; done
+
+  # Build once, then run e2e and all seven screenshot widths against that build.
+  e2e:
+    name: Build, e2e and screenshots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # The browser download is skipped on a cache hit; system libraries are
+      # installed every time because they live outside the cache.
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+      - name: Install Chromium system libraries
+        run: pnpm exec playwright install-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+      # One Playwright run covers e2e and the screenshot projects.
+      # PLAYWRIGHT_SKIP_BUILD makes it serve the build from the step above.
+      - name: Run Playwright
+        run: pnpm exec playwright test
+        env:
+          PLAYWRIGHT_SKIP_BUILD: "1"
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 2

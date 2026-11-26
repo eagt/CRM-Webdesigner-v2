@@ -1,0 +1,45 @@
+# Generates the Linux screenshot baselines (`*-linux.png`) on the same runner
+# image CI uses, and uploads them as an artifact. Nothing is committed from here.
+#
+# Baselines must come from CI, not from a local Docker container, or font
+# rendering will differ and every screenshot test will fail.
+#
+# Run it with `gh workflow run linux-screenshot-baselines.yml --ref <branch>`
+# (or from the Actions tab), download the artifact, review the images, then
+# commit them. Re-run it after every intended visual change; the macOS
+# baselines (`-darwin`) are updated locally as before.
+name: Linux screenshot baselines
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baselines:
+    name: Generate -linux baselines
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Generate baselines
+        run: pnpm exec playwright test --project="screenshot-*" --update-snapshots
+        env:
+          PLAYWRIGHT_SKIP_BUILD: "1"
+      - name: Upload baselines
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-screenshot-baselines
+          path: screenshots/**/*-linux.png
+          if-no-files-found: error
+          retention-days: 2

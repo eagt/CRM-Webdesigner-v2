@@ -84,7 +84,46 @@ await expectNoA11yViolations(container);
 `screenshots/*.spec.ts` run once per width: 320, 360, 390, 430, 768, 1024 and 1280px (`screenshots/widths.ts`, one Playwright project each). Baselines are saved next to the spec in `*-snapshots/`, named per width and platform.
 
 - Update baselines after an intended visual change: `pnpm test:screenshots:update`, then review the image diff in the pull request.
-- Baselines are platform-specific (`-darwin`). CI runs on Linux, so P0.5 must generate and commit `-linux` baselines (for example by running the update command in CI's container) before screenshot tests can gate merges.
+- Baselines are platform-specific: `-darwin` (your Mac, updated with the command above) and `-linux` (CI). Both are committed. Never generate `-linux` baselines locally or in a local Docker container; font rendering differs and CI would fail. Use the workflow in "Linux screenshot baselines" below.
+
+## Continuous integration (P0.5)
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`. Three jobs run in parallel on `ubuntu-24.04`:
+
+| Job | Runs |
+| --- | --- |
+| Static checks and unit tests | typecheck, lint, format check, unit and component tests (axe included) |
+| Integration tests (Supabase) | `supabase start` in the runner (Supabase CLI pinned to the version used locally), then `pnpm test:integration` (RLS included) |
+| Build, e2e and screenshots | `pnpm build` once, then one Playwright run for e2e and all seven screenshot widths against that build (`PLAYWRIGHT_SKIP_BUILD`) |
+
+**A red run does not block the merge button.** GitHub branch protection needs a paid plan on a private repo, so it is not used. The rule in `CLAUDE.md` applies: check that all three jobs are green before every squash-merge (`gh pr checks <number>`).
+
+### Staying inside the free plan
+
+For a private repo on the GitHub Free plan the included Actions usage is $12 a month, which is about 2,000 minutes on a standard Linux 2-core runner at $0.006 a minute (the page gives the dollar figure and the rate; the minute count is that division). Artifact storage is 500 MB, shared with Packages. Cache storage is 10 GB per repository, and entries unused for 7 days are removed.
+
+- Ubuntu runners only (macOS and Windows runners cost more per minute and are not used).
+- Newer pushes cancel older runs of the same branch (`concurrency`).
+- pnpm store and Playwright browsers are cached. Only Chromium is installed.
+- Artifacts (failure reports, baseline uploads) are kept for 2 days, so they free their share of the 500 MB quickly. Download baselines the same day you generate them.
+- The integration job leaves out Supabase containers no test uses (`supabase start -x ...`). If a task needs one (for example realtime), remove it from the list in `ci.yml`.
+- Check usage now and then under GitHub, Settings, Billing and licensing, Usage.
+
+What the docs do not say: whether jobs stop or are charged once the included amount runs out with a $0 budget. Keep the spending limit at $0 and watch the usage page. Sources:
+
+- Billing and included amounts: <https://docs.github.com/en/billing/concepts/product-billing/github-actions>
+- Cache limit and eviction: <https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching>
+- Runner limits: <https://docs.github.com/en/actions/reference/limits>
+- Actions used (all MIT-licensed): `actions/checkout`, `actions/setup-node`, `actions/cache`, `actions/upload-artifact`, `pnpm/action-setup`, `supabase/setup-cli`; the Supabase CLI is also MIT (<https://github.com/supabase/setup-cli>, <https://github.com/supabase/cli>)
+
+### Linux screenshot baselines
+
+CI compares screenshots against `-linux` baselines that must be produced on the CI runner image. The workflow `.github/workflows/linux-screenshot-baselines.yml` builds the app, runs the screenshot projects with `--update-snapshots`, and uploads the `*-linux.png` files as an artifact. It commits nothing.
+
+1. Run it: `gh workflow run linux-screenshot-baselines.yml --ref <branch>` (or the Actions tab, Run workflow). A workflow can only be started this way once it exists on `main`.
+2. Download the artifact: `gh run download <run-id> -n linux-screenshot-baselines -D <empty-dir>`.
+3. Copy the files into `screenshots/*-snapshots/`, look at every image, and commit them in the pull request that needs them.
+4. Repeat after every intended visual change (new section variant, new template). The `-darwin` baselines are updated locally with `pnpm test:screenshots:update`.
 
 ## Mocks and recorded fixtures
 
