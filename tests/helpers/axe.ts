@@ -22,6 +22,12 @@ export interface AxeCheckOptions {
    * outer document and the embedded page is the provider's.
    */
   iframes?: boolean;
+  /**
+   * Extra axe rules to run besides the WCAG 2.2 A and AA ones, by rule id. For
+   * the best-practice rules a whole page should meet too (landmark rules,
+   * `heading-order`, `skip-link`). Each must exist in axe, or the run fails.
+   */
+  extraRules?: readonly string[];
 }
 
 /**
@@ -33,10 +39,19 @@ export interface AxeCheckOptions {
  */
 export async function runAxe(
   container: Element,
-  { page = false, iframes = true }: AxeCheckOptions = {},
+  { page = false, iframes = true, extraRules = [] }: AxeCheckOptions = {},
 ): Promise<AxeResults> {
   const options: RunOptions = {
-    runOnly: { type: "tag", values: WCAG_22_AA_TAGS },
+    runOnly:
+      extraRules.length === 0
+        ? { type: "tag", values: WCAG_22_AA_TAGS }
+        : {
+            type: "rule",
+            values: [
+              ...axe.getRules(WCAG_22_AA_TAGS).map((rule) => rule.ruleId),
+              ...extraRules,
+            ],
+          },
     iframes,
     rules: {
       "color-contrast": { enabled: false },

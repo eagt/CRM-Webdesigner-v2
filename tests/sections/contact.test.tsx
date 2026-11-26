@@ -171,7 +171,9 @@ describe.each(sectionVariants.contact)("Contact, %s variant", (variant) => {
     expect(body.get("message")).toBe("Hello");
     // The form is replaced by the message, which takes focus.
     expect(container.querySelector("form")).toBeNull();
-    expect(document.activeElement).toBe(status);
+    // Focus moves in an effect after the message renders: wait for it (it failed
+    // once under load when asserted straight after the text appeared).
+    await waitFor(() => expect(document.activeElement).toBe(status));
     await expectNoA11yViolations(container);
   });
 

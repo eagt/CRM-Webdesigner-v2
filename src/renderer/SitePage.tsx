@@ -1,25 +1,36 @@
 import { SectionView } from "@/sections";
 import type { PageHead } from "./head";
 import type { PagePlan } from "./page";
+import { pageText } from "./strings";
 
 /**
- * The body of a page: the header navigation (when the spec has one), the
- * sections in `<main>`, then the footer sections. The hero's heading is the
- * page's one `h1`; the footer is the `contentinfo` landmark, so footers sit
- * after `<main>`, not inside it. Renders on the server and in the editor
- * preview alike; it reads only the plan.
+ * The id of `<main>`: the target of the skip link. One per page, so a fixed
+ * value is safe.
+ */
+export const MAIN_ID = "main";
+
+/**
+ * The body of a page: the skip link (always the first focusable element), the
+ * header navigation (when the spec has one), the sections in `<main>`, then the
+ * footer sections. The hero's heading is the page's one `h1`; the footer is the
+ * `contentinfo` landmark, so footers sit after `<main>`, not inside it. Renders
+ * on the server and in the editor preview alike; it reads only the plan.
  */
 export function PageBody({ plan }: { plan: PagePlan }) {
   const { navigation, head, homeHref, main, footers, context } = plan;
   return (
     <>
+      <a className="skip-link" href={`#${MAIN_ID}`}>
+        {pageText.skipToContent}
+      </a>
       {navigation.length > 0 ? (
         <header className="site-header">
           <a className="site-header__link site-header__name" href={homeHref}>
             {head.siteName}
           </a>
-          <nav aria-label="Main">
-            <ul className="site-header__list">
+          <nav aria-label={pageText.mainNav}>
+            {/* role="list": Safari drops the list semantics of a list with no markers. */}
+            <ul className="site-header__list" role="list">
               {navigation.map((item) => (
                 <li key={`${item.label}|${item.href}`}>
                   <a
@@ -35,7 +46,8 @@ export function PageBody({ plan }: { plan: PagePlan }) {
           </nav>
         </header>
       ) : null}
-      <main id="main" className="site-main">
+      {/* tabIndex -1: the skip link moves focus here, in every browser. */}
+      <main id={MAIN_ID} className="site-main" tabIndex={-1}>
         {main.map((section) => (
           <SectionView key={section.id} section={section} context={context} />
         ))}

@@ -57,7 +57,9 @@
   gap: var(--space-24);
   padding: var(--space-24);
   border-radius: var(--radius-surface);
-  background: color-mix(in srgb, var(--color-background) 90%, transparent);
+  /* Opaque: text and buttons on it keep the contrast of the page, whatever
+     photo is behind (a translucent panel let a dark photo lower it below 4.5:1). */
+  background: var(--color-background);
 }
 
 @media (min-width: 768px) {

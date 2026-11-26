@@ -7,11 +7,48 @@ import type { DesignTokens } from "@/spec";
  * of `tokensToCss`, never a raw colour, font or size. Plain static CSS, no
  * bundler.
  *
- * A first version: the global baseline (skip link, focus audit, 44px audit) is
- * P2.9, which may change this file.
+ * It is also the accessibility baseline of the page (P2.9): the skip link, one
+ * focus ring for everything that can take focus, and 44px targets. Sections
+ * keep their own focus rings and targets, so they stand alone; this is the
+ * floor under them. The contrast of every pair used here and in the sections is
+ * checked by `tests/renderer/css-contrast.test.ts`.
  */
 export const SITE_CSS = `
 /* The body rule (margin, colours, font) is in the token stylesheet. */
+
+/* One visible focus ring for anything that takes keyboard focus (WCAG 2.4.7).
+   2px, the primary colour (3:1 on the page, checked with the token contrast
+   rules), 2px away from the element so it never hides the element's own border. */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Skip link (WCAG 2.4.1): the first focusable element, above the page until it
+   takes focus, then a solid bar in the text colour (the page background on it
+   has the text colour's 4.5:1). */
+.skip-link {
+  position: fixed;
+  inset-block-start: var(--space-8);
+  inset-inline-start: var(--space-8);
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--space-48);
+  padding: 0 var(--space-16);
+  background: var(--color-text);
+  color: var(--color-background);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-decoration: underline;
+  transform: translateY(calc(-100% - var(--space-8)));
+}
+
+.skip-link:focus {
+  transform: none;
+}
 
 .site-header {
   box-sizing: border-box;
@@ -46,11 +83,6 @@ export const SITE_CSS = `
   text-decoration: underline;
 }
 
-.site-header__link:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
 .site-header__list {
   display: flex;
   flex-wrap: wrap;
@@ -62,6 +94,12 @@ export const SITE_CSS = `
 
 .site-main {
   display: block;
+}
+
+/* <main> takes focus only from the skip link (tabindex -1): it is not a
+   control, and a ring around the whole page would not tell anyone anything. */
+.site-main:focus {
+  outline: none;
 }
 `.trimStart();
 

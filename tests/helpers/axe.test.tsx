@@ -23,4 +23,25 @@ describe("axe helper", () => {
       "button-name",
     );
   });
+
+  it("runs extra best-practice rules when asked, and not otherwise", async () => {
+    // Two <main> landmarks: only the best-practice rule objects to it.
+    const { container } = render(
+      <div>
+        <main>
+          <h1>One</h1>
+        </main>
+        <main>
+          <h1>Two</h1>
+        </main>
+      </div>,
+    );
+    await expectNoA11yViolations(container, { page: true });
+    await expect(
+      expectNoA11yViolations(container, {
+        page: true,
+        extraRules: ["landmark-no-duplicate-main"],
+      }),
+    ).rejects.toThrow("landmark-no-duplicate-main");
+  });
 });
