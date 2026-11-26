@@ -1,0 +1,340 @@
+import type {
+  AudienceGoal,
+  FontMood,
+  PageOption,
+  QuestionnaireStep,
+  ToneVoice,
+} from "@/spec";
+
+/**
+ * Every word the questionnaire shows, in one place (English). Labels, hints,
+ * error messages and the messages about the colour and the font. Nothing else
+ * in `src/crm/questionnaire` writes a sentence, so a translation or an edit is
+ * one file. Functions take plain values and return a string.
+ */
+
+export const STEP_LABELS: Record<QuestionnaireStep | "review", string> = {
+  business: "Your business",
+  services: "Services",
+  audience: "Audience",
+  tone: "Tone of voice",
+  pages: "Pages",
+  brand: "Brand style",
+  review: "Review",
+};
+
+export const STEP_INTRO: Record<QuestionnaireStep | "review", string> = {
+  business: "Tell us the basics. We use these words as the starting point.",
+  services: "What do you offer? Add the main things, one per line.",
+  audience: "Who is the site for, and what should a visitor do first?",
+  tone: "How should the site sound?",
+  pages: "Which pages do you want?",
+  brand: "Choose how the site should look. You can change all of this later.",
+  review: "Check your answers. Choose Edit to change one.",
+};
+
+export const UI = {
+  title: "Create a site from a questionnaire",
+  progressLabel: "Questionnaire progress",
+  stepOf: (current: number, total: number) => `Step ${current} of ${total}`,
+  stepDone: "done",
+  stepCurrent: "current step",
+  back: "Back",
+  next: "Next",
+  review: "Review answers",
+  finish: "Finish questionnaire",
+  edit: "Edit",
+  required: "required",
+  optional: "optional",
+  errorSummaryTitle: (count: number) =>
+    count === 1
+      ? "There is 1 thing to fix before you continue"
+      : `There are ${count} things to fix before you continue`,
+  notProvided: "Not provided",
+  doneTitle: "Your answers are complete",
+  doneBody:
+    "Saving them and generating the site are the next steps of this project, so nothing is stored yet.",
+  startAgain: "Edit answers",
+} as const;
+
+export const FIELDS = {
+  business: {
+    name: {
+      label: "Business name",
+      hint: "As customers know it.",
+    },
+    description: {
+      label: "What does the business do?",
+      hint: "A few sentences. Say what you offer and what makes you different.",
+    },
+    tagline: {
+      label: "Tagline",
+      hint: "A short line, if you have one.",
+    },
+    location: {
+      label: "Where are you based?",
+      hint: "A town or region, if customers visit or you serve one area.",
+    },
+    language: {
+      label: "Site language",
+      hint: "The language the text of the site is written in.",
+    },
+    email: {
+      label: "Contact email",
+      hint: "Shown on the contact page.",
+    },
+    phone: {
+      label: "Contact phone",
+      hint: "Shown on the contact page.",
+    },
+  },
+  services: {
+    legend: "Services",
+    name: (n: number) => `Service ${n} name`,
+    description: (n: number) => `Service ${n} description`,
+    descriptionHint: "One or two sentences, if you like.",
+    add: "Add a service",
+    remove: (n: number) => `Remove service ${n}`,
+    limit: (max: number) => `You can list up to ${max} services.`,
+    removed: (n: number) => `Service ${n} removed.`,
+  },
+  audience: {
+    description: {
+      label: "Who are your customers?",
+      hint: "Who they are, what they need, and what worries them.",
+    },
+    goal: {
+      legend: "What should a visitor do first?",
+      hint: "This sets the main button on the site.",
+    },
+  },
+  tone: {
+    voice: {
+      legend: "How should the site sound?",
+    },
+    notes: {
+      label: "Anything else about the voice?",
+      hint: "Words to use or avoid, for example.",
+    },
+  },
+  pages: {
+    legend: "Pages",
+    hint: "More page types arrive with new sections.",
+    homeNote: "Always included",
+  },
+  brand: {
+    logoUrl: {
+      label: "Logo web address",
+      hint: "Uploading comes later. For now, paste a link to your logo image that begins with https://",
+    },
+    brandColor: {
+      label: "Brand colour",
+      hint: "One colour, as a hex code such as #1a73e8. Leave empty to let us choose.",
+      pick: "Pick a colour",
+      clear: "Clear colour",
+    },
+    fontMood: {
+      legend: "Font mood",
+      hint: "The feel of the lettering.",
+    },
+    fontName: {
+      label: "A font you would like",
+      hint: "Optional. We use fonts from our own list.",
+    },
+  },
+} as const;
+
+export const TONE_LABELS: Record<ToneVoice, { label: string; hint: string }> = {
+  friendly: { label: "Friendly", hint: "Relaxed and approachable." },
+  professional: { label: "Professional", hint: "Clear and businesslike." },
+  confident: { label: "Confident", hint: "Direct and sure of itself." },
+  warm: { label: "Warm", hint: "Personal and caring." },
+  playful: { label: "Playful", hint: "Light, with some humour." },
+};
+
+export const GOAL_LABELS: Record<AudienceGoal, string> = {
+  enquire: "Get in touch",
+  book: "Book a visit or appointment",
+  buy: "Buy something",
+  visit: "Come to the premises",
+  learn: "Learn about us",
+};
+
+export const PAGE_LABELS: Record<PageOption, string> = {
+  home: "Home",
+  about: "About",
+  services: "Services",
+  contact: "Contact",
+};
+
+export const MOOD_LABELS: Record<FontMood, { label: string; hint: string }> = {
+  modern: { label: "Modern", hint: "Clean and simple lettering." },
+  classic: { label: "Classic", hint: "Traditional, with a touch of elegance." },
+  playful: { label: "Playful", hint: "Rounded and friendly lettering." },
+};
+
+export const LANGUAGE_LABELS: Record<string, string> = {
+  en: "English",
+  "en-GB": "English (UK)",
+  es: "Spanish",
+  fr: "French",
+  de: "German",
+  it: "Italian",
+  nl: "Dutch",
+  pt: "Portuguese",
+};
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+export type ErrorKind = "required" | "tooLong" | "invalid";
+
+/**
+ * Messages by field. The key is the path of the field in the answers without
+ * the step and without list positions (`items.name` for every service name).
+ * A field with no entry uses `DEFAULT_ERRORS`.
+ */
+export const DEFAULT_ERRORS: Record<ErrorKind, string> = {
+  required: "Fill in this field.",
+  tooLong: "This is too long. Shorten it.",
+  invalid: "This is not valid. Check it and try again.",
+};
+
+export const FIELD_ERRORS: Record<
+  string,
+  Partial<Record<ErrorKind, string>>
+> = {
+  "business.name": { required: "Enter the business name." },
+  "business.description": {
+    required: "Say what the business does.",
+  },
+  "business.language": {
+    required: "Choose the site language.",
+    invalid: "Choose one of the languages in the list.",
+  },
+  "business.email": {
+    invalid: "Enter an email address such as hello@example.com.",
+  },
+  "business.phone": {
+    invalid: "Enter a phone number using digits, spaces and + ( ) . -",
+  },
+  "services.items": {
+    required: "Add at least one service.",
+    tooLong: "Remove a service: the limit is reached.",
+  },
+  "services.items.name": { required: "Enter the name of the service." },
+  "audience.description": { required: "Describe your customers." },
+  "audience.goal": { required: "Choose what a visitor should do first." },
+  "tone.voice": { required: "Choose how the site should sound." },
+  "pages.wanted": {
+    required: "Choose at least one page.",
+    invalid: "Keep the home page and list each page once.",
+  },
+  "brand.logoUrl": {
+    invalid: "Enter a web address that starts with https://",
+  },
+  "brand.brandColor": {
+    invalid: "Enter a colour as # and six hex digits, such as #1a73e8.",
+  },
+  "brand.fontMood": { required: "Choose a font mood." },
+  "brand.fontName": {
+    invalid: "Use letters, numbers, spaces and hyphens only.",
+  },
+};
+
+export function errorMessage(path: string, kind: ErrorKind): string {
+  return FIELD_ERRORS[path]?.[kind] ?? DEFAULT_ERRORS[kind];
+}
+
+// ---------------------------------------------------------------------------
+// Colour and font feedback
+// ---------------------------------------------------------------------------
+
+export const COLOR_FEEDBACK = {
+  ok: (hex: string) =>
+    `${hex} works well on the page: text and buttons made from it are easy to read.`,
+  adjusted: (hex: string, ratio: string, suggestion: string) =>
+    `${hex} is too light to read as text or on buttons (contrast ${ratio}:1, at least 4.5:1 is needed). We will use ${suggestion} instead.`,
+} as const;
+
+export const FONT_FEEDBACK = {
+  none: (heading: string, body: string) =>
+    heading === body
+      ? `We will use ${heading} for headings and text.`
+      : `We will use ${heading} for headings and ${body} for text.`,
+  curated: (family: string) => `${family} is on our font list. We will use it.`,
+  curatedOffMood: (family: string, mood: string) =>
+    `${family} is on our font list, but it is not usually chosen for a ${mood} look. We will still use it.`,
+  unlisted: (name: string, heading: string, body: string) =>
+    `We do not have "${name}" on our font list. We will use ${
+      heading === body ? heading : `${heading} and ${body}`
+    } instead, which suits the mood you chose. You can ask the team about a custom font later.`,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Review
+// ---------------------------------------------------------------------------
+
+export const REVIEW_LABELS = {
+  name: "Business name",
+  description: "What it does",
+  tagline: "Tagline",
+  location: "Location",
+  language: "Language",
+  email: "Email",
+  phone: "Phone",
+  services: "Services",
+  audience: "Customers",
+  goal: "First action",
+  voice: "Voice",
+  notes: "Voice notes",
+  pages: "Pages",
+  logoUrl: "Logo",
+  brandColor: "Brand colour",
+  fontMood: "Font mood",
+  fontName: "Font",
+} as const;
+
+/** The label of a field by its key, for the error summary (`services.0.name`). */
+export function fieldLabel(key: string): string {
+  const parts = key.split(".");
+  const [step, second, third] = parts;
+  if (step === "services") {
+    if (second === undefined) return FIELDS.services.legend;
+    const n = Number(second) + 1;
+    return third === "description"
+      ? FIELDS.services.description(n)
+      : FIELDS.services.name(n);
+  }
+  switch (key) {
+    case "business.name":
+    case "business.description":
+    case "business.tagline":
+    case "business.location":
+    case "business.language":
+    case "business.email":
+    case "business.phone":
+      return FIELDS.business[second as keyof typeof FIELDS.business].label;
+    case "audience.description":
+      return FIELDS.audience.description.label;
+    case "audience.goal":
+      return FIELDS.audience.goal.legend;
+    case "tone.voice":
+      return FIELDS.tone.voice.legend;
+    case "tone.notes":
+      return FIELDS.tone.notes.label;
+    case "pages.wanted":
+      return FIELDS.pages.legend;
+    case "brand.logoUrl":
+      return FIELDS.brand.logoUrl.label;
+    case "brand.brandColor":
+      return FIELDS.brand.brandColor.label;
+    case "brand.fontMood":
+      return FIELDS.brand.fontMood.legend;
+    case "brand.fontName":
+      return FIELDS.brand.fontName.label;
+    default:
+      return key;
+  }
+}

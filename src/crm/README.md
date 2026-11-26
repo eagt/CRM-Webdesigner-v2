@@ -49,3 +49,15 @@ The repository over `sites` and `site_versions`. Nothing else reads or writes th
 - **`create_site` is executable by `service_role` only** (revoked from PUBLIC, `anon` and `authenticated`, then granted explicitly). It is `security invoker` with an empty `search_path`, so it has no more rights than its caller. Signed-in users reach sites through P5.3's policies, never through this function.
 - **Author:** `authorId` must be an `auth.users` id (the table has a foreign key). Nothing here knows who is signed in; the caller (a route or server action) authenticates and passes the id.
 - **Not here:** projects (no `createProject` yet; the CRM screens add it), the version diff (`diffSpecs` in `src/spec`, P1.7: call `getVersion` twice and diff the two specs), the editor's conflict UI (P4.10), memberships, policies and client delete rules (P5.2 to P5.4), and a client factory (the first route that needs one creates it).
+
+## Questionnaire (P3.1)
+
+`questionnaire/` is the UI of the questionnaire path: six steps (business, services, audience, tone, pages, brand style) and a review, at the route `/questionnaire`. The shape of the answers and the rule for each step live in `src/spec/questionnaire.ts`, not here, so `src/ai` can read them.
+
+- `strings.ts`: every word the questionnaire shows (labels, hints, error messages, colour and font feedback, review labels). Add or change text here only.
+- `draft.ts`: the form's state as strings (`QuestionnaireDraft`), `validateStep` and `draftToAnswers` (convert, then let the schema judge; issues become one message per field), `answersToDraft` to edit saved answers.
+- `feedback.ts`: the brand colour's contrast result (from `generatePalette`, `checkContrast`, `adjustColors`) and the named-font message (from `resolveFontChoice`). Pure.
+- `fields.tsx`, `steps.tsx`, `Questionnaire.tsx`, `QuestionnaireScreen.tsx`, `questionnaire.module.css`: the components. Each step is checked when the person moves on; Back never blocks; a failed check focuses an error summary that links to the fields; a move focuses the step heading.
+- Styling uses only the CRM tokens `--crm-*` (`src/app/(app)/globals.css`), which are separate from a site's tokens. The P2.6 check covers `src/sections` only, so this is by convention and by the axe and screenshot tests.
+- The answers leave through `onComplete`. Nothing is stored (P3.2) and nothing calls the AI (P3.3). No draft is kept in the browser.
+- The logo is a web address; uploading arrives with the media library (P4.4).

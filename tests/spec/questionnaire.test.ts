@@ -1,0 +1,420 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import {
+  AUDIENCE_GOALS,
+  brandStepSchema,
+  businessStepSchema,
+  CURATED_FONTS,
+  FONT_MOODS,
+  fontPairingsByMood,
+  PAGE_OPTIONS,
+  pagesStepSchema,
+  QUESTIONNAIRE_ANSWERS_VERSION,
+  QUESTIONNAIRE_LIMITS,
+  QUESTIONNAIRE_STEPS,
+  questionnaireAnswersSchema,
+  questionnaireStepSchemas,
+  resolveFontChoice,
+  servicesStepSchema,
+  siteSpecSchema,
+  TONE_VOICES,
+  type QuestionnaireAnswers,
+} from "@/spec";
+import { at, validSpec } from "./helpers";
+import bakery from "../fixtures/questionnaire/bakery.json";
+import minimal from "../fixtures/questionnaire/minimal.json";
+
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+// The tests edit arbitrary JSON paths of the answers, so the edit takes loose JSON.
+type LooseJson = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- see above
+
+/** `bakery` with one edit, as plain JSON. */
+function edited(edit: (answers: LooseJson) => void) {
+  const copy = clone(bakery) as LooseJson;
+  edit(copy);
+  return copy;
+}
+
+describe("questionnaire answers schema", () => {
+  it("accepts the full and the minimal answers unchanged", () => {
+    for (const answers of [bakery, minimal]) {
+      const parsed = questionnaireAnswersSchema.parse(answers);
+      expect(parsed).toEqual(answers);
+    }
+  });
+
+  it("is plain JSON, so it fits source.questionnaireAnswers", () => {
+    for (const answers of [bakery, minimal]) {
+      const parsed = questionnaireAnswersSchema.parse(answers);
+      expect(z.record(z.string(), z.json()).safeParse(parsed).success).toBe(
+        true,
+      );
+      expect(JSON.parse(JSON.stringify(parsed))).toEqual(parsed);
+    }
+  });
+
+  it("can be stored in a spec's source without changing the spec schema", () => {
+    // The stored field is still an open JSON object (P3.2 decides more).
+    const spec = validSpec();
+    at(spec, "source").questionnaireAnswers =
+      questionnaireAnswersSchema.parse(bakery);
+    expect(siteSpecSchema.safeParse(spec).success).toBe(true);
+  });
+
+  it("has one step schema per step, in the order a person sees them", () => {
+    expect(QUESTIONNAIRE_STEPS).toEqual([
+      "business",
+      "services",
+      "audience",
+      "tone",
+      "pages",
+      "brand",
+    ]);
+    expect(Object.keys(questionnaireStepSchemas)).toEqual([
+      ...QUESTIONNAIRE_STEPS,
+    ]);
+    expect(Object.keys(questionnaireAnswersSchema.shape)).toEqual([
+      "answersVersion",
+      ...QUESTIONNAIRE_STEPS,
+    ]);
+  });
+
+  it("is strict: unknown keys fail at every level", () => {
+    expect(
+      questionnaireAnswersSchema.safeParse({ ...clone(bakery), extra: 1 })
+        .success,
+    ).toBe(false);
+    for (const step of QUESTIONNAIRE_STEPS) {
+      const answers = edited((a) => {
+        a[step].surprise = true;
+      });
+      const result = questionnaireAnswersSchema.safeParse(answers);
+      expect(result.success, step).toBe(false);
+    }
+    const service = edited((a) => {
+      a.services.items[0].price = 5;
+    });
+    expect(questionnaireAnswersSchema.safeParse(service).success).toBe(false);
+  });
+
+  it("needs the right answers version", () => {
+    expect(QUESTIONNAIRE_ANSWERS_VERSION).toBe(1);
+    for (const version of [0, 2, "1", undefined]) {
+      const answers = edited((a) => {
+        a.answersVersion = version;
+      });
+      expect(questionnaireAnswersSchema.safeParse(answers).success).toBe(false);
+    }
+  });
+
+  it("reports a missing step at that step's path", () => {
+    for (const step of QUESTIONNAIRE_STEPS) {
+      const answers = edited((a) => {
+        delete a[step];
+      });
+      const result = questionnaireAnswersSchema.safeParse(answers);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual([step]);
+    }
+  });
+
+  it("does not parse a mutation of its input", () => {
+    const input = clone(bakery);
+    questionnaireAnswersSchema.parse(input);
+    expect(input).toEqual(bakery);
+  });
+});
+
+describe("business step", () => {
+  const base = clone(bakery.business);
+  const check = (patch: Record<string, unknown>) =>
+    businessStepSchema.safeParse({ ...base, ...patch });
+
+  it("needs a name, a description and a language", () => {
+    for (const key of ["name", "description", "language"]) {
+      const value: Record<string, unknown> = clone(base);
+      delete value[key];
+      expect(businessStepSchema.safeParse(value).success, key).toBe(false);
+    }
+  });
+
+  it("trims text and rejects blank required text", () => {
+    expect(check({ name: "  Ash  " }).data?.name).toBe("Ash");
+    expect(check({ name: "   " }).success).toBe(false);
+    expect(check({ name: "" }).success).toBe(false);
+    expect(check({ description: "\n\t" }).success).toBe(false);
+  });
+
+  it("enforces the length limits exactly", () => {
+    const { name, tagline, description, location } = QUESTIONNAIRE_LIMITS;
+    expect(check({ name: "a".repeat(name) }).success).toBe(true);
+    expect(check({ name: "a".repeat(name + 1) }).success).toBe(false);
+    expect(check({ tagline: "a".repeat(tagline + 1) }).success).toBe(false);
+    expect(check({ description: "a".repeat(description) }).success).toBe(true);
+    expect(check({ description: "a".repeat(description + 1) }).success).toBe(
+      false,
+    );
+    expect(check({ location: "a".repeat(location + 1) }).success).toBe(false);
+  });
+
+  it("keeps optional text absent or non-empty, never an empty string", () => {
+    for (const key of ["tagline", "location", "email", "phone"]) {
+      expect(check({ [key]: "" }).success, key).toBe(false);
+      const value: Record<string, unknown> = clone(base);
+      delete value[key];
+      expect(businessStepSchema.safeParse(value).success, key).toBe(true);
+    }
+  });
+
+  it("checks the email, the phone number and the language", () => {
+    expect(check({ email: "a@b.co" }).success).toBe(true);
+    for (const email of ["a@b", "a b@c.co", "@c.co", "plain"]) {
+      expect(check({ email }).success, email).toBe(false);
+    }
+    for (const phone of [
+      "+44 117 496 0123",
+      "(020) 7946-0000",
+      "01632.960001",
+    ]) {
+      expect(check({ phone }).success, phone).toBe(true);
+    }
+    for (const phone of ["call me", "12", "+44 <script>"]) {
+      expect(check({ phone }).success, phone).toBe(false);
+    }
+    expect(check({ language: "en-GB" }).success).toBe(true);
+    for (const language of ["", "English", "e", "en_GB"]) {
+      expect(check({ language }).success, language).toBe(false);
+    }
+  });
+
+  it("keeps characters from other scripts and emoji in text", () => {
+    const name = "Café Müller 東京 🥐";
+    expect(check({ name }).data?.name).toBe(name);
+  });
+});
+
+describe("services step", () => {
+  const service = (n: number) => ({ name: `Service ${n}` });
+
+  it("needs between 1 and 8 services", () => {
+    const max = QUESTIONNAIRE_LIMITS.services;
+    expect(max).toBe(8);
+    expect(servicesStepSchema.safeParse({ items: [] }).success).toBe(false);
+    expect(servicesStepSchema.safeParse({ items: [service(1)] }).success).toBe(
+      true,
+    );
+    const many = (n: number) => ({
+      items: Array.from({ length: n }, (_, i) => service(i)),
+    });
+    expect(servicesStepSchema.safeParse(many(max)).success).toBe(true);
+    expect(servicesStepSchema.safeParse(many(max + 1)).success).toBe(false);
+  });
+
+  it("needs a name; a description is optional but never empty", () => {
+    expect(servicesStepSchema.safeParse({ items: [{}] }).success).toBe(false);
+    expect(
+      servicesStepSchema.safeParse({ items: [{ name: " " }] }).success,
+    ).toBe(false);
+    expect(
+      servicesStepSchema.safeParse({ items: [{ name: "a", description: "" }] })
+        .success,
+    ).toBe(false);
+    expect(
+      servicesStepSchema.safeParse({
+        items: [{ name: "a", description: "b".repeat(300) }],
+      }).success,
+    ).toBe(true);
+    expect(
+      servicesStepSchema.safeParse({
+        items: [{ name: "a", description: "b".repeat(301) }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("reports the failing item at its position", () => {
+    const result = servicesStepSchema.safeParse({
+      items: [{ name: "ok" }, { name: "" }],
+    });
+    expect(result.error?.issues[0]?.path).toEqual(["items", 1, "name"]);
+  });
+});
+
+describe("audience and tone steps", () => {
+  it("accept every goal and every voice, and nothing else", () => {
+    for (const goal of AUDIENCE_GOALS) {
+      expect(
+        questionnaireStepSchemas.audience.safeParse({
+          description: "People",
+          goal,
+        }).success,
+      ).toBe(true);
+    }
+    expect(
+      questionnaireStepSchemas.audience.safeParse({
+        description: "People",
+        goal: "dance",
+      }).success,
+    ).toBe(false);
+    for (const voice of TONE_VOICES) {
+      expect(questionnaireStepSchemas.tone.safeParse({ voice }).success).toBe(
+        true,
+      );
+    }
+    expect(
+      questionnaireStepSchemas.tone.safeParse({ voice: "rude" }).success,
+    ).toBe(false);
+    expect(
+      questionnaireStepSchemas.tone.safeParse({ voice: "warm", notes: "" })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe("pages step", () => {
+  it("always includes the home page, once per page", () => {
+    expect(pagesStepSchema.safeParse({ wanted: ["home"] }).success).toBe(true);
+    expect(
+      pagesStepSchema.safeParse({ wanted: [...PAGE_OPTIONS] }).success,
+    ).toBe(true);
+    expect(pagesStepSchema.safeParse({ wanted: [] }).success).toBe(false);
+    expect(pagesStepSchema.safeParse({ wanted: ["about"] }).success).toBe(
+      false,
+    );
+    expect(
+      pagesStepSchema.safeParse({ wanted: ["home", "home"] }).success,
+    ).toBe(false);
+    expect(
+      pagesStepSchema.safeParse({ wanted: ["home", "blog"] }).success,
+    ).toBe(false);
+  });
+});
+
+describe("brand step", () => {
+  const check = (value: Record<string, unknown>) =>
+    brandStepSchema.safeParse({ fontMood: "modern", ...value });
+
+  it("needs only a font mood", () => {
+    expect(brandStepSchema.safeParse({}).success).toBe(false);
+    for (const mood of FONT_MOODS) {
+      expect(brandStepSchema.safeParse({ fontMood: mood }).success).toBe(true);
+    }
+    expect(check({ fontMood: "wild" }).success).toBe(false);
+  });
+
+  it("takes a six-digit hex colour, or none", () => {
+    for (const brandColor of ["#1a73e8", "#FFFFFF", "#000000"]) {
+      expect(check({ brandColor }).success, brandColor).toBe(true);
+    }
+    for (const brandColor of [
+      "",
+      "1a73e8",
+      "#fff",
+      "#12345g",
+      "red",
+      "#1a73e8 ",
+    ]) {
+      expect(check({ brandColor }).success, brandColor).toBe(false);
+    }
+  });
+
+  it("takes an http(s) logo address, nothing else", () => {
+    expect(check({ logoUrl: "https://a.example/logo.svg" }).success).toBe(true);
+    expect(check({ logoUrl: "http://a.example/logo.svg" }).success).toBe(true);
+    for (const logoUrl of [
+      "",
+      "logo.png",
+      "/media/logo.png",
+      "javascript:alert(1)",
+      "data:image/png;base64,AAAA",
+      "ftp://a.example/logo.png",
+    ]) {
+      expect(check({ logoUrl }).success, logoUrl).toBe(false);
+    }
+    expect(
+      check({ logoUrl: `https://a.example/${"a".repeat(2100)}` }).success,
+    ).toBe(false);
+  });
+
+  it("takes a font name the token rule allows, and refuses anything that could break a stylesheet", () => {
+    for (const fontName of ["Inter", "Source Sans 3", "m plus 1p", "My-Font"]) {
+      expect(check({ fontName }).success, fontName).toBe(true);
+    }
+    for (const fontName of [
+      "",
+      "Inter; color:red",
+      "a{b}",
+      '"Inter"',
+      "../x",
+      "-Inter",
+      "x".repeat(65),
+    ]) {
+      expect(check({ fontName }).success, fontName).toBe(false);
+    }
+  });
+});
+
+describe("resolveFontChoice (the named font)", () => {
+  it("uses the mood's first pairing when no name is given", () => {
+    for (const mood of FONT_MOODS) {
+      const choice = resolveFontChoice({ fontMood: mood });
+      expect(choice.kind).toBe("none");
+      expect(choice.fallback).toBe(fontPairingsByMood(mood)[0]);
+    }
+    expect(resolveFontChoice({ fontMood: "modern", fontName: "  " }).kind).toBe(
+      "none",
+    );
+  });
+
+  it("finds a listed font whatever the case or spacing, and gives its canonical name", () => {
+    const choice = resolveFontChoice({
+      fontMood: "classic",
+      fontName: "  playfair   DISPLAY ",
+    });
+    expect(choice.kind).toBe("curated");
+    if (choice.kind === "curated") {
+      expect(choice.font.family).toBe("Playfair Display");
+      expect(choice.suitsMood).toBe(true);
+    }
+  });
+
+  it("says when a listed font is not usually of the chosen mood", () => {
+    const choice = resolveFontChoice({
+      fontMood: "playful",
+      fontName: "Playfair Display",
+    });
+    expect(choice.kind === "curated" && choice.suitsMood).toBe(false);
+  });
+
+  it("falls back to the mood's pairing for a name that is not listed", () => {
+    const choice = resolveFontChoice({
+      fontMood: "playful",
+      fontName: "Comic Sans MS",
+    });
+    expect(choice).toMatchObject({
+      kind: "unlisted",
+      name: "Comic Sans MS",
+      fallback: fontPairingsByMood("playful")[0],
+    });
+  });
+
+  it("resolves every listed family to itself", () => {
+    for (const font of CURATED_FONTS) {
+      const choice = resolveFontChoice({
+        fontMood: "modern",
+        fontName: font.family.toUpperCase(),
+      });
+      expect(choice.kind === "curated" && choice.font.family).toBe(font.family);
+    }
+  });
+});
+
+describe("answers are typed", () => {
+  it("infers the shape the AI task will read", () => {
+    const answers: QuestionnaireAnswers = questionnaireAnswersSchema.parse(
+      clone(minimal),
+    );
+    expect(answers.pages.wanted[0]).toBe("home");
+    expect(answers.brand.brandColor).toBeUndefined();
+  });
+});

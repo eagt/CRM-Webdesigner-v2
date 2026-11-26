@@ -1,0 +1,40 @@
+{
+  "answersVersion": 1,
+  "business": {
+    "name": "Fennel & Flour Bakery",
+    "description": "A family bakery making sourdough, pastries and celebration cakes every morning with locally milled flour.",
+    "tagline": "Baked before sunrise",
+    "location": "Bristol",
+    "language": "en-GB",
+    "email": "hello@fennelandflour.example",
+    "phone": "+44 117 496 0123"
+  },
+  "services": {
+    "items": [
+      {
+        "name": "Daily bread",
+        "description": "Sourdough, rye and seeded loaves, baked fresh."
+      },
+      { "name": "Celebration cakes" },
+      {
+        "name": "Wholesale",
+        "description": "Bread and pastries for cafés and restaurants."
+      }
+    ]
+  },
+  "audience": {
+    "description": "Neighbours who want good bread nearby, and local cafés that need a reliable supplier.",
+    "goal": "visit"
+  },
+  "tone": {
+    "voice": "warm",
+    "notes": "Say \"loaves\", not \"products\"."
+  },
+  "pages": { "wanted": ["home", "about", "services", "contact"] },
+  "brand": {
+    "logoUrl": "https://fennelandflour.example/logo.png",
+    "brandColor": "#b45309",
+    "fontMood": "classic",
+    "fontName": "Playfair Display"
+  }
+}

@@ -160,3 +160,15 @@ A form may only post to a third-party service, so an exported site never depends
 - `invalid/*.json`: `valid-small.json` broken in one rule family each. Add one when you add a rule, and its entry (the exact issue paths and the `migrateSpec` code) to `invalidCases` in `tests/spec/fixtures.ts`; a missing entry or a missing file fails the suite.
 - `old-versions/v<N>-<name>.json`: specs saved by an older schema version (`v1-studio`, the old `valid-studio`; `v1-loose-tokens`, with every value the version 2 step snaps or cleans). **Raising `CURRENT_SCHEMA_VERSION` requires one for every older version** (a test enforces it), with a test that it migrates to the current shape.
 - Every fixture needs a `schemaVersion`, and the valid and invalid ones are kept at the current version (the `future-schema-version` one at 99, `missing-schema-version` has none). Raising the version means updating those files too; an invalid fixture left at an old version would be migrated first and could stop failing.
+
+## Questionnaire answers
+
+`questionnaire.ts` (P3.1) defines what the questionnaire collects: the six steps (`QUESTIONNAIRE_STEPS`), one schema per step (`questionnaireStepSchemas`) and the whole (`questionnaireAnswersSchema`, type `QuestionnaireAnswers`). It holds no words for people (the UI's `strings.ts` has them) and no UI. It lives here because `src/ai` may import only `src/spec`.
+
+- **Same rules as the spec:** every object strict, no defaults, an optional text absent or non-empty, text trimmed. Limits are in `QUESTIONNAIRE_LIMITS`. The answers are plain JSON and fit `source.questionnaireAnswers` (an open JSON object) as they are.
+- **`answersVersion` (1)** is the version of this shape, kept inside the answers. A change to the shape is additive (a new optional key) or bumps it. It is not `schemaVersion`.
+- **No `schemaVersion` bump in P3.1:** the stored field is unchanged. Binding `source.questionnaireAnswers` to this schema (P3.2) would make some stored specs invalid (the fixtures hold `{ businessName, tone }`), which by "Schema version and migrations" needs a bump and a migration step.
+- **`brand.brandColor` is optional** (absent: use the template's colours) and never adjusted here. P3.4 calls `adjustColors(generatePalette(colour))`.
+- **`resolveFontChoice({ fontMood, fontName? })`** says what becomes of a typed font: `none`, `curated` (with `suitsMood`) or `unlisted`, each with the mood's default pairing as `fallback`. An unlisted name is never requested from Google; P3.4 maps the result to `design.tokens.fonts`.
+- **`pages.wanted`** always contains `home`, once each, and offers only page types the renderer draws (`PAGE_OPTIONS`).
+- Tests: `tests/spec/questionnaire.test.ts`; fixtures `tests/fixtures/questionnaire/` (`bakery`, `minimal`).

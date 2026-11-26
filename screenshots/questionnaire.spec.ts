@@ -1,0 +1,75 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  next,
+  openQuestionnaire,
+  STEP_FILLERS,
+} from "../e2e/support/questionnaire";
+
+/**
+ * P3.1: every step of the questionnaire at every width (one Playwright project
+ * each, `screenshots/widths.ts`), filled with the bakery answers
+ * (`tests/fixtures/questionnaire/bakery.json`), plus the review, the first step
+ * with its error summary, the brand step with a colour and a font warning, and
+ * the completion page.
+ *
+ * Stable by construction (see docs/testing.md, "Section screenshots"): our own
+ * production build, every request to another host refused (the CRM loads no
+ * fonts or images), the system font stack the CSS names, reduced motion on and
+ * animations off. The colour input's native picker is not drawn by the page, so
+ * it is masked: its pixels belong to the browser.
+ */
+
+const shot = (page: Page, name: string) =>
+  expect(page).toHaveScreenshot(`questionnaire-${name}.png`, {
+    fullPage: true,
+    mask: [page.locator('input[type="color"]')],
+  });
+
+test("every step, the review and the completion page", async ({ page }) => {
+  const attempts = await openQuestionnaire(page);
+
+  // The first step, empty, then with its problems.
+  await shot(page, "business-empty");
+  await next(page);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "to fix" }),
+  ).toBeVisible();
+  await shot(page, "business-errors");
+
+  // Every step filled in.
+  for (const step of STEP_FILLERS) {
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      step.heading,
+    );
+    await step.fill(page);
+    if (step.id === "brand") {
+      await expect(page.locator('[data-feedback="curated"]')).toBeVisible();
+    }
+    // Put the page back at the top: a focused field may have scrolled it.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot(page, step.id);
+    if (step.id === "brand") {
+      // The same step with the colour and font messages that need attention.
+      await page.getByLabel(/^Brand colour/).fill("#ffeb3b");
+      await page.getByLabel(/^A font you would like/).fill("Papyrus");
+      await expect(page.locator('[data-feedback="adjusted"]')).toBeVisible();
+      await expect(page.locator('[data-feedback="unlisted"]')).toBeVisible();
+      await shot(page, "brand-warnings");
+      await page.getByLabel(/^Brand colour/).fill("#b45309");
+      await page.getByLabel(/^A font you would like/).fill("Playfair Display");
+    }
+    await next(page);
+  }
+
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Review");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, "review");
+
+  await page.getByRole("button", { name: "Finish questionnaire" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Your answers are complete" }),
+  ).toBeVisible();
+  await shot(page, "done");
+
+  expect(attempts).toEqual([]);
+});

@@ -1,0 +1,296 @@
+import { expect, test, type Page } from "@playwright/test";
+import { next, openQuestionnaire, STEP_FILLERS } from "./support/questionnaire";
+
+/**
+ * P3.1: the questionnaire in a real browser, with nothing from other hosts
+ * (no fonts, no images, no scripts): the flow end to end, the keyboard,
+ * validation, the colour and font feedback, and the accessibility checks
+ * jsdom cannot make (contrast, reflow, target size), with axe-core running in
+ * the page.
+ */
+
+const WIDTHS = [320, 390, 1280];
+
+/** Run axe (WCAG 2.2 A and AA, with colour contrast) on the page and return what it found. */
+async function axeViolations(page: Page) {
+  await page.addScriptTag({ path: require.resolve("axe-core") });
+  return page.evaluate(async () => {
+    // axe-core adds itself to window.
+    const axe = (window as unknown as { axe: typeof import("axe-core") }).axe;
+    const results = await axe.run(document, {
+      runOnly: {
+        type: "tag",
+        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+      },
+    });
+    return results.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => n.target.join(" ")),
+    }));
+  });
+}
+
+async function walkSteps(page: Page, until: number) {
+  for (const step of STEP_FILLERS.slice(0, until)) {
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      step.heading,
+    );
+    await step.fill(page);
+    await next(page);
+  }
+}
+
+test.describe("questionnaire flow", () => {
+  test("a person completes every step and finishes, with no request to another host", async ({
+    page,
+  }) => {
+    const attempts = await openQuestionnaire(page);
+    await walkSteps(page, STEP_FILLERS.length);
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText("Review");
+    await expect(page.getByText("Fennel & Flour Bakery")).toBeVisible();
+    await expect(
+      page.getByText("Home, About, Services, Contact"),
+    ).toBeVisible();
+    await expect(page.getByText("English (UK)")).toBeVisible();
+    await page.getByRole("button", { name: "Finish questionnaire" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Your answers are complete" }),
+    ).toBeVisible();
+    expect(attempts).toEqual([]);
+  });
+
+  test("Back keeps the answers; Edit on the review changes one step", async ({
+    page,
+  }) => {
+    await openQuestionnaire(page);
+    await walkSteps(page, 2);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      "Services",
+    );
+    await expect(page.getByLabel(/^Service 3 name/)).toHaveValue("Wholesale");
+    await next(page);
+    await walkSteps2(page);
+    await page.getByRole("button", { name: "Edit Services" }).click();
+    await page.getByLabel(/^Service 2 name/).fill("Wedding cakes");
+    for (let i = 0; i < 5; i += 1) await next(page);
+    await expect(page.getByText("Wedding cakes")).toBeVisible();
+  });
+
+  test("the whole questionnaire works with the keyboard alone", async ({
+    page,
+  }) => {
+    await openQuestionnaire(page);
+    await page.getByLabel(/^Business name/).focus();
+    await page.keyboard.type("Ash Plumbing");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("Plumbing for homes.");
+    // Enter in a one-line field submits the step; the description is a textarea.
+    await page.getByLabel(/^Tagline/).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      "Services",
+    );
+    await expect(page.getByRole("heading", { level: 2 })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel(/^Service 1 name/)).toBeFocused();
+    await page.keyboard.type("Boiler repair");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      "Audience",
+    );
+    await page.getByLabel(/^Who are your customers/).focus();
+    await page.keyboard.type("Homeowners");
+    // Radios: Tab into the group, an arrow key chooses.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByLabel(/^Book a visit/)).toBeChecked();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      "Tone of voice",
+    );
+  });
+});
+
+test.describe("validation", () => {
+  test("a step with problems stays put, announces them and focuses the summary", async ({
+    page,
+  }) => {
+    await openQuestionnaire(page);
+    await next(page);
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      "Your business",
+    );
+    const summary = page.getByRole("alert").filter({ hasText: "to fix" });
+    await expect(summary).toBeFocused();
+    await expect(summary).toContainText("There are 2 things to fix");
+    await summary.getByRole("link", { name: /Business name/ }).click();
+    await expect(page.getByLabel(/^Business name/)).toBeFocused();
+    await expect(page.getByLabel(/^Business name/)).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+  });
+
+  test("a wrong value is explained next to its field", async ({ page }) => {
+    await openQuestionnaire(page);
+    await page.getByLabel(/^Business name/).fill("Ash");
+    await page.getByLabel(/^What does the business do/).fill("Plumbing");
+    await page.getByLabel(/^Contact email/).fill("not-an-email");
+    await next(page);
+    // The message is next to the field (and repeated in the summary).
+    await expect(page.locator("#q-business-email-error")).toHaveText(
+      "Enter an email address such as hello@example.com.",
+    );
+    await expect(page.getByLabel(/^Contact email/)).toHaveAttribute(
+      "aria-describedby",
+      /q-business-email-error/,
+    );
+  });
+});
+
+test.describe("brand style feedback", () => {
+  test("warns about a pale colour and an unlisted font", async ({ page }) => {
+    await openQuestionnaire(page);
+    await walkSteps(page, 5);
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      "Brand style",
+    );
+    await page.getByLabel(/^Brand colour/).fill("#ffeb3b");
+    await expect(page.locator('[data-feedback="adjusted"]')).toContainText(
+      "too light to read",
+    );
+    await page.getByLabel(/^Modern/).check();
+    await page.getByLabel(/^A font you would like/).fill("Papyrus");
+    await expect(page.locator('[data-feedback="unlisted"]')).toContainText(
+      'We do not have "Papyrus" on our font list',
+    );
+    await page.getByLabel(/^A font you would like/).fill("inter");
+    await expect(page.locator('[data-feedback="curated"]')).toContainText(
+      "Inter is on our font list",
+    );
+    await page.getByLabel(/^Brand colour/).fill("#1d4ed8");
+    await expect(page.locator('[data-feedback="ok"]')).toBeVisible();
+  });
+});
+
+test.describe("accessibility in the browser", () => {
+  for (const width of WIDTHS) {
+    test(`every step at ${width}px: no horizontal scroll, targets of 44px, no axe violations (contrast included)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openQuestionnaire(page);
+      for (const step of STEP_FILLERS) {
+        await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+          step.heading,
+        );
+        await step.fill(page);
+        await checkPage(page, `${step.id} at ${width}px`);
+        await next(page);
+      }
+      await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+        "Review",
+      );
+      await checkPage(page, `review at ${width}px`);
+    });
+  }
+
+  test("the check can fail: it reports low-contrast text it is given", async ({
+    page,
+  }) => {
+    await openQuestionnaire(page);
+    await page.evaluate(() => {
+      const note = document.createElement("p");
+      note.textContent = "Pale grey on white";
+      note.style.color = "#cccccc";
+      document.querySelector("main")?.append(note);
+    });
+    const found = await axeViolations(page);
+    expect(found.map((v) => v.id)).toContain("color-contrast");
+  });
+
+  test("the error summary and the feedback boxes pass axe too", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await openQuestionnaire(page);
+    await next(page);
+    await expect(
+      page.getByRole("alert").filter({ hasText: "to fix" }),
+    ).toBeVisible();
+    await checkPage(page, "business with errors");
+    await page.goto("/questionnaire");
+    await walkSteps(page, 5);
+    await page.getByLabel(/^Brand colour/).fill("#ffeb3b");
+    await page.getByLabel(/^Modern/).check();
+    await page.getByLabel(/^A font you would like/).fill("Papyrus");
+    await checkPage(page, "brand with warnings");
+  });
+
+  test("every control shows a visible focus ring", async ({ page }) => {
+    await openQuestionnaire(page);
+    await page.getByLabel(/^Business name/).focus();
+    for (let i = 0; i < 8; i += 1) {
+      const ring = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        const style = getComputedStyle(el);
+        return {
+          tag: el.tagName,
+          style: style.outlineStyle,
+          width: parseFloat(style.outlineWidth),
+        };
+      });
+      expect(ring.style, ring.tag).toBe("solid");
+      expect(ring.width, ring.tag).toBeGreaterThanOrEqual(2);
+      await page.keyboard.press("Tab");
+    }
+  });
+});
+
+/** The three browser-only checks on the current screen. */
+async function checkPage(page: Page, where: string) {
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow, `${where}: horizontal scroll`).toBeLessThanOrEqual(0);
+
+  const small = await page.evaluate(() => {
+    const found: string[] = [];
+    const controls = document.querySelectorAll<HTMLElement>(
+      "button, a[href], select, textarea, input",
+    );
+    for (const control of controls) {
+      const input = control as HTMLInputElement;
+      // A native radio or checkbox is 24px; its label is the 44px target.
+      const box =
+        input.type === "radio" || input.type === "checkbox"
+          ? (input.closest("label") ?? input)
+          : control;
+      const { width, height } = box.getBoundingClientRect();
+      if (width === 0 && height === 0) continue; // visually hidden
+      if (width < 44 || height < 44) {
+        found.push(
+          `${control.tagName.toLowerCase()} "${(control.textContent || input.name || "").trim().slice(0, 30)}" ${Math.round(width)}x${Math.round(height)}`,
+        );
+      }
+    }
+    return found;
+  });
+  expect(small, `${where}: targets under 44px`).toEqual([]);
+
+  expect(await axeViolations(page), `${where}: axe`).toEqual([]);
+}
+
+/** Services onward, for the Back/Edit test (the first two steps are already done). */
+async function walkSteps2(page: Page) {
+  for (const step of STEP_FILLERS.slice(2)) {
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      step.heading,
+    );
+    await step.fill(page);
+    await next(page);
+  }
+}

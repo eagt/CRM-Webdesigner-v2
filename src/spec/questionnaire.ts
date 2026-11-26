@@ -1,0 +1,272 @@
+import { z } from "zod";
+import {
+  findCuratedFont,
+  FONT_MOODS,
+  fontPairingsByMood,
+  type CuratedFont,
+  type FontMood,
+  type FontPairing,
+} from "./fonts";
+import { FONT_FAMILY_MAX_LENGTH } from "./tokens";
+import { hexColorSchema, httpUrlSchema, languageTagSchema } from "./primitives";
+
+/**
+ * The questionnaire's answers (P3.1): what a person tells us about a business
+ * so that a site can be drawn up from it (P3.3) and re-drawn later (P3.2 keeps
+ * the answers in `source.questionnaireAnswers`).
+ *
+ * This file defines the steps, the shape of the answers and the rules for each
+ * step. It holds no words for people (labels, hints and error messages live in
+ * `src/crm/questionnaire/strings.ts`) and no UI. It sits in `src/spec` so that
+ * `src/ai` (which may import only `src/spec`) can read the same schema.
+ *
+ * Same rules as the spec: every object is STRICT, there are no defaults (input
+ * equals output), an optional text is absent or non-empty, never `""`. The
+ * answers are plain JSON, so they fit `source.questionnaireAnswers`
+ * (`jsonObjectSchema`) without a change to the spec.
+ *
+ * `answersVersion` is the version of THIS shape, kept inside the answers so the
+ * shape can change without a `schemaVersion` bump while the stored field is
+ * still an open JSON object. P3.2 decides how the stored field is typed.
+ */
+
+export const QUESTIONNAIRE_ANSWERS_VERSION = 1;
+
+/** The steps, in the order a person sees them. A review screen follows the last one (UI only). */
+export const QUESTIONNAIRE_STEPS = [
+  "business",
+  "services",
+  "audience",
+  "tone",
+  "pages",
+  "brand",
+] as const;
+export type QuestionnaireStep = (typeof QUESTIONNAIRE_STEPS)[number];
+
+/** Limits shared by the schema and the UI (the UI shows them in hints). */
+export const QUESTIONNAIRE_LIMITS = {
+  name: 80,
+  tagline: 120,
+  description: 600,
+  location: 120,
+  email: 254,
+  phone: 30,
+  serviceName: 80,
+  serviceDescription: 300,
+  services: 8,
+  audience: 400,
+  toneNotes: 300,
+  logoUrl: 2048,
+} as const;
+
+/** What a visitor should do first. Drives the main button of the site. */
+export const AUDIENCE_GOALS = [
+  "enquire",
+  "book",
+  "buy",
+  "visit",
+  "learn",
+] as const;
+export type AudienceGoal = (typeof AUDIENCE_GOALS)[number];
+
+export const TONE_VOICES = [
+  "friendly",
+  "professional",
+  "confident",
+  "warm",
+  "playful",
+] as const;
+export type ToneVoice = (typeof TONE_VOICES)[number];
+
+/**
+ * Pages a person can ask for. Only types the renderer can draw today are
+ * offered; a new page type is an additive change here (and in the strings).
+ * `home` is always part of the answer.
+ */
+export const PAGE_OPTIONS = ["home", "about", "services", "contact"] as const;
+export type PageOption = (typeof PAGE_OPTIONS)[number];
+
+/** Languages offered in the UI. The schema accepts any BCP 47 tag. */
+export const LANGUAGE_OPTIONS = [
+  "en",
+  "en-GB",
+  "es",
+  "fr",
+  "de",
+  "it",
+  "nl",
+  "pt",
+] as const;
+
+// ---------------------------------------------------------------------------
+// Text rules
+// ---------------------------------------------------------------------------
+
+/** A required text: trimmed, non-empty, at most `max` characters. */
+const text = (max: number) => z.string().trim().min(1).max(max);
+
+const PHONE = /^\+?[\d\s().-]{5,}$/;
+
+// ---------------------------------------------------------------------------
+// One schema per step
+// ---------------------------------------------------------------------------
+
+export const businessStepSchema = z.strictObject({
+  name: text(QUESTIONNAIRE_LIMITS.name),
+  /** What the business does, in a few sentences. */
+  description: text(QUESTIONNAIRE_LIMITS.description),
+  tagline: text(QUESTIONNAIRE_LIMITS.tagline).optional(),
+  location: text(QUESTIONNAIRE_LIMITS.location).optional(),
+  /** The language the site is written in. */
+  language: languageTagSchema,
+  email: z.email().max(QUESTIONNAIRE_LIMITS.email).optional(),
+  phone: z
+    .string()
+    .trim()
+    .max(QUESTIONNAIRE_LIMITS.phone)
+    .regex(PHONE, "Use digits, spaces and + ( ) . - only")
+    .optional(),
+});
+
+export const serviceSchema = z.strictObject({
+  name: text(QUESTIONNAIRE_LIMITS.serviceName),
+  description: text(QUESTIONNAIRE_LIMITS.serviceDescription).optional(),
+});
+
+export const servicesStepSchema = z.strictObject({
+  items: z.array(serviceSchema).min(1).max(QUESTIONNAIRE_LIMITS.services),
+});
+
+export const audienceStepSchema = z.strictObject({
+  /** Who the customers are. */
+  description: text(QUESTIONNAIRE_LIMITS.audience),
+  goal: z.enum(AUDIENCE_GOALS),
+});
+
+export const toneStepSchema = z.strictObject({
+  voice: z.enum(TONE_VOICES),
+  notes: text(QUESTIONNAIRE_LIMITS.toneNotes).optional(),
+});
+
+export const pagesStepSchema = z.strictObject({
+  wanted: z
+    .array(z.enum(PAGE_OPTIONS))
+    .min(1)
+    .refine((pages) => new Set(pages).size === pages.length, {
+      message: "List each page once",
+    })
+    .refine((pages) => pages.includes("home"), {
+      message: "The home page is always part of the site",
+    }),
+});
+
+/**
+ * A font family a person typed. Same rule as `design.tokens.fonts`, so a name
+ * that passes here can be stored as a family later.
+ */
+const namedFontSchema = z
+  .string()
+  .trim()
+  .max(FONT_FAMILY_MAX_LENGTH)
+  .regex(
+    /^[A-Za-z0-9](?:[A-Za-z0-9 -]*[A-Za-z0-9])?$/,
+    "Use letters, numbers, spaces and hyphens only",
+  );
+
+export const brandStepSchema = z.strictObject({
+  /**
+   * A link to the logo. Uploading arrives with the media library (P4.4); until
+   * then a link is the only free option that needs no storage of ours.
+   */
+  logoUrl: httpUrlSchema.max(QUESTIONNAIRE_LIMITS.logoUrl).optional(),
+  /**
+   * The one brand colour. Absent means "choose for me": the template's colours
+   * are used. Never adjusted here; P3.4 generates the palette and adjusts it.
+   */
+  brandColor: hexColorSchema.optional(),
+  fontMood: z.enum(FONT_MOODS),
+  /** A font the person would like. Resolved by `resolveFontChoice`. */
+  fontName: namedFontSchema.optional(),
+});
+
+export const questionnaireStepSchemas = {
+  business: businessStepSchema,
+  services: servicesStepSchema,
+  audience: audienceStepSchema,
+  tone: toneStepSchema,
+  pages: pagesStepSchema,
+  brand: brandStepSchema,
+} as const satisfies Record<QuestionnaireStep, z.ZodType>;
+
+// ---------------------------------------------------------------------------
+// The answers
+// ---------------------------------------------------------------------------
+
+export const questionnaireAnswersSchema = z.strictObject({
+  answersVersion: z.literal(QUESTIONNAIRE_ANSWERS_VERSION),
+  business: businessStepSchema,
+  services: servicesStepSchema,
+  audience: audienceStepSchema,
+  tone: toneStepSchema,
+  pages: pagesStepSchema,
+  brand: brandStepSchema,
+});
+
+export type QuestionnaireAnswers = z.infer<typeof questionnaireAnswersSchema>;
+export type QuestionnaireStepValues = {
+  [S in QuestionnaireStep]: z.infer<(typeof questionnaireStepSchemas)[S]>;
+};
+
+// ---------------------------------------------------------------------------
+// The named font
+// ---------------------------------------------------------------------------
+
+/**
+ * What becomes of the font a person typed, in data (the words are the UI's):
+ *
+ * - `none`: no name given; the mood's default pairing is used.
+ * - `curated`: the name is on the curated list (spelled as stored in `font`).
+ *   `suitsMood` says whether the family carries the chosen mood.
+ * - `unlisted`: the name is not on the list, so the mood's default pairing is
+ *   used and the person must be told (`fallback` is that pairing). Only listed
+ *   families are loaded, so an unlisted name is never requested from Google.
+ *
+ * P3.4 turns this into tokens; P3.1 only decides and reports it.
+ */
+export type FontChoice =
+  | { readonly kind: "none"; readonly fallback: FontPairing }
+  | {
+      readonly kind: "curated";
+      readonly font: CuratedFont;
+      readonly suitsMood: boolean;
+      readonly fallback: FontPairing;
+    }
+  | {
+      readonly kind: "unlisted";
+      readonly name: string;
+      readonly fallback: FontPairing;
+    };
+
+/** The default pairing of a mood (the first one listed). */
+export function defaultPairing(mood: FontMood): FontPairing {
+  const [first] = fontPairingsByMood(mood);
+  if (!first) throw new RangeError(`No font pairing for mood "${mood}"`);
+  return first;
+}
+
+export function resolveFontChoice(brand: {
+  readonly fontMood: FontMood;
+  readonly fontName?: string | undefined;
+}): FontChoice {
+  const fallback = defaultPairing(brand.fontMood);
+  const name = brand.fontName?.trim();
+  if (!name) return { kind: "none", fallback };
+  const font = findCuratedFont(name);
+  if (!font) return { kind: "unlisted", name, fallback };
+  return {
+    kind: "curated",
+    font,
+    suitsMood: font.moods.includes(brand.fontMood),
+    fallback,
+  };
+}

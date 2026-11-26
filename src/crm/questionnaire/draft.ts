@@ -1,0 +1,261 @@
+import type { ZodIssue } from "zod";
+import {
+  QUESTIONNAIRE_ANSWERS_VERSION,
+  QUESTIONNAIRE_STEPS,
+  questionnaireAnswersSchema,
+  questionnaireStepSchemas,
+  type AudienceGoal,
+  type FontMood,
+  type PageOption,
+  type QuestionnaireAnswers,
+  type QuestionnaireStep,
+  type QuestionnaireStepValues,
+  type ToneVoice,
+} from "@/spec";
+import { errorMessage, type ErrorKind } from "./strings";
+
+/**
+ * What the form holds while a person types: plain strings (an empty field is
+ * `""`), turned into answers only when a step is checked. The answers schema
+ * in `@/spec` is the only judge of what is valid; this file converts and maps
+ * its issues to fields.
+ */
+export interface ServiceDraft {
+  /** A stable key for React and focus; not part of the answers. */
+  key: number;
+  name: string;
+  description: string;
+}
+
+export interface QuestionnaireDraft {
+  business: {
+    name: string;
+    description: string;
+    tagline: string;
+    location: string;
+    language: string;
+    email: string;
+    phone: string;
+  };
+  services: ServiceDraft[];
+  audience: { description: string; goal: AudienceGoal | "" };
+  tone: { voice: ToneVoice | ""; notes: string };
+  pages: PageOption[];
+  brand: {
+    logoUrl: string;
+    brandColor: string;
+    fontMood: FontMood | "";
+    fontName: string;
+  };
+}
+
+/** A new, empty draft. Home is ticked (it is always part of a site) and the language starts at English. */
+export function emptyDraft(): QuestionnaireDraft {
+  return {
+    business: {
+      name: "",
+      description: "",
+      tagline: "",
+      location: "",
+      language: "en",
+      email: "",
+      phone: "",
+    },
+    services: [{ key: 1, name: "", description: "" }],
+    audience: { description: "", goal: "" },
+    tone: { voice: "", notes: "" },
+    pages: ["home"],
+    brand: { logoUrl: "", brandColor: "", fontMood: "", fontName: "" },
+  };
+}
+
+/** `""` and whitespace become `undefined`, anything else is trimmed. */
+function optional(value: string): string | undefined {
+  const trimmed = value.trim();
+  return trimmed === "" ? undefined : trimmed;
+}
+
+/** Drop the keys that are `undefined`, so an absent optional is absent in the JSON. */
+function compact<T extends Record<string, unknown>>(value: T): T {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, v]) => v !== undefined),
+  ) as T;
+}
+
+/**
+ * The draft of one step as input for that step's schema. Not typed as the
+ * answers: it may be invalid (that is what validation is for). An unchosen
+ * radio is `undefined`, so the schema reports it as missing.
+ */
+export function stepInput(
+  step: QuestionnaireStep,
+  draft: QuestionnaireDraft,
+): unknown {
+  switch (step) {
+    case "business": {
+      const b = draft.business;
+      return compact({
+        name: b.name,
+        description: b.description,
+        tagline: optional(b.tagline),
+        location: optional(b.location),
+        language: b.language,
+        email: optional(b.email),
+        phone: optional(b.phone),
+      });
+    }
+    case "services":
+      return {
+        items: draft.services.map((service) =>
+          compact({
+            name: service.name,
+            description: optional(service.description),
+          }),
+        ),
+      };
+    case "audience":
+      return compact({
+        description: draft.audience.description,
+        goal: draft.audience.goal || undefined,
+      });
+    case "tone":
+      return compact({
+        voice: draft.tone.voice || undefined,
+        notes: optional(draft.tone.notes),
+      });
+    case "pages":
+      return { wanted: draft.pages };
+    case "brand": {
+      const b = draft.brand;
+      return compact({
+        logoUrl: optional(b.logoUrl),
+        brandColor: optional(b.brandColor)?.toLowerCase(),
+        fontMood: b.fontMood || undefined,
+        fontName: optional(b.fontName),
+      });
+    }
+  }
+}
+
+/** Field errors by field id (see `fieldId`). */
+export type FieldErrors = Record<string, string>;
+
+type PathKey = string | number | symbol;
+
+/** The value at an issue's path in the input, or `undefined`. */
+function valueAt(input: unknown, path: readonly PathKey[]): unknown {
+  let current = input;
+  for (const key of path) {
+    if (typeof current !== "object" || current === null) return undefined;
+    current = (current as Record<PathKey, unknown>)[key];
+  }
+  return current;
+}
+
+function kindOf(issue: ZodIssue, input: unknown): ErrorKind {
+  // Nothing there (an empty required field, an unchosen radio): whatever the
+  // schema called it, to a person it is "required".
+  if (valueAt(input, issue.path) === undefined) return "required";
+  if (issue.code === "too_small") {
+    const { origin, minimum } = issue as { origin: string; minimum: unknown };
+    if ((origin === "string" || origin === "array") && Number(minimum) === 1) {
+      return "required";
+    }
+    return "invalid";
+  }
+  if (issue.code === "too_big") return "tooLong";
+  return "invalid";
+}
+
+/** The key of the message table: the issue path without the step's list positions. */
+function messageKey(step: QuestionnaireStep, path: readonly PathKey[]): string {
+  const keys = path.filter((key) => typeof key !== "number").map(String);
+  return [step, ...keys].join(".");
+}
+
+/** Where a field is shown: the `services` list uses its position (`services.0.name`). */
+function fieldPath(step: QuestionnaireStep, path: readonly PathKey[]): string {
+  const keys = path.map(String);
+  if (step === "services" && keys[0] === "items") keys.shift();
+  return [step, ...keys].join(".");
+}
+
+export type StepResult<S extends QuestionnaireStep> =
+  | { ok: true; value: QuestionnaireStepValues[S] }
+  | { ok: false; errors: FieldErrors };
+
+/** Check one step. On failure, one message per field (the first issue wins). */
+export function validateStep<S extends QuestionnaireStep>(
+  step: S,
+  draft: QuestionnaireDraft,
+): StepResult<S> {
+  const input = stepInput(step, draft);
+  const result = questionnaireStepSchemas[step].safeParse(input);
+  if (result.success) {
+    return { ok: true, value: result.data as QuestionnaireStepValues[S] };
+  }
+  const errors: FieldErrors = {};
+  for (const issue of result.error.issues) {
+    const id = fieldPath(step, issue.path);
+    if (id in errors) continue;
+    errors[id] = errorMessage(
+      messageKey(step, issue.path),
+      kindOf(issue, input),
+    );
+  }
+  return { ok: false, errors };
+}
+
+/** Every step, as answers. `ok: false` lists the steps that fail, in order. */
+export function draftToAnswers(
+  draft: QuestionnaireDraft,
+):
+  | { ok: true; answers: QuestionnaireAnswers }
+  | { ok: false; failing: QuestionnaireStep[] } {
+  const failing = QUESTIONNAIRE_STEPS.filter(
+    (step) => !validateStep(step, draft).ok,
+  );
+  if (failing.length > 0) return { ok: false, failing };
+  const answers = questionnaireAnswersSchema.parse({
+    answersVersion: QUESTIONNAIRE_ANSWERS_VERSION,
+    business: stepInput("business", draft),
+    services: stepInput("services", draft),
+    audience: stepInput("audience", draft),
+    tone: stepInput("tone", draft),
+    pages: stepInput("pages", draft),
+    brand: stepInput("brand", draft),
+  });
+  return { ok: true, answers };
+}
+
+/** The draft that would produce `answers` (to edit answers that were saved). */
+export function answersToDraft(
+  answers: QuestionnaireAnswers,
+): QuestionnaireDraft {
+  const { business, services, audience, tone, pages, brand } = answers;
+  return {
+    business: {
+      name: business.name,
+      description: business.description,
+      tagline: business.tagline ?? "",
+      location: business.location ?? "",
+      language: business.language,
+      email: business.email ?? "",
+      phone: business.phone ?? "",
+    },
+    services: services.items.map((item, index) => ({
+      key: index + 1,
+      name: item.name,
+      description: item.description ?? "",
+    })),
+    audience: { description: audience.description, goal: audience.goal },
+    tone: { voice: tone.voice, notes: tone.notes ?? "" },
+    pages: [...pages.wanted],
+    brand: {
+      logoUrl: brand.logoUrl ?? "",
+      brandColor: brand.brandColor ?? "",
+      fontMood: brand.fontMood,
+      fontName: brand.fontName ?? "",
+    },
+  };
+}

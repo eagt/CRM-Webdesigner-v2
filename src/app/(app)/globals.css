@@ -1,4 +1,48 @@
-/* Placeholder. Design tokens and CSS custom properties arrive in Phase 2 (P2.1, P2.4). */
+/*
+ * The CRM's own design tokens (the app around the sites, not the sites). They
+ * are separate from the site tokens in the spec: a site's brand must never
+ * change how the CRM looks, and the CRM's colours are fixed and checked once.
+ * Components in `src/crm` use these custom properties and no raw values.
+ *
+ * Contrast on --crm-surface (#fff): text 16.1:1, muted 7.5:1, primary 6.7:1,
+ * error 6.5:1, border 4.8:1 (3:1 is needed for a control's edge). On
+ * --crm-subtle (#f3f4f6): muted 6.9:1, text 14.7:1.
+ */
+:root {
+  --crm-color-text: #1b1f24;
+  --crm-color-muted: #4b5563;
+  --crm-color-surface: #ffffff;
+  --crm-color-subtle: #f3f4f6;
+  --crm-color-border: #6b7280;
+  --crm-color-divider: #d1d5db;
+  --crm-color-primary: #1d4ed8;
+  --crm-color-on-primary: #ffffff;
+  --crm-color-error: #b91c1c;
+  --crm-color-error-bg: #fef2f2;
+  --crm-color-warning: #7c2d12;
+  --crm-color-warning-bg: #fff7ed;
+  --crm-color-success: #14532d;
+  --crm-color-success-bg: #f0fdf4;
+
+  --crm-space-1: 0.25rem;
+  --crm-space-2: 0.5rem;
+  --crm-space-3: 1rem;
+  --crm-space-4: 1.5rem;
+  --crm-space-5: 2rem;
+  --crm-space-6: 3rem;
+
+  --crm-radius: 0.5rem;
+  --crm-target: 2.75rem; /* 44px: the smallest touch target (WCAG 2.2 AA) */
+  --crm-focus-width: 3px;
+  --crm-content-width: 42rem;
+
+  --crm-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --crm-text-base: 1rem;
+  --crm-text-small: 0.875rem;
+  --crm-text-large: 1.25rem;
+  --crm-text-xl: 1.5rem;
+}
+
 *,
 *::before,
 *::after {
@@ -7,4 +51,9 @@
 
 body {
   margin: 0;
+  background: var(--crm-color-surface);
+  color: var(--crm-color-text);
+  font-family: var(--crm-font);
+  font-size: var(--crm-text-base);
+  line-height: 1.5;
 }

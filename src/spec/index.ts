@@ -7,6 +7,7 @@ export * from "./media";
 export * from "./migrate";
 export * from "./migrations";
 export * from "./palette";
+export * from "./questionnaire";
 export * from "./schema";
 export * from "./sections";
 export * from "./tokens";

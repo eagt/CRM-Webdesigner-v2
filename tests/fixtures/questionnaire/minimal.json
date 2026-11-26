@@ -1,0 +1,16 @@
+{
+  "answersVersion": 1,
+  "business": {
+    "name": "Ash Plumbing",
+    "description": "Emergency and planned plumbing for homes.",
+    "language": "en"
+  },
+  "services": { "items": [{ "name": "Boiler repair" }] },
+  "audience": {
+    "description": "Homeowners with a leak or a broken boiler.",
+    "goal": "enquire"
+  },
+  "tone": { "voice": "professional" },
+  "pages": { "wanted": ["home"] },
+  "brand": { "fontMood": "modern" }
+}
