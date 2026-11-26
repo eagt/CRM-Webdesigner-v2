@@ -67,6 +67,10 @@ When P0.4, P1.5 and P5.2 land:
 3. In the tests, swap `rls_fixture_items` for the real tables (`projects`, `sites`, `site_versions`, ...). The persona and assertion patterns stay the same.
 4. Add the policy-specific cases from P5.8 (one per row of the permissions table, per role, plus cross-organisation).
 
+## Import boundaries (P0.7)
+
+`tests/lint/import-boundaries.test.ts` runs the real ESLint config on snippets "placed" at paths like `src/sections/hero/Hero.tsx` and checks that forbidden imports (for example `sections` importing `crm`) are reported and allowed ones are not. It runs in `pnpm test`. When you change `importBoundaries` in `eslint.config.mjs`, add a forbidden and an allowed case for the change.
+
 ## Accessibility (axe)
 
 `tests/helpers/axe.ts` provides `expectNoA11yViolations(container, { page? })`, checking WCAG 2.2 A and AA rules. Every section component and editor UI test must call it.

@@ -23,7 +23,11 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - The repo is private, so GitHub branch protection is unavailable on the free plan. Do not set it up; the failing check blocks merging by discipline (see `CLAUDE.md`). CI minutes are limited to 2,000 a month on the free plan, so keep jobs lean.
   - Screenshot baselines are committed per platform (`-darwin` and `-linux`). The `-linux` ones are generated on the CI runner with the baseline workflow; see `docs/testing.md`.
 - [x] **P0.6** Vercel project linked with preview deploys per PR.
-- [ ] **P0.7** Folder conventions: `src/spec` (schema), `src/sections` (components), `src/renderer`, `src/editor`, `src/crm`, `src/ai`, `src/export`.
+- [x] **P0.7** Folder conventions: `src/spec` (schema), `src/sections` (components), `src/renderer`, `src/editor`, `src/crm`, `src/ai`, `src/export`.
+  - One `README.md` per folder, a "Folder conventions" section in `CLAUDE.md`, and an ESLint import-boundary rule (`no-restricted-imports`, built in, free) with tests in `tests/lint/`.
+  - `editor` and `crm` have no import limits yet. Revisit when P4 and P5 show what they actually need.
+  - The rule matches the `@/` alias and `../` paths by text. If a check for other import forms is needed, `eslint-plugin-import` (`import/no-restricted-paths`) is already installed through `eslint-config-next`.
+  - P2.6 (no hard-coded design values in sections) is a separate lint rule and still open.
 
 **Done when:** a blank app deploys to a Vercel preview from a PR with green CI.
 
