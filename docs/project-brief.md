@@ -32,6 +32,13 @@ Users then refine copy and layout before launch. The internal team can tweak any
 | Forms on published sites | Third-party endpoint (Formspree, Basin, Web3Forms) | Keeps forms working after export. |
 | Fonts | Google Fonts (curated list) | Free and exportable. |
 
+### Free-plan hosting limits to plan for
+
+The project runs on free plans only (Vercel Hobby, Supabase Free). Sources and details are in `docs/deployment.md`.
+
+- **Supabase pauses a Free project after about a week of low activity.** Resuming is manual (dashboard), and a project paused for over a year is deleted. Once the hosted project holds real data, a scheduled keep-alive must make a real database request every 3 days (task P1.5c). A ping that does not run a database query may not count, so it calls a small `keepalive()` database function.
+- **No automatic backups and no database branching on the Free plan.** Previews would share one database. A backup routine (for example a scheduled `pg_dump` kept outside Supabase) and a decision on this are needed before real client data goes in (X.1).
+
 ## 4. Users, roles and permissions
 
 ### Roles

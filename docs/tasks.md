@@ -17,12 +17,12 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Screenshot setup at the required widths is part of P0.2a.
 - [x] **P0.2a** Test infrastructure: integration tests run against local Supabase with a reset and seed per run; RLS test helpers that sign in as each role and as a user of a second organisation; axe accessibility checks wired into component tests; Playwright screenshot setup at the required widths; Claude API and scraper mocks or recorded fixtures. One command runs the full suite (typecheck, lint, all tests). One sample test of each kind passes.
 - [x] **P0.3** Supabase project setup: local dev via Supabase CLI, migrations folder, generated DB types, `.env.example` (no secrets committed).
-  - Local only. A hosted Supabase project (for Vercel previews and production) is not created yet; it is needed by P0.6, so ask before creating it.
+  - Local only in the repo. A hosted Supabase project now exists on the free plan but is not linked or migrated yet; see `docs/deployment.md`.
 - [x] **P0.4** **(pulled forward)** RLS baseline: every table created from now on has RLS enabled with deny-by-default. A migration test fails if any table lacks RLS.
 - [x] **P0.5** CI on GitHub Actions: typecheck, lint, unit, integration (with Supabase), accessibility, screenshot and e2e tests, and build on every PR and push to `main`. A failing check blocks merging.
   - The repo is private, so GitHub branch protection is unavailable on the free plan. Do not set it up; the failing check blocks merging by discipline (see `CLAUDE.md`). CI minutes are limited to 2,000 a month on the free plan, so keep jobs lean.
   - Screenshot baselines are committed per platform (`-darwin` and `-linux`). The `-linux` ones are generated on the CI runner with the baseline workflow; see `docs/testing.md`.
-- [ ] **P0.6** Vercel project linked with preview deploys per PR.
+- [x] **P0.6** Vercel project linked with preview deploys per PR.
 - [ ] **P0.7** Folder conventions: `src/spec` (schema), `src/sections` (components), `src/renderer`, `src/editor`, `src/crm`, `src/ai`, `src/export`.
 
 **Done when:** a blank app deploys to a Vercel preview from a PR with green CI.
@@ -37,6 +37,8 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 - [ ] **P1.4** Forms schema enforces a third-party endpoint URL (no first-party form handling).
 - [ ] **P1.5** DB tables: `organisations`, `projects`, `sites`, `site_versions` (immutable rows: full spec snapshot, author, timestamp, change summary). Every table except `organisations` has a non-null `organisation_id` foreign key. RLS enabled per P0.4. Seed the agency as organisation #1.
 - [ ] **P1.5a** Organisation settings: `organisation_settings` (agency name, logo, email sender name and address, support contact, feature flags such as client text edits, limits). Nothing agency-specific is hard-coded in the app.
+- [ ] **P1.5b** Link the hosted Supabase project to the repo and push the migrations to it (`supabase link`, `supabase db push`). Ask the owner first. Add the Supabase variables to Vercel (names from `.env.example`, secret key not `NEXT_PUBLIC_`). See `docs/deployment.md`.
+- [ ] **P1.5c** Supabase keep-alive so the Free project is not paused: a `public.keepalive()` function (returns `now()`, executable by the publishable-key role only) added by migration, and a scheduled GitHub Actions workflow (`supabase-keepalive.yml`, every 3 days at an off-peak minute such as `17 5 */3 * *`, plus `workflow_dispatch`) that calls it through the REST API. Repo secrets `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are added by the owner, never pasted into chat or committed. Costs about 10 Actions minutes a month. Supabase's docs do not say whether automated pings count as activity, so test it and keep the warning email in mind (Supabase emails about a week before pausing). Reason: see "Free-plan hosting limits" in `docs/project-brief.md`.
 - [ ] **P1.6** Spec repository layer: `getSite`, `saveSite` (validates with Zod on read and write, writes a new version row on every save), `listVersions`, `restoreVersion` (creates a new version, never mutates history).
 - [ ] **P1.7** Version diff utility (which sections/fields changed between two versions) for history views later.
 - [ ] **P1.8** Fixtures: 2 to 3 valid example specs plus invalid ones; unit tests for schema, migrations, and versioning.
