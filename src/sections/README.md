@@ -4,7 +4,7 @@ Section components (Hero, About, Services, ...) and their variants. Each takes v
 
 **Principle:** design is constrained by tokens. Use design tokens only, never hard-coded colours, fonts or spacing.
 
-**Belongs here:** one folder per section type with its variants and stylesheet. Tests (including axe) are in `tests/sections/`; screenshot specs come with P2.10.
+**Belongs here:** one folder per section type with its variants and stylesheet. Tests (including axe) are in `tests/sections/`; screenshots of every variant are in `screenshots/sections.spec.ts` (P2.10; see `docs/testing.md`, "Section screenshots").
 
 **Must not:** import from `crm`, `ai`, `editor`, `renderer` or `export` (enforced by lint), fetch data, or depend on our servers. Components are mobile-first, meet WCAG 2.2 AA, and receive everything as props. Forms post to a third-party endpoint from the spec, never to ours.
 
@@ -22,7 +22,7 @@ Section components (Hero, About, Services, ...) and their variants. Each takes v
 
 **Rules every section follows.** The hero's heading is the page's one `h1`; other sections start at `h2` and items are `h3`. A section is a `<section>` named by its heading (`headingId(section.id)`); the footer is a `<footer>`. Images use the spec's alt text (empty only when purely decorative, and the variant says so). Videos never autoplay and always have controls. Forms post to `forms[].endpoint` only. Controls are 44px high (a checkbox's label is) with a visible focus ring, using tokens only; the page adds a page-wide ring and the skip link (`src/renderer/README.md`, "Accessibility baseline"). Surfaces text sits on are the page background (the hero panel and the contact form are not tinted or translucent) or a faint tint of the text colour (cards, hover), so the contrast the tokens guarantee holds; `tests/renderer/css-contrast.test.ts` measures it. A missing optional field or media id renders nothing, never an error.
 
-**How to add a variant.** (1) Add its name to `sectionVariants` in `src/spec/sections.ts` (additive, no migration; never rename or remove one). (2) Add a component for it in the type's file and to the type's `<type>Variants` map: TypeScript fails until you do (`VariantMap`). (3) Put its rules in the type's `.css` under a modifier of the block (`hero--newname`), tokens only. (4) The `describe.each` tests pick it up; add a test for what is specific to it (and its screenshot with P2.10). **To add a section type** (P8.1): a folder with the same files, a `case` in `SectionView`, the name in `implementedSectionTypes`, and its stylesheet in `sectionStylesheets`; `tests/sections/registry.test.tsx` fails until the lists agree.
+**How to add a variant.** (1) Add its name to `sectionVariants` in `src/spec/sections.ts` (additive, no migration; never rename or remove one). (2) Add a component for it in the type's file and to the type's `<type>Variants` map: TypeScript fails until you do (`VariantMap`). (3) Put its rules in the type's `.css` under a modifier of the block (`hero--newname`), tokens only. (4) The `describe.each` tests pick it up; add a test for what is specific to it (and its page in `src/app/(site)/dev/site/variants.ts`, which gives it a screenshot). **To add a section type** (P8.1): a folder with the same files, a `case` in `SectionView`, the name in `implementedSectionTypes`, and its stylesheet in `sectionStylesheets`; `tests/sections/registry.test.tsx` fails until the lists agree.
 
 ## Styling rules (P2.6, enforced by `pnpm lint` and `pnpm test`)
 

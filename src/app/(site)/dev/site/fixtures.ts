@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { siteSpecSchema, type SiteSpec } from "@/spec";
+import { loadVariants, VARIANTS_FIXTURE } from "./variants";
 
 /**
  * The spec fixtures the dev site renders (`/dev/site/<fixture>/<slug>`): the
@@ -10,16 +11,23 @@ import { siteSpecSchema, type SiteSpec } from "@/spec";
  */
 const DIR = join(process.cwd(), "tests", "fixtures", "spec");
 
-/** Names such as `valid-studio`, sorted. */
+/**
+ * Names such as `valid-studio`, sorted, then `variants` (P2.10): one page per
+ * section variant, made in `variants.ts`, not a file.
+ */
 export function fixtureNames(): string[] {
-  return readdirSync(DIR)
-    .filter((file) => /^valid-[a-z0-9-]+\.json$/.test(file))
-    .map((file) => file.replace(/\.json$/, ""))
-    .sort();
+  return [
+    ...readdirSync(DIR)
+      .filter((file) => /^valid-[a-z0-9-]+\.json$/.test(file))
+      .map((file) => file.replace(/\.json$/, ""))
+      .sort(),
+    VARIANTS_FIXTURE,
+  ];
 }
 
 /** The parsed fixture, or `undefined` for a name that is not a fixture. */
 export function loadFixture(name: string): SiteSpec | undefined {
+  if (name === VARIANTS_FIXTURE) return loadVariants();
   if (!fixtureNames().includes(name)) return undefined;
   return siteSpecSchema.parse(
     JSON.parse(readFileSync(join(DIR, `${name}.json`), "utf8")),

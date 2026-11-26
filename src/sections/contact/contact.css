@@ -168,6 +168,9 @@
   .contact--split .contact__inner {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
+    /* The form spans both rows; without this the rows share its extra height
+       and the details drift away from the intro. */
+    grid-template-rows: auto 1fr;
     grid-template-areas:
       "intro form"
       "details form";

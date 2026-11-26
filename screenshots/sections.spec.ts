@@ -1,0 +1,101 @@
+import { expect, test, type Page } from "@playwright/test";
+import { sectionVariants } from "../src/spec";
+import {
+  loadVariants,
+  VARIANTS_FIXTURE,
+} from "../src/app/(site)/dev/site/variants";
+
+/**
+ * P2.10: every section variant, at every width (one Playwright project each,
+ * `screenshots/widths.ts`).
+ *
+ * - `variants`: one page per variant at `/dev/site/variants/<type>-<variant>`,
+ *   with deliberately awkward content (a 31-letter word in the heading, long
+ *   button labels, seven cards, a portrait photo, a contact section with and
+ *   without a form). The pages come from `variants.ts`; this file checks that
+ *   no implemented variant is missing.
+ * - `fixtures`: the home page of each valid fixture, as a real site would look:
+ *   header, hero, the rest of the page and the footer. `valid-restaurant` also
+ *   has `fluid: false` with an 18px body and a 1.333 ratio, so its biggest
+ *   heading is the largest step the type scale can produce at 320px.
+ *
+ * Stable by construction: the page is served by our own production build and
+ * nothing else is reachable. Requests to other hosts (Google Fonts, photos,
+ * video frames) are cut off, so text is set in the stack the CSS falls back to
+ * and a photo is a generated picture. Animations are off (Playwright), reduced
+ * motion is on, and embedded video and frames are masked (their pixels are the
+ * browser's or a provider's).
+ */
+
+/** Page addresses on the dev site. */
+const FIXTURE_HOMES = ["valid-restaurant", "valid-small", "valid-studio"];
+
+/** `/dev/site/variants/<slug>` for every page of the variants site. */
+const variantSlugs = loadVariants().pages.map((page) => page.slug);
+
+/** A photo stand-in: a fixed picture whose colour depends only on the address. */
+function placeholder(address: string): string {
+  let hue = 0;
+  for (const char of address) hue = (hue * 31 + char.charCodeAt(0)) % 360;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000">` +
+    `<rect width="1600" height="1000" fill="hsl(${hue} 30% 55%)"/>` +
+    `<path d="M0 1000 L560 380 L900 720 L1180 500 L1600 1000 Z" fill="hsl(${hue} 30% 40%)"/>` +
+    `<circle cx="1220" cy="240" r="110" fill="hsl(${hue} 40% 80%)"/>` +
+    `</svg>`
+  );
+}
+
+async function openStable(page: Page, address: string) {
+  await page.route(
+    (url) =>
+      (url.hostname !== "localhost" && url.hostname !== "127.0.0.1") ||
+      url.pathname.startsWith("/media/"),
+    (route) =>
+      route.request().resourceType() === "image"
+        ? route.fulfill({
+            contentType: "image/svg+xml",
+            body: placeholder(route.request().url()),
+          })
+        : route.abort(),
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(address);
+  // Photos below the fold are `loading="lazy"` and a full-page screenshot does
+  // not scroll: load them now and wait until they are drawn.
+  await page.evaluate(async () => {
+    const images = [...document.images];
+    for (const image of images) image.loading = "eager";
+    await Promise.all(
+      images.map((image) => image.decode().catch(() => undefined)),
+    );
+    await document.fonts.ready;
+  });
+}
+
+const shot = (page: Page, name: string) =>
+  expect(page).toHaveScreenshot(`${name}.png`, {
+    fullPage: true,
+    mask: [page.locator("iframe, video")],
+  });
+
+test("the variants site has a page for every implemented section variant", () => {
+  const implemented = (
+    ["hero", "about", "services", "contact", "footer"] as const
+  ).flatMap((type) => sectionVariants[type].map((v) => `${type}-${v}`));
+  for (const slug of implemented) expect(variantSlugs).toContain(slug);
+});
+
+for (const slug of variantSlugs) {
+  test(`variant ${slug}`, async ({ page }) => {
+    await openStable(page, `/dev/site/${VARIANTS_FIXTURE}/${slug}`);
+    await shot(page, `variant-${slug}`);
+  });
+}
+
+for (const fixture of FIXTURE_HOMES) {
+  test(`fixture ${fixture}`, async ({ page }) => {
+    await openStable(page, `/dev/site/${fixture}`);
+    await shot(page, `fixture-${fixture}`);
+  });
+}

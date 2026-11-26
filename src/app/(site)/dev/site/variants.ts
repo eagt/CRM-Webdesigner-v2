@@ -1,0 +1,188 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  siteSpecSchema,
+  type SectionType,
+  type SiteSpec,
+  sectionVariants,
+} from "@/spec";
+
+/**
+ * The `variants` dev site (P2.10): one page per section variant, at
+ * `/dev/site/variants/<type>-<variant>`, so the screenshot tests can look at each
+ * variant on its own, with content that is meant to be awkward: long words in
+ * headings, buttons with long labels, many cards, a portrait photo.
+ *
+ * It is a real `SiteSpec` (parsed with `siteSpecSchema`, so a variant that the
+ * schema refuses fails the build) made from two fixtures, which keeps the
+ * media, forms and footer links the sections need: `valid-studio` supplies the
+ * media library, forms and navigation, `valid-small` the design tokens. It lives
+ * in the dev site, not in `tests/fixtures/spec`, because the other tests treat
+ * every `valid-*.json` there as a complete fixture. Read at build time only.
+ */
+const DIR = join(process.cwd(), "tests", "fixtures", "spec");
+
+export const VARIANTS_FIXTURE = "variants";
+
+type Section = SiteSpec["pages"][number]["sections"][number];
+
+const read = (name: string): SiteSpec =>
+  siteSpecSchema.parse(
+    JSON.parse(readFileSync(join(DIR, `${name}.json`), "utf8")),
+  );
+
+const home = { kind: "page", pageId: "page_home" } as const;
+
+/** A German compound a real site could use: 31 letters, no break point. */
+const LONG_WORD = "Wirtschaftsprüfungsgesellschaft";
+
+const cards = [
+  ["Brand identity", "A mark, a palette and the rules to use them."],
+  [
+    `${LONG_WORD} reports`,
+    "Annual reports that people read to the last page, set in two colours.",
+  ],
+  ["Websites", "Fast, accessible sites your team can edit on their own."],
+  ["Packaging", "Boxes, labels and the unboxing moment."],
+  ["Signage", "Wayfinding that works in the dark and in the rain."],
+  ["Motion", "Short films and animated logos for screens of any size."],
+  [
+    "Workshops",
+    "Two days with your team to agree what the brand stands for, before a line is drawn.",
+  ],
+] as const;
+
+function section(
+  type: SectionType,
+  variant: string,
+  content: Section["content"],
+  media: string[] = [],
+  extra: Partial<Section> = {},
+): Section {
+  return {
+    id: `sec_${type}_${variant}`,
+    type,
+    variant,
+    content,
+    media,
+    visible: true,
+    ...extra,
+  } as Section;
+}
+
+const longButton = {
+  label: "Book a free thirty-minute discovery call",
+  target: home,
+};
+
+/** [slug, section] for every implemented variant, and the contact without a form. */
+function variantSections(): [string, Section][] {
+  const out: [string, Section][] = [];
+  const hero = {
+    heading: `Design for every ${LONG_WORD} you can think of`,
+    subheading:
+      "Identity, web and packaging for ambitious teams who want to be remembered for the right reasons.",
+    primaryButton: longButton,
+    secondaryButton: { label: "Our work", target: home },
+  };
+  for (const variant of sectionVariants.hero)
+    out.push([
+      `hero-${variant}`,
+      section("hero", variant, { ...hero, visual: "img_team" }, ["img_team"], {
+        anchorId: "top",
+      }),
+    ]);
+  const about = {
+    heading: "Our story, told in three parts",
+    body: `We started in a spare room in 2012.\n\nToday we are twelve people, one dog and a ${LONG_WORD}-sized pile of sketchbooks.\n\nEverything we make starts on paper.`,
+  };
+  for (const variant of sectionVariants.about)
+    out.push([
+      `about-${variant}`,
+      section(
+        "about",
+        variant,
+        variant === "text" ? about : { ...about, visual: "img_work_2" },
+        variant === "text" ? [] : ["img_work_2"],
+      ),
+    ]);
+  const items = cards.map(([title, description], i) => ({
+    title,
+    description,
+    ...(i % 2 === 0 ? { image: "img_work_1" } : {}),
+    ...(i === 0 ? { button: longButton } : {}),
+  }));
+  for (const variant of sectionVariants.services)
+    out.push([
+      `services-${variant}`,
+      section(
+        "services",
+        variant,
+        {
+          heading: "What we do",
+          intro:
+            "Seven ways we can help, from a single logo to a whole launch.",
+          items,
+        },
+        ["img_work_1"],
+      ),
+    ]);
+  const details = {
+    heading: "Say hello",
+    intro: "We answer every message within one working day.",
+    email: "hello@studio-north.example",
+    phone: "+44 20 7946 0000",
+    address: "12 Long Lane\nLondon EC1A 9AA",
+    hours: [
+      { days: "Monday to Friday", time: "9am to 6pm" },
+      { days: "Saturday", time: "By appointment" },
+    ],
+  };
+  for (const variant of sectionVariants.contact) {
+    out.push([
+      `contact-${variant}`,
+      section("contact", variant, { ...details, formId: "form_enquiry" }),
+    ]);
+    out.push([
+      `contact-${variant}-no-form`,
+      section("contact", variant, details),
+    ]);
+  }
+  for (const variant of sectionVariants.footer)
+    out.push([
+      `footer-${variant}`,
+      section(
+        "footer",
+        variant,
+        {
+          logo: "img_icon",
+          tagline: "Design that gets remembered.",
+          copyright: "© 2026 Studio North Ltd. All rights reserved.",
+        },
+        ["img_icon"],
+      ),
+    ]);
+  return out;
+}
+
+/** The `variants` spec: studio's media and forms, the small fixture's tokens. */
+export function loadVariants(): SiteSpec {
+  const studio = read("valid-studio");
+  const small = read("valid-small");
+  const spec: SiteSpec = {
+    ...studio,
+    design: { ...studio.design, tokens: small.design.tokens },
+    pages: variantSections().map(([slug, s]) => ({
+      id: `page_${slug.replaceAll("-", "_")}`,
+      slug,
+      title: slug,
+      sections: [{ ...s, id: `sec_${slug.replaceAll("-", "_")}` }],
+    })),
+    navigation: { header: [], footer: studio.navigation.footer },
+    redirects: [],
+  };
+  // The first page doubles as `home` for the `page` links in the buttons above.
+  const first = spec.pages[0];
+  if (first) first.id = "page_home";
+  return siteSpecSchema.parse(spec);
+}

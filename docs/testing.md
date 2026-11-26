@@ -142,6 +142,17 @@ await expectNoA11yViolations(container);
 
 `screenshots/*.spec.ts` run once per width: 320, 360, 390, 430, 768, 1024 and 1280px (`screenshots/widths.ts`, one Playwright project each). Baselines are saved next to the spec in `*-snapshots/`, named per width and platform.
 
+### Section screenshots (P2.10)
+
+`screenshots/sections.spec.ts` takes a full-page screenshot per page and width (17 pages x 7 widths):
+
+- **`variant-<type>-<variant>`**: one page per implemented section variant at `/dev/site/variants/<slug>` (hero centered, split, background; about text, image-left, image-right; services grid, list; footer simple, columns; contact split and stacked, each with a form and as `-no-form`, details only). The content is deliberately awkward: a 31-letter word in headings, long button labels, seven cards, a portrait photo. The pages are made by `src/app/(site)/dev/site/variants.ts` from `valid-studio` (media, forms, footer links) and the tokens of `valid-small`, and parsed with the real schema. A test in the spec fails when an implemented variant has no page. When P8.1 adds a type, add it to the list in that test and give it content in `variants.ts`.
+- **`fixture-<name>`**: the home page of each valid fixture, as a site looks with its header and footer. `valid-restaurant` has `fluid: false` with an 18px body and ratio 1.333, so its heading is the largest step the scale gives at 320px.
+
+How the pages are made stable (no network, so nothing depends on another host): every request to another host, and `/media/*`, is intercepted. Images (the fixtures' photos are on `.example` hosts) are answered with a generated SVG whose colour depends on the address; everything else (Google Fonts, video files, embeds) is refused, so text is set in the stack the CSS falls back to (`system-ui, sans-serif` or the serif stack), which the platform gives. That is why baselines are per platform. Reduced motion is on, Playwright turns animations off, `loading="lazy"` images are made eager and decoded before the shot, and `iframe` and `video` are masked (their pixels are the browser's or a provider's). Uploaded fonts have no `@font-face` yet (P10.5), so they fall back too.
+
+Look at the images when you change them: jsdom cannot judge layout. `e2e/layout.spec.ts` holds the layout bugs this found (each failed before its CSS fix): services grid cards touching (an unscoped `gap: 0`), the services list laid out as three columns (an unscoped `grid-template-columns`), and a large gap between the contact intro and details at 768px and wider (a form spanning two grid rows).
+
 - Update baselines after an intended visual change: `pnpm test:screenshots:update`, then review the image diff in the pull request.
 - Baselines are platform-specific: `-darwin` (your Mac, updated with the command above) and `-linux` (CI). Both are committed. Never generate `-linux` baselines locally or in a local Docker container; font rendering differs and CI would fail. Use the workflow in "Linux screenshot baselines" below.
 

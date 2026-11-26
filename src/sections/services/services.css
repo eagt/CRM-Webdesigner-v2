@@ -38,7 +38,7 @@
   max-width: calc(var(--space-96) * 7);
 }
 
-.services__items {
+.services--grid .services__items {
   grid-template-columns: repeat(
     auto-fit,
     minmax(calc(var(--space-96) * 3), 1fr)
@@ -67,7 +67,7 @@
   max-width: calc(var(--space-96) * 7);
 }
 
-.services__items {
+.services--list .services__items {
   gap: 0;
 }
 
