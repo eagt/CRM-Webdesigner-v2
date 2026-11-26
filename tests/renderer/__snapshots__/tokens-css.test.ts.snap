@@ -1,0 +1,70 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the stylesheet > matches the pinned output for the default tokens 1`] = `
+"/* Generated from the design tokens. Do not edit by hand. */
+:root {
+  --color-primary: #1d4ed8;
+  --color-secondary: #5f6368;
+  --color-background: #ffffff;
+  --color-text: #202124;
+  --color-success: #188038;
+  --color-warning: #b06000;
+  --color-error: #d93025;
+  --color-info: #1967d2;
+  --font-heading: "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: clamp(1.125rem, 1.0833rem + 0.2083vw, 1.25rem);
+  --text-xl: clamp(1.2813rem, 1.1875rem + 0.4688vw, 1.5625rem);
+  --text-2xl: clamp(1.4769rem, 1.3181rem + 0.7938vw, 1.9531rem);
+  --text-3xl: clamp(1.7206rem, 1.4804rem + 1.201vw, 2.4413rem);
+  --text-4xl: clamp(2.0263rem, 1.6844rem + 1.7094vw, 3.0519rem);
+  --leading-body: 1.5;
+  --leading-tight: 1.2;
+  --space-4: 0.25rem;
+  --space-8: 0.5rem;
+  --space-16: 1rem;
+  --space-24: 1.5rem;
+  --space-32: 2rem;
+  --space-48: 3rem;
+  --space-64: 4rem;
+  --space-96: 6rem;
+  --radius-control: 0.5rem;
+  --radius-surface: 1rem;
+  --shadow-surface: 0 1px 2px 0 rgb(0 0 0 / 0.08), 0 1px 3px 0 rgb(0 0 0 / 0.1);
+  --shadow-raised: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --button-bg: var(--color-primary);
+  --button-fg: var(--color-background);
+  --button-border: var(--color-primary);
+  --motion-duration: 200ms;
+  --motion-distance: 0.5rem;
+  --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration: 0ms;
+    --motion-distance: 0;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+"
+`;

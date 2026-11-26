@@ -178,3 +178,7 @@ Unknown URLs throw. Fixtures are JSON in `tests/fixtures/scraper/`.
 **Recording new fixtures:** do it by hand, once, outside the test run: make the real call in a throwaway script, save the response as a fixture JSON, review it for personal or secret data, and commit it. Tests only ever replay.
 
 When the real Claude client (P3.3) and scraper (P7.1) exist, move the `ClaudeClient` and `Scraper` interfaces into their modules and have the mocks import them, so the mocks cannot drift from the real shape.
+
+## Tokens to CSS (P2.4)
+
+`tests/renderer/tokens-css.test.ts` covers `src/renderer` (`tokensToCss`, the type scale) and the breakpoints in `src/spec`. Reference sizes are worked out by hand in the test (16px at 1.25: 14, 16, 20, 25, 31.25, 39.06, 48.83; the `--text-lg` clamp from the line through (320px, 18px) and (1280px, 20px)). `evaluate()` in the test computes a `clamp(min, rem + vw, max)` at a viewport width from the CSS rules, not from the builder, to check that the body is never under 16px from 280px up, and that every fluid step is non-decreasing, held at its bounds and straight in between. Hostile font names and colours must throw a `RangeError` from the builder (the schema refuses them too). One snapshot (`tests/renderer/__snapshots__/`) pins the whole default stylesheet; when you change the output on purpose, update it with `pnpm exec vitest run -u tests/renderer` and read the diff.
