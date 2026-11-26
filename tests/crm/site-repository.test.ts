@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { migrateSpec, type SiteSpec } from "@/spec";
+import { CURRENT_SCHEMA_VERSION, migrateSpec, type SiteSpec } from "@/spec";
 import {
   DEFAULT_VERSION_LIST_LIMIT,
   MAX_VERSION_LIST_LIMIT,
@@ -181,7 +181,7 @@ describe("getSite", () => {
 
   it("is unreadable when the stored spec is newer than this code", async () => {
     const stored = specAt(1, (s) => {
-      s.schemaVersion = 2;
+      s.schemaVersion = CURRENT_SCHEMA_VERSION + 1;
     });
     const { db } = fakeSupabase({
       sites: [ok(siteRow([versionRow(1, stored)]))],

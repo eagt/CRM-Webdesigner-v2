@@ -1,7 +1,6 @@
 import { z } from "zod";
 import {
   externalTargetSchema,
-  hexColorSchema,
   httpUrlSchema,
   idSchema,
   isoDateTimeSchema,
@@ -16,6 +15,7 @@ import {
 import { endpointProblem, ownDomainProblem } from "./endpoint";
 import { mediaItemSchema, type MediaAccepts } from "./media";
 import { sectionRefs, sectionSchema } from "./sections";
+import { tokensSchema } from "./tokens";
 import { CURRENT_SCHEMA_VERSION } from "./version";
 
 /**
@@ -89,59 +89,6 @@ const sourceSchema = z.discriminatedUnion("origin", [
 // ---------------------------------------------------------------------------
 // design
 // ---------------------------------------------------------------------------
-
-const fontSchema = z.strictObject({
-  family: z.string().min(1),
-  source: z.enum(["google", "upload"]),
-});
-
-/**
- * Design tokens. Values live here, in the spec, and components read them
- * through CSS custom properties. Colours are hex values; radius, shadows and
- * button style are names of steps on a scale, never raw CSS.
- * PLACEHOLDER(P2.1): token defaults, the full scales and the palette rules.
- */
-const tokensSchema = z.strictObject({
-  colors: z.strictObject({
-    primary: hexColorSchema,
-    secondary: hexColorSchema,
-    background: hexColorSchema,
-    text: hexColorSchema,
-    states: z.strictObject({
-      success: hexColorSchema,
-      warning: hexColorSchema,
-      error: hexColorSchema,
-      info: hexColorSchema,
-    }),
-  }),
-  fonts: z.strictObject({
-    heading: fontSchema,
-    body: fontSchema,
-  }),
-  typeScale: z.strictObject({
-    /** Body size in px. Never below 16 (brief section 6). */
-    baseSize: z.number().min(16).max(24),
-    /** Modular scale ratio, e.g. 1.25 (major third). */
-    ratio: z.number().min(1.067).max(2),
-    /** Use `clamp()` fluid sizing. */
-    fluid: z.boolean(),
-  }),
-  spacing: z.strictObject({
-    /** Step sizes in px, strictly increasing, e.g. 4, 8, 16, 24, 32, 48, 64, 96. */
-    scale: z
-      .array(z.number().int().min(1))
-      .min(1)
-      .refine(
-        (steps) => steps.every((step, i) => i === 0 || step > steps[i - 1]!),
-        {
-          message: "Spacing steps must be strictly increasing",
-        },
-      ),
-  }),
-  radius: z.enum(["none", "sm", "md", "lg", "full"]),
-  shadows: z.enum(["none", "sm", "md", "lg"]),
-  buttonStyle: z.enum(["solid", "outline", "soft"]),
-});
 
 const designSchema = z.strictObject({
   /** A template id, or `custom`. */
@@ -502,7 +449,6 @@ export type SiteStatus = z.infer<typeof siteStatusSchema>;
 export type SiteMeta = z.infer<typeof metaSchema>;
 export type SiteSource = z.infer<typeof sourceSchema>;
 export type SiteDesign = z.infer<typeof designSchema>;
-export type DesignTokens = z.infer<typeof tokensSchema>;
 export type Page = z.infer<typeof pageSchema>;
 export type Gallery = z.infer<typeof gallerySchema>;
 export type Blog = z.infer<typeof blogSchema>;

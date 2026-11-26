@@ -9,6 +9,7 @@ import {
   saveSite,
 } from "@/crm/site-repository";
 import { SiteRepositoryError, type SiteErrorCode } from "@/crm/sites";
+import { CURRENT_SCHEMA_VERSION } from "@/spec";
 import { setupRlsFixture, signInAs, teardownRlsFixture } from "../helpers/rls";
 import { AGENCY_ID, SiteFixtures } from "../helpers/site-fixtures";
 import { serviceDb, supabaseConfig, withPg } from "../helpers/supabase";
@@ -445,14 +446,12 @@ describe("reading a stored spec", () => {
       versions: [{ version: 1, spec: validSpec() }],
     });
     const site = await getSite(db, { organisationId: AGENCY_ID, siteId: id });
-    expect(site.current.spec.schemaVersion).toBe(1);
+    expect(site.current.spec.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
   });
 
-  // The current schema version is 1, so no older version exists to migrate
-  // (the real chain is empty). The migration wiring is tested with a stand-in
-  // in tests/crm/site-repository.test.ts, and the runner in
-  // tests/spec/migrate.test.ts. When the first real migration lands, add a
-  // stored version-1 spec here that reads back as version 2.
+  // A stored spec of an OLDER schema version reading back migrated is tested
+  // with the old-version fixtures in tests/integration/spec-fixtures.test.ts
+  // (P2.1, the first real migration step).
 
   it("is unreadable, not a crash, when the spec does not match the schema", async () => {
     const id = await fixtures.rawSite({
@@ -460,7 +459,10 @@ describe("reading a stored spec", () => {
       authorId: author,
       // Passes the database's checks (an object, schemaVersion, meta.version).
       versions: [
-        { version: 1, spec: { schemaVersion: 1, meta: { version: 1 } } },
+        {
+          version: 1,
+          spec: { schemaVersion: CURRENT_SCHEMA_VERSION, meta: { version: 1 } },
+        },
       ],
     });
     const error = await rejection(

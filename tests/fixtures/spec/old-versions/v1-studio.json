@@ -1,0 +1,638 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "id": "site_v1_studio",
+    "name": "Studio North",
+    "language": "en-US",
+    "status": "in_review",
+    "domain": "studio-north.example",
+    "favicon": "img_icon",
+    "seo": {
+      "titleTemplate": "%s · Studio North",
+      "description": "A small design studio for brands that want to be remembered.",
+      "ogImage": "img_og"
+    },
+    "version": 1,
+    "updatedAt": "2026-11-26T10:30:00.000Z",
+    "updatedBy": "user_studio"
+  },
+  "source": {
+    "origin": "url",
+    "sourceUrl": "https://old.studio-north.example/"
+  },
+  "design": {
+    "template": "modern",
+    "designMd": {
+      "guidelines": ["Lots of white space", "One accent colour only"],
+      "avoid": ["stock photos of handshakes"]
+    },
+    "tokens": {
+      "colors": {
+        "primary": "#0b5fff",
+        "secondary": "#1f2937",
+        "background": "#f8fafc",
+        "text": "#0f172a",
+        "states": {
+          "success": "#188038",
+          "warning": "#b06000",
+          "error": "#d93025",
+          "info": "#1967d2"
+        }
+      },
+      "fonts": {
+        "heading": {
+          "family": "Space Grotesk",
+          "source": "google"
+        },
+        "body": {
+          "family": "Inter",
+          "source": "google"
+        }
+      },
+      "typeScale": {
+        "baseSize": 17,
+        "ratio": 1.2,
+        "fluid": true
+      },
+      "spacing": {
+        "scale": [4, 8, 12, 16, 24, 32, 48, 64, 96, 128]
+      },
+      "radius": "sm",
+      "shadows": "none",
+      "buttonStyle": "outline"
+    }
+  },
+  "pages": [
+    {
+      "id": "page_home",
+      "slug": "",
+      "title": "Home",
+      "seo": {
+        "title": "Brand design for ambitious teams",
+        "description": "Identity, websites and packaging from Studio North.",
+        "ogImage": "img_og"
+      },
+      "sections": [
+        {
+          "id": "sec_home_hero",
+          "type": "hero",
+          "variant": "split",
+          "content": {
+            "heading": "Design that gets remembered",
+            "subheading": "Identity, web and packaging for ambitious teams.",
+            "primaryButton": {
+              "label": "See our services",
+              "target": {
+                "kind": "page",
+                "pageId": "page_services"
+              }
+            },
+            "secondaryButton": {
+              "label": "Get in touch",
+              "target": {
+                "kind": "anchor",
+                "anchorId": "contact"
+              }
+            },
+            "visual": "vid_showreel"
+          },
+          "media": ["vid_showreel"],
+          "visible": true,
+          "anchorId": "top"
+        },
+        {
+          "id": "sec_home_about",
+          "type": "about",
+          "variant": "image-right",
+          "content": {
+            "heading": "A studio of six",
+            "body": "We started in 2014 in a shared office above a bakery.\n\nToday we work with founders, charities and museums.",
+            "visual": "img_team"
+          },
+          "media": ["img_team"],
+          "visible": true,
+          "anchorId": "about"
+        },
+        {
+          "id": "sec_home_features",
+          "type": "features",
+          "variant": "grid",
+          "content": {
+            "heading": "How we work",
+            "intro": "Small team, short feedback loops.",
+            "items": [
+              {
+                "title": "Discovery first",
+                "description": "A week of listening before any pixels.",
+                "image": "img_work_1"
+              },
+              {
+                "title": "Weekly reviews",
+                "description": "You see progress every Friday."
+              },
+              {
+                "title": "Handover that sticks",
+                "description": "Guidelines and files your team can use."
+              }
+            ]
+          },
+          "media": ["img_work_1"],
+          "visible": true
+        },
+        {
+          "id": "sec_home_testimonials",
+          "type": "testimonials",
+          "variant": "grid",
+          "content": {
+            "heading": "What clients say",
+            "items": [
+              {
+                "quote": "They understood our charity in a day.",
+                "author": "Maya Okafor",
+                "role": "Director, Open Doors",
+                "avatar": "img_maya",
+                "video": "vid_maya"
+              },
+              {
+                "quote": "Calm, clear and on time.",
+                "author": "Jonas Weber",
+                "role": "Founder, Kiln"
+              }
+            ]
+          },
+          "media": ["img_maya", "vid_maya"],
+          "visible": true
+        },
+        {
+          "id": "sec_home_cta",
+          "type": "cta",
+          "variant": "banner",
+          "content": {
+            "heading": "Have a project in mind?",
+            "body": "Tell us about it. We reply within one working day.",
+            "primaryButton": {
+              "label": "Start a project",
+              "target": {
+                "kind": "page",
+                "pageId": "page_contact"
+              }
+            },
+            "secondaryButton": {
+              "label": "See our work on Behance",
+              "target": {
+                "kind": "external",
+                "url": "https://www.behance.net/studionorth"
+              }
+            },
+            "visual": "img_work_2"
+          },
+          "media": ["img_work_2"],
+          "visible": true
+        },
+        {
+          "id": "sec_home_footer",
+          "type": "footer",
+          "variant": "simple",
+          "content": {
+            "logo": "img_icon",
+            "tagline": "Design that gets remembered.",
+            "copyright": "© 2026 Studio North Ltd"
+          },
+          "media": ["img_icon"],
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": "page_services",
+      "slug": "services",
+      "title": "Services",
+      "seo": {
+        "noIndex": false
+      },
+      "sections": [
+        {
+          "id": "sec_services_list",
+          "type": "services",
+          "variant": "list",
+          "content": {
+            "heading": "What we do",
+            "intro": "Three things, done well.",
+            "items": [
+              {
+                "title": "Brand identity",
+                "description": "Name, logo, colour and voice.",
+                "image": "img_work_1",
+                "button": {
+                  "label": "Ask about identity",
+                  "target": {
+                    "kind": "page",
+                    "pageId": "page_contact"
+                  }
+                }
+              },
+              {
+                "title": "Websites",
+                "description": "Fast, accessible, easy to edit."
+              },
+              {
+                "title": "Packaging",
+                "description": "From first sketch to print-ready files.",
+                "image": "img_work_3"
+              }
+            ]
+          },
+          "media": ["img_work_1", "img_work_3"],
+          "visible": true
+        },
+        {
+          "id": "sec_services_pricing",
+          "type": "pricing",
+          "variant": "table",
+          "content": {
+            "heading": "Packages",
+            "intro": "Fixed prices, no surprises.",
+            "plans": [
+              {
+                "name": "Starter",
+                "price": "$4,000",
+                "period": "one-off",
+                "description": "For a new brand.",
+                "features": ["Logo", "Colour palette", "One-page guidelines"]
+              },
+              {
+                "name": "Studio",
+                "price": "$9,500",
+                "period": "one-off",
+                "features": [
+                  "Everything in Starter",
+                  "Five-page website",
+                  "Social templates"
+                ],
+                "highlighted": true,
+                "button": {
+                  "label": "Choose Studio",
+                  "target": {
+                    "kind": "page",
+                    "pageId": "page_contact"
+                  }
+                }
+              },
+              {
+                "name": "Retainer",
+                "price": "From $2,000",
+                "period": "per month",
+                "features": []
+              }
+            ],
+            "note": "Prices exclude sales tax."
+          },
+          "media": [],
+          "visible": true
+        },
+        {
+          "id": "sec_services_team",
+          "type": "team",
+          "variant": "list",
+          "content": {
+            "heading": "The team",
+            "intro": "Six people, one table.",
+            "members": [
+              {
+                "name": "Lena Berg",
+                "role": "Creative director",
+                "bio": "Twenty years in brand and print.",
+                "photo": "img_lena"
+              },
+              {
+                "name": "Raj Patel",
+                "role": "Web lead"
+              }
+            ]
+          },
+          "media": ["img_lena"],
+          "visible": true
+        },
+        {
+          "id": "sec_services_faq",
+          "type": "faq",
+          "variant": "list",
+          "content": {
+            "heading": "Questions",
+            "items": [
+              {
+                "question": "How long does a brand project take?",
+                "answer": "Usually six to eight weeks."
+              },
+              {
+                "question": "Do you work with small budgets?",
+                "answer": "Yes. Start with our Starter package.\n\nWe can phase the rest."
+              }
+            ]
+          },
+          "media": [],
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": "page_contact",
+      "slug": "contact",
+      "title": "Contact",
+      "sections": [
+        {
+          "id": "sec_contact_gallery",
+          "type": "gallery",
+          "variant": "grid",
+          "content": {
+            "heading": "Recent work",
+            "galleryId": "gal_work"
+          },
+          "media": [],
+          "visible": true,
+          "anchorId": "work"
+        },
+        {
+          "id": "sec_contact_form",
+          "type": "contact",
+          "variant": "stacked",
+          "content": {
+            "heading": "Say hello",
+            "intro": "We read every message.",
+            "formId": "form_enquiry",
+            "email": "hello@studio-north.example",
+            "phone": "+1 (212) 555-0147",
+            "address": "14 Water Street\nBrooklyn, NY",
+            "hours": [
+              {
+                "days": "Mon to Thu",
+                "time": "9am to 6pm"
+              },
+              {
+                "days": "Fri",
+                "time": "9am to 1pm"
+              }
+            ]
+          },
+          "media": [],
+          "visible": true,
+          "anchorId": "contact"
+        },
+        {
+          "id": "sec_contact_footer",
+          "type": "footer",
+          "variant": "simple",
+          "content": {
+            "copyright": "© 2026 Studio North Ltd"
+          },
+          "media": [],
+          "visible": false
+        }
+      ]
+    }
+  ],
+  "mediaLibrary": [
+    {
+      "id": "img_og",
+      "kind": "image",
+      "url": "https://assets.studio-north.example/og.jpg",
+      "alt": "Studio North: design that gets remembered",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "id": "img_icon",
+      "kind": "image",
+      "url": "https://assets.studio-north.example/icon.png",
+      "alt": "Studio North logo mark",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "img_team",
+      "kind": "image",
+      "url": "/media/team.jpg",
+      "alt": "The six members of Studio North at a long table",
+      "width": 1600,
+      "height": 1067,
+      "licenceNote": "Photo by L. Berg"
+    },
+    {
+      "id": "img_work_1",
+      "kind": "image",
+      "url": "https://assets.studio-north.example/work-1.jpg",
+      "alt": "A book cover in two colours",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "img_work_2",
+      "kind": "image",
+      "url": "https://assets.studio-north.example/work-2.jpg",
+      "alt": "A museum poster on a wall",
+      "width": 1200,
+      "height": 1600
+    },
+    {
+      "id": "img_work_3",
+      "kind": "image",
+      "url": "https://assets.studio-north.example/work-3.jpg",
+      "alt": "A cardboard coffee box",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "img_maya",
+      "kind": "image",
+      "url": "/media/maya.jpg",
+      "alt": "Maya Okafor smiling",
+      "width": 400,
+      "height": 400
+    },
+    {
+      "id": "img_lena",
+      "kind": "image",
+      "url": "/media/lena.jpg",
+      "alt": "Lena Berg at her desk",
+      "width": 600,
+      "height": 800
+    },
+    {
+      "id": "vid_showreel",
+      "kind": "video",
+      "source": {
+        "type": "upload",
+        "url": "/media/showreel.mp4",
+        "mimeType": "video/mp4"
+      },
+      "title": "Studio North showreel, 2026",
+      "poster": "img_team",
+      "captions": [
+        {
+          "language": "en",
+          "url": "/media/showreel.en.vtt"
+        },
+        {
+          "language": "de",
+          "url": "/media/showreel.de.vtt"
+        }
+      ],
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "vid_maya",
+      "kind": "video",
+      "source": {
+        "type": "url",
+        "url": "https://cdn.open-doors.example/maya.webm",
+        "mimeType": "video/webm"
+      },
+      "title": "Maya Okafor on working with Studio North",
+      "licenceNote": "Used with permission from Open Doors"
+    }
+  ],
+  "galleries": [
+    {
+      "id": "gal_work",
+      "items": [
+        {
+          "mediaId": "img_work_1",
+          "caption": "Book cover, 2025"
+        },
+        {
+          "mediaId": "img_work_2"
+        },
+        {
+          "mediaId": "vid_showreel",
+          "caption": "Showreel"
+        },
+        {
+          "mediaId": "img_work_3",
+          "caption": "Coffee box"
+        }
+      ]
+    },
+    {
+      "id": "gal_empty",
+      "items": []
+    }
+  ],
+  "blog": {
+    "posts": [],
+    "settings": {
+      "postsPerPage": 10,
+      "categories": []
+    }
+  },
+  "navigation": {
+    "header": [
+      {
+        "label": "Home",
+        "target": {
+          "kind": "page",
+          "pageId": "page_home"
+        }
+      },
+      {
+        "label": "Services",
+        "target": {
+          "kind": "page",
+          "pageId": "page_services"
+        }
+      },
+      {
+        "label": "Contact",
+        "target": {
+          "kind": "page",
+          "pageId": "page_contact"
+        }
+      }
+    ],
+    "footer": [
+      {
+        "label": "Behance",
+        "target": {
+          "kind": "external",
+          "url": "https://www.behance.net/studionorth"
+        }
+      },
+      {
+        "label": "Privacy",
+        "target": {
+          "kind": "external",
+          "url": "https://studio-north.example/privacy"
+        }
+      }
+    ]
+  },
+  "forms": [
+    {
+      "id": "form_enquiry",
+      "fields": [
+        {
+          "id": "name",
+          "type": "text",
+          "label": "Your name",
+          "required": true
+        },
+        {
+          "id": "email",
+          "type": "email",
+          "label": "Email",
+          "required": true
+        },
+        {
+          "id": "phone",
+          "type": "tel",
+          "label": "Phone",
+          "required": false
+        },
+        {
+          "id": "budget",
+          "type": "select",
+          "label": "Budget",
+          "required": false,
+          "options": ["Under $5k", "$5k to $10k", "Over $10k"]
+        },
+        {
+          "id": "brief",
+          "type": "textarea",
+          "label": "Tell us about the project",
+          "required": true
+        },
+        {
+          "id": "consent",
+          "type": "checkbox",
+          "label": "I agree to be contacted",
+          "required": true
+        }
+      ],
+      "endpoint": "https://formspree.io/f/xnqkbdzr",
+      "successMessage": "Thanks! We will reply within one working day."
+    },
+    {
+      "id": "form_newsletter",
+      "fields": [
+        {
+          "id": "email",
+          "type": "email",
+          "label": "Email",
+          "required": true
+        }
+      ],
+      "endpoint": "https://usebasin.com/f/2f9a7c1b",
+      "successMessage": "You are on the list."
+    }
+  ],
+  "redirects": [
+    {
+      "from": "/old-services",
+      "to": "/services"
+    },
+    {
+      "from": "/journal.html",
+      "to": "https://journal.studio-north.example/"
+    }
+  ]
+}

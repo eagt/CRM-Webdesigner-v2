@@ -37,10 +37,11 @@ Run only one Playwright invocation at a time on this machine.
 
 ## Spec fixtures (P1.8)
 
-`tests/fixtures/spec/` has three valid specs (`valid-small`, `valid-studio`, `valid-restaurant`), `invalid/` (18 files, each `valid-small` broken in one rule family) and, later, `old-versions/`. `tests/spec/fixtures.ts` loads them and holds `invalidCases`: for each invalid fixture, the exact issue paths and the `migrateSpec` error code it must produce.
+`tests/fixtures/spec/` has three valid specs (`valid-small`, `valid-studio`, `valid-restaurant`), `invalid/` (22 files, each `valid-small` broken in one rule family) and `old-versions/` (P2.1: `v1-studio` and `v1-loose-tokens`, specs written by schema version 1). `tests/spec/fixtures.ts` loads them and holds `invalidCases`: for each invalid fixture, the exact issue paths and the `migrateSpec` error code it must produce.
 
 - `tests/spec/fixtures.test.ts` (unit): coverage of the valid set, then every valid fixture through the schema, `migrateSpec`, a JSON round trip and the diff, and every invalid fixture through the schema, `migrateSpec`, `createSite`, `saveSite` and `getVersion` (with `fakeSupabase`).
-- `tests/integration/spec-fixtures.test.ts`: the same fixtures against the real tables: create, save twice, read, diff, restore, list; and the invalid ones refused on write, unreadable on read, and (no `schemaVersion`) refused by the database. It commits rows and removes them with `SiteFixtures`, as `site-repository.test.ts` does.
+- `tests/integration/spec-fixtures.test.ts`: the same fixtures against the real tables: create, save twice, read, diff, restore, list; and the invalid ones refused on write, unreadable on read, and (no `schemaVersion`) refused by the database. The old-version fixtures are stored raw (`SiteFixtures.rawSite`) and must read back migrated while the stored row stays as written, and a save on top of one writes version 2 in the current schema. It commits rows and removes them with `SiteFixtures`, as `site-repository.test.ts` does.
+- `tests/spec/tokens.test.ts` (P2.1) covers the token schema, the scales and `DEFAULT_TOKENS`; `tests/spec/migrations.test.ts` covers the real migration steps (the 1 → 2 step, with the old-version fixtures).
 - Adding a rule: add an invalid fixture and its `invalidCases` entry. Adding a section type or variant: use it in a valid fixture. Raising the schema version: add an `old-versions/v<N>-<name>.json` for every older version.
 
 ## RLS baseline (P0.4)

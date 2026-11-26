@@ -105,7 +105,15 @@ describe("schemaVersion", () => {
     expect(at(spec, "meta")).not.toHaveProperty("schemaVersion");
   });
 
-  it.each([0, 2, CURRENT_SCHEMA_VERSION + 1, "1", 1.5, null, true])(
+  it.each([
+    0,
+    CURRENT_SCHEMA_VERSION - 1,
+    CURRENT_SCHEMA_VERSION + 1,
+    "1",
+    1.5,
+    null,
+    true,
+  ])(
     "rejects schemaVersion %j (the schema only accepts the current version)",
     (value) => {
       const spec = brokenSpec((s) => {
@@ -263,7 +271,11 @@ describe("design rejects bad input", () => {
       ["tokens", "spacing", "scale"],
       [4, 16, 8],
     ],
-    ["a fractional spacing step", ["tokens", "spacing", "scale", 0], 4.5],
+    [
+      "a spacing scale with a fractional step",
+      ["tokens", "spacing", "scale"],
+      [4.5, 8, 16, 24, 32, 48, 64, 96],
+    ],
     ["a raw CSS radius", ["tokens", "radius"], "12px"],
     ["an unknown shadow", ["tokens", "shadows"], "huge"],
     ["an unknown button style", ["tokens", "buttonStyle"], "neon"],

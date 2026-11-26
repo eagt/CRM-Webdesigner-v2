@@ -55,7 +55,8 @@
       },
       "radius": "md",
       "shadows": "sm",
-      "buttonStyle": "solid"
+      "buttonStyle": "solid",
+      "motion": "subtle"
     }
   },
   "pages": [

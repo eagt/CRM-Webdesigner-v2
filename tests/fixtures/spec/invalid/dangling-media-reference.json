@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "meta": {
     "id": "site_bakery",
     "name": "Acme Bakery",
@@ -57,7 +57,8 @@
       },
       "radius": "md",
       "shadows": "sm",
-      "buttonStyle": "solid"
+      "buttonStyle": "solid",
+      "motion": "subtle"
     }
   },
   "pages": [

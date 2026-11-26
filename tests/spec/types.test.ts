@@ -16,6 +16,9 @@ import type {
   SiteStatus,
 } from "@/spec";
 import type { z } from "zod";
+import type { createDefaultTokens } from "@/spec";
+
+type DefaultTokens = ReturnType<typeof createDefaultTokens>;
 import {
   CURRENT_SCHEMA_VERSION,
   createMigrator,
@@ -94,7 +97,25 @@ describe("types inferred from the schema", () => {
     expectTypeOf<DesignTokens["buttonStyle"]>().toEqualTypeOf<
       "solid" | "outline" | "soft"
     >();
-    expectTypeOf<DesignTokens["spacing"]["scale"]>().toEqualTypeOf<number[]>();
+    // P2.1: the spacing scale is one fixed tuple, the ratio one of six
+    // numbers, and there is a motion token.
+    expectTypeOf<DesignTokens["spacing"]["scale"]>().toEqualTypeOf<
+      [4, 8, 16, 24, 32, 48, 64, 96]
+    >();
+    expectTypeOf<DesignTokens["typeScale"]["ratio"]>().toEqualTypeOf<
+      1.125 | 1.2 | 1.25 | 1.333 | 1.414 | 1.5
+    >();
+    expectTypeOf<
+      DesignTokens["typeScale"]["baseSize"]
+    >().toEqualTypeOf<number>();
+    expectTypeOf<DesignTokens["shadows"]>().toEqualTypeOf<
+      "none" | "sm" | "md" | "lg"
+    >();
+    expectTypeOf<DesignTokens["motion"]>().toEqualTypeOf<"none" | "subtle">();
+    expectTypeOf<DesignTokens["fonts"]["body"]["source"]>().toEqualTypeOf<
+      "google" | "upload"
+    >();
+    expectTypeOf<DefaultTokens>().toEqualTypeOf<DesignTokens>();
   });
 
   it("optional keys are optional and required keys are required", () => {
@@ -219,7 +240,7 @@ describe("types inferred from the schema", () => {
     expectTypeOf<SiteSpec["schemaVersion"]>().toEqualTypeOf<
       typeof CURRENT_SCHEMA_VERSION
     >();
-    expectTypeOf<SiteSpec["schemaVersion"]>().toEqualTypeOf<1>();
+    expectTypeOf<SiteSpec["schemaVersion"]>().toEqualTypeOf<2>();
     expectTypeOf<SiteSpec["meta"]["version"]>().toEqualTypeOf<number>();
     expectTypeOf<SiteSpec["meta"]>().not.toHaveProperty("schemaVersion");
   });

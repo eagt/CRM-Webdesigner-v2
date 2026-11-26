@@ -705,15 +705,45 @@ describe("diffSpecs: design", () => {
     ]);
   });
 
-  it("reports an added spacing step at its position", () => {
+  it("reports an added list item in design.designMd at its position", () => {
+    // P2.1 pinned the spacing scale to one fixed tuple, so it can no longer
+    // grow; designMd (free-form JSON) is the list left in the design block.
+    const withGuidelines = (extra: string[]) =>
+      build((s) => {
+        at(s, "design").designMd = { guidelines: ["Lots of space", ...extra] };
+      });
+    const diff = diffSpecs(withGuidelines([]), withGuidelines(["One accent"]));
+    expect(diff.design).toEqual([
+      {
+        kind: "added",
+        path: ["designMd", "guidelines", 1],
+        after: "One accent",
+      },
+    ]);
+  });
+
+  it("reports a changed token by its path", () => {
     const diff = diffSpecs(
       build(),
       build((s) => {
-        (at(s, "design", "tokens", "spacing").scale as number[]).push(128);
+        const tokens = at(s, "design", "tokens");
+        at(tokens, "typeScale").ratio = 1.333;
+        tokens.motion = "none";
       }),
     );
     expect(diff.design).toEqual([
-      { kind: "added", path: ["tokens", "spacing", "scale", 8], after: 128 },
+      {
+        kind: "changed",
+        path: ["tokens", "motion"],
+        before: "subtle",
+        after: "none",
+      },
+      {
+        kind: "changed",
+        path: ["tokens", "typeScale", "ratio"],
+        before: 1.25,
+        after: 1.333,
+      },
     ]);
   });
 });

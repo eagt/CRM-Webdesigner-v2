@@ -41,8 +41,8 @@ export const invalidFixture = (name: string): Json =>
 
 /**
  * Specs saved by an OLDER schema version, `old-versions/v<N>-<name>.json`.
- * Empty while version 1 is current. The first real migration step must add one
- * for the version it migrates from (`src/spec/README.md`, "Schema version and
+ * One for every version below the current one (`v1-studio`, `v1-loose-tokens`).
+ * A migration step must add one for the version it migrates from (`src/spec/README.md`, "Schema version and
  * migrations"); `fixtures.test.ts` fails until it does.
  */
 export const oldVersionFixtureNames = (): string[] => {
@@ -192,9 +192,35 @@ export const invalidCases: Record<string, InvalidCase> = {
     paths: ["pages.0.sections.0.variant"],
   },
   "spacing-not-increasing": {
-    why: "spacing steps that repeat a value",
+    why: "spacing steps that repeat a value (so not the fixed scale)",
     migration: "invalid_spec",
     paths: ["design.tokens.spacing.scale"],
+  },
+  "spacing-not-fixed-scale": {
+    why: "a custom spacing scale: it must be exactly 4, 8, 16, 24, 32, 48, 64, 96",
+    migration: "invalid_spec",
+    paths: ["design.tokens.spacing.scale"],
+  },
+  "type-scale-off-scale": {
+    why: "a ratio that is not in the closed list and a body size that is not a whole number of px",
+    migration: "invalid_spec",
+    paths: [
+      "design.tokens.typeScale.baseSize",
+      "design.tokens.typeScale.ratio",
+    ],
+  },
+  "bad-font-family": {
+    why: "font names that would break out of CSS (a stray brace and semicolon, quotes)",
+    migration: "invalid_spec",
+    paths: [
+      "design.tokens.fonts.heading.family",
+      "design.tokens.fonts.body.family",
+    ],
+  },
+  "bad-motion": {
+    why: "a motion step that is not none or subtle",
+    migration: "invalid_spec",
+    paths: ["design.tokens.motion"],
   },
   "font-size-under-16": {
     why: "a body size under 16px",

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "meta": {
     "id": "site_studio_north",
     "name": "Studio North",
@@ -55,11 +55,12 @@
         "fluid": true
       },
       "spacing": {
-        "scale": [4, 8, 12, 16, 24, 32, 48, 64, 96, 128]
+        "scale": [4, 8, 16, 24, 32, 48, 64, 96]
       },
       "radius": "sm",
       "shadows": "none",
-      "buttonStyle": "outline"
+      "buttonStyle": "outline",
+      "motion": "none"
     }
   },
   "pages": [

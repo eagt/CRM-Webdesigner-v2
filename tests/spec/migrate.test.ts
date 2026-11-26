@@ -131,7 +131,7 @@ function expectCode(run: () => unknown, code: SpecMigrationErrorCode) {
 
 // ---------------------------------------------------------------------------
 
-describe("migrateSpec with the real history (version 1 is current)", () => {
+describe("migrateSpec with the real history", () => {
   it("returns a spec of the current version unchanged", () => {
     const input = validSpec();
     const result = migrateSpec(input);

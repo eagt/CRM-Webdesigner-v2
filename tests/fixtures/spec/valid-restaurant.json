@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "meta": {
     "id": "site_casa_lumi",
     "name": "Casa Lumi",
@@ -70,7 +70,8 @@
       },
       "radius": "full",
       "shadows": "lg",
-      "buttonStyle": "soft"
+      "buttonStyle": "soft",
+      "motion": "subtle"
     }
   },
   "pages": [

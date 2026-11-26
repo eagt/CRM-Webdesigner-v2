@@ -8,12 +8,20 @@ import {
   saveSite,
 } from "@/crm/site-repository";
 import { SiteRepositoryError, type SiteErrorCode } from "@/crm/sites";
-import { diffSpecs, isSpecDiffEmpty, migrateSpec, type SiteSpec } from "@/spec";
+import {
+  CURRENT_SCHEMA_VERSION,
+  diffSpecs,
+  isSpecDiffEmpty,
+  migrateSpec,
+  type SiteSpec,
+} from "@/spec";
 import { AGENCY_ID, SiteFixtures } from "../helpers/site-fixtures";
 import { serviceDb, withPg } from "../helpers/supabase";
 import {
   invalidCases,
   invalidFixture,
+  oldVersionFixture,
+  oldVersionFixtureNames,
   validFixture,
   validFixtureNames,
 } from "../spec/fixtures";
@@ -328,3 +336,76 @@ describe.each(Object.entries(invalidCases))("invalid: %s", (name, expected) => {
     });
   }
 });
+
+// ---------------------------------------------------------------------------
+// Old schema versions: a spec stored by an older release reads back migrated
+// ---------------------------------------------------------------------------
+
+describe.each(oldVersionFixtureNames())(
+  "old version %s, found in storage",
+  (name) => {
+    it("reads back migrated to the current schema, while the stored row stays as it was written", async () => {
+      const stored = oldVersionFixture(name);
+      expect(stored.schemaVersion).toBeLessThan(CURRENT_SCHEMA_VERSION);
+      const siteId = await fixtures.rawSite({
+        projectId: project,
+        authorId: author,
+        versions: [{ version: 1, spec: stored }],
+      });
+
+      // getSite and getVersion both go through migrateSpec.
+      const expected = migrateSpec(stored);
+      const read = await getVersion(db, { ...ids, siteId, version: 1 });
+      expect(read.spec).toEqual(expected);
+      expect(read.spec.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+      expect((await getSite(db, { ...ids, siteId })).current.spec).toEqual(
+        expected,
+      );
+
+      // Nothing was rewritten: the row still holds the old shape.
+      const { rows } = await withPg((pg) =>
+        pg.query(
+          "select spec from public.site_versions where site_id = $1 and version = 1",
+          [siteId],
+        ),
+      );
+      expect(rows[0].spec).toEqual(stored);
+    });
+
+    it("can be saved on top of: version 2 is written in the current schema, version 1 is untouched", async () => {
+      const stored = oldVersionFixture(name);
+      const siteId = await fixtures.rawSite({
+        projectId: project,
+        authorId: author,
+        versions: [{ version: 1, spec: stored }],
+      });
+      const loaded = await getVersion(db, { ...ids, siteId, version: 1 });
+      const edited = structuredClone(loaded.spec) as SiteSpec;
+      // The migrated spec carries the stored meta.id, so point it at this site.
+      edited.meta.id = siteId;
+      edited.meta.name = `${edited.meta.name} (edited)`;
+
+      const saved = await saveSite(db, {
+        ...ids,
+        siteId,
+        baseVersion: 1,
+        spec: edited,
+        authorId: author,
+        changeSummary: "Edit on top of a migrated version",
+      });
+      expect(saved.version).toBe(2);
+      expect(saved.spec.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+
+      const { rows } = await withPg((pg) =>
+        pg.query(
+          "select version, spec->'schemaVersion' as schema_version from public.site_versions where site_id = $1 order by version",
+          [siteId],
+        ),
+      );
+      expect(rows.map((r) => [r.version, r.schema_version])).toEqual([
+        [1, stored.schemaVersion],
+        [2, CURRENT_SCHEMA_VERSION],
+      ]);
+    });
+  },
+);

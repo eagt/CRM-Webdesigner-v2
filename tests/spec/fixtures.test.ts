@@ -169,6 +169,9 @@ describe("the fixture set", () => {
     expect(distinct((s) => tokens(s).radius)).toBe(valid.length);
     expect(distinct((s) => tokens(s).shadows)).toBe(valid.length);
     expect(distinct((s) => tokens(s).buttonStyle)).toBe(valid.length);
+    expect(new Set(valid.map((s) => tokens(s).motion))).toEqual(
+      new Set(["none", "subtle"]),
+    );
     const fontSources = valid.flatMap((s) => {
       const fonts = at(tokens(s), "fonts");
       return [at(fonts, "heading").source, at(fonts, "body").source];
@@ -281,7 +284,7 @@ it("diffs two different fixtures as different", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Old schema versions (none yet: version 1 is the only shape)
+// Old schema versions
 // ---------------------------------------------------------------------------
 
 describe("old-version fixtures", () => {
