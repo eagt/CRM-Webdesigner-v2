@@ -1,0 +1,38 @@
+{
+  "name": "site-content-minimal",
+  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). Replace with a recording once the owner has a key; see docs/testing.md.",
+  "response": {
+    "toolUses": [
+      {
+        "name": "write_site_content",
+        "input": {
+          "seo": {
+            "description": "Emergency and planned plumbing for homes."
+          },
+          "hero": {
+            "heading": "Plumbing that gets the job done",
+            "subheading": "Emergency and planned plumbing for homes."
+          },
+          "about": {
+            "heading": "About Ash Plumbing",
+            "body": "Ash Plumbing provides emergency and planned plumbing for homes."
+          },
+          "services": {
+            "heading": "Our services",
+            "intro": "Help when you need it.",
+            "items": [
+              {
+                "title": "Boiler repair",
+                "description": "Repairs for broken boilers and heating."
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 402,
+      "output_tokens": 220
+    }
+  }
+}

@@ -1,0 +1,279 @@
+import type { z } from "zod";
+import {
+  questionnaireAnswersSchema,
+  starterSpec,
+  type QuestionnaireAnswers,
+  type SiteSpec,
+} from "@/spec";
+import { applyContent } from "./apply";
+import {
+  ClaudeApiError,
+  DEFAULT_CLAUDE_MODEL,
+  type ClaudeClient,
+  type ClaudeContentBlock,
+  type ClaudeMessage,
+  type ClaudeMessageParams,
+} from "./client";
+import {
+  generatedContentSchema,
+  planContent,
+  type ContentPlan,
+  type GeneratedContent,
+} from "./content";
+import { buildRequest, TOOL_NAME } from "./prompt";
+
+/**
+ * Questionnaire answers to written content (P3.3): one forced tool call, the
+ * answer validated with Zod, and when it is not valid the issues are sent back
+ * so the model can repair it. Transient API failures are retried with a
+ * backoff. Nothing here knows about a database or a user.
+ *
+ * Budget: at most `1 + maxRepairs` model calls succeed in reaching the model
+ * for validation, and each call is tried at most `1 + maxRetries` times. The
+ * token usage of EVERY call (also failed validations) is added up and is on
+ * the result and on the error, for the cost log (P3.7).
+ */
+
+export type AiErrorCode =
+  /** The API failed and retries ran out (see `cause`), or it refused the request. */
+  | "api_error"
+  /** The model answered without calling the tool (a refusal, or plain text). */
+  | "no_output"
+  /** The answer was cut off by the token limit: raise `maxTokens`. */
+  | "truncated"
+  /** Still not valid after the repairs; `issues` says where. */
+  | "invalid_output";
+
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  /** Model calls that reached the API and answered. */
+  calls: number;
+}
+
+export class AiGenerationError extends Error {
+  readonly code: AiErrorCode;
+  readonly issues: readonly z.core.$ZodIssue[];
+  readonly usage: TokenUsage;
+
+  constructor(
+    code: AiErrorCode,
+    message: string,
+    details: {
+      issues?: readonly z.core.$ZodIssue[];
+      usage: TokenUsage;
+      cause?: unknown;
+    },
+  ) {
+    super(message, { cause: details.cause });
+    this.name = "AiGenerationError";
+    this.code = code;
+    this.issues = details.issues ?? [];
+    this.usage = details.usage;
+  }
+}
+
+export interface GenerateOptions {
+  client: ClaudeClient;
+  answers: unknown;
+  model?: string;
+  maxTokens?: number;
+  /** How many times an invalid answer is sent back. Default 2. */
+  maxRepairs?: number;
+  /** How many times a failed API call is retried. Default 2. */
+  maxRetries?: number;
+  /** First retry delay in ms (doubles each time). Default 1000. */
+  retryDelayMs?: number;
+  /** For tests: replaces the real wait. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+export interface GeneratedResult {
+  content: GeneratedContent;
+  plan: ContentPlan;
+  usage: TokenUsage;
+  model: string;
+  /** Model calls made (1 when the first answer was valid). */
+  attempts: number;
+}
+
+export const DEFAULT_MAX_TOKENS = 4096;
+const realSleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** The issues as short lines the model can act on. */
+function describeIssues(issues: readonly z.core.$ZodIssue[]): string {
+  return issues
+    .map(
+      (issue) =>
+        `- ${issue.path.length ? issue.path.join(".") : "(root)"}: ${issue.message}`,
+    )
+    .join("\n");
+}
+
+async function callWithRetries(
+  client: ClaudeClient,
+  params: ClaudeMessageParams,
+  opts: {
+    maxRetries: number;
+    retryDelayMs: number;
+    sleep: (ms: number) => Promise<void>;
+  },
+): Promise<ClaudeMessage> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await client.messages.create(params);
+    } catch (error) {
+      const retryable = error instanceof ClaudeApiError && error.retryable;
+      if (!retryable || attempt >= opts.maxRetries) throw error;
+      await opts.sleep(error.retryAfterMs ?? opts.retryDelayMs * 2 ** attempt);
+    }
+  }
+}
+
+export async function generateContent(
+  options: GenerateOptions,
+): Promise<GeneratedResult> {
+  const answers = questionnaireAnswersSchema.parse(options.answers);
+  const plan = planContent(answers);
+  const schema = generatedContentSchema(plan, answers);
+  const model = options.model ?? DEFAULT_CLAUDE_MODEL;
+  const maxRepairs = options.maxRepairs ?? 2;
+  const retry = {
+    maxRetries: options.maxRetries ?? 2,
+    retryDelayMs: options.retryDelayMs ?? 1000,
+    sleep: options.sleep ?? realSleep,
+  };
+
+  const request = buildRequest(plan, answers, {
+    model,
+    maxTokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,
+  });
+  const messages = [...request.messages];
+  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, calls: 0 };
+  let lastIssues: readonly z.core.$ZodIssue[] = [];
+
+  for (let attempt = 0; attempt <= maxRepairs; attempt += 1) {
+    let reply: ClaudeMessage;
+    try {
+      reply = await callWithRetries(
+        options.client,
+        { ...request, messages },
+        retry,
+      );
+    } catch (cause) {
+      throw new AiGenerationError(
+        "api_error",
+        cause instanceof Error ? cause.message : "The AI request failed",
+        { usage, cause },
+      );
+    }
+    usage.calls += 1;
+    usage.inputTokens += reply.usage.input_tokens;
+    usage.outputTokens += reply.usage.output_tokens;
+
+    if (reply.stop_reason === "max_tokens") {
+      throw new AiGenerationError(
+        "truncated",
+        "The AI answer was cut off by the token limit",
+        { usage },
+      );
+    }
+    const toolCalls = reply.content.filter(
+      (block): block is Extract<ClaudeContentBlock, { type: "tool_use" }> =>
+        block.type === "tool_use",
+    );
+    const call = toolCalls.find((block) => block.name === TOOL_NAME);
+    if (!call) {
+      throw new AiGenerationError(
+        "no_output",
+        reply.stop_reason === "refusal"
+          ? "The AI declined to write this content"
+          : "The AI did not return the content",
+        { usage },
+      );
+    }
+
+    const parsed = schema.safeParse(call.input);
+    if (parsed.success) {
+      return {
+        content: parsed.data as GeneratedContent,
+        plan,
+        usage,
+        model: reply.model,
+        attempts: usage.calls,
+      };
+    }
+    lastIssues = parsed.error.issues;
+    if (attempt === maxRepairs) break;
+
+    // Send the answer back with what is wrong. Every tool call needs a result.
+    messages.push(
+      { role: "assistant", content: reply.content },
+      {
+        role: "user",
+        content: toolCalls.map((block) =>
+          block === call
+            ? {
+                type: "tool_result" as const,
+                tool_use_id: block.id,
+                is_error: true,
+                content: `The content is not valid. Fix these problems and call ${TOOL_NAME} again with the complete corrected content:\n${describeIssues(lastIssues)}`,
+              }
+            : {
+                type: "tool_result" as const,
+                tool_use_id: block.id,
+                is_error: true,
+                content: "Unknown tool.",
+              },
+        ),
+      },
+    );
+  }
+
+  throw new AiGenerationError(
+    "invalid_output",
+    `The AI content was still not valid after ${maxRepairs} repair${maxRepairs === 1 ? "" : "s"}`,
+    { issues: lastIssues, usage },
+  );
+}
+
+export interface GenerateSpecOptions extends GenerateOptions {
+  /** Passed to `starterSpec`; the repository replaces `meta.id` on write. */
+  siteId?: string;
+  now?: Date;
+  updatedBy: string;
+}
+
+/**
+ * The whole step: the starter spec for the answers, the AI text, and the text
+ * placed in the spec. The result is a valid `SiteSpec` ready for `saveSite`.
+ */
+export async function generateSpecFromAnswers(
+  options: GenerateSpecOptions,
+): Promise<{
+  spec: SiteSpec;
+  warnings: string[];
+  usage: TokenUsage;
+  model: string;
+  attempts: number;
+}> {
+  const answers: QuestionnaireAnswers = questionnaireAnswersSchema.parse(
+    options.answers,
+  );
+  const now = options.now ?? new Date();
+  const starter = starterSpec(answers, {
+    siteId: options.siteId ?? "pending",
+    now: now.toISOString(),
+    updatedBy: options.updatedBy,
+  });
+  const result = await generateContent({ ...options, answers });
+  const { spec, warnings } = applyContent(starter, answers, result);
+  return {
+    spec,
+    warnings,
+    usage: result.usage,
+    model: result.model,
+    attempts: result.attempts,
+  };
+}

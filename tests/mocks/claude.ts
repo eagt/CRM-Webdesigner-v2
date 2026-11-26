@@ -1,41 +1,28 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type {
+  ClaudeClient,
+  ClaudeMessage,
+  ClaudeMessageParams,
+} from "@/ai/client";
+
+export type { ClaudeClient, ClaudeMessage, ClaudeMessageParams };
 
 /**
  * Stand-in for the Claude API in tests (CLAUDE.md: no real AI calls). The shape
- * matches the Messages API fields our code will read. When the real client
- * lands (P3.3, in src/ai) it should depend on a narrow interface like
- * `ClaudeClient`; move that type there and have this mock import it.
+ * matches the Messages API fields our code will read. The types are the real
+ * client's (`src/ai/client.ts`), so the mock cannot drift from them.
  */
-
-export interface ClaudeMessageParams {
-  model: string;
-  max_tokens: number;
-  system?: string;
-  messages: { role: "user" | "assistant"; content: string }[];
-}
-
-export interface ClaudeMessage {
-  id: string;
-  type: "message";
-  role: "assistant";
-  model: string;
-  content: { type: "text"; text: string }[];
-  stop_reason: "end_turn" | "max_tokens";
-  stop_sequence: null;
-  usage: { input_tokens: number; output_tokens: number };
-}
-
-export interface ClaudeClient {
-  messages: { create(params: ClaudeMessageParams): Promise<ClaudeMessage> };
-}
 
 /** A recorded response, stored as JSON in tests/fixtures/claude/. */
 export interface ClaudeFixture {
   name: string;
   description?: string;
   response: {
-    text: string;
+    /** A text block. */
+    text?: string;
+    /** Tool calls the model made, in order (the structured answer is the input). */
+    toolUses?: { name: string; input: unknown }[];
     stop_reason?: ClaudeMessage["stop_reason"];
     usage?: ClaudeMessage["usage"];
   };
@@ -81,8 +68,20 @@ export function createMockClaude(script: ClaudeStep[]): MockClaude {
           type: "message",
           role: "assistant",
           model: params.model,
-          content: [{ type: "text", text: step.response.text }],
-          stop_reason: step.response.stop_reason ?? "end_turn",
+          content: [
+            ...(step.response.text === undefined
+              ? []
+              : [{ type: "text" as const, text: step.response.text }]),
+            ...(step.response.toolUses ?? []).map((use, index) => ({
+              type: "tool_use" as const,
+              id: `toolu_mock_${calls.length}_${index}`,
+              name: use.name,
+              input: structuredClone(use.input),
+            })),
+          ],
+          stop_reason:
+            step.response.stop_reason ??
+            (step.response.toolUses?.length ? "tool_use" : "end_turn"),
           stop_sequence: null,
           usage: step.response.usage ?? {
             input_tokens: 100,

@@ -169,6 +169,16 @@ Look at the images when you change them: jsdom cannot judge layout. `e2e/layout.
 - `tests/spec/starter.test.ts` (unit): answers inside a spec (valid ones kept exactly, invalid ones reported at their path, unknown key and wrong `answersVersion` refused, legacy objects still accepted and migrated, typed read-back and `null` for URL and legacy sources) and `starterSpec` (valid and migratable for both answers fixtures, meta and SEO, description cut at a word, pages and their order, navigation, defaults, determinism, key order, frozen input, bad input, and that every page renders as a complete document). The invalid spec fixture `bad-questionnaire-answers` is in `tests/fixtures/spec/invalid/` with its entry in `invalidCases`.
 - `tests/integration/questionnaire-repository.test.ts` (real local database, committed writes removed by `SiteFixtures`): create stores version 1 and reads back identical, invalid answers write nothing, saving answers writes only `source` (checked with `diffSpecs`, and version 1 keeps the old answers), invalid answers write no version, an old `baseVersion` is a conflict, a URL site is refused, another organisation's site is `not_found`, and a legacy site has `answers: null`.
 
+### Claude integration tests (P3.3)
+
+All in `tests/ai/`, unit project, no network (the real client is tested with an injected `fetch`; the network guard would stop a real call anyway).
+
+- `content.test.ts`: the plan (own pages, folded into home, contact left out with a warning, each slot once), the contact details from the answers, and the answer schema (the recorded answers pass; only the plan's slots are accepted; the hero button label only when there is a button; every length limit at the boundary; HTML, blank text and a wrong number of service items are refused; the recorded invalid answer is refused at exactly three paths).
+- `prompt.test.ts`: privacy (no email, phone, logo link, colour or font in the request), the questionnaire inside a fenced data block (a hostile description stays inside it), one forced tool, only the planned parts, determinism, and that the tool's JSON Schema has the same keys as the Zod schema, strict and fully required.
+- `client.test.ts`: the request (URL, headers, body, signal), the key never in an error or in the body, every status class as retryable or not, `retry-after`, network failure, timeout, a reply that is not JSON, a missing key, the browser guard, and `claudeClientFromEnv` (null without a key; the model override).
+- `generate.test.ts`: one call when valid (usage from the fixture); an invalid answer sent back with the issues and a valid repair accepted; give up after the repairs with the last issues and the tokens of every call; `maxRepairs: 0`; an extra tool call answered; retry with doubling backoff and `retry-after`; retry limit; no retry for a 401; no tool call (text, refusal); truncation; invalid answers refused before any call; input not mutated; and `generateSpecFromAnswers` for the full and the minimal answers.
+- `apply.test.ts`: the spec is valid and built from code (ids, variants, hero button target, contact details, footers), unique section ids, anchor target on a one-page site, no contact for no details (and the warning), the starter's source, tokens, navigation and titles kept, frozen inputs and key order, and that every page renders with its text, escaped.
+
 ## Continuous integration (P0.5)
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`. Three jobs run in parallel on `ubuntu-24.04`:
@@ -223,7 +233,7 @@ await claude.messages.create({ ... });
 claude.calls;                           // assert on the prompts sent
 ```
 
-Calls past the end of the script throw, so an unplanned AI call fails the test. Fixtures are JSON in `tests/fixtures/claude/`. `hero-copy.json` is a placeholder; replace it with real recorded questionnaire-to-spec output when P3.3 lands.
+Calls past the end of the script throw, so an unplanned AI call fails the test. Fixtures are JSON in `tests/fixtures/claude/`. A fixture's `response` can hold `text`, `toolUses: [{ name, input }]` (the structured answer is the tool input) and `usage`. The mock's types are the real client's (`src/ai/client.ts`). `hero-copy.json` is the old placeholder. **`site-content-*.json` (P3.3) are synthetic**: written by hand in the shape of a real `tool_use` response, because no API key was available to record one. Replace them with a recording once the owner has a key (see "Recording new fixtures"); the tests that use them check the shape (schema, plan), not the wording.
 
 **Scraper** (`tests/mocks/scraper.ts`):
 
@@ -238,7 +248,7 @@ Unknown URLs throw. Fixtures are JSON in `tests/fixtures/scraper/`.
 
 **Recording new fixtures:** do it by hand, once, outside the test run: make the real call in a throwaway script, save the response as a fixture JSON, review it for personal or secret data, and commit it. Tests only ever replay.
 
-When the real Claude client (P3.3) and scraper (P7.1) exist, move the `ClaudeClient` and `Scraper` interfaces into their modules and have the mocks import them, so the mocks cannot drift from the real shape.
+The Claude mock already imports the `ClaudeClient` types from `src/ai/client.ts` (P3.3). When the scraper (P7.1) exists, move the `Scraper` interface into its module and have the mock import it, so it cannot drift from the real shape.
 
 ## Curated fonts (P2.5)
 

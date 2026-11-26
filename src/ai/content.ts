@@ -1,0 +1,199 @@
+import { z } from "zod";
+import type { QuestionnaireAnswers } from "@/spec";
+
+/**
+ * What the AI is asked to write, and the rules its answer must meet (P3.3).
+ *
+ * The AI writes TEXT only, for a fixed set of "slots". Which sections exist,
+ * on which page, with which variant, button target and contact details is
+ * decided here in code (`planContent`, and `applyContent` in `apply.ts`), so
+ * the model cannot invent a page, a link or a phone number, and the result is
+ * always a valid spec. The default section order and variants are a template's
+ * job (P3.5); this plan is the fixed one until then.
+ */
+
+/** A piece of the site the AI writes text for. */
+export const SLOTS = ["hero", "about", "services", "contact"] as const;
+export type Slot = (typeof SLOTS)[number];
+
+/** The longest each text may be. Also told to the model. */
+export const TEXT_LIMITS = {
+  heading: 80,
+  subheading: 200,
+  buttonLabel: 30,
+  paragraph: 1200,
+  intro: 240,
+  itemTitle: 60,
+  itemDescription: 240,
+  seoDescription: 160,
+} as const;
+
+/** Where a slot goes: the page it is on, in order. */
+export interface PlannedPage {
+  pageId: string;
+  slug: string;
+  slots: Slot[];
+}
+
+export interface ContentPlan {
+  pages: PlannedPage[];
+  /** The slots the AI must write, each once. */
+  slots: Slot[];
+  /** Where the hero button leads, or `null` when there is no contact section. */
+  heroButton: { kind: "page"; pageId: string } | { kind: "anchor" } | null;
+  /** Things worth telling the person (a page that stays empty, for example). */
+  warnings: string[];
+}
+
+/** The details the contact section can show, taken from the answers (never written by the AI). */
+export function contactDetails(answers: QuestionnaireAnswers): {
+  email?: string;
+  phone?: string;
+  address?: string;
+} {
+  const { email, phone, location } = answers.business;
+  return {
+    ...(email ? { email } : {}),
+    ...(phone ? { phone } : {}),
+    ...(location ? { address: location } : {}),
+  };
+}
+
+const pageIdOf = (page: string) => `page_${page}`;
+
+/**
+ * The fixed plan: home has the hero; about, services and contact go on their
+ * own page when it was asked for and on the home page when it was not (a
+ * one-page site). Contact is left out when there is nothing to show in it.
+ */
+export function planContent(answers: QuestionnaireAnswers): ContentPlan {
+  const wanted = new Set(answers.pages.wanted);
+  const hasContact = Object.keys(contactDetails(answers)).length > 0;
+  const warnings: string[] = [];
+
+  const home: PlannedPage = {
+    pageId: pageIdOf("home"),
+    slug: "",
+    slots: ["hero"],
+  };
+  const pages: PlannedPage[] = [home];
+
+  for (const slot of ["about", "services", "contact"] as const) {
+    if (slot === "contact" && !hasContact) {
+      if (wanted.has("contact")) {
+        warnings.push(
+          "The contact page has no section: no email, phone or location was given.",
+        );
+      }
+      continue;
+    }
+    if (wanted.has(slot)) {
+      pages.push({ pageId: pageIdOf(slot), slug: slot, slots: [slot] });
+    } else {
+      home.slots.push(slot);
+    }
+  }
+
+  const slots = pages.flatMap((page) => page.slots);
+  const contactPage = pages.find((page) => page.slots.includes("contact"));
+  const heroButton = !contactPage
+    ? null
+    : contactPage === home
+      ? ({ kind: "anchor" } as const)
+      : ({ kind: "page", pageId: contactPage.pageId } as const);
+  return { pages, slots, heroButton, warnings };
+}
+
+// ---------------------------------------------------------------------------
+// The shape of the answer
+// ---------------------------------------------------------------------------
+
+/**
+ * Plain text: non-empty, trimmed, no HTML tags (the spec stores plain text and
+ * the renderer escapes it, but markup from a model is a sign it ignored the
+ * instructions, so it is sent back for repair), at most `max` characters.
+ */
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((value) => !/<\/?[a-z][^>]*>/i.test(value), {
+      message: "Use plain text: no HTML tags",
+    });
+
+const seoSchema = z.strictObject({
+  description: text(TEXT_LIMITS.seoDescription),
+});
+
+/**
+ * The schema of the answer for a plan: one key per slot to write, plus `seo`.
+ * `heroButtonLabel` is asked for only when the hero has a button to point at.
+ * The services list must have as many items as the person gave, in order.
+ */
+export function generatedContentSchema(
+  plan: ContentPlan,
+  answers: QuestionnaireAnswers,
+): GeneratedContentSchema {
+  const count = answers.services.items.length;
+  const shapes = {
+    hero: z.strictObject({
+      heading: text(TEXT_LIMITS.heading),
+      subheading: text(TEXT_LIMITS.subheading),
+      ...(plan.heroButton
+        ? { buttonLabel: text(TEXT_LIMITS.buttonLabel) }
+        : {}),
+    }),
+    about: z.strictObject({
+      heading: text(TEXT_LIMITS.heading),
+      body: text(TEXT_LIMITS.paragraph),
+    }),
+    services: z.strictObject({
+      heading: text(TEXT_LIMITS.heading),
+      intro: text(TEXT_LIMITS.intro),
+      items: z
+        .array(
+          z.strictObject({
+            title: text(TEXT_LIMITS.itemTitle),
+            description: text(TEXT_LIMITS.itemDescription),
+          }),
+        )
+        .length(
+          count,
+          `Write exactly ${count} service items, in the order given`,
+        ),
+    }),
+    contact: z.strictObject({
+      heading: text(TEXT_LIMITS.heading),
+      intro: text(TEXT_LIMITS.intro),
+    }),
+  } as const;
+
+  const wanted = Object.fromEntries(
+    plan.slots.map((slot) => [slot, shapes[slot]]),
+  ) as Partial<typeof shapes>;
+  // The keys depend on the plan, so TypeScript cannot see them: the type is
+  // declared (`GeneratedContent`) and the tests check that they agree.
+  return z.strictObject({
+    seo: seoSchema,
+    ...wanted,
+  }) as unknown as GeneratedContentSchema;
+}
+
+/** The schema of an answer: parses to `GeneratedContent`; `shape` lists the keys asked for. */
+export type GeneratedContentSchema = z.ZodType<GeneratedContent> & {
+  shape: Record<string, z.ZodObject<z.ZodRawShape>>;
+};
+
+export type GeneratedContent = {
+  seo: { description: string };
+  hero?: { heading: string; subheading: string; buttonLabel?: string };
+  about?: { heading: string; body: string };
+  services?: {
+    heading: string;
+    intro: string;
+    items: { title: string; description: string }[];
+  };
+  contact?: { heading: string; intro: string };
+};

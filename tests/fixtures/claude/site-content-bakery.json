@@ -1,0 +1,51 @@
+{
+  "name": "site-content-bakery",
+  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). Replace with a recording once the owner has a key; see docs/testing.md.",
+  "response": {
+    "toolUses": [
+      {
+        "name": "write_site_content",
+        "input": {
+          "seo": {
+            "description": "A family bakery in Bristol making sourdough, pastries and celebration cakes every morning with locally milled flour."
+          },
+          "hero": {
+            "heading": "Bread worth getting up early for",
+            "subheading": "Sourdough, pastries and celebration cakes, baked before sunrise in Bristol.",
+            "buttonLabel": "Find us"
+          },
+          "about": {
+            "heading": "A family bakery",
+            "body": "Fennel & Flour is a family bakery in Bristol. Every morning we bake sourdough, pastries and celebration cakes with locally milled flour.\n\nWe say \"loaves\", not \"products\", because that is what they are."
+          },
+          "services": {
+            "heading": "What we bake",
+            "intro": "Fresh every morning, for neighbours and for local cafés.",
+            "items": [
+              {
+                "title": "Daily bread",
+                "description": "Sourdough, rye and seeded loaves, baked fresh."
+              },
+              {
+                "title": "Celebration cakes",
+                "description": "Cakes made to order for birthdays and other celebrations."
+              },
+              {
+                "title": "Wholesale",
+                "description": "Bread and pastries for cafés and restaurants."
+              }
+            ]
+          },
+          "contact": {
+            "heading": "Come and say hello",
+            "intro": "Visit the bakery, call us or send an email. We would love to hear from you."
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 812,
+      "output_tokens": 436
+    }
+  }
+}

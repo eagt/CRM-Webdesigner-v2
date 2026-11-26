@@ -1,0 +1,47 @@
+{
+  "name": "site-content-bakery-invalid",
+  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). Replace with a recording once the owner has a key; see docs/testing.md. Deliberately invalid: a heading over the limit, HTML in the body, two service items instead of three.",
+  "response": {
+    "toolUses": [
+      {
+        "name": "write_site_content",
+        "input": {
+          "seo": {
+            "description": "A family bakery in Bristol making sourdough, pastries and celebration cakes every morning with locally milled flour."
+          },
+          "hero": {
+            "heading": "A very long heading that goes on and on about bread and more bread and even more bread, far past the limit",
+            "subheading": "Sourdough, pastries and celebration cakes, baked before sunrise in Bristol.",
+            "buttonLabel": "Find us"
+          },
+          "about": {
+            "heading": "A family bakery",
+            "body": "<p>We are a <b>family</b> bakery.</p>"
+          },
+          "services": {
+            "heading": "What we bake",
+            "intro": "Fresh every morning, for neighbours and for local cafés.",
+            "items": [
+              {
+                "title": "Daily bread",
+                "description": "Sourdough, rye and seeded loaves, baked fresh."
+              },
+              {
+                "title": "Celebration cakes",
+                "description": "Cakes made to order for birthdays and other celebrations."
+              }
+            ]
+          },
+          "contact": {
+            "heading": "Come and say hello",
+            "intro": "Visit the bakery, call us or send an email. We would love to hear from you."
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 812,
+      "output_tokens": 400
+    }
+  }
+}

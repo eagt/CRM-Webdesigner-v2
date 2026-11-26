@@ -23,6 +23,7 @@ describe(".env.example", () => {
         "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
         "SUPABASE_SECRET_KEY",
         "DATABASE_URL",
+        "ANTHROPIC_API_KEY",
       ]),
     );
   });
@@ -31,11 +32,13 @@ describe(".env.example", () => {
     for (const name of [
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
       "SUPABASE_SECRET_KEY",
+      "ANTHROPIC_API_KEY",
     ]) {
       expect(vars.get(name)).toBe("");
     }
     expect(example).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}/); // JWT
     expect(example).not.toMatch(/sb_(publishable|secret)_\w+/);
+    expect(example).not.toMatch(/sk-ant-[A-Za-z0-9_-]{10,}/); // Anthropic key
   });
 
   it("points local URLs at this project's own ports, not the 543xx defaults", () => {
