@@ -29,6 +29,8 @@ Run only one Playwright invocation at a time on this machine.
 - Connection details come from `supabase status -o env`, so no keys are stored anywhere. Helpers are in `tests/helpers/supabase.ts`: `serviceClient()` (bypasses RLS), `anonClient()`, `withPg()` (direct SQL).
 - Tests that create data clean up after themselves. The next run resets anyway.
 - `tests/integration/core-tables.test.ts` (P1.5) asserts that organisation #1 exists after the reset, so a broken seed is caught. Tests that write to the real tables (`organisations`, `projects`, `sites`, `site_versions`) run inside a transaction that is always rolled back (`inRolledBackTx`), because `site_versions` rows can never be deleted. Do not write to those tables through the API in a test; it would leave rows until the next reset.
+- `tests/integration/organisation-settings.test.ts` (P1.5a) asserts that organisation #1's settings row exists after the reset. The same rule applies: writes run in a rolled-back transaction. The helpers `inRolledBackTx` and `failure` (run a statement that must fail, in a savepoint) are in `tests/helpers/transaction.ts`. The few tests there that must commit, to read through the API, create their own organisation and settings row with `withPg` and remove them in a `finally` (`service_role` has no `DELETE` on the table, so cleanup goes through the direct connection).
+- `tests/helpers/organisation-settings-cases.ts` holds lists of good and bad values (emails, names, logo paths, `features`, `limits`). The unit tests run them against the Zod schema and the integration tests against the database, so the two are held to one list. A case marked `db` says where the database is looser on purpose.
 
 ## RLS baseline (P0.4)
 

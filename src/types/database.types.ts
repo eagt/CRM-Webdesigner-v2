@@ -34,6 +34,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      organisation_settings: {
+        Row: {
+          agency_name: string
+          email_sender_address: string | null
+          email_sender_name: string | null
+          features: Json
+          limits: Json
+          logo_path: string | null
+          organisation_id: string
+          support_email: string | null
+        }
+        Insert: {
+          agency_name: string
+          email_sender_address?: string | null
+          email_sender_name?: string | null
+          features?: Json
+          limits?: Json
+          logo_path?: string | null
+          organisation_id: string
+          support_email?: string | null
+        }
+        Update: {
+          agency_name?: string
+          email_sender_address?: string | null
+          email_sender_name?: string | null
+          features?: Json
+          limits?: Json
+          logo_path?: string | null
+          organisation_id?: string
+          support_email?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organisation_settings_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: true
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organisations: {
         Row: {
           created_at: string

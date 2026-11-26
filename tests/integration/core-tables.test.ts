@@ -4,6 +4,7 @@ import type { Client } from "pg";
 import { setupRlsFixture, signInAs, teardownRlsFixture } from "../helpers/rls";
 import { tablesWithoutRls } from "../helpers/rls-audit";
 import { anonClient, serviceClient, withPg } from "../helpers/supabase";
+import { failure, inRolledBackTx } from "../helpers/transaction";
 
 // P1.5: organisations, projects, sites, site_versions. Tests that write data
 // run inside a transaction that is always rolled back, so nothing is left
@@ -12,17 +13,6 @@ import { anonClient, serviceClient, withPg } from "../helpers/supabase";
 const AGENCY_ID = "00000000-0000-4000-8000-000000000001";
 const TABLES = ["organisations", "projects", "sites", "site_versions"] as const;
 const TENANT_TABLES = ["projects", "sites", "site_versions"] as const;
-
-async function inRolledBackTx<T>(fn: (db: Client) => Promise<T>): Promise<T> {
-  return withPg(async (db) => {
-    await db.query("begin");
-    try {
-      return await fn(db);
-    } finally {
-      await db.query("rollback");
-    }
-  });
-}
 
 /** A spec shaped like what the repository will write (only what the DB checks). */
 function specFor(version: number, extra: Record<string, unknown> = {}) {
@@ -71,19 +61,6 @@ function insertVersion(db: Client, ids: Ids, version: number, spec?: string) {
      values ($1, $2, $3, $4::jsonb, $5, 'test')`,
     [ids.org, ids.site, version, spec ?? specFor(version), ids.user],
   );
-}
-
-/** Run a statement in a savepoint so a failure does not abort the transaction. */
-async function failure(db: Client, text: string, params: unknown[] = []) {
-  await db.query("savepoint s");
-  try {
-    await db.query(text, params);
-  } catch (error) {
-    await db.query("rollback to savepoint s");
-    return error as { code?: string; message: string };
-  }
-  await db.query("release savepoint s");
-  throw new Error(`Expected the statement to fail: ${text}`);
 }
 
 describe("organisation #1 (seed)", () => {
@@ -189,8 +166,9 @@ describe("table shape", () => {
          where contype = 'f' and connamespace = 'public'::regnamespace`,
       ),
     );
-    // 3 organisation_id, 2 composite parent links, 1 author.
-    expect(rows).toHaveLength(6);
+    // 3 organisation_id, 2 composite parent links, 1 author (P1.5), and the
+    // organisation_settings -> organisations link (P1.5a).
+    expect(rows).toHaveLength(7);
     expect(rows.filter((r) => r.confdeltype !== "r")).toEqual([]);
   });
 
