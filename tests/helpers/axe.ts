@@ -15,6 +15,13 @@ export interface AxeCheckOptions {
    * false for section components, which sit inside a page's landmarks.
    */
   page?: boolean;
+  /**
+   * Look inside `<iframe>`s. Leave true (the default) unless the markup has an
+   * embed: jsdom cannot load a frame, and axe fails trying to talk to it. Then
+   * pass false; the frame's own attributes (title, src) are checked in the
+   * outer document and the embedded page is the provider's.
+   */
+  iframes?: boolean;
 }
 
 /**
@@ -26,10 +33,11 @@ export interface AxeCheckOptions {
  */
 export async function runAxe(
   container: Element,
-  { page = false }: AxeCheckOptions = {},
+  { page = false, iframes = true }: AxeCheckOptions = {},
 ): Promise<AxeResults> {
   const options: RunOptions = {
     runOnly: { type: "tag", values: WCAG_22_AA_TAGS },
+    iframes,
     rules: {
       "color-contrast": { enabled: false },
       region: { enabled: page },

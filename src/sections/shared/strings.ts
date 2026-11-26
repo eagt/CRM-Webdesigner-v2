@@ -1,0 +1,22 @@
+/**
+ * Words the sections add around the site's own content (labels, status
+ * messages). In one place so a later task can translate them by
+ * `meta.language`; today they are English.
+ */
+export const uiText = {
+  requiredNote: "Fields marked * are required.",
+  required: "required",
+  choose: "Choose an option",
+  send: "Send message",
+  sending: "Sending…",
+  sendError:
+    "Sorry, the message could not be sent. Check your connection and try again.",
+  invalidEmail: "Enter a valid email address.",
+  fieldRequired: (label: string) => `${label} is required.`,
+  email: "Email",
+  phone: "Phone",
+  address: "Address",
+  hours: "Opening hours",
+  footerNav: "Footer",
+  videoFallback: "Your browser cannot play this video.",
+} as const;

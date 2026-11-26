@@ -111,6 +111,17 @@ await expectNoA11yViolations(container);
 - Pass `{ page: true }` only when rendering a whole page, so landmark rules apply. Section components sit inside a page's landmarks, so `region` is off by default.
 - `color-contrast` is off in these tests because jsdom has no layout, so axe cannot compute colours. Contrast is covered by the contrast checker (`tests/spec/contrast.test.ts`, P2.3, on the colour tokens) and the screenshot pass.
 
+### Section component tests (P2.7)
+
+`tests/sections/` has one file per section type (`hero`, `about`, `services`, `contact`, `footer`) and `registry.test.tsx`. Each test builds its section like the renderer will: `build(type, variant, options)` in `tests/sections/helpers.tsx` starts from the example in `tests/spec/section-examples.ts`, lets the test edit the content or the spec, **parses the result with `siteSpecSchema`** (so content is always valid) and makes the `SectionContext`. `renderSection(built)` renders it through `SectionView`. Reuse these; do not write content by hand.
+
+- Every variant is run through `describe.each(sectionVariants.<type>)`, so a variant added to the spec list without a component fails the registry test, and one without tests fails by being absent from the list.
+- Every test calls `expectNoA11yViolations`. For markup with an `<iframe>` (YouTube, Vimeo) pass `{ iframes: false }`: jsdom cannot load a frame.
+- Edge content is covered per type: missing optional fields, one item, many items, very long words and text.
+- The contact form tests stub `fetch` with `vi.stubGlobal` (real network is blocked anyway) and cover: labelled controls for every field type, post to the spec's endpoint with the entries, success announcement and focus, alert on a refused or failed send with the entries kept, field errors (`aria-invalid`, `aria-describedby`, focus on the first invalid), and the plain-HTML form (`action`, `method`) that works without scripts.
+- `registry.test.tsx` also checks the styling contract on rendered markup (every class is styled in a listed stylesheet, only `section-*` and section-block names, no `style` element, any inline custom property is in the contract), that `sectionStylesheets` lists every `.css` file in `src/sections`, the heading levels (`h1` only in the hero, no skipped level), and renders every implemented section of the valid fixture specs.
+- jsdom has no layout: whether the CSS looks right is for the screenshot tests (P2.10).
+
 ## Screenshots
 
 `screenshots/*.spec.ts` run once per width: 320, 360, 390, 430, 768, 1024 and 1280px (`screenshots/widths.ts`, one Playwright project each). Baselines are saved next to the spec in `*-snapshots/`, named per width and platform.

@@ -1,0 +1,45 @@
+import type { ComponentType } from "react";
+import type { Form, MediaItem, NavLink, SectionOf, SectionType } from "@/spec";
+
+/** A button in a section's content (hero, about, services...). */
+export type ButtonContent = NonNullable<
+  SectionOf<"hero">["content"]["primaryButton"]
+>;
+
+/** Where a button or link goes: a page, an external URL or an anchor. */
+export type LinkTarget = ButtonContent["target"];
+
+/** The media library by id. Build it with `indexMedia`. */
+export type MediaIndex = Readonly<Record<string, MediaItem>>;
+
+/**
+ * Everything a section needs besides its own content, resolved by the caller
+ * (the renderer, P2.8) from the validated spec. A section fetches nothing, so
+ * the same component renders in the editor preview, the live site and the
+ * exported site.
+ */
+export interface SectionContext {
+  /** `spec.mediaLibrary` by id. A missing id renders nothing (the spec check reports it). */
+  media: MediaIndex;
+  /** `spec.forms`. A contact section looks its `formId` up here. */
+  forms: readonly Form[];
+  /** `spec.navigation.footer`. The footer section shows these links. */
+  footerLinks: readonly NavLink[];
+  /**
+   * The address for a link target. Only the renderer knows the page slugs and
+   * whether the site is served from `/` or exported with relative paths, so
+   * it decides: `{ kind: "page", pageId }` becomes a path, `anchor` becomes
+   * `#id`, `external` is the URL.
+   */
+  hrefOf: (target: LinkTarget) => string;
+}
+
+export interface SectionProps<T extends SectionType> {
+  section: SectionOf<T>;
+  context: SectionContext;
+}
+
+/** One component per variant of a section type; the registry in `index.ts` uses it. */
+export type VariantMap<T extends SectionType> = {
+  [V in SectionOf<T>["variant"]]: ComponentType<SectionProps<T>>;
+};

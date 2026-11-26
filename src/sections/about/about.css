@@ -1,0 +1,37 @@
+/* About. Mobile first; tokens only. */
+
+.about__inner {
+  display: grid;
+  gap: var(--space-32);
+  align-items: center;
+}
+
+.about__copy {
+  min-width: 0;
+}
+
+/* Text only: one centred column. */
+.about--text .about__copy {
+  align-items: center;
+  text-align: center;
+  margin-inline: auto;
+}
+
+.about--text .section-text {
+  margin-inline: auto;
+}
+
+.about__visual {
+  box-shadow: var(--shadow-surface);
+}
+
+@media (min-width: 768px) {
+  .about__inner {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-64);
+  }
+
+  .about--no-visual .about__inner {
+    grid-template-columns: 1fr;
+  }
+}

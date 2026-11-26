@@ -1,0 +1,82 @@
+/* Footer. Mobile first; tokens only. */
+
+.footer {
+  padding-block: var(--space-32);
+  border-top: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+.footer__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.footer__brand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.footer__tagline {
+  max-width: 40ch;
+}
+
+.footer__logo {
+  width: auto;
+  max-width: calc(var(--space-96) * 2);
+  max-height: var(--space-64);
+  border-radius: 0;
+  object-fit: contain;
+}
+
+.footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--space-16) * 2.75);
+}
+
+/* Simple: everything centred in one column. */
+.footer--simple .footer__inner,
+.footer--simple .footer__brand {
+  align-items: center;
+  text-align: center;
+}
+
+.footer--simple .footer__links {
+  justify-content: center;
+}
+
+.footer--simple .section-text {
+  margin-inline: auto;
+}
+
+/* Columns: brand on one side, links on the other, copyright underneath. */
+.footer--columns .footer__links {
+  flex-direction: column;
+  gap: 0;
+}
+
+@media (min-width: 768px) {
+  .footer {
+    padding-block: var(--space-48);
+  }
+
+  .footer--columns .footer__inner {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: var(--space-32) var(--space-48);
+  }
+
+  .footer--columns .footer__copyright {
+    grid-column: 1 / -1;
+  }
+}

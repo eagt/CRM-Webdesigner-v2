@@ -1,0 +1,95 @@
+/* Services. Mobile first; tokens only. */
+
+.services__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-48);
+}
+
+.services__header {
+  max-width: calc(var(--space-96) * 7);
+}
+
+.services__items {
+  display: grid;
+  gap: var(--space-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.services__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+}
+
+.services__image {
+  box-shadow: var(--shadow-surface);
+}
+
+.services__body {
+  align-items: flex-start;
+}
+
+/* Grid: each service is a card. */
+.services--grid .services__header {
+  max-width: calc(var(--space-96) * 7);
+}
+
+.services__items {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(calc(var(--space-96) * 3), 1fr)
+  );
+}
+
+.services--grid .services__item {
+  padding: var(--space-24);
+  border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+  border-radius: var(--radius-surface);
+  background: color-mix(in srgb, var(--color-text) 4%, var(--color-background));
+  box-shadow: var(--shadow-surface);
+  transition: box-shadow var(--motion-duration) var(--motion-easing);
+}
+
+.services--grid .services__item:hover {
+  box-shadow: var(--shadow-raised);
+}
+
+.services--grid .services__image {
+  box-shadow: none;
+}
+
+/* List: one service per row, divided by a hairline. */
+.services--list .services__header {
+  max-width: calc(var(--space-96) * 7);
+}
+
+.services__items {
+  gap: 0;
+}
+
+.services--list .services__item {
+  padding-block: var(--space-24);
+  border-top: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+@media (min-width: 640px) {
+  .services--list .services__item {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-32);
+  }
+
+  .services--list .services__image {
+    flex-shrink: 0;
+    width: 33%;
+  }
+
+  .services--list .services__body {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}

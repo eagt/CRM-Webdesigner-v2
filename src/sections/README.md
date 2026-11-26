@@ -4,9 +4,25 @@ Section components (Hero, About, Services, ...) and their variants. Each takes v
 
 **Principle:** design is constrained by tokens. Use design tokens only, never hard-coded colours, fonts or spacing.
 
-**Belongs here:** one folder per section type with its variants, tests (including axe) and screenshot specs.
+**Belongs here:** one folder per section type with its variants and stylesheet. Tests (including axe) are in `tests/sections/`; screenshot specs come with P2.10.
 
 **Must not:** import from `crm`, `ai`, `editor`, `renderer` or `export` (enforced by lint), fetch data, or depend on our servers. Components are mobile-first, meet WCAG 2.2 AA, and receive everything as props. Forms post to a third-party endpoint from the spec, never to ours.
+
+## Current contents (P2.7)
+
+| Path                                                  | What                                                                                                                                                                                                |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`                                            | `SectionProps<T>` (`{ section, context }`), `SectionContext`, `VariantMap<T>` (one component per variant), `LinkTarget`                                                                             |
+| `context.ts`                                          | `indexMedia(spec.mediaLibrary)`, `findImage`, `findMedia`                                                                                                                                           |
+| `hero/`, `about/`, `services/`, `contact/`, `footer/` | `<Type>.tsx` exports `<type>Variants` (all variants of the spec's list); `<type>.css` is its stylesheet. `contact/ContactForm.tsx` is the one client component                                      |
+| `shared/`                                             | `Frame` (labelled `<section>`), `LinkButton`, `Visual` (image, video file, YouTube/Vimeo embed), `text.ts` (paragraphs, address lines, `tel:`), `strings.ts` (the words sections add), `shared.css` |
+| `index.tsx`                                           | `SectionView` (picks the component for `type` and `variant`), `implementedSectionTypes`, `isImplemented`, `sectionStylesheets` (load order), the variant maps, `indexMedia`                         |
+
+**How a section is used.** The renderer (P2.8) builds one `SectionContext` per page from the validated spec (`media: indexMedia(spec.mediaLibrary)`, `forms`, `footerLinks: spec.navigation.footer`, `hrefOf`) and renders `<SectionView section={section} context={context} />`. Components fetch nothing and import no stylesheet: the page must load the files in `sectionStylesheets` (plain static CSS, so the live site and the export can both inline or link them).
+
+**Rules every section follows.** The hero's heading is the page's one `h1`; other sections start at `h2` and items are `h3`. A section is a `<section>` named by its heading (`headingId(section.id)`); the footer is a `<footer>`. Images use the spec's alt text (empty only when purely decorative, and the variant says so). Videos never autoplay and always have controls. Forms post to `forms[].endpoint` only. Controls are 44px high with a visible focus ring, using tokens only. A missing optional field or media id renders nothing, never an error.
+
+**How to add a variant.** (1) Add its name to `sectionVariants` in `src/spec/sections.ts` (additive, no migration; never rename or remove one). (2) Add a component for it in the type's file and to the type's `<type>Variants` map: TypeScript fails until you do (`VariantMap`). (3) Put its rules in the type's `.css` under a modifier of the block (`hero--newname`), tokens only. (4) The `describe.each` tests pick it up; add a test for what is specific to it (and its screenshot with P2.10). **To add a section type** (P8.1): a folder with the same files, a `case` in `SectionView`, the name in `implementedSectionTypes`, and its stylesheet in `sectionStylesheets`; `tests/sections/registry.test.tsx` fails until the lists agree.
 
 ## Styling rules (P2.6, enforced by `pnpm lint` and `pnpm test`)
 
