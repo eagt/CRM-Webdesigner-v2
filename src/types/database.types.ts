@@ -34,7 +34,137 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      organisations: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      projects: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          organisation_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          organisation_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          organisation_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projects_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_versions: {
+        Row: {
+          author_id: string
+          change_summary: string
+          created_at: string
+          id: string
+          organisation_id: string
+          site_id: string
+          spec: Json
+          version: number
+        }
+        Insert: {
+          author_id: string
+          change_summary?: string
+          created_at?: string
+          id?: string
+          organisation_id: string
+          site_id: string
+          spec: Json
+          version: number
+        }
+        Update: {
+          author_id?: string
+          change_summary?: string
+          created_at?: string
+          id?: string
+          organisation_id?: string
+          site_id?: string
+          spec?: Json
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_versions_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_versions_site_same_organisation_fkey"
+            columns: ["site_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "organisation_id"]
+          },
+        ]
+      }
+      sites: {
+        Row: {
+          created_at: string
+          id: string
+          organisation_id: string
+          project_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          organisation_id: string
+          project_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          organisation_id?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sites_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sites_project_same_organisation_fkey"
+            columns: ["project_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organisation_id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

@@ -28,7 +28,7 @@ Run only one Playwright invocation at a time on this machine.
 - Files run one at a time because they share the one database.
 - Connection details come from `supabase status -o env`, so no keys are stored anywhere. Helpers are in `tests/helpers/supabase.ts`: `serviceClient()` (bypasses RLS), `anonClient()`, `withPg()` (direct SQL).
 - Tests that create data clean up after themselves. The next run resets anyway.
-- When P1.5 seeds the agency as organisation #1, add an integration test that asserts it exists, so a broken seed is caught.
+- `tests/integration/core-tables.test.ts` (P1.5) asserts that organisation #1 exists after the reset, so a broken seed is caught. Tests that write to the real tables (`organisations`, `projects`, `sites`, `site_versions`) run inside a transaction that is always rolled back (`inRolledBackTx`), because `site_versions` rows can never be deleted. Do not write to those tables through the API in a test; it would leave rows until the next reset.
 
 ## RLS baseline (P0.4)
 
@@ -60,7 +60,9 @@ Two things to remember when asserting:
 
 The real tables do not exist yet, so the helpers use a test-only schema, `tests/db/rls-fixture.sql` (`rls_fixture_orgs`, `rls_fixture_memberships`, `rls_fixture_items`). It is created before a test file and dropped after. It is never a migration.
 
-When P0.4, P1.5 and P5.2 land:
+P0.4 and P1.5 have landed, but the swap waits for **P5.2** (decided in P1.5): the real `organisations` table exists, but `memberships` does not, and the helpers need both to say who belongs where. The fixture's own organisations (`...0a`, `...0b`) are separate from the real organisation #1. P1.5's own tests do not use the fixture for data; they only use it to get signed-in users and check that the real tables refuse them.
+
+When P5.2 lands:
 
 1. In `tests/helpers/rls.ts`, rewrite `seedMembership` to insert into the real `organisations` and `memberships` tables (the service client bypasses RLS). It is the only place that decides who belongs where.
 2. Delete `rls-fixture.sql`, `rls-fixture-drop.sql` and the fixture setup calls.
