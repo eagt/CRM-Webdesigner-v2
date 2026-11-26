@@ -1,0 +1,496 @@
+import { z } from "zod";
+import type { MediaAccepts } from "./media";
+import {
+  externalTargetSchema,
+  idSchema,
+  mediaIdSchema,
+  pageTargetSchema,
+} from "./primitives";
+
+/**
+ * Section schemas (brief section 5): a discriminated union on `type`.
+ *
+ * Every section has the same envelope (`id`, `type`, `variant`, `content`,
+ * `media`, `visible`, `anchorId`). `type` picks the content schema and the
+ * list of allowed variants.
+ *
+ * Conventions for content (on top of the rules in `schema.ts`):
+ * - Text is plain text, never HTML. Paragraphs in a long text are separated by
+ *   a blank line. Plain text cannot inject markup and exports unchanged.
+ * - A required text is a non-empty string. An optional text is either absent or
+ *   non-empty; "no text" is the missing key, never an empty string.
+ * - A list that makes no sense empty (services, FAQ items...) has at least one
+ *   entry. The editor adds or removes the whole section instead.
+ * - A field that points at a media item, page, form or gallery holds its id.
+ *   The ids are checked against the rest of the spec in `siteSpecSchema`, and
+ *   every media id used in `content` must also be listed in the envelope's
+ *   `media` (so `media` is a reliable index of what the section uses).
+ * - Variants are closed lists. Adding a variant later is additive (no
+ *   migration); renaming or removing one needs a migration (P1.3).
+ */
+
+// ---------------------------------------------------------------------------
+// Shared content pieces
+// ---------------------------------------------------------------------------
+
+/** Required text: a heading, label, name or paragraph. */
+const textSchema = z.string().min(1);
+
+/** HTML id for in-page links, e.g. `pricing`. */
+const anchorIdSchema = z
+  .string()
+  .regex(
+    /^[A-Za-z][A-Za-z0-9_-]*$/,
+    "Start with a letter; letters, numbers, hyphen, underscore",
+  );
+
+/** Where a button goes. Same as a navigation link, plus an in-page anchor. */
+const buttonTargetSchema = z.discriminatedUnion("kind", [
+  pageTargetSchema,
+  externalTargetSchema,
+  z.strictObject({
+    kind: z.literal("anchor"),
+    /** `anchorId` of a section on the same page. */
+    anchorId: anchorIdSchema,
+  }),
+]);
+
+const buttonSchema = z.strictObject({
+  label: textSchema,
+  target: buttonTargetSchema,
+});
+
+type Button = z.infer<typeof buttonSchema>;
+
+// ---------------------------------------------------------------------------
+// Variants
+// ---------------------------------------------------------------------------
+
+/**
+ * Allowed variants per section type. P2.7 and P8.1 build the components for
+ * them; the lists here are the contract between the spec and those components.
+ */
+export const sectionVariants = {
+  hero: ["centered", "split", "background"],
+  about: ["text", "image-left", "image-right"],
+  services: ["grid", "list"],
+  features: ["grid", "alternating"],
+  pricing: ["cards", "table"],
+  testimonials: ["grid", "single"],
+  team: ["grid", "list"],
+  gallery: ["grid", "masonry"],
+  faq: ["list", "accordion"],
+  contact: ["split", "stacked"],
+  cta: ["banner", "card"],
+  footer: ["simple", "columns"],
+  /** PLACEHOLDER(P8.4) */
+  blogPost: ["default"],
+  /** PLACEHOLDER(P8.3) */
+  custom: ["default"],
+} as const;
+
+// ---------------------------------------------------------------------------
+// Envelope
+// ---------------------------------------------------------------------------
+
+function defineSection<
+  const Type extends string,
+  const Variants extends readonly [string, ...string[]],
+  Content extends z.ZodType,
+>(type: Type, variants: Variants, content: Content) {
+  return z.strictObject({
+    id: idSchema,
+    type: z.literal(type),
+    variant: z.enum(variants),
+    content,
+    /** References to `mediaLibrary` entries used by this section. */
+    media: z.array(mediaIdSchema),
+    visible: z.boolean(),
+    anchorId: anchorIdSchema.optional(),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The 12 core types
+// ---------------------------------------------------------------------------
+
+const heroSection = defineSection(
+  "hero",
+  sectionVariants.hero,
+  z.strictObject({
+    heading: textSchema,
+    subheading: textSchema.optional(),
+    primaryButton: buttonSchema.optional(),
+    secondaryButton: buttonSchema.optional(),
+    /** An image or a video of the media library. */
+    visual: mediaIdSchema.optional(),
+  }),
+);
+
+const aboutSection = defineSection(
+  "about",
+  sectionVariants.about,
+  z.strictObject({
+    heading: textSchema,
+    body: textSchema,
+    /** An image or a video of the media library. */
+    visual: mediaIdSchema.optional(),
+  }),
+);
+
+const servicesSection = defineSection(
+  "services",
+  sectionVariants.services,
+  z.strictObject({
+    heading: textSchema,
+    intro: textSchema.optional(),
+    items: z
+      .array(
+        z.strictObject({
+          title: textSchema,
+          description: textSchema,
+          image: mediaIdSchema.optional(),
+          button: buttonSchema.optional(),
+        }),
+      )
+      .min(1),
+  }),
+);
+
+const featuresSection = defineSection(
+  "features",
+  sectionVariants.features,
+  z.strictObject({
+    heading: textSchema,
+    intro: textSchema.optional(),
+    items: z
+      .array(
+        z.strictObject({
+          title: textSchema,
+          description: textSchema,
+          image: mediaIdSchema.optional(),
+        }),
+      )
+      .min(1),
+  }),
+);
+
+const pricingSection = defineSection(
+  "pricing",
+  sectionVariants.pricing,
+  z.strictObject({
+    heading: textSchema,
+    intro: textSchema.optional(),
+    plans: z
+      .array(
+        z.strictObject({
+          name: textSchema,
+          /** Shown as written, so currency and wording are free: "£49", "From £49". */
+          price: textSchema,
+          /** e.g. "per month". */
+          period: textSchema.optional(),
+          description: textSchema.optional(),
+          features: z.array(textSchema),
+          /** Marks the recommended plan. */
+          highlighted: z.boolean().optional(),
+          button: buttonSchema.optional(),
+        }),
+      )
+      .min(1),
+    /** Small print under the plans, e.g. "Prices include VAT". */
+    note: textSchema.optional(),
+  }),
+);
+
+const testimonialsSection = defineSection(
+  "testimonials",
+  sectionVariants.testimonials,
+  z.strictObject({
+    heading: textSchema.optional(),
+    items: z
+      .array(
+        z.strictObject({
+          quote: textSchema,
+          author: textSchema,
+          /** e.g. "Owner, Acme Bakery". */
+          role: textSchema.optional(),
+          avatar: mediaIdSchema.optional(),
+          /** A video testimonial (a video of the media library). */
+          video: mediaIdSchema.optional(),
+        }),
+      )
+      .min(1),
+  }),
+);
+
+const teamSection = defineSection(
+  "team",
+  sectionVariants.team,
+  z.strictObject({
+    heading: textSchema,
+    intro: textSchema.optional(),
+    members: z
+      .array(
+        z.strictObject({
+          name: textSchema,
+          role: textSchema,
+          bio: textSchema.optional(),
+          photo: mediaIdSchema.optional(),
+        }),
+      )
+      .min(1),
+  }),
+);
+
+const gallerySection = defineSection(
+  "gallery",
+  sectionVariants.gallery,
+  z.strictObject({
+    heading: textSchema.optional(),
+    /** An entry of the top-level `galleries[]`, which holds the images and captions. */
+    galleryId: idSchema,
+  }),
+);
+
+const faqSection = defineSection(
+  "faq",
+  sectionVariants.faq,
+  z.strictObject({
+    heading: textSchema,
+    intro: textSchema.optional(),
+    items: z
+      .array(z.strictObject({ question: textSchema, answer: textSchema }))
+      .min(1),
+  }),
+);
+
+const contactSection = defineSection(
+  "contact",
+  sectionVariants.contact,
+  z
+    .strictObject({
+      heading: textSchema,
+      intro: textSchema.optional(),
+      /** An entry of the top-level `forms[]` (third-party endpoint). */
+      formId: idSchema.optional(),
+      email: z.email().optional(),
+      phone: z
+        .string()
+        .regex(/^\+?[0-9 ().-]{5,25}$/, "Use digits, spaces and + ( ) - . only")
+        .optional(),
+      /** Lines separated by a line break. */
+      address: textSchema.optional(),
+      hours: z
+        .array(z.strictObject({ days: textSchema, time: textSchema }))
+        .optional(),
+    })
+    .refine(
+      (c) =>
+        c.formId !== undefined ||
+        c.email !== undefined ||
+        c.phone !== undefined ||
+        c.address !== undefined,
+      {
+        message:
+          "Give a form, email, phone or address so people can get in touch",
+      },
+    ),
+);
+
+const ctaSection = defineSection(
+  "cta",
+  sectionVariants.cta,
+  z.strictObject({
+    heading: textSchema,
+    body: textSchema.optional(),
+    primaryButton: buttonSchema,
+    secondaryButton: buttonSchema.optional(),
+    /** An image or a video of the media library. */
+    visual: mediaIdSchema.optional(),
+  }),
+);
+
+/**
+ * Footer links live in `navigation.footer`, not here, so there is one list to
+ * edit.
+ */
+const footerSection = defineSection(
+  "footer",
+  sectionVariants.footer,
+  z.strictObject({
+    logo: mediaIdSchema.optional(),
+    tagline: textSchema.optional(),
+    copyright: textSchema,
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// Placeholders
+// ---------------------------------------------------------------------------
+
+/**
+ * PLACEHOLDER(P8.4): blog posts live in `blog.posts[]`; P8.4 decides what a
+ * `blogPost` section shows. Until then the content is an empty object, so no
+ * real data can be stored in a shape P8.4 may change.
+ */
+const blogPostSection = defineSection(
+  "blogPost",
+  sectionVariants.blogPost,
+  z.strictObject({}),
+);
+
+/**
+ * PLACEHOLDER(P8.3): custom sections are built from an allowed set of blocks
+ * (heading, text, image, button, columns). Until P8.3 defines them, `blocks`
+ * must be empty, for the same reason as above.
+ */
+const customSection = defineSection(
+  "custom",
+  sectionVariants.custom,
+  z.strictObject({ blocks: z.tuple([]) }),
+);
+
+// ---------------------------------------------------------------------------
+// The union
+// ---------------------------------------------------------------------------
+
+export const sectionSchema = z.discriminatedUnion("type", [
+  heroSection,
+  aboutSection,
+  servicesSection,
+  featuresSection,
+  pricingSection,
+  testimonialsSection,
+  teamSection,
+  gallerySection,
+  faqSection,
+  contactSection,
+  ctaSection,
+  footerSection,
+  blogPostSection,
+  customSection,
+]);
+
+/** One section, as stored in `pages[].sections[]`. */
+export type Section = z.infer<typeof sectionSchema>;
+
+/** `"hero" | "about" | ...` */
+export type SectionType = Section["type"];
+
+/** The section with a given type, e.g. `SectionOf<"hero">`. */
+export type SectionOf<T extends SectionType> = Extract<Section, { type: T }>;
+
+/** Every section type, in the order of the brief. */
+export const sectionTypes = sectionSchema.options.map(
+  (option) => option.shape.type.value,
+) as readonly SectionType[];
+
+// ---------------------------------------------------------------------------
+// References out of a section's content
+// ---------------------------------------------------------------------------
+
+/** Something a section's content points at, to be checked against the spec. */
+export type SectionRef = {
+  kind: "media" | "page" | "form" | "gallery";
+  id: string;
+  /** For `media` refs: the kind of media the field accepts. */
+  accepts?: MediaAccepts;
+  /** Path to the field, relative to the section, e.g. `["content", "image"]`. */
+  path: (string | number)[];
+};
+
+/**
+ * Every media, page, form and gallery id used in a section's `content`.
+ * `siteSpecSchema` checks that they exist (and that media ids are listed in
+ * `section.media`). Renderers and the editor can reuse it, for example to find
+ * where a media item is used.
+ */
+export function sectionRefs(section: Section): SectionRef[] {
+  const refs: SectionRef[] = [];
+  const add = (
+    kind: SectionRef["kind"],
+    id: string | undefined,
+    ...path: (string | number)[]
+  ) => {
+    if (id !== undefined) refs.push({ kind, id, path: ["content", ...path] });
+  };
+  /** A media field. Most take an image only; `visual` and galleries take either. */
+  const media = (
+    id: string | undefined,
+    accepts: MediaAccepts,
+    ...path: (string | number)[]
+  ) => {
+    if (id !== undefined)
+      refs.push({ kind: "media", id, accepts, path: ["content", ...path] });
+  };
+  const button = (b: Button | undefined, ...path: (string | number)[]) => {
+    if (b?.target.kind === "page")
+      add("page", b.target.pageId, ...path, "target", "pageId");
+  };
+
+  switch (section.type) {
+    case "hero": {
+      const c = section.content;
+      media(c.visual, "any", "visual");
+      button(c.primaryButton, "primaryButton");
+      button(c.secondaryButton, "secondaryButton");
+      break;
+    }
+    case "about":
+      media(section.content.visual, "any", "visual");
+      break;
+    case "services":
+      section.content.items.forEach((item, i) => {
+        media(item.image, "image", "items", i, "image");
+        button(item.button, "items", i, "button");
+      });
+      break;
+    case "features":
+      section.content.items.forEach((item, i) =>
+        media(item.image, "image", "items", i, "image"),
+      );
+      break;
+    case "pricing":
+      section.content.plans.forEach((plan, i) =>
+        button(plan.button, "plans", i, "button"),
+      );
+      break;
+    case "testimonials":
+      section.content.items.forEach((item, i) => {
+        media(item.avatar, "image", "items", i, "avatar");
+        media(item.video, "video", "items", i, "video");
+      });
+      break;
+    case "team":
+      section.content.members.forEach((member, i) =>
+        media(member.photo, "image", "members", i, "photo"),
+      );
+      break;
+    case "gallery":
+      add("gallery", section.content.galleryId, "galleryId");
+      break;
+    case "contact":
+      add("form", section.content.formId, "formId");
+      break;
+    case "cta": {
+      const c = section.content;
+      media(c.visual, "any", "visual");
+      button(c.primaryButton, "primaryButton");
+      button(c.secondaryButton, "secondaryButton");
+      break;
+    }
+    case "footer":
+      media(section.content.logo, "image", "logo");
+      break;
+    case "faq":
+    case "blogPost":
+    case "custom":
+      break;
+    default: {
+      // Compile error here means a section type was added without its refs.
+      const unhandled: never = section;
+      return unhandled;
+    }
+  }
+  return refs;
+}

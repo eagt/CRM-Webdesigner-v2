@@ -137,20 +137,26 @@ describe("unknown keys are rejected, not stripped", () => {
     expect(issue?.path.join(".")).toBe(path.join("."));
   });
 
-  it("allows any JSON inside section content (the envelope is open until P1.2)", () => {
+  it("rejects content keys the section type does not define (content is no longer open)", () => {
     const spec = brokenSpec((s) => {
       at(s, "pages", 0, "sections", 0).content = {
+        heading: "Fresh bread, every morning",
         anything: { goes: [1, "two", null] },
       };
     });
-    expect(siteSpecSchema.safeParse(spec).success).toBe(true);
+    const result = siteSpecSchema.safeParse(spec);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.code).toBe("unrecognized_keys");
+    expect(result.error?.issues[0]?.path.join(".")).toBe(
+      "pages.0.sections.0.content",
+    );
   });
 
   it("rejects non-JSON values inside section content", () => {
     const spec = brokenSpec((s) => {
-      at(s, "pages", 0, "sections", 0).content = { when: new Date() };
+      at(s, "pages", 0, "sections", 0).content = { heading: new Date() };
     });
-    expect(siteSpecSchema.safeParse(spec).success).toBe(false);
+    expectRejectedAt(spec, "pages.0.sections.0.content.heading");
   });
 });
 

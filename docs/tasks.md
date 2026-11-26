@@ -40,7 +40,15 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Unknown keys are rejected (strict objects), and there are no defaults. See `src/spec/README.md`.
   - Placeholders left for later tasks: section envelope (`type` any camelCase word, `content` any JSON object) is replaced by **P1.2**; `schemaVersion` and `migrateSpec` are **P1.3** (adding the field will need a migration of any spec saved before it, so nothing should be persisted before P1.3); `forms[].endpoint` accepts any http(s) URL until **P1.4** rejects first-party endpoints; full fixture set is **P1.8**.
   - Placeholders owned by other tasks: token defaults and scales (**P2.1**), `source.questionnaireAnswers` shape (**P3.2**), `design.designMd` shape (**P10.3**).
-- [ ] **P1.2** Section content schemas as a discriminated union on `type`, with a `variant` field. Define all 12 core types now (Hero, About, Services, Features, Pricing, Testimonials, Team, Gallery, FAQ, Contact, CTA, Footer) plus `blogPost` and `custom` placeholders, so the schema doesn't break later.
+- [x] **P1.2** Section content schemas as a discriminated union on `type`, with a `variant` field. Define all 12 core types now (Hero, About, Services, Features, Pricing, Testimonials, Team, Gallery, FAQ, Contact, CTA, Footer) plus `blogPost` and `custom` placeholders, so the schema doesn't break later.
+  - Code in `src/spec/sections.ts` (plus shared primitives in `src/spec/primitives.ts`); tests in `tests/spec/sections.test.ts`, examples in `tests/spec/section-examples.ts`. Same rules as P1.1: strict objects, no defaults, no new dependency.
+  - Variants are closed lists per type (`sectionVariants`). The names are the first proposal; P2.7 and P8.1 build the components and may add variants (additive, no migration).
+  - Content ids (media, page, form, gallery) are checked against the spec, and media used in `content` must be listed in the section's `media`.
+  - **Video (added to this task):** `mediaLibrary[]` entries now have a `kind`, `image` or `video` (`src/spec/media.ts`). A video has a `source` of type `upload` (our storage), `url` (a file the client hosts), `youtube` or `vimeo` (only the provider's video id is stored, never a raw URL), a required `title`, and optional poster, captions and dimensions. Slots say what they accept: hero, about and CTA `visual` take an image or a video; testimonials have an optional `video`; logos, avatars, photos, item images, favicon, og images and blog covers are image-only; galleries take either. This changed the P1.1 media shape (`kind` is required), which was free to do because nothing is saved yet.
+  - Animation is not a per-section field. It should be one design token (for example `motion: none | subtle`) that respects reduced-motion settings; see **P2.1**. Autoplaying background video needs a pause control (WCAG 2.2.2).
+  - Placeholders: `blogPost` (**P8.4**) and `custom` (**P8.3**) accept only empty content. Nothing else from P1.3, P1.4 or P1.8 was needed.
+  - Not included, to add as optional fields when a section needs them: icons, rich text, per-item ids. Per-item ids (for list items) may matter for the diff in **P1.7**; decide there.
+  - The old test "allows any JSON inside section content" asserted the open envelope this task removes; it now asserts that unknown content keys are rejected.
 - [ ] **P1.3** Spec `schemaVersion` field and a migration runner (`migrateSpec(old) → current`) for future schema changes.
 - [ ] **P1.4** Forms schema enforces a third-party endpoint URL (no first-party form handling).
 - [ ] **P1.5** DB tables: `organisations`, `projects`, `sites`, `site_versions` (immutable rows: full spec snapshot, author, timestamp, change summary). Every table except `organisations` has a non-null `organisation_id` foreign key. RLS enabled per P0.4. Seed the agency as organisation #1.
@@ -94,6 +102,7 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 - [ ] **P4.2** Section reorder (drag and drop + keyboard accessible), add section from library, change variant.
 - [ ] **P4.3** Inline/side-panel copy editing driven by each section's content schema (forms generated from Zod).
 - [ ] **P4.4** Media library: upload to Supabase Storage under an `org/<organisation_id>/` path prefix with storage RLS scoped to the organisation, alt text (required), dimensions, credit/licence note; responsive image sizes.
+  - Video (spec support is in P1.2): the editor accepts a YouTube or Vimeo link (store only the id), a direct file URL, or an upload. **Free-plan limits to enforce and warn about** (Supabase Free, checked 2026-11-26 in the official docs): 50 MB per file (cannot be raised on Free), 1 GB storage shared by all media, 5 GB egress and 5 GB cached egress. Use resumable (TUS) uploads for files over 6 MB (6 MB chunks). What Free does when a limit is exceeded is not stated in the docs, so warn early. Captions are required for video with sound (WCAG 1.2.2); the editor asks, and the publish gate (P11.1) checks. Longer videos should be an embed or a URL on the client's own host. No second free storage host was found that is safe under the free-only rule (R2 and B2 can charge and do not state a card is unnecessary; Vercel Blob cannot charge but stops for 30 days at its limit). Revisit only if the limits bite.
 - [ ] **P4.5** Design token editor: pick from scales only (no free-form values); contrast warnings inline.
 - [ ] **P4.6** Device previews: phone, tablet, desktop.
 - [ ] **P4.7** Save model: autosave drafts, explicit "save version" with summary; undo/redo in session.
@@ -164,7 +173,7 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 ## Phase 9: Export package
 
 - [ ] **P9.1** Static site build from the spec using the phase 2 renderer: HTML, CSS, assets, runs on any host.
-- [ ] **P9.2** Images folder with all media; rewrite links to relative paths.
+- [ ] **P9.2** Images folder with all media; rewrite links to relative paths. Videos of source `upload` are copied into the package like images; `url` and `youtube`/`vimeo` videos stay as links (the README says the client must keep them online). Warn on the export screen when the package is large.
 - [ ] **P9.3** Include full spec JSON.
 - [ ] **P9.4** Blog export: one Markdown file per post with frontmatter, plus a single JSON and CSV for import.
 - [ ] **P9.5** Redirect map file(s) (generic plus common host formats, e.g. Netlify `_redirects`, Vercel, `.htaccess`).

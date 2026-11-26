@@ -64,6 +64,7 @@
   "mediaLibrary": [
     {
       "id": "media_hero",
+      "kind": "image",
       "url": "https://images.example.com/hero.jpg",
       "alt": "A tray of fresh loaves on a wooden counter",
       "width": 1600,

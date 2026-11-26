@@ -1,4 +1,20 @@
 import { z } from "zod";
+import {
+  externalTargetSchema,
+  hexColorSchema,
+  httpUrlSchema,
+  idSchema,
+  isoDateTimeSchema,
+  jsonObjectSchema,
+  languageTagSchema,
+  mediaIdSchema,
+  pageSlugSchema,
+  pageTargetSchema,
+  sitePathSchema,
+  slugSchema,
+} from "./primitives";
+import { mediaItemSchema, type MediaAccepts } from "./media";
+import { sectionRefs, sectionSchema } from "./sections";
 
 /**
  * The site spec (brief section 5): the single source of truth for one site.
@@ -17,70 +33,6 @@ import { z } from "zod";
  */
 
 // ---------------------------------------------------------------------------
-// Primitives
-// ---------------------------------------------------------------------------
-
-/** Identifier used across the spec (sites, pages, sections, media, forms...). */
-const idSchema = z
-  .string()
-  .min(1)
-  .max(64)
-  .regex(
-    /^[A-Za-z0-9_-]+$/,
-    "Use letters, numbers, hyphen and underscore only",
-  );
-
-/** One URL path segment: lowercase words joined by hyphens. */
-const SEGMENT = "[a-z0-9]+(?:-[a-z0-9]+)*";
-
-/** A single slug, e.g. a blog post slug. */
-const slugSchema = z
-  .string()
-  .regex(
-    new RegExp(`^${SEGMENT}$`),
-    "Use lowercase letters, numbers and hyphens",
-  );
-
-/**
- * A page path without leading or trailing slash, e.g. `about` or
- * `services/web-design`. The empty string is the home page.
- */
-const pageSlugSchema = z
-  .string()
-  .regex(
-    new RegExp(`^(?:${SEGMENT}(?:/${SEGMENT})*)?$`),
-    "Use lowercase path segments separated by /, no leading or trailing slash",
-  );
-
-/** An http(s) URL. */
-const httpUrlSchema = z.url({ protocol: /^https?$/ });
-
-/** An absolute http(s) URL, or a root-relative path such as `/media/a.jpg`. */
-const urlOrPathSchema = z.union([
-  httpUrlSchema,
-  z
-    .string()
-    .regex(/^\/(?!\/)\S*$/, "Use an http(s) URL or a path starting with /"),
-]);
-
-/** A root-relative path for redirects, e.g. `/old-page`. */
-const sitePathSchema = z
-  .string()
-  .regex(/^\/(?!\/)\S*$/, "Use a path starting with /");
-
-const isoDateTimeSchema = z.iso.datetime();
-
-/** A reference to an entry in `mediaLibrary`. Checked in `siteSpecSchema`. */
-const mediaIdSchema = idSchema;
-
-const hexColorSchema = z
-  .string()
-  .regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex colour such as #1a73e8");
-
-/** Free-form JSON object. Used where a later task defines the real shape. */
-const jsonObjectSchema = z.record(z.string(), z.json());
-
-// ---------------------------------------------------------------------------
 // meta
 // ---------------------------------------------------------------------------
 
@@ -97,12 +49,7 @@ const metaSchema = z.strictObject({
   id: idSchema,
   name: z.string().min(1),
   /** BCP 47 language tag, e.g. `en` or `en-GB`. */
-  language: z
-    .string()
-    .regex(
-      /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/,
-      "Use a language tag such as en or en-GB",
-    ),
+  language: languageTagSchema,
   status: siteStatusSchema,
   /** Custom domain (hostname only), when one is connected. */
   domain: z
@@ -206,31 +153,6 @@ const designSchema = z.strictObject({
 // pages and sections
 // ---------------------------------------------------------------------------
 
-/**
- * PLACEHOLDER(P1.2): replace this envelope with the discriminated union of the
- * 12 core section types plus `blogPost` and `custom`. Until then `type` is any
- * lower camel-case word and `content` is any JSON object.
- */
-const sectionSchema = z.strictObject({
-  id: idSchema,
-  type: z
-    .string()
-    .regex(/^[a-z][A-Za-z0-9]*$/, "Use a camelCase section type name"),
-  variant: z.string().min(1),
-  content: jsonObjectSchema,
-  /** References to `mediaLibrary` entries used by this section. */
-  media: z.array(mediaIdSchema),
-  visible: z.boolean(),
-  /** HTML id for in-page links, e.g. `pricing`. */
-  anchorId: z
-    .string()
-    .regex(
-      /^[A-Za-z][A-Za-z0-9_-]*$/,
-      "Start with a letter; letters, numbers, hyphen, underscore",
-    )
-    .optional(),
-});
-
 const pageSeoSchema = z.strictObject({
   title: z.string().min(1).optional(),
   description: z.string().optional(),
@@ -250,17 +172,6 @@ const pageSchema = z.strictObject({
 // ---------------------------------------------------------------------------
 // mediaLibrary and galleries
 // ---------------------------------------------------------------------------
-
-const mediaItemSchema = z.strictObject({
-  id: idSchema,
-  url: urlOrPathSchema,
-  /** Required (P4.4). */
-  alt: z.string().min(1),
-  width: z.number().int().min(1),
-  height: z.number().int().min(1),
-  /** Credit or licence note, e.g. "Photo by A. Smith, CC BY 4.0". */
-  licenceNote: z.string().min(1).optional(),
-});
 
 const galleryItemSchema = z.strictObject({
   mediaId: mediaIdSchema,
@@ -306,8 +217,8 @@ const blogSchema = z.strictObject({
 const navLinkSchema = z.strictObject({
   label: z.string().min(1),
   target: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("page"), pageId: idSchema }),
-    z.strictObject({ kind: z.literal("external"), url: httpUrlSchema }),
+    pageTargetSchema,
+    externalTargetSchema,
   ]),
 });
 
@@ -457,33 +368,85 @@ export const siteSpecSchema = z
     });
 
     // References must resolve.
-    const mediaIds = new Set(spec.mediaLibrary.map((m) => m.id));
-    const checkMedia = (id: string | undefined, path: (string | number)[]) => {
-      if (id !== undefined && !mediaIds.has(id)) {
+    const mediaById = new Map(spec.mediaLibrary.map((m) => [m.id, m]));
+    /** The id must exist, and be of a kind the slot accepts (default: an image). */
+    const checkMedia = (
+      id: string | undefined,
+      path: (string | number)[],
+      accepts: MediaAccepts = "image",
+    ): boolean => {
+      if (id === undefined) return true;
+      const item = mediaById.get(id);
+      if (!item) {
         fail(path, `Unknown media id "${id}"`);
+        return false;
       }
+      if (accepts !== "any" && item.kind !== accepts) {
+        const a = (kind: string) => (kind === "image" ? "an image" : "a video");
+        fail(
+          path,
+          `Media "${id}" is ${a(item.kind)}, but ${a(accepts)} is needed here`,
+        );
+        return false;
+      }
+      return true;
     };
+
+    // A video's poster is an image of the library.
+    spec.mediaLibrary.forEach((item, i) => {
+      if (item.kind === "video")
+        checkMedia(item.poster, ["mediaLibrary", i, "poster"]);
+    });
 
     checkMedia(spec.meta.favicon, ["meta", "favicon"]);
     checkMedia(spec.meta.seo.ogImage, ["meta", "seo", "ogImage"]);
+    const pageIds = new Set(spec.pages.map((p) => p.id));
+    const formIds = new Set(spec.forms.map((f) => f.id));
+    const galleryIds = new Set(spec.galleries.map((g) => g.id));
     spec.pages.forEach((page, p) => {
       checkMedia(page.seo?.ogImage, ["pages", p, "seo", "ogImage"]);
-      page.sections.forEach((section, s) =>
+      page.sections.forEach((section, s) => {
+        const at = ["pages", p, "sections", s];
         section.media.forEach((id, m) =>
-          checkMedia(id, ["pages", p, "sections", s, "media", m]),
-        ),
-      );
+          checkMedia(id, [...at, "media", m], "any"),
+        );
+
+        // What the content points at must exist.
+        for (const ref of sectionRefs(section)) {
+          const path = [...at, ...ref.path];
+          if (ref.kind === "media") {
+            if (
+              checkMedia(ref.id, path, ref.accepts) &&
+              !section.media.includes(ref.id)
+            ) {
+              fail(
+                path,
+                `Media id "${ref.id}" is used here but missing from the section's media list`,
+              );
+            }
+          } else if (ref.kind === "page" && !pageIds.has(ref.id)) {
+            fail(path, `Unknown page id "${ref.id}"`);
+          } else if (ref.kind === "form" && !formIds.has(ref.id)) {
+            fail(path, `Unknown form id "${ref.id}"`);
+          } else if (ref.kind === "gallery" && !galleryIds.has(ref.id)) {
+            fail(path, `Unknown gallery id "${ref.id}"`);
+          }
+        }
+      });
     });
     spec.galleries.forEach((gallery, g) =>
       gallery.items.forEach((item, i) =>
-        checkMedia(item.mediaId, ["galleries", g, "items", i, "mediaId"]),
+        checkMedia(
+          item.mediaId,
+          ["galleries", g, "items", i, "mediaId"],
+          "any",
+        ),
       ),
     );
     spec.blog.posts.forEach((post, i) =>
       checkMedia(post.cover, ["blog", "posts", i, "cover"]),
     );
 
-    const pageIds = new Set(spec.pages.map((p) => p.id));
     (["header", "footer"] as const).forEach((area) =>
       spec.navigation[area].forEach((link, i) => {
         if (link.target.kind === "page" && !pageIds.has(link.target.pageId)) {
@@ -517,8 +480,6 @@ export type SiteSource = z.infer<typeof sourceSchema>;
 export type SiteDesign = z.infer<typeof designSchema>;
 export type DesignTokens = z.infer<typeof tokensSchema>;
 export type Page = z.infer<typeof pageSchema>;
-export type Section = z.infer<typeof sectionSchema>;
-export type MediaItem = z.infer<typeof mediaItemSchema>;
 export type Gallery = z.infer<typeof gallerySchema>;
 export type Blog = z.infer<typeof blogSchema>;
 export type BlogPost = z.infer<typeof blogPostSchema>;
