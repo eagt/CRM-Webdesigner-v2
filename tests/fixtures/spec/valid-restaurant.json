@@ -1,0 +1,635 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "id": "site_casa_lumi",
+    "name": "Casa Lumi",
+    "language": "en-IE",
+    "status": "published",
+    "favicon": "img_logo",
+    "seo": {
+      "titleTemplate": "%s | Casa Lumi, Dublin",
+      "description": "Wood-fired Italian food on Camden Street.",
+      "ogImage": "img_hero"
+    },
+    "version": 3,
+    "updatedAt": "2026-11-25T18:45:10.000Z",
+    "updatedBy": "user_lumi"
+  },
+  "source": {
+    "origin": "questionnaire",
+    "questionnaireAnswers": {
+      "businessName": "Casa Lumi",
+      "businessType": "restaurant",
+      "city": "Dublin",
+      "openedYear": 2019,
+      "familyOwned": true,
+      "tone": ["warm", "relaxed"],
+      "goals": {
+        "bookings": true,
+        "onlineOrders": false,
+        "newsletter": null
+      },
+      "colours": {
+        "liked": ["terracotta", "cream"],
+        "disliked": []
+      }
+    }
+  },
+  "design": {
+    "template": "warm-classic",
+    "tokens": {
+      "colors": {
+        "primary": "#9a3412",
+        "secondary": "#365314",
+        "background": "#fffaf5",
+        "text": "#292524",
+        "states": {
+          "success": "#166534",
+          "warning": "#92400e",
+          "error": "#b91c1c",
+          "info": "#1e40af"
+        }
+      },
+      "fonts": {
+        "heading": {
+          "family": "Cormorant Garamond",
+          "source": "google"
+        },
+        "body": {
+          "family": "Lumi Sans",
+          "source": "upload"
+        }
+      },
+      "typeScale": {
+        "baseSize": 18,
+        "ratio": 1.333,
+        "fluid": false
+      },
+      "spacing": {
+        "scale": [4, 8, 16, 24, 32, 48, 64, 96]
+      },
+      "radius": "full",
+      "shadows": "lg",
+      "buttonStyle": "soft"
+    }
+  },
+  "pages": [
+    {
+      "id": "page_home",
+      "slug": "",
+      "title": "Home",
+      "sections": [
+        {
+          "id": "sec_hero",
+          "type": "hero",
+          "variant": "background",
+          "content": {
+            "heading": "Wood-fired, family-run",
+            "subheading": "Pizza, pasta and a long Sunday lunch.",
+            "primaryButton": {
+              "label": "Book a table",
+              "target": {
+                "kind": "anchor",
+                "anchorId": "book"
+              }
+            },
+            "visual": "vid_ambient"
+          },
+          "media": ["vid_ambient"],
+          "visible": true,
+          "anchorId": "top"
+        },
+        {
+          "id": "sec_story",
+          "type": "about",
+          "variant": "text",
+          "content": {
+            "heading": "Our story",
+            "body": "Casa Lumi opened in 2019.\n\nThe oven came from Naples. So did the recipes."
+          },
+          "media": [],
+          "visible": true
+        },
+        {
+          "id": "sec_dishes",
+          "type": "services",
+          "variant": "grid",
+          "content": {
+            "heading": "From the oven",
+            "items": [
+              {
+                "title": "Margherita",
+                "description": "Tomato, fior di latte, basil.",
+                "image": "img_pizza"
+              },
+              {
+                "title": "Cacio e pepe",
+                "description": "Pecorino, black pepper, fresh tagliolini.",
+                "image": "img_pasta",
+                "button": {
+                  "label": "See the menu",
+                  "target": {
+                    "kind": "page",
+                    "pageId": "page_menu"
+                  }
+                }
+              },
+              {
+                "title": "Tiramisu",
+                "description": "Made every morning."
+              }
+            ]
+          },
+          "media": ["img_pizza", "img_pasta"],
+          "visible": true
+        },
+        {
+          "id": "sec_reasons",
+          "type": "features",
+          "variant": "alternating",
+          "content": {
+            "heading": "Why Casa Lumi",
+            "items": [
+              {
+                "title": "Real Neapolitan dough",
+                "description": "Seventy-two hours of rest.",
+                "image": "img_dough"
+              },
+              {
+                "title": "Local suppliers",
+                "description": "Eggs, vegetables and cheese from Wicklow."
+              }
+            ]
+          },
+          "media": ["img_dough"],
+          "visible": true
+        },
+        {
+          "id": "sec_reviews",
+          "type": "testimonials",
+          "variant": "single",
+          "content": {
+            "items": [
+              {
+                "quote": "The best pizza outside Naples.",
+                "author": "Aoife Brennan",
+                "video": "vid_review"
+              }
+            ]
+          },
+          "media": ["vid_review"],
+          "visible": true
+        },
+        {
+          "id": "sec_book_cta",
+          "type": "cta",
+          "variant": "card",
+          "content": {
+            "heading": "Sunday lunch is filling up",
+            "primaryButton": {
+              "label": "Reserve now",
+              "target": {
+                "kind": "anchor",
+                "anchorId": "book"
+              }
+            },
+            "visual": "img_hero"
+          },
+          "media": ["img_hero"],
+          "visible": true
+        },
+        {
+          "id": "sec_footer",
+          "type": "footer",
+          "variant": "columns",
+          "content": {
+            "logo": "img_logo",
+            "tagline": "Casa Lumi, Camden Street.",
+            "copyright": "© 2026 Casa Lumi Ltd"
+          },
+          "media": ["img_logo"],
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": "page_menu",
+      "slug": "menu",
+      "title": "Menu",
+      "seo": {
+        "title": "Menu",
+        "description": "Pizza, pasta and desserts."
+      },
+      "sections": [
+        {
+          "id": "sec_menu_about",
+          "type": "about",
+          "variant": "image-left",
+          "content": {
+            "heading": "Eat like a Neapolitan",
+            "body": "Share a starter. Order a pizza each. Finish with something sweet.",
+            "visual": "img_pizza"
+          },
+          "media": ["img_pizza"],
+          "visible": true
+        },
+        {
+          "id": "sec_menu_prices",
+          "type": "pricing",
+          "variant": "cards",
+          "content": {
+            "heading": "Set menus",
+            "plans": [
+              {
+                "name": "Lunch",
+                "price": "€18",
+                "period": "per person",
+                "features": ["Starter", "Pizza or pasta"]
+              },
+              {
+                "name": "Sunday feast",
+                "price": "€38",
+                "period": "per person",
+                "description": "Four courses, shared.",
+                "features": ["Antipasti", "Pasta", "Pizza", "Dessert"],
+                "highlighted": true,
+                "button": {
+                  "label": "Book Sunday",
+                  "target": {
+                    "kind": "anchor",
+                    "anchorId": "book"
+                  }
+                }
+              }
+            ],
+            "note": "Service is not included."
+          },
+          "media": [],
+          "visible": true
+        },
+        {
+          "id": "sec_menu_faq",
+          "type": "faq",
+          "variant": "accordion",
+          "content": {
+            "heading": "Allergies and diets",
+            "intro": "Tell us when you book.",
+            "items": [
+              {
+                "question": "Is there gluten-free pizza?",
+                "answer": "Yes, on request."
+              },
+              {
+                "question": "Are there vegan dishes?",
+                "answer": "Four starters and two mains."
+              }
+            ]
+          },
+          "media": [],
+          "visible": true
+        },
+        {
+          "id": "sec_menu_custom",
+          "type": "custom",
+          "variant": "default",
+          "content": {
+            "blocks": []
+          },
+          "media": [],
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": "page_visit",
+      "slug": "visit/find-us",
+      "title": "Find us",
+      "sections": [
+        {
+          "id": "sec_team",
+          "type": "team",
+          "variant": "grid",
+          "content": {
+            "heading": "Who is in the kitchen",
+            "members": [
+              {
+                "name": "Marco Esposito",
+                "role": "Head chef",
+                "bio": "Born in Naples, cooking in Dublin since 2012.",
+                "photo": "img_marco"
+              },
+              {
+                "name": "Ciara Walsh",
+                "role": "Front of house"
+              }
+            ]
+          },
+          "media": ["img_marco"],
+          "visible": true
+        },
+        {
+          "id": "sec_photos",
+          "type": "gallery",
+          "variant": "masonry",
+          "content": {
+            "galleryId": "gal_dishes"
+          },
+          "media": [],
+          "visible": true
+        },
+        {
+          "id": "sec_book",
+          "type": "contact",
+          "variant": "split",
+          "content": {
+            "heading": "Book a table",
+            "intro": "For groups over eight, call us.",
+            "formId": "form_booking",
+            "phone": "+353 1 555 0123",
+            "address": "22 Camden Street\nDublin 2",
+            "hours": [
+              {
+                "days": "Tue to Sat",
+                "time": "5pm to 11pm"
+              },
+              {
+                "days": "Sun",
+                "time": "1pm to 9pm"
+              }
+            ]
+          },
+          "media": [],
+          "visible": true,
+          "anchorId": "book"
+        },
+        {
+          "id": "sec_post",
+          "type": "blogPost",
+          "variant": "default",
+          "content": {},
+          "media": [],
+          "visible": true
+        }
+      ]
+    }
+  ],
+  "mediaLibrary": [
+    {
+      "id": "img_hero",
+      "kind": "image",
+      "url": "https://images.casalumi.example/hero.jpg",
+      "alt": "A pizza leaving the wood-fired oven",
+      "width": 1920,
+      "height": 1280
+    },
+    {
+      "id": "img_logo",
+      "kind": "image",
+      "url": "https://images.casalumi.example/logo.svg",
+      "alt": "Casa Lumi logo",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "id": "img_pizza",
+      "kind": "image",
+      "url": "https://images.casalumi.example/margherita.jpg",
+      "alt": "A margherita pizza on a wooden board",
+      "width": 1200,
+      "height": 1200,
+      "licenceNote": "Photo by C. Walsh"
+    },
+    {
+      "id": "img_pasta",
+      "kind": "image",
+      "url": "https://images.casalumi.example/cacio.jpg",
+      "alt": "Cacio e pepe in a white bowl",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "img_dough",
+      "kind": "image",
+      "url": "https://images.casalumi.example/dough.jpg",
+      "alt": "Dough balls resting under a cloth",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "img_marco",
+      "kind": "image",
+      "url": "https://images.casalumi.example/marco.jpg",
+      "alt": "Marco Esposito in the kitchen",
+      "width": 600,
+      "height": 900
+    },
+    {
+      "id": "img_blog_cover",
+      "kind": "image",
+      "url": "https://images.casalumi.example/summer.jpg",
+      "alt": "Tomatoes on a windowsill",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "id": "vid_ambient",
+      "kind": "video",
+      "source": {
+        "type": "upload",
+        "url": "/media/ambient.mp4",
+        "mimeType": "video/mp4"
+      },
+      "title": "The oven, looping, no sound",
+      "poster": "img_hero",
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "id": "vid_tour",
+      "kind": "video",
+      "source": {
+        "type": "youtube",
+        "videoId": "dQw4w9WgXcQ"
+      },
+      "title": "A tour of Casa Lumi"
+    },
+    {
+      "id": "vid_review",
+      "kind": "video",
+      "source": {
+        "type": "vimeo",
+        "videoId": "76979871"
+      },
+      "title": "A guest talks about Sunday lunch",
+      "poster": "img_dough"
+    }
+  ],
+  "galleries": [
+    {
+      "id": "gal_dishes",
+      "items": [
+        {
+          "mediaId": "img_pizza",
+          "caption": "Margherita"
+        },
+        {
+          "mediaId": "img_pasta"
+        },
+        {
+          "mediaId": "vid_tour",
+          "caption": "A tour"
+        }
+      ]
+    }
+  ],
+  "blog": {
+    "posts": [
+      {
+        "id": "post_summer",
+        "slug": "summer-menu",
+        "title": "The summer menu is here",
+        "date": "2026-06-01",
+        "author": "Marco Esposito",
+        "tags": ["menu", "seasonal"],
+        "excerpt": "Tomatoes, basil and a new burrata pizza.",
+        "cover": "img_blog_cover",
+        "body": "## Summer\n\nWe changed **six** dishes.\n\n- Burrata pizza\n- Peach salad",
+        "status": "published"
+      },
+      {
+        "id": "post_oven",
+        "slug": "new-oven",
+        "title": "Our new oven",
+        "date": "2026-03-14",
+        "author": "Ciara Walsh",
+        "tags": ["news"],
+        "excerpt": "",
+        "body": "It arrived on a lorry.",
+        "status": "published"
+      },
+      {
+        "id": "post_draft",
+        "slug": "christmas-booking",
+        "title": "Christmas bookings (draft)",
+        "date": "2026-11-20",
+        "author": "Ciara Walsh",
+        "tags": [],
+        "excerpt": "Not published yet.",
+        "body": "",
+        "status": "draft"
+      }
+    ],
+    "settings": {
+      "postsPerPage": 6,
+      "categories": ["menu", "news", "seasonal"]
+    }
+  },
+  "navigation": {
+    "header": [
+      {
+        "label": "Home",
+        "target": {
+          "kind": "page",
+          "pageId": "page_home"
+        }
+      },
+      {
+        "label": "Menu",
+        "target": {
+          "kind": "page",
+          "pageId": "page_menu"
+        }
+      },
+      {
+        "label": "Find us",
+        "target": {
+          "kind": "page",
+          "pageId": "page_visit"
+        }
+      },
+      {
+        "label": "Instagram",
+        "target": {
+          "kind": "external",
+          "url": "https://www.instagram.com/casalumi"
+        }
+      }
+    ],
+    "footer": [
+      {
+        "label": "Find us",
+        "target": {
+          "kind": "page",
+          "pageId": "page_visit"
+        }
+      }
+    ]
+  },
+  "forms": [
+    {
+      "id": "form_booking",
+      "fields": [
+        {
+          "id": "name",
+          "type": "text",
+          "label": "Name",
+          "required": true
+        },
+        {
+          "id": "phone",
+          "type": "tel",
+          "label": "Phone",
+          "required": true
+        },
+        {
+          "id": "party",
+          "type": "select",
+          "label": "Party size",
+          "required": true,
+          "options": ["1 to 2", "3 to 4", "5 to 8"]
+        },
+        {
+          "id": "notes",
+          "type": "textarea",
+          "label": "Allergies or notes",
+          "required": false
+        }
+      ],
+      "endpoint": "https://api.web3forms.com/submit",
+      "successMessage": "Thank you, we will confirm by phone."
+    },
+    {
+      "id": "form_enquiry",
+      "fields": [
+        {
+          "id": "email",
+          "type": "email",
+          "label": "Email",
+          "required": true
+        },
+        {
+          "id": "events",
+          "type": "checkbox",
+          "label": "Tell me about private events",
+          "required": false
+        }
+      ],
+      "endpoint": "https://forms.casalumi-partner.example:8443/f/enquiry",
+      "successMessage": "Received."
+    }
+  ],
+  "redirects": [
+    {
+      "from": "/menu.php",
+      "to": "/menu"
+    },
+    {
+      "from": "/contact-us",
+      "to": "/visit/find-us"
+    },
+    {
+      "from": "/old",
+      "to": "https://casalumi.example/menu"
+    }
+  ]
+}

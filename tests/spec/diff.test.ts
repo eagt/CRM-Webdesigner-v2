@@ -8,7 +8,7 @@ import {
   type SiteSpec,
   type SpecDiff,
 } from "@/spec";
-import { at, validSpec, type Json } from "./helpers";
+import { at, deepFreeze, reverseKeys, validSpec, type Json } from "./helpers";
 import { clip, example } from "./section-examples";
 
 // ---------------------------------------------------------------------------
@@ -114,27 +114,6 @@ function touched(diff: SpecDiff): string[] {
     }
   }
   return names;
-}
-
-/** The same JSON with every object's keys in the opposite order. */
-function reverseKeys<T>(value: T): T {
-  if (Array.isArray(value)) return value.map(reverseKeys) as T;
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value)
-        .reverse()
-        .map(([key, child]) => [key, reverseKeys(child)]),
-    ) as T;
-  }
-  return value;
-}
-
-function deepFreeze<T>(value: T): T {
-  if (typeof value === "object" && value !== null) {
-    Object.values(value).forEach(deepFreeze);
-    Object.freeze(value);
-  }
-  return value;
 }
 
 const home = { pageId: "page_home" };

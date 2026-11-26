@@ -23,3 +23,24 @@ export function at(root: unknown, ...path: (string | number)[]): Json {
   }
   return node as Json;
 }
+
+/** The same JSON with every object's keys in the opposite order. */
+export function reverseKeys<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(reverseKeys) as T;
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .reverse()
+        .map(([key, child]) => [key, reverseKeys(child)]),
+    ) as T;
+  }
+  return value;
+}
+
+export function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null) {
+    Object.values(value).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
+}

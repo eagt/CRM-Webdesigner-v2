@@ -35,6 +35,14 @@ Run only one Playwright invocation at a time on this machine.
 - Unit tests of code that takes a Supabase client use `fakeSupabase` (`tests/helpers/fake-supabase.ts`): responses are scripted per table in the order the code queries, every chained call is recorded, and an unscripted query fails the test. `tests/crm/site-repository.test.ts` uses it, and wraps `migrateSpec` in a spy to prove every read goes through it (no older schema version exists yet to migrate for real).
 - `tests/helpers/organisation-settings-cases.ts` holds lists of good and bad values (emails, names, logo paths, `features`, `limits`). The unit tests run them against the Zod schema and the integration tests against the database, so the two are held to one list. A case marked `db` says where the database is looser on purpose.
 
+## Spec fixtures (P1.8)
+
+`tests/fixtures/spec/` has three valid specs (`valid-small`, `valid-studio`, `valid-restaurant`), `invalid/` (18 files, each `valid-small` broken in one rule family) and, later, `old-versions/`. `tests/spec/fixtures.ts` loads them and holds `invalidCases`: for each invalid fixture, the exact issue paths and the `migrateSpec` error code it must produce.
+
+- `tests/spec/fixtures.test.ts` (unit): coverage of the valid set, then every valid fixture through the schema, `migrateSpec`, a JSON round trip and the diff, and every invalid fixture through the schema, `migrateSpec`, `createSite`, `saveSite` and `getVersion` (with `fakeSupabase`).
+- `tests/integration/spec-fixtures.test.ts`: the same fixtures against the real tables: create, save twice, read, diff, restore, list; and the invalid ones refused on write, unreadable on read, and (no `schemaVersion`) refused by the database. It commits rows and removes them with `SiteFixtures`, as `site-repository.test.ts` does.
+- Adding a rule: add an invalid fixture and its `invalidCases` entry. Adding a section type or variant: use it in a valid fixture. Raising the schema version: add an `old-versions/v<N>-<name>.json` for every older version.
+
 ## RLS baseline (P0.4)
 
 Migration `20261125233647_rls_baseline.sql` adds an event trigger that enables RLS on every table created in `public` (`CREATE TABLE`, `CREATE TABLE AS`, `SELECT INTO`, partitioned tables). With RLS on and no policy, `anon` and `authenticated` get nothing, so a table is only reachable once a migration adds an explicit policy. Migrations should still write `alter table ... enable row level security` themselves, so the intent shows in review.

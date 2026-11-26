@@ -26,7 +26,7 @@ The site spec: Zod schemas, the TypeScript types inferred from them, spec versio
 - **No defaults.** Every key is required unless marked `.optional()`, so what is parsed is exactly what is stored.
 - **Cross-block rules** live in the `superRefine` on `siteSpecSchema`: ids and slugs are unique, and references (media ids, navigation page ids) resolve. Issues carry the path of the offending item.
 - Types are inferred (`z.infer`), never written by hand. `tests/spec/types.test.ts` pins them; `pnpm typecheck` runs it.
-- Tests put sample specs in `tests/fixtures/spec/`. Edit a copy of a valid one to make an invalid one (see `tests/spec/helpers.ts`).
+- Tests put sample specs in `tests/fixtures/spec/` (see "Fixtures" below). To test one rule, edit a copy of a valid one (see `tests/spec/helpers.ts`).
 
 ## Schema version and migrations
 
@@ -84,3 +84,12 @@ A form may only post to a third-party service, so an exported site never depends
 - **Links** live in `navigation`, not in section content (the footer section has none). Buttons target a page, an external URL or an anchor on the same page.
 - **Adding a section type:** add its entry to `sectionVariants`, its schema to the union, and a case to `sectionRefs` (the compiler flags a missing case), then add an example and bad-content cases in `tests/spec/`.
 - **Placeholders** `blogPost` (P8.4) and `custom` (P8.3) accept only empty content, so nothing can be stored in a shape those tasks may change.
+
+## Fixtures
+
+`tests/fixtures/spec/` holds the specs the tests share (P1.8). Loader and the table of expectations: `tests/spec/fixtures.ts`; tests: `tests/spec/fixtures.test.ts` and `tests/integration/spec-fixtures.test.ts`.
+
+- `valid-*.json`: complete valid specs. Together they use every section type and variant, image and video media with all four video sources, galleries, a blog with drafts, navigation, forms, redirects, both source origins and different design tokens. A test fails if a new section type or variant is added and no fixture uses it, so add one to a fixture then.
+- `invalid/*.json`: `valid-small.json` broken in one rule family each. Add one when you add a rule, and its entry (the exact issue paths and the `migrateSpec` code) to `invalidCases` in `tests/spec/fixtures.ts`; a missing entry or a missing file fails the suite.
+- `old-versions/v<N>-<name>.json`: specs saved by an older schema version. None yet. **Raising `CURRENT_SCHEMA_VERSION` requires one for every older version** (a test enforces it), with a test that it migrates to the current shape.
+- Every fixture needs a `schemaVersion`, and the valid ones are kept at the current version.

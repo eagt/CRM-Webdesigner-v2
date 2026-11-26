@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "id": "site_bakery",
+    "name": "Acme Bakery",
+    "language": "en-GB",
+    "status": "draft",
+    "seo": {
+      "titleTemplate": "%s | Acme Bakery",
+      "description": "Fresh bread and pastries baked every morning.",
+      "ogImage": "media_hero"
+    },
+    "version": 1,
+    "updatedAt": "2026-11-26T09:00:00.000Z",
+    "updatedBy": "user_1"
+  },
+  "source": {
+    "origin": "questionnaire",
+    "questionnaireAnswers": {
+      "businessName": "Acme Bakery",
+      "tone": "warm"
+    }
+  },
+  "design": {
+    "template": "custom",
+    "tokens": {
+      "colors": {
+        "primary": "#1a73e8",
+        "secondary": "#5f6368",
+        "background": "#ffffff",
+        "text": "#202124",
+        "states": {
+          "success": "#188038",
+          "warning": "#b06000",
+          "error": "#d93025",
+          "info": "#1967d2"
+        }
+      },
+      "fonts": {
+        "heading": {
+          "family": "Playfair Display",
+          "source": "google"
+        },
+        "body": {
+          "family": "Inter",
+          "source": "google"
+        }
+      },
+      "typeScale": {
+        "baseSize": 16,
+        "ratio": 1.25,
+        "fluid": true
+      },
+      "spacing": {
+        "scale": [4, 8, 16, 24, 32, 48, 64, 96]
+      },
+      "radius": "md",
+      "shadows": "sm",
+      "buttonStyle": "solid"
+    }
+  },
+  "pages": [
+    {
+      "id": "page_home",
+      "slug": "",
+      "title": "Home",
+      "sections": [
+        {
+          "id": "sec_hero",
+          "type": "hero",
+          "variant": "centered",
+          "content": {
+            "heading": "Fresh bread, every morning"
+          },
+          "media": ["media_hero"],
+          "visible": true,
+          "anchorId": "top"
+        }
+      ]
+    },
+    {
+      "id": "page_home",
+      "slug": "",
+      "title": "Home again",
+      "sections": [
+        {
+          "id": "sec_hero",
+          "type": "hero",
+          "variant": "centered",
+          "content": {
+            "heading": "Fresh bread, every morning"
+          },
+          "media": ["media_hero"],
+          "visible": true,
+          "anchorId": "top"
+        }
+      ]
+    }
+  ],
+  "mediaLibrary": [
+    {
+      "id": "media_hero",
+      "kind": "image",
+      "url": "https://images.example.com/hero.jpg",
+      "alt": "A tray of fresh loaves on a wooden counter",
+      "width": 1600,
+      "height": 900,
+      "licenceNote": "Photo by A. Smith, CC BY 4.0"
+    },
+    {
+      "id": "media_hero",
+      "kind": "image",
+      "url": "https://images.example.com/hero.jpg",
+      "alt": "A tray of fresh loaves on a wooden counter",
+      "width": 1600,
+      "height": 900,
+      "licenceNote": "Photo by A. Smith, CC BY 4.0"
+    }
+  ],
+  "galleries": [
+    {
+      "id": "gal_bread",
+      "items": [
+        {
+          "mediaId": "media_hero",
+          "caption": "Today's bake"
+        }
+      ]
+    },
+    {
+      "id": "gal_bread",
+      "items": [
+        {
+          "mediaId": "media_hero",
+          "caption": "Today's bake"
+        }
+      ]
+    }
+  ],
+  "blog": {
+    "posts": [
+      {
+        "id": "post_1",
+        "slug": "hello",
+        "title": "Hello",
+        "date": "2026-11-01",
+        "author": "Ana",
+        "tags": [],
+        "excerpt": "",
+        "body": "Hi",
+        "status": "published"
+      },
+      {
+        "id": "post_1",
+        "slug": "hello",
+        "title": "Hello",
+        "date": "2026-11-01",
+        "author": "Ana",
+        "tags": [],
+        "excerpt": "",
+        "body": "Hi",
+        "status": "published"
+      }
+    ],
+    "settings": {
+      "postsPerPage": 10,
+      "categories": []
+    }
+  },
+  "navigation": {
+    "header": [
+      {
+        "label": "Home",
+        "target": {
+          "kind": "page",
+          "pageId": "page_home"
+        }
+      }
+    ],
+    "footer": [
+      {
+        "label": "Instagram",
+        "target": {
+          "kind": "external",
+          "url": "https://instagram.com/acmebakery"
+        }
+      }
+    ]
+  },
+  "forms": [
+    {
+      "id": "form_contact",
+      "fields": [
+        {
+          "id": "email",
+          "type": "email",
+          "label": "Email",
+          "required": true
+        },
+        {
+          "id": "message",
+          "type": "textarea",
+          "label": "Message",
+          "required": true
+        }
+      ],
+      "endpoint": "https://api.web3forms.com/submit",
+      "successMessage": "Thanks, we will be in touch."
+    },
+    {
+      "id": "form_contact",
+      "fields": [
+        {
+          "id": "email",
+          "type": "email",
+          "label": "Email",
+          "required": true
+        },
+        {
+          "id": "message",
+          "type": "textarea",
+          "label": "Message",
+          "required": true
+        }
+      ],
+      "endpoint": "https://api.web3forms.com/submit",
+      "successMessage": "Thanks, we will be in touch."
+    }
+  ],
+  "redirects": [
+    {
+      "from": "/old-menu",
+      "to": "/menu"
+    },
+    {
+      "from": "/old-menu",
+      "to": "/menu-two"
+    }
+  ]
+}
