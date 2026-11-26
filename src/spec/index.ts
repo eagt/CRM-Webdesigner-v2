@@ -2,6 +2,7 @@ export * from "./breakpoints";
 export * from "./contrast";
 export * from "./diff";
 export * from "./endpoint";
+export * from "./fonts";
 export * from "./media";
 export * from "./migrate";
 export * from "./migrations";

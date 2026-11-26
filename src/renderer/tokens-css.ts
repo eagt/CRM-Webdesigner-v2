@@ -1,4 +1,5 @@
 import {
+  fontFallbackStack,
   tokensSchema,
   type ButtonStyle,
   type DesignTokens,
@@ -77,9 +78,6 @@ export const MOTION_VALUES = {
 /** Easing used with `--motion-duration`. */
 const MOTION_EASING = "cubic-bezier(0.2, 0, 0, 1)";
 
-/** Fallback fonts after the chosen family; P2.5 may pick them by font category. */
-const FONT_FALLBACK = "system-ui, sans-serif";
-
 /** Line heights: body copy (WCAG 1.4.12 text spacing starts at 1.5) and headings. */
 const LEADING_BODY = "1.5";
 const LEADING_TIGHT = "1.2";
@@ -114,8 +112,13 @@ function buttonVariables(style: ButtonStyle): CssVariables {
   }
 }
 
-/** The family name as a CSS string, then the fallbacks. The name is already known to be safe. */
-const fontStack = (family: string): string => `"${family}", ${FONT_FALLBACK}`;
+/**
+ * The family name as a CSS string, then the fallbacks for its category (P2.5:
+ * serif families fall back to Georgia, everything else to the system UI font).
+ * The name is already known to be safe; the fallbacks are constants.
+ */
+const fontStack = (font: DesignTokens["fonts"]["heading"]): string =>
+  `"${font.family}", ${fontFallbackStack(font)}`;
 
 /** Throws when the tokens are not valid; otherwise returns a parsed copy. */
 function parseTokens(tokens: DesignTokens): DesignTokens {
@@ -131,7 +134,8 @@ function parseTokens(tokens: DesignTokens): DesignTokens {
  * Every custom property for a set of tokens, name to value, in a fixed order:
  *
  * - `--color-primary|secondary|background|text|success|warning|error|info`
- * - `--font-heading`, `--font-body` (quoted family, then `system-ui, sans-serif`)
+ * - `--font-heading`, `--font-body` (quoted family, then the fallback stack of
+ *   its category: `system-ui, sans-serif` or `Georgia, "Times New Roman", serif`)
  * - `--text-sm|base|lg|xl|2xl|3xl|4xl` (see `type-scale.ts`)
  * - `--leading-body`, `--leading-tight`
  * - `--space-4|8|16|24|32|48|64|96` in `rem`
@@ -155,8 +159,8 @@ export function tokensToCssVariables(tokens: DesignTokens): CssVariables {
     vars[`--color-${state}`] = colors.states[state].toLowerCase();
   }
 
-  vars["--font-heading"] = fontStack(t.fonts.heading.family);
-  vars["--font-body"] = fontStack(t.fonts.body.family);
+  vars["--font-heading"] = fontStack(t.fonts.heading);
+  vars["--font-body"] = fontStack(t.fonts.body);
 
   for (const step of typeScaleSteps(t.typeScale)) {
     vars[`--text-${step.name}`] = typeStepValue(step);
@@ -198,7 +202,8 @@ const declarations = (vars: CssVariables, indent: string): string =>
  *    cut short. It is written for every `motion` value, so a visitor who asks
  *    for less motion never gets any, even if a later section ignores the token.
  *
- * Plain CSS, no `@import`, no `url()`: loading the fonts is P2.5's job.
+ * Plain CSS, no `@import`, no `url()`: it only names the fonts. How a visitor's
+ * browser gets them is `googleFontsCssUrl` (`@/spec`), injected by the page (P2.8).
  */
 export function tokensToCss(tokens: DesignTokens): string {
   const vars = tokensToCssVariables(tokens);

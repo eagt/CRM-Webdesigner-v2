@@ -90,16 +90,36 @@ describe("tokensToCssVariables: every token becomes a custom property", () => {
     expect(tokensToCssVariables(upper)["--color-primary"]).toBe("#abcdef");
   });
 
-  it("fonts: quoted family, then a generic fallback", () => {
+  it("fonts: quoted family, then the fallback of its category (P2.5)", () => {
+    // Changed in P2.5: a listed serif family (Playfair Display) now falls back
+    // to Georgia instead of the sans stack; an upload keeps the sans stack.
     const t = tokens((x) => {
       x.fonts.heading = { family: "Playfair Display", source: "google" };
       x.fonts.body = { family: "Source Sans 3", source: "upload" };
     });
     const v = tokensToCssVariables(t);
     expect(v["--font-heading"]).toBe(
-      '"Playfair Display", system-ui, sans-serif',
+      '"Playfair Display", Georgia, "Times New Roman", serif',
     );
     expect(v["--font-body"]).toBe('"Source Sans 3", system-ui, sans-serif');
+  });
+
+  it("fonts: the fallback follows the category, not the slot or the name", () => {
+    const stack = (family: string, source: "google" | "upload") =>
+      tokensToCssVariables(
+        tokens((x) => void (x.fonts.body = { family, source })),
+      )["--font-body"];
+    // Listed sans and serif families.
+    expect(stack("Inter", "google")).toBe('"Inter", system-ui, sans-serif');
+    expect(stack("Lora", "google")).toBe(
+      '"Lora", Georgia, "Times New Roman", serif',
+    );
+    // The same name as an upload is not looked up: no category, so sans.
+    expect(stack("Lora", "upload")).toBe('"Lora", system-ui, sans-serif');
+    // A Google family that is not listed is not looked up either.
+    expect(stack("Some Other Font", "google")).toBe(
+      '"Some Other Font", system-ui, sans-serif',
+    );
   });
 
   it("spacing: every step of the scale, in rem", () => {
@@ -663,6 +683,18 @@ describe("hostile input cannot break out of the CSS", () => {
       '--font-body: "Source-Sans 3", system-ui, sans-serif;',
     );
     expect(css.match(/"/g)).toHaveLength(4);
+  });
+
+  it("the serif fallback adds only its own two quotes, and a hostile name still throws", () => {
+    const css = tokensToCss(
+      tokens((t) => void (t.fonts.heading.family = "Playfair Display")),
+    );
+    // body (Inter): 2; heading: 2 around the name + 2 around "Times New Roman".
+    expect(css.match(/"/g)).toHaveLength(2 + 2 + 2);
+    const hostile = tokens(
+      (t) => void (t.fonts.heading.family = 'Lora", serif; } body { x: "'),
+    );
+    expect(() => tokensToCss(hostile)).toThrow(RangeError);
   });
 });
 
