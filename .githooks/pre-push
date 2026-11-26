@@ -1,0 +1,11 @@
+#!/bin/bash
+# Blocks direct pushes to main. GitHub cannot enforce this for a private repo
+# on the free plan, so this hook is the guard. Work on a branch and merge via a
+# pull request. (Bypassable with --no-verify; the rule is in CLAUDE.md.)
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "Blocked: do not push directly to main. Push a branch and open a pull request." >&2
+    exit 1
+  fi
+done
+exit 0

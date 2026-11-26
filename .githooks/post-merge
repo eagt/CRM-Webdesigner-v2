@@ -1,0 +1,6 @@
+#!/bin/bash
+# This repo sets core.hooksPath to .githooks, which would otherwise switch off
+# the user's global hooks. Chain to the global post-merge hook if there is one.
+global="$HOME/.git-hooks/post-merge"
+[ -x "$global" ] && exec "$global" "$@"
+exit 0

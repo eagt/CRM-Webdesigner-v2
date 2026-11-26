@@ -20,6 +20,7 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Local only. A hosted Supabase project (for Vercel previews and production) is not created yet; it is needed by P0.6, so ask before creating it.
 - [x] **P0.4** **(pulled forward)** RLS baseline: every table created from now on has RLS enabled with deny-by-default. A migration test fails if any table lacks RLS.
 - [ ] **P0.5** CI on GitHub Actions: typecheck, lint, unit, integration (with Supabase), accessibility, screenshot and e2e tests, and build on every PR and push to `main`. A failing check blocks merging.
+  - The repo is private, so GitHub branch protection is unavailable on the free plan. Do not set it up; the failing check blocks merging by discipline (see `CLAUDE.md`). CI minutes are limited to 2,000 a month on the free plan, so keep jobs lean.
   - Screenshot baselines are committed per platform (`-darwin` today). CI needs `-linux` baselines generated and committed first; see `docs/testing.md`.
 - [ ] **P0.6** Vercel project linked with preview deploys per PR.
 - [ ] **P0.7** Folder conventions: `src/spec` (schema), `src/sections` (components), `src/renderer`, `src/editor`, `src/crm`, `src/ai`, `src/export`.

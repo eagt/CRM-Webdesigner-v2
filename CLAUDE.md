@@ -21,6 +21,16 @@ Full detail: `docs/project-brief.md`
 3. **Design is constrained by tokens.** Never hard-code colours, fonts or spacing in components.
 4. **Every change to a spec is versioned.**
 
+## Cost rule: free only
+
+This project has no budget. Never propose, set up or depend on anything that costs money, now or later.
+
+- Only offer free solutions: open-source tools, or services whose free tier covers this project's real usage. Do not offer paid plans, paid upgrades or "free trials" that turn into charges.
+- **Check before offering.** Before recommending any tool, service, plan or setting, confirm from the vendor's current official documentation that it is free for this project's situation (for example, the repo is public, one maintainer, expected usage). Name the limits that matter and link the source. If it can't be confirmed, say so instead of guessing.
+- If the only good option costs money, say so plainly and give the best free alternative, including what it gives up.
+- Prefer free options that don't lock us in, so nothing forces a paid upgrade later.
+- Ask before creating any external account or project, even a free one.
+
 ## Coding rules
 
 - TypeScript strict mode. No `any` without a comment explaining why.
@@ -49,7 +59,8 @@ The task list is `docs/tasks.md`. It follows the brief's build order.
 - **Pull requests:** the title starts with the task ID or IDs (for example `P1.2: Section content schemas`). The body lists the tasks covered, what was tested, and anything left for later. The pull request includes the ticked checkboxes in `docs/tasks.md`.
 - **Merging:** merge only when CI is green and the definition of done is met. Squash-merge, so each task is one commit on `main`. Delete the branch after merging.
 - **Phase complete:** when a phase's "Done when" check passes, tag `main` (for example `phase-1-done`) and push the tag.
-- **Branch protection:** once CI exists (P0.5), protect `main` on GitHub so it requires a pull request and passing checks, and blocks direct pushes.
+- **Branch protection:** the repo is private (decided 2026-11-25). GitHub branch protection and rulesets on private repos need a paid plan, so they are not used. The rules above (no direct commits to `main`, merge only when CI is green) are followed by discipline instead. Never push to `main` directly, and check the CI result before every squash-merge. A free local guard backs this up: `.githooks/pre-push` rejects any push to `main`. Enable it once per clone with `git config core.hooksPath .githooks`. It replaces the global hooks folder for this repo, so `.githooks/post-merge` calls the global `post-merge` hook. Do not use `--no-verify` to get past it.
+- **Vercel:** the Hobby plan is for non-commercial use. The owner accepts this for now and will upgrade if the project is commercialised. Don't raise it again.
 
 ## Testing (required for every task)
 
