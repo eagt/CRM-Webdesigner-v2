@@ -8,6 +8,7 @@ import {
   type FontPairing,
 } from "./fonts";
 import { FONT_FAMILY_MAX_LENGTH } from "./tokens";
+import type { SiteSource } from "./schema";
 import { hexColorSchema, httpUrlSchema, languageTagSchema } from "./primitives";
 
 /**
@@ -269,4 +270,62 @@ export function resolveFontChoice(brand: {
     suitsMood: font.moods.includes(brand.fontMood),
     fallback,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Stored in a spec (P3.2)
+// ---------------------------------------------------------------------------
+
+/**
+ * What `source.questionnaireAnswers` accepts: a JSON object, and when it has an
+ * `answersVersion` it must be valid questionnaire answers (issues keep their
+ * path inside the answers). An object WITHOUT `answersVersion` is accepted as
+ * it always was (an open JSON object), so specs saved before P3.2 stay valid
+ * and no `schemaVersion` bump is needed: no spec could hold the new key before
+ * the answers were stored (P3.1 wrote nothing). Such an object is "legacy":
+ * `readQuestionnaireAnswers` returns `null` for it, and re-generation needs
+ * new answers.
+ *
+ * The type stays a JSON object, so the spec's inferred type does not change;
+ * read the answers typed with `readQuestionnaireAnswers`.
+ */
+export const storedQuestionnaireAnswersSchema = z
+  .record(z.string(), z.json())
+  .superRefine((value, ctx) => {
+    if (!("answersVersion" in value)) return;
+    const result = questionnaireAnswersSchema.safeParse(value);
+    if (result.success) return;
+    for (const issue of result.error.issues) {
+      ctx.addIssue({
+        code: "custom",
+        path: issue.path,
+        message: issue.message,
+      });
+    }
+  });
+
+/** The source of a questionnaire site: validated answers, ready to store. */
+export function questionnaireSource(answers: QuestionnaireAnswers): {
+  origin: "questionnaire";
+  questionnaireAnswers: QuestionnaireAnswers;
+} {
+  return {
+    origin: "questionnaire",
+    questionnaireAnswers: questionnaireAnswersSchema.parse(answers),
+  };
+}
+
+/**
+ * The typed answers kept in a spec, for re-generation. `null` when the site
+ * came from a URL, or the stored object is legacy (saved before the answers
+ * had a shape): there is nothing to regenerate from.
+ */
+export function readQuestionnaireAnswers(
+  source: SiteSource,
+): QuestionnaireAnswers | null {
+  if (source.origin !== "questionnaire") return null;
+  const result = questionnaireAnswersSchema.safeParse(
+    source.questionnaireAnswers,
+  );
+  return result.success ? result.data : null;
 }

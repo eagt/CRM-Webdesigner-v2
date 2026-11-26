@@ -61,3 +61,12 @@ The repository over `sites` and `site_versions`. Nothing else reads or writes th
 - Styling uses only the CRM tokens `--crm-*` (`src/app/(app)/globals.css`), which are separate from a site's tokens. The P2.6 check covers `src/sections` only, so this is by convention and by the axe and screenshot tests.
 - The answers leave through `onComplete`. Nothing is stored (P3.2) and nothing calls the AI (P3.3). No draft is kept in the browser.
 - The logo is a web address; uploading arrives with the media library (P4.4).
+
+## Questionnaire answers in the spec (P3.2)
+
+`questionnaire-repository.ts` stores the questionnaire's answers where the spec keeps them, `source.questionnaireAnswers`, so they are versioned with the site and kept for re-generation. There is no table of its own. It sits on `site-repository.ts`, which stays the only code that writes the tables.
+
+- `createSiteFromAnswers(db, { organisationId, projectId, authorId, answers, now? })`: validates the answers (`invalid` with `issues` inside the answers, nothing written), builds the starter spec (`starterSpec` in `@/spec`: pages with no sections yet, default tokens) and calls `createSite` (summary "Created from the questionnaire").
+- `saveQuestionnaireAnswers(db, { organisationId, siteId, baseVersion, authorId, answers })`: the next version with new answers; only `source` changes. `invalid` for a site that came from a URL, `conflict` if `baseVersion` is not current (as `saveSite`).
+- `getQuestionnaireAnswers(db, { organisationId, siteId })`: `{ answers, version }`; `answers` is `null` for a URL site or legacy answers (saved before they had a shape): ask the person again.
+- Nothing in the UI calls these yet: they need a signed-in author and a project (auth is P5; the generation flow, P3.6, wires them).

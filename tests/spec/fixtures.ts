@@ -81,6 +81,14 @@ export const invalidCases: Record<string, InvalidCase> = {
     migration: "invalid_spec",
     paths: ["blog"],
   },
+  "bad-questionnaire-answers": {
+    why: "answers with answersVersion must be valid questionnaire answers (an empty name and no services); an object without it is still accepted",
+    migration: "invalid_spec",
+    paths: [
+      "source.questionnaireAnswers.business.name",
+      "source.questionnaireAnswers.services.items",
+    ],
+  },
   "missing-schema-version": {
     why: "no schemaVersion: rejected, never assumed current",
     migration: "missing_version",

@@ -10,5 +10,6 @@ export * from "./palette";
 export * from "./questionnaire";
 export * from "./schema";
 export * from "./sections";
+export * from "./starter";
 export * from "./tokens";
 export * from "./version";

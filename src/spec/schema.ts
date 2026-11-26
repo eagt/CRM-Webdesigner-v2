@@ -15,6 +15,7 @@ import {
 import { endpointProblem, ownDomainProblem } from "./endpoint";
 import { mediaItemSchema, type MediaAccepts } from "./media";
 import { sectionRefs, sectionSchema } from "./sections";
+import { storedQuestionnaireAnswersSchema } from "./questionnaire";
 import { tokensSchema } from "./tokens";
 import { CURRENT_SCHEMA_VERSION } from "./version";
 
@@ -81,8 +82,12 @@ const sourceSchema = z.discriminatedUnion("origin", [
   }),
   z.strictObject({
     origin: z.literal("questionnaire"),
-    /** PLACEHOLDER(P3.2): typed questionnaire answers. */
-    questionnaireAnswers: jsonObjectSchema,
+    /**
+     * The answers the site was made from, kept for re-generation (P3.2). A
+     * JSON object; one with `answersVersion` must be valid answers. See
+     * `storedQuestionnaireAnswersSchema`.
+     */
+    questionnaireAnswers: storedQuestionnaireAnswersSchema,
   }),
 ]);
 
