@@ -106,7 +106,7 @@ install:        pnpm install
 dev:            pnpm dev
 build:          pnpm build
 typecheck:      pnpm typecheck
-lint:           pnpm lint
+lint:           pnpm lint           (ESLint, then the section style check in tools/design-lint)
 format:         pnpm format         (check only: pnpm format:check)
 test:           pnpm test           (Vitest unit + component tests, with axe; watch mode: pnpm test:watch)
 integration:    pnpm test:integration   (needs `pnpm db:start`; resets this project's local database first)

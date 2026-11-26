@@ -89,6 +89,16 @@ When P5.2 lands:
 
 `tests/lint/import-boundaries.test.ts` runs the real ESLint config on snippets "placed" at paths like `src/sections/hero/Hero.tsx` and checks that forbidden imports (for example `sections` importing `crm`) are reported and allowed ones are not. It runs in `pnpm test`. When you change `importBoundaries` in `eslint.config.mjs`, add a forbidden and an allowed case for the change.
 
+## No hard-coded design values (P2.6)
+
+`tests/lint/design-values.test.ts` tests the check that keeps section components on design tokens. It has three layers, all in `pnpm test` (the same checks run in `pnpm lint`, so CI enforces them twice):
+
+- **The policy, `checkDeclaration`** (`tools/design-lint/design-values.mjs`): tables of declarations that must be reported (hex, `rgb`/`hsl`/`oklch`, named colours, font names and stacks, `px`/`rem`/`em` in margin, padding, gap, width, height, inset and font-size, custom properties outside the contract, `!important`, CSS escapes) and of declarations that must pass (every contract token, the documented allow-list in `src/sections/README.md`).
+- **CSS files, `checkCss` and the command `node tools/design-lint/check-css.mjs`**: a stylesheet snippet with lines, nesting, comments and strings; media queries on the exact breakpoints (a number that is not one is reported); `.module.css` files at any depth in a temporary folder; Sass and Less files refused; the command's exit code and `file:line` output; and the real `src/sections` folder, which must be clean.
+- **The ESLint rule `design/no-hardcoded-design-values`**: TypeScript snippets linted "as if" they lived at `src/sections/hero/Hero.tsx` (inline `style`, template strings, concatenation, variables, spreads, `CSSProperties` objects, `createElement`, `el.style`, `<style>`, stylesheet imports), and the same raw values at `src/renderer/tokens-css.ts`, `src/app/` and other folders, which must pass.
+
+Two drift tests keep the check honest: the allowed custom properties must equal the keys of `tokensToCssVariables(DEFAULT_TOKENS)`, and the allowed `@media` widths must equal `BREAKPOINTS` plus `OPTIONAL_BREAKPOINTS`. When a token or a breakpoint is added, change `TOKEN_GROUPS` or `ALLOWED_MEDIA_WIDTHS` in `design-values.mjs` and the test tells you if you forget. When you widen the allow-list, add a case to both tables and a row (with its reason) to `src/sections/README.md`.
+
 ## Accessibility (axe)
 
 `tests/helpers/axe.ts` provides `expectNoA11yViolations(container, { page? })`, checking WCAG 2.2 A and AA rules. Every section component and editor UI test must call it.

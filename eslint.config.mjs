@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
+import designLint from "./tools/design-lint/eslint-plugin.mjs";
 
 // Import boundaries between the src/ layers (see "Folder conventions" in
 // CLAUDE.md). Each entry lists the folders that the folder must not import.
@@ -34,6 +35,17 @@ const boundaryConfigs = Object.entries(importBoundaries)
     },
   }));
 
+// P2.6: section components use design tokens only. This rule covers the
+// TypeScript side (inline styles, style imports); the CSS files next to the
+// components are read by tools/design-lint/check-css.mjs, which `pnpm lint`
+// runs after ESLint. Tests are left out: they never ship. Tested in tests/lint/.
+const designValueConfig = {
+  files: ["src/sections/**/*.{ts,tsx}"],
+  ignores: ["src/sections/**/*.{test,spec}.{ts,tsx}"],
+  plugins: { design: designLint },
+  rules: { "design/no-hardcoded-design-values": "error" },
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -46,6 +58,7 @@ const eslintConfig = defineConfig([
     },
   },
   ...boundaryConfigs,
+  designValueConfig,
   globalIgnores([
     ".next/**",
     "out/**",
