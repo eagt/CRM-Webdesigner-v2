@@ -48,7 +48,7 @@ A form may only post to a third-party service, so an exported site never depends
 - **Not rejected:** a non-default port on a third-party host. Only the host decides who is contacted, and `localhost:3000` is caught by its host.
 - **Our hosts** are `FIRST_PARTY_DOMAINS` (host and subdomains; today `supabase.co`) and `FIRST_PARTY_HOST_PATTERNS` (our Vercel project and team names, whose preview hosts we do not choose). Real host names, not secrets. **When the app gets a custom domain, add it to `FIRST_PARTY_DOMAINS`.**
 - **Judged on the text only.** No DNS lookups, because this folder never uses the network. A name that merely resolves to a private address (such as `127.0.0.1.nip.io`) passes here; P9.6 re-checks at export.
-- **No version bump:** tightening this rule makes some earlier specs invalid, which the rule in "Schema version and migrations" says needs a bump and a step. Not needed here because no spec has ever been saved (no table, no repository; P1.5 and P1.6 are not built), so nothing exists that could now be invalid. Once specs are stored, a change like this does need the bump. (`site_versions` exists since P1.5.)
+- **No version bump:** tightening this rule makes some earlier specs invalid, which the rule in "Schema version and migrations" says needs a bump and a step. Not needed here because no spec had ever been saved when the rule was added (the table is P1.5, the repository P1.6), so nothing existed that could become invalid. Now that specs are stored (`site_versions`, written only by `src/crm/site-repository.ts`), a change like this does need the bump and a step.
 
 ## Sections
 

@@ -211,6 +211,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_site: {
+        Args: {
+          p_author_id: string
+          p_change_summary: string
+          p_organisation_id: string
+          p_project_id: string
+          p_site_id: string
+          p_spec: Json
+        }
+        Returns: string
+      }
       keepalive: { Args: never; Returns: string }
     }
     Enums: {

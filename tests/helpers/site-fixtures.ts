@@ -1,0 +1,145 @@
+import { randomUUID } from "node:crypto";
+import type { Client } from "pg";
+import { withPg } from "./supabase";
+
+/** Organisation #1, created by `supabase/seed.sql`. */
+export const AGENCY_ID = "00000000-0000-4000-8000-000000000001";
+
+/**
+ * Data for tests that go through the API (the repository in `src/crm`), where
+ * the writes are committed: a transaction that is rolled back cannot be used
+ * over HTTP.
+ *
+ * `site_versions` rows can never be deleted, so a test cannot clean up with
+ * `delete`. `cleanup()` removes what the test created in one transaction, as
+ * the table owner, with the immutability trigger switched off inside that
+ * transaction only (`ALTER TABLE ... DISABLE TRIGGER` is transactional, so the
+ * trigger is on again the moment it commits, and a failure rolls everything
+ * back). This is a test-only door on a local database; it is not available to
+ * `service_role` or any app code, and it only deletes rows listed here.
+ *
+ * Why clean up at all: other files assert a freshly reset database (no
+ * `auth.users`, organisation #1 the only organisation), and file order is not
+ * fixed. Call `cleanup()` in `afterAll`.
+ */
+export class SiteFixtures {
+  private orgs: string[] = [];
+  private projects: string[] = [];
+  private users: string[] = [];
+
+  /** A new organisation (name only). */
+  async organisation(): Promise<string> {
+    const id = randomUUID();
+    await withPg((db) =>
+      db.query("insert into public.organisations (id, name) values ($1, $2)", [
+        id,
+        "Test organisation",
+      ]),
+    );
+    this.orgs.push(id);
+    return id;
+  }
+
+  /** A new project, in organisation #1 unless another organisation is given. */
+  async project(organisationId: string = AGENCY_ID): Promise<string> {
+    const id = randomUUID();
+    await withPg((db) =>
+      db.query(
+        "insert into public.projects (id, organisation_id, name) values ($1, $2, $3)",
+        [id, organisationId, "Test project"],
+      ),
+    );
+    this.projects.push(id);
+    return id;
+  }
+
+  /** A new auth user, to be the author of versions. */
+  async author(): Promise<string> {
+    const id = randomUUID();
+    await withPg((db) =>
+      db.query("insert into auth.users (id) values ($1)", [id]),
+    );
+    this.users.push(id);
+    return id;
+  }
+
+  /**
+   * A site with the given versions inserted straight into the table, so a test
+   * can store what the repository would never write (a spec that is invalid or
+   * from a newer schema).
+   */
+  async rawSite(input: {
+    organisationId?: string;
+    projectId: string;
+    authorId: string;
+    versions: { version: number; spec: unknown }[];
+  }): Promise<string> {
+    const organisationId = input.organisationId ?? AGENCY_ID;
+    const siteId = randomUUID();
+    await withPg(async (db) => {
+      await db.query(
+        "insert into public.sites (id, organisation_id, project_id) values ($1, $2, $3)",
+        [siteId, organisationId, input.projectId],
+      );
+      for (const { version, spec } of input.versions) {
+        await db.query(
+          `insert into public.site_versions
+             (organisation_id, site_id, version, spec, author_id)
+           values ($1, $2, $3, $4::jsonb, $5)`,
+          [
+            organisationId,
+            siteId,
+            version,
+            JSON.stringify(spec),
+            input.authorId,
+          ],
+        );
+      }
+    });
+    return siteId;
+  }
+
+  /** Removes everything created through this object, and nothing else. */
+  async cleanup(): Promise<void> {
+    if (!this.orgs.length && !this.projects.length && !this.users.length)
+      return;
+    await withPg(async (db: Client) => {
+      await db.query("begin");
+      try {
+        await db.query(
+          "alter table public.site_versions disable trigger site_versions_immutable_row",
+        );
+        const sites = `select id from public.sites where project_id = any($1::uuid[])`;
+        await db.query(
+          `delete from public.site_versions where site_id in (${sites})`,
+          [this.projects],
+        );
+        await db.query(
+          "delete from public.sites where project_id = any($1::uuid[])",
+          [this.projects],
+        );
+        await db.query(
+          "delete from public.projects where id = any($1::uuid[])",
+          [this.projects],
+        );
+        await db.query(
+          "delete from public.organisations where id = any($1::uuid[])",
+          [this.orgs],
+        );
+        await db.query("delete from auth.users where id = any($1::uuid[])", [
+          this.users,
+        ]);
+        await db.query(
+          "alter table public.site_versions enable trigger site_versions_immutable_row",
+        );
+        await db.query("commit");
+      } catch (error) {
+        await db.query("rollback");
+        throw error;
+      }
+    });
+    this.orgs = [];
+    this.projects = [];
+    this.users = [];
+  }
+}

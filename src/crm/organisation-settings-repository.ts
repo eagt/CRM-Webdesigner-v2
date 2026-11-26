@@ -1,6 +1,5 @@
-// Type-only import: nothing here creates a client. `@supabase/supabase-js` is a
-// dev dependency for now (the tests use it); whichever task first creates a
-// client in app code (P1.5b or P1.6) adds it as a real dependency.
+// Type-only import: this file never creates a client; the caller passes one in.
+// `@supabase/supabase-js` is a regular dependency since P1.6.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import {

@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 import { inject } from "vitest";
+import type { Database } from "@/types/database.types";
 
 const clientOptions = {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -15,6 +16,15 @@ export function supabaseConfig() {
 export function serviceClient(): SupabaseClient {
   const { apiUrl, secretKey } = supabaseConfig();
   return createClient(apiUrl, secretKey, clientOptions);
+}
+
+/**
+ * `serviceClient()` with the generated table and function types, for code that
+ * takes a `SupabaseClient<Database>` (the repositories in `src/crm`).
+ */
+export function serviceDb(): SupabaseClient<Database> {
+  const { apiUrl, secretKey } = supabaseConfig();
+  return createClient<Database>(apiUrl, secretKey, clientOptions);
 }
 
 /** No user signed in: the `anon` role. */

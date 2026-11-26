@@ -14,8 +14,8 @@ The agency-facing app around the sites: organisations, projects, clients, roles,
 
 - Only `service_role` can reach them today. `anon` and `authenticated` have no privileges and there are no policies until P5.3.
 - `site_versions` is immutable and `ON DELETE RESTRICT` runs everywhere: never plan an update or a delete of a version, a site or a project with history.
-- A site's current version is its highest `version`. Save by inserting `max(version) + 1`; `23505` means a concurrent save won.
-- The database checks that `spec` is an object with a numeric `schemaVersion`, that `spec.meta.version` equals the row's `version`, and that the JSON is at most 2 MiB. Everything else is validated here: `migrateSpec` on read, `siteSpecSchema` on write.
+- A site's current version is its highest `version`. Save by inserting `max(version) + 1`; `23505` means a concurrent save won. `site-repository.ts` (below) does this; do not write these tables from anywhere else.
+- The database checks that `spec` is an object with a numeric `schemaVersion`, that `spec.meta.version` equals the row's `version`, and that the JSON is at most 2 MiB. Everything else is validated in the repository: `migrateSpec` on read, `siteSpecSchema` on write.
 - Every tenant-owned row carries `organisation_id`, and a child row's organisation must equal its parent's.
 
 ## Organisation settings (P1.5a)
@@ -28,3 +28,24 @@ The agency-facing app around the sites: organisations, projects, clients, roles,
 - Where the database and the schema differ, the schema is the stricter, so a valid object never fails on write. Keep it so.
 - `logo_path` is a storage path under `org/<organisation_id>/`, never a URL. The upload and the storage policies are P4.4.
 - Not granted yet: no `anon` or `authenticated` privileges, no policies (P5.3). No writes exist yet (P5.6).
+
+## Sites and versions (P1.6)
+
+The repository over `sites` and `site_versions`. Nothing else reads or writes those tables.
+
+- `sites.ts`: the types (`Site`, `SiteVersion`, `SiteVersionSummary`), `SiteRepositoryError`, and the pure rules (`stampRevision`, `parseForWrite`, `readStoredSpec`, `fromDbError`). No database access, so it is unit-tested alone.
+- `site-repository.ts`: every function takes a `SupabaseClient<Database>` and an object of named arguments, and always an `organisationId`. A site of another organisation is `not_found`, never returned. Pass a server-side `service_role` client (nothing else can reach the tables until P5.3) and never expose it to the browser.
+  - `createSite({ organisationId, projectId, spec, authorId, changeSummary? })`: calls the database function `create_site` (migration `20261126154500_create_site_function.sql`), which inserts the site and its version 1 in one transaction. The site id is generated here and written into `spec.meta.id`. Returns the `Site`.
+  - `getSite({ organisationId, siteId })`: the site and its current (highest) version, spec migrated and validated.
+  - `getVersion({ organisationId, siteId, version })`: one version, same checks.
+  - `listVersions({ organisationId, siteId, limit? })`: the history, **newest first**, without specs. Default 100, at most 1000 (`DEFAULT_VERSION_LIST_LIMIT`, `MAX_VERSION_LIST_LIMIT`). The history panel (P4.8) adds paging if it needs it.
+  - `saveSite({ organisationId, siteId, baseVersion, spec, authorId, changeSummary? })`: inserts version `baseVersion + 1`.
+  - `restoreVersion({ organisationId, siteId, version, authorId, changeSummary? })`: inserts a copy of an old version as `current + 1` (summary `Restored version N` unless given).
+- **The repository owns the revision fields.** On every write it sets `meta.version` (the row's version, which the database also checks), `meta.updatedAt` and `meta.updatedBy` (the author), and on create `meta.id` (the new site id). Whatever the caller put there is replaced. On save and restore `meta.id` must already be the site's own, otherwise `invalid`: a spec cannot be saved into the wrong site.
+- **Reads go through `migrateSpec`, writes through `siteSpecSchema`.** Never `parse` a stored spec directly. A stored version that is newer than the code or does not match the schema is `unreadable` (with `migrationCode`), not a crash: show "this version cannot be opened". It does not hide the rest of the history: `listVersions` never reads specs, and restoring a good version still works.
+- **Optimistic concurrency.** `baseVersion` is the `current.version` the editor loaded. If the site is at another version, `saveSite` throws `conflict` (with `baseVersion` and `currentVersion`) and writes nothing; if two saves race from the same base, the unique `(site_id, version)` lets one in and the other gets `conflict` (database error `23505`). So a number is never skipped and a stale editor never overwrites newer work. The conflict screen is P4.10; here it is only the typed error. `restoreVersion` takes no base: it restores onto whatever is current (nothing is lost, the older work stays in the history), and a race with a save is a `conflict` too.
+- **Append-only.** No function updates or deletes a row. The database refuses it as well (immutability trigger, no privilege).
+- **Errors** are all `SiteRepositoryError`, with `code` `not_found`, `conflict`, `invalid` (`issues` says where), `unreadable` or `query_failed` (`cause` holds the database error). A foreign-key error (`23503`) is `not_found` (project, site or author missing in this organisation), a check error (`23514`, for example a spec over 2 MiB) is `invalid`.
+- **`create_site` is executable by `service_role` only** (revoked from PUBLIC, `anon` and `authenticated`, then granted explicitly). It is `security invoker` with an empty `search_path`, so it has no more rights than its caller. Signed-in users reach sites through P5.3's policies, never through this function.
+- **Author:** `authorId` must be an `auth.users` id (the table has a foreign key). Nothing here knows who is signed in; the caller (a route or server action) authenticates and passes the id.
+- **Not here:** projects (no `createProject` yet; the CRM screens add it), the version diff (P1.7), the editor's conflict UI (P4.10), memberships, policies and client delete rules (P5.2 to P5.4), and a client factory (the first route that needs one creates it).

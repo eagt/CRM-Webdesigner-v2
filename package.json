@@ -24,6 +24,7 @@
     "db:types": "supabase gen types typescript --local > src/types/database.types.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -31,7 +32,6 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "@supabase/supabase-js": "^2.119.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.2",
