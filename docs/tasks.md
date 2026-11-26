@@ -35,7 +35,11 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 
 ## Phase 1: Site spec schema and versioning
 
-- [ ] **P1.1** Zod schema for the full spec outline (brief section 5): `meta`, `source`, `design`, `pages[]`, `sections[]`, `mediaLibrary[]`, `galleries[]`, `blog`, `navigation`, `forms[]`, `redirects[]`. Infer TypeScript types from it.
+- [x] **P1.1** Zod schema for the full spec outline (brief section 5): `meta`, `source`, `design`, `pages[]`, `sections[]`, `mediaLibrary[]`, `galleries[]`, `blog`, `navigation`, `forms[]`, `redirects[]`. Infer TypeScript types from it.
+  - Code in `src/spec/schema.ts`, one valid fixture in `tests/fixtures/spec/valid-small.json`, tests in `tests/spec/`. Zod 4.6.7 added (MIT).
+  - Unknown keys are rejected (strict objects), and there are no defaults. See `src/spec/README.md`.
+  - Placeholders left for later tasks: section envelope (`type` any camelCase word, `content` any JSON object) is replaced by **P1.2**; `schemaVersion` and `migrateSpec` are **P1.3** (adding the field will need a migration of any spec saved before it, so nothing should be persisted before P1.3); `forms[].endpoint` accepts any http(s) URL until **P1.4** rejects first-party endpoints; full fixture set is **P1.8**.
+  - Placeholders owned by other tasks: token defaults and scales (**P2.1**), `source.questionnaireAnswers` shape (**P3.2**), `design.designMd` shape (**P10.3**).
 - [ ] **P1.2** Section content schemas as a discriminated union on `type`, with a `variant` field. Define all 12 core types now (Hero, About, Services, Features, Pricing, Testimonials, Team, Gallery, FAQ, Contact, CTA, Footer) plus `blogPost` and `custom` placeholders, so the schema doesn't break later.
 - [ ] **P1.3** Spec `schemaVersion` field and a migration runner (`migrateSpec(old) → current`) for future schema changes.
 - [ ] **P1.4** Forms schema enforces a third-party endpoint URL (no first-party form handling).
