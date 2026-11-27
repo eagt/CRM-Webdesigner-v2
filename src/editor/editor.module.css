@@ -382,3 +382,44 @@
   border-radius: var(--crm-radius);
   overflow-wrap: anywhere;
 }
+
+/* P4.4: the media picker. */
+.picker {
+  display: grid;
+  gap: var(--crm-space-3);
+  padding: var(--crm-space-3);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+}
+
+.pickerHeading {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.pickerHeading:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+.mediaList {
+  display: grid;
+  gap: var(--crm-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mediaItem {
+  display: grid;
+  gap: var(--crm-space-1);
+  padding: var(--crm-space-2);
+  border: 1px solid var(--crm-color-divider);
+  border-radius: var(--crm-radius);
+}
+
+.mediaName {
+  overflow-wrap: anywhere;
+}

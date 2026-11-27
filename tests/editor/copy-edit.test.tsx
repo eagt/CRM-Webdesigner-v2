@@ -75,16 +75,18 @@ describe("the panel", () => {
     expect(field("Subheading").getAttribute("aria-required")).toBeNull();
   });
 
-  it("shows media as a read-only reference", () => {
+  it("shows the chosen media by its name, with buttons to change it, not a text box for the id", () => {
     shell();
     fireEvent.click(select(0));
     const form = panel(HERO);
-    expect(within(form).getByText("Current: vid_showreel")).toBeTruthy();
+    expect(within(form).getByText(/^Current: /).textContent).not.toContain(
+      "vid_showreel",
+    );
     expect(
       within(form).queryByRole("textbox", { name: /Image or video/ }),
     ).toBeNull();
     expect(
-      within(form).getByText(/media library, which is not built yet/),
+      within(form).getByRole("button", { name: "Replace image or video" }),
     ).toBeTruthy();
   });
 

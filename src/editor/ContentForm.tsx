@@ -12,6 +12,9 @@ import {
   type Json,
   type Path,
 } from "./content-form";
+import { MediaField } from "./MediaField";
+import type { MediaEnv } from "./media-types";
+import type { MediaItem } from "@/spec";
 import { UI } from "./strings";
 import styles from "./editor.module.css";
 
@@ -22,7 +25,9 @@ export interface ContentFormProps {
   context: FormContext;
   /** The problem of each field, by `pathKey`; `""` is the content as a whole. */
   errors: ReadonlyMap<string, string[]>;
-  onChange: (next: Json) => void;
+  onChange: (next: Json, extra?: { addMedia?: MediaItem }) => void;
+  /** The media library and uploads (P4.4). Without it, a media field only shows its id. */
+  media?: MediaEnv;
   /** Said in the live region: an entry added or removed, a problem left behind. */
   announce: (text: string) => void;
 }
@@ -46,6 +51,7 @@ export function ContentForm({
   context,
   errors,
   onChange,
+  media,
   announce,
 }: ContentFormProps) {
   const base = useId();
@@ -169,6 +175,30 @@ export function ContentForm({
       }
 
       case "reference": {
+        if (field.refers === "media" && media) {
+          const id = idOf(path);
+          return (
+            <MediaField
+              key={pathKey(path)}
+              label={options.name ?? labelText(field)}
+              name={options.name ?? field.label}
+              accepts={field.accepts ?? "image"}
+              required={field.required}
+              currentId={typeof current === "string" ? current : undefined}
+              env={media}
+              onPick={(mediaId, add) =>
+                onChange(
+                  setAt(value, path, mediaId) as Json,
+                  add ? { addMedia: add } : undefined,
+                )
+              }
+              onClear={() => set(path, undefined)}
+              announce={announce}
+              problems={problems(path)}
+              errorId={`${id}-error`}
+            />
+          );
+        }
         const id = idOf(path);
         const text = typeof current === "string" ? current : null;
         return (

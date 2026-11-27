@@ -152,6 +152,35 @@ export type Database = {
           },
         ]
       }
+      memberships: {
+        Row: {
+          created_at: string
+          organisation_id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          organisation_id: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          organisation_id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memberships_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organisation_settings: {
         Row: {
           agency_name: string
@@ -368,7 +397,9 @@ export type Database = {
         }
         Returns: string
       }
+      has_org_role: { Args: { org: string; roles: string[] }; Returns: boolean }
       keepalive: { Args: never; Returns: string }
+      media_object_org: { Args: { name: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

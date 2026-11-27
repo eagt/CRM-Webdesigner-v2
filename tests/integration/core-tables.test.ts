@@ -170,8 +170,8 @@ describe("table shape", () => {
     // organisation_settings -> organisations link (P1.5a), and the five of
     // ai_usage (P3.7): organisation, author, and its project, its site and
     // that site's project; ai_provider_settings (P3.7a): organisation and the
-    // person who changed it.
-    expect(rows).toHaveLength(14);
+    // person who changed it; memberships (P4.4): organisation and user.
+    expect(rows).toHaveLength(16);
     expect(rows.filter((r) => r.confdeltype !== "r")).toEqual([]);
   });
 

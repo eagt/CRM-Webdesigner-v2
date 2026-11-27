@@ -161,7 +161,12 @@ describe("fieldsFor", () => {
             .slice(1)
             .filter((step): step is string => typeof step === "string");
           const where = `${section.type}.${keys.join(".")}`;
-          expect(leaf(section.type, keys)?.kind, where).toBe("reference");
+          const field = leaf(section.type, keys);
+          expect(field?.kind, where).toBe("reference");
+          // The slot's accepted kind matches the one the spec checks.
+          if (ref.kind === "media" && field?.kind === "reference") {
+            expect(field.accepts, where).toBe(ref.accepts);
+          }
           seen.add(where);
         }
       }

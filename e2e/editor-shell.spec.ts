@@ -542,6 +542,150 @@ test("the edited editor and the edited site meet WCAG 2.2 AA (axe, with contrast
   await copy.close();
 });
 
+/**
+ * P4.4: the media library, in a real browser, against the real local storage.
+ * The upload goes through the server action (the test actor) to a signed
+ * address and then straight from the browser to storage.
+ */
+const aboutPanel = (page: Page) =>
+  page.getByRole("region", { name: /^Edit About/ });
+
+async function openAboutPicker(page: Page) {
+  await sectionsRegion(page)
+    .getByRole("button", { name: /^About/ })
+    .click();
+  const opener = aboutPanel(page).getByRole("button", {
+    name: "Replace image or video",
+  });
+  await opener.click();
+  await expect(
+    page.getByRole("heading", { name: /^Choose media for/ }),
+  ).toBeFocused();
+  return opener;
+}
+
+test("pick a library image for a section by keyboard, and close with Escape", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const opener = await openAboutPicker(page);
+  const before = await page
+    .locator('iframe[title^="Preview of the"]')
+    .getAttribute("srcdoc");
+  const use = page.getByRole("button", { name: /^Use .*work/i }).first();
+  await use.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("chosen for");
+  await expect(opener).toBeFocused();
+  await expect(
+    page.getByRole("heading", { name: /^Choose media for/ }),
+  ).toHaveCount(0);
+  expect(
+    await page
+      .locator('iframe[title^="Preview of the"]')
+      .getAttribute("srcdoc"),
+  ).not.toBe(before);
+
+  // Escape closes an open picker and gives focus back.
+  await opener.click();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});
+
+test("upload an image: alt text is required, the file is stored, and the preview uses it with smaller copies", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await openAboutPicker(page);
+
+  // A real 1200 x 800 PNG, drawn in the browser.
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 800;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#336699";
+    context.fillRect(0, 0, 1200, 800);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const file = page.getByLabel(/^File/).first();
+  await file.setInputFiles({
+    name: "Test Shop Front.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(base64, "base64"),
+  });
+
+  // Without alt text: refused, the problem is tied to the field.
+  await page.getByRole("button", { name: "Upload and use" }).click();
+  const alt = page.getByRole("textbox", { name: /^Alt text/ }).first();
+  await expect(alt).toHaveAttribute("aria-invalid", "true");
+  await expect(alt).toBeFocused();
+  await expect(page.getByText("Enter alt text.")).toBeVisible();
+
+  await alt.fill("The shop front on a sunny morning");
+  await page
+    .getByRole("textbox", { name: /^Credit or licence/ })
+    .first()
+    .fill("Photo by the studio");
+  await page.getByRole("button", { name: "Upload and use" }).click();
+  await expect(page.getByRole("status")).toContainText("chosen for", {
+    timeout: 20_000,
+  });
+
+  const image = previewFrame(page).locator(
+    'img[alt="The shop front on a sunny morning"]',
+  );
+  await expect(image).toHaveCount(1);
+  const src = await image.getAttribute("src");
+  expect(src).toContain(
+    `/storage/v1/object/public/media/org/${E2E_ORGANISATION_ID}/`,
+  );
+  const srcset = await image.getAttribute("srcset");
+  expect(srcset).toMatch(/ 480w, .* 960w, .* 1200w$/);
+
+  // The original and a copy are really served.
+  const original = await page.request.get(src!);
+  expect(original.status()).toBe(200);
+  expect(original.headers()["content-type"]).toContain("image/png");
+  const copyUrl = srcset!.split(",")[0].trim().split(" ")[0];
+  const copy = await page.request.get(copyUrl);
+  expect(copy.status()).toBe(200);
+  expect(copy.headers()["content-type"]).toContain("image/webp");
+
+  // The section's panel now shows the new item.
+  await expect(aboutPanel(page)).toContainText(
+    "Current: The shop front on a sunny morning",
+  );
+  expect(await axeViolations(page), "axe on the editor with media").toEqual([]);
+});
+
+test("add a YouTube link: only the video id is kept", async ({ page }) => {
+  await openEditor(page);
+  await sectionsRegion(page)
+    .getByRole("button", { name: /^Top banner/ })
+    .click();
+  await page
+    .getByRole("region", { name: /^Edit Top banner/ })
+    .getByRole("button", { name: "Replace image or video" })
+    .click();
+  await page
+    .getByRole("textbox", { name: /^Video address/ })
+    .fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ&utm_source=x");
+  await page
+    .getByRole("textbox", { name: /^Video title/ })
+    .last()
+    .fill("Studio reel");
+  await page.getByRole("button", { name: "Add and use" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Studio reel chosen for",
+  );
+  const iframe = previewFrame(page).locator("iframe[title='Studio reel']");
+  await expect(iframe).toHaveAttribute(
+    "src",
+    "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+  );
+});
+
 test("the shell saved nothing: the site still has version 1 only", async () => {
   const sites = await readSites(stack);
   expect(sites).toHaveLength(1);

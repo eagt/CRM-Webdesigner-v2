@@ -24,6 +24,8 @@ import { Client } from "pg";
  *   runs against it, and no real AI is called.
  */
 
+import { createClient } from "@supabase/supabase-js";
+
 // One source for the ids: the app's test actor.
 import {
   E2E_AUTHOR_ID,
@@ -109,7 +111,26 @@ async function withPg<T>(
 }
 
 /** Removes everything the test created (and anything a crashed run left). */
+/** Remove the files the test actor's organisation uploaded (P4.4). */
+async function removeTestMedia(stack: LocalStack) {
+  const bucket = createClient(stack.apiUrl, stack.secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }).storage.from("media");
+  const prefix = `org/${E2E_ORGANISATION_ID}`;
+  const { data: folders } = await bucket.list(prefix, { limit: 1000 });
+  for (const folder of folders ?? []) {
+    const { data: files } = await bucket.list(`${prefix}/${folder.name}`, {
+      limit: 1000,
+    });
+    const paths = (files ?? []).map(
+      (file) => `${prefix}/${folder.name}/${file.name}`,
+    );
+    if (paths.length > 0) await bucket.remove(paths);
+  }
+}
+
 export async function removeTestOrganisation(stack: LocalStack) {
+  await removeTestMedia(stack);
   await withPg(stack, async (db) => {
     await db.query("begin");
     try {

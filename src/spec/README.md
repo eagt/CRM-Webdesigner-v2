@@ -198,3 +198,7 @@ A form may only post to a third-party service, so an exported site never depends
 - **`essential`**: teal `#0f766e` on a light tint (the written-out result of `generatePalette`, passing `checkContrast`), Manrope over Source Sans 3, 18px body on a minor-third scale (fluid), `lg` corners, `md` shadows, solid buttons, subtle motion. Variants: centered hero, text about, grid services, split contact, simple footer: the ones that look finished without a photo or footer links (the AI writes no media; the starter has no footer links). Home order: hero, services, about, contact.
 - **Adding a template** is additive (P10): another entry in `TEMPLATES`; the tests in `tests/spec/templates.test.ts` run for every entry (variants allowed, tokens valid and AA, fonts listed, a non-fluid scale never paired with a large ratio, order uses only drawn sections).
 - Tests: `tests/spec/templates.test.ts`.
+
+## Media helpers (P4.4)
+
+`media.ts` also has `imageVariantSchema` (optional `variants` on an image: up to 6 smaller copies with unique widths, additive, no version bump), `responsiveWidths` (480, 960, 1600 below the original), `imageSrcSet`, and `parseVideoLink` (YouTube or Vimeo address to provider and id; anything else is `null`).

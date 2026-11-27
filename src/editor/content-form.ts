@@ -38,6 +38,8 @@ export type Field =
       label: string;
       required: boolean;
       refers: "media" | "form" | "gallery";
+      /** For media: the kind the slot takes (the key decides, `sectionRefs` is the check). */
+      accepts?: "image" | "video" | "any";
     }
   /** A page of the site, chosen from a list. */
   | { kind: "page"; key: string; label: string; required: boolean }
@@ -95,6 +97,10 @@ const REFERENCE_KEYS: Record<string, "media" | "form" | "gallery"> = {
   formId: "form",
   galleryId: "gallery",
 };
+
+/** What a media slot takes: `visual` either, `video` a video, every other key an image. */
+const mediaAccepts = (key: string): "image" | "video" | "any" =>
+  key === "visual" ? "any" : key === "video" ? "video" : "image";
 
 /** Texts that run to a paragraph, so they get a text area. */
 const MULTILINE_KEYS = new Set([
@@ -155,7 +161,16 @@ function fieldFor(type: SectionType, key: string, schema: Node): Field | null {
   switch (def.type) {
     case "string": {
       const refers = REFERENCE_KEYS[key];
-      if (refers) return { kind: "reference", key, label, required, refers };
+      if (refers) {
+        return {
+          kind: "reference",
+          key,
+          label,
+          required,
+          refers,
+          ...(refers === "media" ? { accepts: mediaAccepts(key) } : {}),
+        };
+      }
       if (key === "pageId") return { kind: "page", key, label, required };
       const input =
         def.format === "email"

@@ -1,4 +1,9 @@
-import type { ImageMedia, MediaItem, VideoMedia } from "@/spec";
+import {
+  imageSrcSet,
+  type ImageMedia,
+  type MediaItem,
+  type VideoMedia,
+} from "@/spec";
 import { findImage } from "../context";
 import type { SectionContext } from "../types";
 import { uiText } from "./strings";
@@ -45,6 +50,9 @@ export function Visual({
   );
 }
 
+/** The layout is at most about 1200px wide and full width below that. */
+const IMAGE_SIZES = "(min-width: 1200px) 1200px, 100vw";
+
 function Picture({
   item,
   decorative,
@@ -61,6 +69,8 @@ function Picture({
     <img
       className={`${className} section-visual--image`}
       src={item.url}
+      srcSet={imageSrcSet(item)}
+      sizes={item.variants?.length ? IMAGE_SIZES : undefined}
       alt={decorative ? "" : item.alt}
       width={item.width}
       height={item.height}

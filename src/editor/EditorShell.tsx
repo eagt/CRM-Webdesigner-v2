@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import type { SiteSpec } from "@/spec";
+import type { MediaItem, SiteSpec } from "@/spec";
+import type { MediaEnv, MediaHost } from "./media-types";
 import { PageList } from "./PageList";
 import { PreviewPane } from "./PreviewPane";
 import type { LibraryType } from "./section-starter";
@@ -16,7 +17,9 @@ import {
   canMoveBy,
   changeVariant,
   moveSection,
+  newMediaId,
   setSectionVisible,
+  updateMediaItem,
   updateSectionContent,
   type ContentResult,
   type EditRefusal,
@@ -36,6 +39,11 @@ export interface EditorShellProps {
   spec: SiteSpec;
   /** The text of the section stylesheets, read on the server (`readSectionCss`). */
   sectionCss: readonly string[];
+  /**
+   * How files are sent (P4.4), or `null`/absent when this host cannot take
+   * uploads (the library and video links still work).
+   */
+  mediaHost?: MediaHost | null;
 }
 
 /**
@@ -54,6 +62,7 @@ export interface EditorShellProps {
 export function EditorShell({
   spec: initialSpec,
   sectionCss,
+  mediaHost = null,
 }: EditorShellProps) {
   // The draft: the spec with the team's edits, in memory only (P4.2). Saving,
   // versions and undo are P4.7; until then a reload starts again from the host's spec.
@@ -172,11 +181,29 @@ export function EditorShell({
   );
 
   /** A change of copy from the form: into the draft when the schema accepts it. */
-  const editContent = (sectionId: string, content: unknown): ContentResult => {
-    const result = updateSectionContent(spec, sectionId, content);
+  const editContent = (
+    sectionId: string,
+    content: unknown,
+    extra?: { addMedia?: MediaItem },
+  ): ContentResult => {
+    const result = updateSectionContent(spec, sectionId, content, extra);
     if (result.ok) setDraft(result.spec);
     return result;
   };
+
+  const mediaEnv: MediaEnv = useMemo(
+    () => ({
+      library: spec.mediaLibrary,
+      host: mediaHost,
+      newId: (kind) => newMediaId(spec, kind),
+      updateItem: (id, patch) => {
+        const result = updateMediaItem(spec, id, patch);
+        if (result.ok) setDraft(result.spec);
+        return result.ok || result.reason === "unchanged";
+      },
+    }),
+    [spec, mediaHost],
+  );
 
   const setVisible = (sectionId: string, visible: boolean) => {
     const result = setSectionVisible(spec, sectionId, visible);
@@ -245,6 +272,7 @@ export function EditorShell({
           entry={selectedEntry}
           context={formContext}
           onContent={editContent}
+          media={mediaEnv}
           onVisible={setVisible}
           announce={setAnnouncement}
         />

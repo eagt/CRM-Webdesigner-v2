@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 import { devPreviewsEnabled } from "@/app/dev-previews";
 import { e2eActor } from "@/crm/generation/e2e-actor";
+import { uploadLimitBytes } from "@/crm/media/limits";
+import { orgStorageUsage } from "@/crm/media/uploads";
+import { getOrganisationSettings } from "@/crm/organisation-settings-repository";
 import { getSite } from "@/crm/site-repository";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,4 +35,22 @@ export async function loadStoredSpec(siteId: string) {
   } catch {
     notFound();
   }
+}
+
+/** The actor's upload limit and what its organisation has stored, for the picker (P4.4). */
+export async function loadMediaLimits() {
+  if (!devPreviewsEnabled()) notFound();
+  const actor = e2eActor();
+  if (!actor) notFound();
+  const settings = await getOrganisationSettings(
+    actor.db,
+    actor.organisationId,
+  ).catch(() => null);
+  const usedBytes = await orgStorageUsage(actor.db, actor.organisationId).catch(
+    () => null,
+  );
+  return {
+    maxUploadBytes: uploadLimitBytes(settings?.limits.maxUploadMb),
+    usedBytes,
+  };
 }

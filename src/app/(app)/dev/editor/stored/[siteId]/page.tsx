@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { EditorShell } from "@/editor/EditorShell";
+import { EditorWithUploads } from "@/editor/EditorWithUploads";
 import { readSectionCss } from "@/renderer/section-css";
-import { loadStoredSpec } from "../load";
+import { loadMediaLimits, loadStoredSpec } from "../load";
 
 /**
  * The editor shell on a STORED site: `/dev/editor/stored/<site id>` (P4.1),
@@ -26,7 +26,10 @@ async function StoredEditor({
 }) {
   const { siteId } = await params;
   const spec = await loadStoredSpec(siteId);
-  return <EditorShell spec={spec} sectionCss={readSectionCss()} />;
+  const limits = await loadMediaLimits();
+  return (
+    <EditorWithUploads spec={spec} sectionCss={readSectionCss()} {...limits} />
+  );
 }
 
 export default function EditorStoredPage({

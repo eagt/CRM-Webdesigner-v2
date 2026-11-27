@@ -48,3 +48,11 @@ The page list, the section list and a live preview. P4.2 added reorder, add from
 | `transforms.ts`    | `updateSectionContent` (whole spec parsed; issues relative to `content`) and `setSectionVisible`                                                                                                                                                                                                              |
 
 **Rules.** The form copies no rule: the spec schema decides, the draft only ever holds valid content. Media, form and gallery ids are shown, never typed (P4.4). To change a section's content shape, change `src/spec`; the form follows. A new key that is an id or a paragraph goes in the tables in `content-form.ts`.
+
+## Media library (P4.4)
+
+`MediaField` replaces the read-only id of a media slot: what is there now, **Choose/Replace**, **Edit details** (alt text or title, credit) and **Remove from this section** (the file stays in the library). The picker is a region in place, not a modal: focus goes to its heading on open and back to the button on Escape or Close. It offers the library (filtered by what the slot takes: `visual` image or video, `video` a video, others an image), an upload form and, where a video fits, a video-link form.
+
+- `media-upload.ts` has the steps without any interface (check, read size, make copies, ask the server, send, build the item); `media-browser.ts` has the canvas and `fetch` half; `media-types.ts` has `MediaHost` (how files are sent) and `MediaEnv`. `EditorShell` takes an optional `mediaHost`; with none, uploads say they are unavailable and the library and video links still work. `EditorWithUploads` is the host with the server action (the dev stored editor uses it; P5.1 may replace the action with a direct signed-in upload).
+- A pick, an upload or a link is one edit: `updateSectionContent(spec, id, content, { addMedia })` adds the item to the library and sets the field in one parse, and every content edit sets `section.media` to the ids its content uses. `updateMediaItem` changes alt text, title, credit or captions everywhere.
+- Must not: pick paths or organisations in the browser (the server builds paths from the actor), or import `@/crm/media/uploads` in client code (it is server-only; use `send.ts`).

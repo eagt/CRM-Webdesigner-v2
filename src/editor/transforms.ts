@@ -1,5 +1,7 @@
 import {
+  sectionRefs,
   sectionVariants,
+  type MediaItem,
   siteSpecSchema,
   type Section,
   type SectionType,
@@ -32,6 +34,7 @@ import {
 export type EditRefusal =
   | "unknown-page"
   | "unknown-section"
+  | "unknown-media"
   | "out-of-range"
   | "unchanged"
   | "footer-last"
@@ -266,6 +269,22 @@ function locate(spec: SiteSpec, sectionId: string) {
   return null;
 }
 
+/**
+ * The media ids the content uses, which the envelope's `media` list must
+ * list (`siteSpecSchema` checks it). Content that is not valid yet (mid-edit)
+ * keeps the list as it was: the schema then refuses the edit anyway.
+ */
+function mediaUsedBy(section: Section, content: unknown): string[] {
+  try {
+    const refs = sectionRefs({ ...section, content } as Section);
+    return [
+      ...new Set(refs.filter((r) => r.kind === "media").map((r) => r.id)),
+    ];
+  } catch {
+    return section.media;
+  }
+}
+
 export type ContentResult =
   | { ok: true; spec: SiteSpec }
   | { ok: false; reason: Exclude<EditRefusal, "invalid">; issues: [] }
@@ -284,21 +303,34 @@ export function updateSectionContent(
   spec: SiteSpec,
   sectionId: string,
   content: unknown,
+  options: { addMedia?: MediaItem } = {},
 ): ContentResult {
   const found = locate(spec, sectionId);
   if (!found) return { ok: false, reason: "unknown-section", issues: [] };
   const { page, pageIndex, sectionIndex, section } = found;
-  if (JSON.stringify(section.content) === JSON.stringify(content)) {
+  if (
+    !options.addMedia &&
+    JSON.stringify(section.content) === JSON.stringify(content)
+  ) {
     return { ok: false, reason: "unchanged", issues: [] };
   }
   const parsed = siteSpecSchema.safeParse({
     ...spec,
+    mediaLibrary: options.addMedia
+      ? [...spec.mediaLibrary, options.addMedia]
+      : spec.mediaLibrary,
     pages: spec.pages.map((candidate) =>
       candidate.id === page.id
         ? {
             ...candidate,
             sections: candidate.sections.map((entry) =>
-              entry.id === sectionId ? { ...entry, content } : entry,
+              entry.id === sectionId
+                ? {
+                    ...entry,
+                    content,
+                    media: mediaUsedBy(entry, content),
+                  }
+                : entry,
             ),
           }
         : candidate,
@@ -348,4 +380,54 @@ export function setSectionVisible(
   );
   if (!next) return refuse("invalid");
   return { ok: true, spec: next, visible };
+}
+
+/** What can change about a library item after it was added. */
+export type MediaPatch = Partial<{
+  alt: string;
+  title: string;
+  licenceNote: string | undefined;
+  captions: { language: string; url: string }[] | undefined;
+}>;
+
+/**
+ * Change the details of a library item (alt text, title, credit, captions)
+ * everywhere it is used, because sections only hold its id. Parsed with
+ * `siteSpecSchema`: an empty alt text or title is refused (`invalid`). The
+ * file, kind and id never change here.
+ */
+export function updateMediaItem(
+  spec: SiteSpec,
+  mediaId: string,
+  patch: MediaPatch,
+): EditResult {
+  const item = spec.mediaLibrary.find((entry) => entry.id === mediaId);
+  if (!item) return refuse("unknown-media");
+  const allowed: (keyof MediaPatch)[] =
+    item.kind === "image"
+      ? ["alt", "licenceNote"]
+      : ["title", "licenceNote", "captions"];
+  const next: Record<string, unknown> = { ...item };
+  for (const key of allowed) {
+    if (!(key in patch)) continue;
+    if (patch[key] === undefined) delete next[key];
+    else next[key] = patch[key];
+  }
+  if (JSON.stringify(next) === JSON.stringify(item)) return refuse("unchanged");
+  const parsed = siteSpecSchema.safeParse({
+    ...spec,
+    mediaLibrary: spec.mediaLibrary.map((entry) =>
+      entry.id === mediaId ? next : entry,
+    ),
+  });
+  return parsed.success ? { ok: true, spec: parsed.data } : refuse("invalid");
+}
+
+/** The smallest unused id of the form `image-<n>` or `video-<n>`. */
+export function newMediaId(spec: SiteSpec, kind: MediaItem["kind"]): string {
+  const taken = new Set(spec.mediaLibrary.map((entry) => entry.id));
+  for (let n = 1; ; n += 1) {
+    const id = `${kind}-${n}`;
+    if (!taken.has(id)) return id;
+  }
 }

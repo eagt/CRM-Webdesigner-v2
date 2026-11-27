@@ -243,3 +243,59 @@ test("the copy form with problems: tied to their fields, preview keeps the last 
   await expect(selected(page)).toHaveCount(1);
   await shot(page, "copy-problems");
 });
+
+/**
+ * P4.4: the media picker. The Services page (a section with item images and no
+ * video, so nothing loads late) with its Services section selected. The
+ * fixture host has no uploads, so the picker shows the library and says
+ * uploads are not available here; the upload and video forms are covered by
+ * the component and e2e tests, where a host exists.
+ */
+async function openServicesMedia(page: Page) {
+  await open(page);
+  await pagesNav(page)
+    .getByRole("button", { name: /^Services/ })
+    .click();
+  await sectionsRegion(page)
+    .getByRole("button", { name: /^Services/ })
+    .click();
+  const form = page.getByRole("region", { name: "Edit Services" });
+  await expect(form).toBeVisible();
+  await expect(selected(page)).toHaveCount(1);
+  return form;
+}
+
+test("the media picker open on an image slot", async ({ page }) => {
+  const form = await openServicesMedia(page);
+  await form
+    .getByRole("button", { name: /^(Choose|Replace) image$/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: /^Choose media for/ }),
+  ).toBeFocused();
+  await shot(page, "media-picker");
+});
+
+test("an image chosen from the library", async ({ page }) => {
+  const form = await openServicesMedia(page);
+  await form
+    .getByRole("button", { name: /^(Choose|Replace) image$/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /^Use / }).last().click();
+  await expect(page.getByRole("status")).toContainText("chosen for");
+  await expect(selected(page)).toHaveCount(1);
+  await shot(page, "media-chosen");
+});
+
+test("the details of a chosen image with a missing alt text", async ({
+  page,
+}) => {
+  const form = await openServicesMedia(page);
+  await form.getByRole("button", { name: "Edit details" }).first().click();
+  await page.getByRole("textbox", { name: /^Alt text/ }).fill("");
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect(page.getByText("Enter alt text.")).toBeVisible();
+  await shot(page, "media-details-problem");
+});

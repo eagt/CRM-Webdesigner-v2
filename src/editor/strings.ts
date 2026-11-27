@@ -176,8 +176,7 @@ export const UI = {
         ? `${label} will show on the live site.`
         : `${label} is hidden on the live site.`,
     reference: {
-      media:
-        "Images and videos are chosen in the media library, which is not built yet.",
+      media: "Images and videos cannot be changed from here.",
       form: "The form is set up elsewhere.",
       gallery: "The gallery is set up elsewhere.",
     },
@@ -193,6 +192,88 @@ export const UI = {
     added: (name: string) => `${name} added.`,
     removed: (name: string) => `${name} removed.`,
     entry: (name: string, position: number) => `${name} ${position}`,
+  },
+
+  // P4.4: the media library.
+  media: {
+    none: "None chosen",
+    current: (name: string) => `Current: ${name}`,
+    choose: (kind: string) => `Choose ${kind}`,
+    replace: (kind: string) => `Replace ${kind}`,
+    kindWord: { image: "an image", video: "a video", any: "an image or video" },
+    removeFromSection: "Remove from this section",
+    removeHelp: "The file stays in the library.",
+    removed: (label: string) => `${label} removed from this section.`,
+    editDetails: "Edit details",
+    attached: (name: string, label: string) => `${name} chosen for ${label}.`,
+    pickerHeading: (label: string) => `Choose media for ${label}`,
+    close: "Close",
+    escapeHint: "Press Escape to close.",
+    libraryHeading: "From the library",
+    libraryEmpty: "Nothing in the library fits this place yet.",
+    pickItem: (name: string) => `Use ${name}`,
+    uploadHeading: "Upload a file",
+    uploadUnavailable:
+      "Uploading needs a signed-in session, which is not available here yet. You can still use the library or add a video link.",
+    linkHeading: "Add a video link",
+    linkHelp:
+      "A YouTube or Vimeo address (only its id is kept), or the address of an .mp4 or .webm file on your own host.",
+    fileLabel: "File",
+    imageFileHelp: (limit: string) =>
+      `JPEG, PNG, WebP, AVIF or GIF, up to ${limit}.`,
+    videoFileHelp: (limit: string) =>
+      `MP4 or WebM, up to ${limit}. Long videos are better as a YouTube or Vimeo link.`,
+    altLabel: "Alt text",
+    altHelp:
+      "Describe what the picture shows, for people who cannot see it. Required.",
+    titleLabel: "Video title",
+    titleHelp: "Names the video for screen readers. Required.",
+    creditLabel: "Credit or licence",
+    creditHelp: "Optional, for example: Photo by A. Smith, CC BY 4.0.",
+    linkLabel: "Video address",
+    soundLegend: "Sound and captions",
+    noSound: "This video has no sound",
+    captionsFile: "Captions file (.vtt)",
+    captionsLanguage: "Captions language",
+    captionsHelp:
+      "Video with sound needs captions (WCAG 1.2.2). Add a WebVTT file, or say the video has no sound.",
+    embedCaptions:
+      "Captions for YouTube and Vimeo videos are set on that service. Turn them on there before you publish.",
+    submitUpload: "Upload and use",
+    submitLink: "Add and use",
+    working: "Uploading. Please wait.",
+    uploaded: (name: string) => `${name} uploaded.`,
+    problems: (n: number) => (n === 1 ? "1 problem." : `${n} problems.`),
+    errors: {
+      fileRequired: "Choose a file.",
+      type: "This type of file is not accepted.",
+      empty: "This file is empty.",
+      tooLarge: (limit: string) => `This file is larger than ${limit}.`,
+      altRequired: "Enter alt text.",
+      titleRequired: "Enter a title.",
+      linkRequired: "Enter an address.",
+      linkUnknown:
+        "Enter a YouTube or Vimeo link, or a web address ending in .mp4 or .webm.",
+      captionsRequired:
+        "Add a captions file, or tick that the video has no sound.",
+      unreadable: "This image could not be read. Try another file.",
+      storageFull:
+        "The free storage is full. Remove files or use a video link.",
+      failed: "The upload did not work. Try again.",
+      signedOut: "You are not signed in, so nothing can be uploaded.",
+      invalid: "The upload was refused.",
+    },
+    storage: {
+      warn: (percent: number) =>
+        `The free storage is ${percent}% full (1 GB in all). Prefer video links and smaller images.`,
+      full: (percent: number) =>
+        `The free storage is ${percent}% full (1 GB in all). New uploads may be refused.`,
+    },
+    detailsHeading: (name: string) => `Details of ${name}`,
+    saveDetails: "Save details",
+    detailsSaved: (name: string) => `${name} details saved.`,
+    detailsUsedElsewhere:
+      "Changes apply wherever this file is used on the site.",
   },
 } as const;
 

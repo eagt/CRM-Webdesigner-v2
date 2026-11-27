@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import type { Section } from "@/spec";
+import type { MediaItem, Section } from "@/spec";
+import type { MediaEnv } from "./media-types";
 import { ContentForm } from "./ContentForm";
 import {
   fieldsFor,
@@ -23,7 +24,13 @@ export interface SectionPanelProps {
   entry: SectionEntry | null;
   context: FormContext;
   /** Offer a new content to the draft; the answer says if it was taken. */
-  onContent: (sectionId: string, content: unknown) => ContentResult;
+  onContent: (
+    sectionId: string,
+    content: unknown,
+    extra?: { addMedia?: MediaItem },
+  ) => ContentResult;
+  /** The media library and uploads (P4.4). */
+  media?: MediaEnv;
   onVisible: (sectionId: string, visible: boolean) => void;
   announce: (text: string) => void;
 }
@@ -74,6 +81,7 @@ function SectionForm({
   entry,
   context,
   onContent,
+  media,
   onVisible,
   announce,
   headingId,
@@ -107,8 +115,8 @@ function SectionForm({
     return map;
   }, [state.issues]);
 
-  const change = (next: Json) => {
-    const result = onContent(section.id, pruneContent(fields, next));
+  const change = (next: Json, extra?: { addMedia?: MediaItem }) => {
+    const result = onContent(section.id, pruneContent(fields, next), extra);
     if (result.ok) {
       const saved = result.spec.pages
         .flatMap((page) => page.sections)
@@ -154,6 +162,7 @@ function SectionForm({
           context={context}
           errors={errors}
           onChange={change}
+          media={media}
           announce={announce}
         />
       )}
