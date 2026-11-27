@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { devPreviewsEnabled } from "@/app/dev-previews";
 import { questionnaireEnabled } from "@/app/questionnaire-switch";
+import { e2eActorEnabled } from "@/crm/generation/e2e-actor";
 import { isPreviewState } from "@/app/(app)/dev/generation/states";
 
 /**
@@ -8,6 +9,9 @@ import { isPreviewState } from "@/app/(app)/dev/generation/states";
  * answers a real 404 before any page renders:
  *
  * - the `/dev/*` preview pages (P3.8), unless `ENABLE_DEV_PREVIEWS=true`;
+ * - `/dev/editor/stored/*` (P4.1), the editor on a stored site, also unless the
+ *   test actor is on (`e2e-actor.ts`), so it is a real 404 wherever the
+ *   actor is off, not a 404 page with status 200;
  * - the `/questionnaire` page (P3.8a, a stopgap until P5.1), unless
  *   `ENABLE_QUESTIONNAIRE=true`.
  *
@@ -43,9 +47,18 @@ function isQuestionnairePath(pathname: string): boolean {
   );
 }
 
-/** The flag is on, and a generation state is one that exists. */
+/** The flag is on, a generation state is one that exists, and a stored site's editor has its actor. */
 function allowedPreview(pathname: string): boolean {
-  return devPreviewsEnabled() && knownPreview(pathname);
+  if (!devPreviewsEnabled() || !knownPreview(pathname)) return false;
+  return !isStoredEditorPath(pathname) || e2eActorEnabled();
+}
+
+/** The editor on a stored site reads the database, which only the test actor may do. */
+function isStoredEditorPath(pathname: string): boolean {
+  return (
+    pathname === "/dev/editor/stored" ||
+    pathname.startsWith("/dev/editor/stored/")
+  );
 }
 
 /** Every `/dev/*` address is fine here, except a generation state that does not exist. */

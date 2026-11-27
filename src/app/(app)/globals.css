@@ -35,6 +35,11 @@
   --crm-target: 2.75rem; /* 44px: the smallest touch target (WCAG 2.2 AA) */
   --crm-focus-width: 3px;
   --crm-content-width: 42rem;
+  /* The editor (P4.1): its widest layout, the sidebar, and the preview frame's height. */
+  --crm-editor-max-width: 90rem;
+  --crm-sidebar-width: 20rem;
+  --crm-preview-height: 36rem;
+  --crm-preview-height-wide: max(24rem, calc(100vh - 12rem));
 
   --crm-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --crm-text-base: 1rem;

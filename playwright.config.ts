@@ -14,6 +14,16 @@ const PORT_TEST_ACTOR = 3102;
 // cannot run.
 const stack = localStack();
 
+// The specs that use the test actor's one organisation (fixed ids): each seeds
+// it before it runs and removes it after, so two of them must never run at the
+// same time. They are one project each, chained with `dependencies`, which is
+// how Playwright runs projects one after another. A new spec that uses the
+// test actor goes at the end of the chain (and into `ACTOR_SPECS`).
+const ACTOR_SPECS = [
+  /questionnaire-to-site\.spec\.ts$/, // P3.9
+  /editor-shell\.spec\.ts$/, // P4.1
+];
+
 export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -31,6 +41,22 @@ export default defineConfig({
     {
       name: "e2e",
       testDir: "./e2e",
+      testIgnore: ACTOR_SPECS,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    // The specs that use the test actor, one after the other (see above).
+    // `pnpm test:e2e` runs all of them (`--project="e2e*"`).
+    {
+      name: "e2e-questionnaire",
+      testDir: "./e2e",
+      testMatch: ACTOR_SPECS[0],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "e2e-editor",
+      testDir: "./e2e",
+      testMatch: ACTOR_SPECS[1],
+      dependencies: ["e2e-questionnaire"],
       use: { ...devices["Desktop Chrome"] },
     },
     // Screenshot tests, one project per width: `pnpm test:screenshots`.

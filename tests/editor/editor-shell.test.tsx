@@ -1,0 +1,271 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { EditorShell } from "@/editor/EditorShell";
+import { PREVIEW_BASE } from "@/editor/preview-document";
+import { UI } from "@/editor/strings";
+import { readSectionCss } from "@/renderer/section-css";
+import { expectNoA11yViolations } from "../helpers/axe";
+import { at, editedSpec, fixtureSpec } from "../renderer/helpers";
+
+// P4.1: the editor shell as a person uses it: the page list, the section list,
+// the live preview, focus, announcements and landmarks. Everything is in the
+// page (the spec is a prop): no server, no database, no AI.
+
+const sectionCss = readSectionCss();
+const studio = fixtureSpec("valid-studio");
+
+const shell = (spec = studio) =>
+  render(<EditorShell spec={spec} sectionCss={sectionCss} />);
+
+const text = (element: Element | null) => element?.textContent ?? "";
+const current = (element: Element) => element.getAttribute("aria-current");
+
+const frame = () => screen.getByTitle(/^Preview of the/) as HTMLIFrameElement;
+const pagesNav = () =>
+  screen.getByRole("navigation", { name: UI.pagesHeading });
+
+describe("the editor shell: what is on the screen", () => {
+  it("names the site and has one h1, with the three areas as h2", () => {
+    shell();
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: `Editing ${studio.meta.name}`,
+      }),
+    ).toBeTruthy();
+    const h2 = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
+    expect(h2).toEqual([
+      "Pages",
+      `Sections on ${studio.pages[0].title}`,
+      "Preview",
+    ]);
+  });
+
+  it("has the landmarks: main, the pages as navigation, the sections and the preview as regions", () => {
+    shell();
+    expect(screen.getByRole("main")).toBeTruthy();
+    expect(pagesNav()).toBeTruthy();
+    expect(
+      screen.getByRole("region", {
+        name: `Sections on ${studio.pages[0].title}`,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Preview" })).toBeTruthy();
+  });
+
+  it("lists every page, the home page selected first", () => {
+    shell();
+    const buttons = within(pagesNav()).getAllByRole("button");
+    expect(buttons).toHaveLength(studio.pages.length);
+    expect(current(buttons[0])).toBe("page");
+    expect(text(buttons[0])).toContain(studio.pages[0].title);
+    expect(text(buttons[0])).toContain("Home page");
+    expect(current(buttons[1])).toBeNull();
+    expect(text(buttons[1])).toContain("/services");
+    expect(text(buttons[1])).toContain(
+      `${studio.pages[1].sections.length} sections`,
+    );
+  });
+
+  it("lists the sections of the selected page in order, as an ordered list", () => {
+    shell();
+    const list = screen.getByRole("region", { name: /^Sections on/ });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(studio.pages[0].sections.length);
+    expect(text(items[0])).toContain("Top banner");
+    expect(text(items[0])).toContain(
+      (studio.pages[0].sections[0].content as { heading: string }).heading,
+    );
+    expect(list.querySelector("ol")).not.toBeNull();
+  });
+
+  it("shows the live preview of the selected page in a frame that cannot run scripts or leave", () => {
+    shell();
+    const f = frame();
+    expect(f.getAttribute("title")).toBe(
+      `Preview of the ${studio.pages[0].title} page`,
+    );
+    expect(f.getAttribute("sandbox")).toBe("allow-same-origin");
+    const html = f.getAttribute("srcdoc") ?? "";
+    expect(html).toContain("<!DOCTYPE html>");
+    expect(html).toContain(
+      (studio.pages[0].sections[0].content as { heading: string }).heading,
+    );
+    expect(html).toContain(`href="${PREVIEW_BASE}/services"`);
+  });
+
+  it("has the skip link as the first thing to Tab to, pointing at the preview heading", () => {
+    shell();
+    const skip = screen.getByRole("link", { name: UI.skipToPreview });
+    const first = screen
+      .getByRole("main")
+      .querySelector("a[href], button, [tabindex='0']");
+    expect(first).toBe(skip);
+    const target = document.getElementById(skip.getAttribute("href")!.slice(1));
+    expect(text(target)).toContain("Preview");
+    expect(target?.getAttribute("tabindex")).toBe("-1");
+  });
+});
+
+describe("the editor shell: choosing a page", () => {
+  it("shows that page's sections and preview, marks it current and says so", () => {
+    shell();
+    const services = studio.pages[1];
+    const button = within(pagesNav()).getByRole("button", {
+      name: new RegExp(services.title),
+    });
+    fireEvent.click(button);
+
+    expect(current(button)).toBe("page");
+    expect(current(within(pagesNav()).getAllByRole("button")[0])).toBeNull();
+    expect(
+      screen.getByRole("heading", {
+        level: 2,
+        name: `Sections on ${services.title}`,
+      }),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole("region", { name: /^Sections on/ })).getAllByRole(
+        "listitem",
+      ),
+    ).toHaveLength(services.sections.length);
+    expect(frame().getAttribute("title")).toBe(
+      `Preview of the ${services.title} page`,
+    );
+    expect(text(screen.getByRole("status"))).toContain(
+      UI.pageSelected(services.title, services.sections.length),
+    );
+  });
+
+  it("keeps focus on the button the person used", () => {
+    shell();
+    const button = within(pagesNav()).getAllByRole("button")[2];
+    button.focus();
+    fireEvent.click(button);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("clears the selected section", () => {
+    shell();
+    const list = screen.getByRole("region", { name: /^Sections on/ });
+    fireEvent.click(within(list).getAllByRole("button")[1]);
+    fireEvent.click(within(pagesNav()).getAllByRole("button")[1]);
+    const next = screen.getByRole("region", { name: /^Sections on/ });
+    for (const button of within(next).getAllByRole("button")) {
+      expect(current(button)).toBeNull();
+    }
+  });
+});
+
+describe("the editor shell: choosing a section", () => {
+  it("marks it current, says where it is, and keeps focus on the button", () => {
+    shell();
+    const list = screen.getByRole("region", { name: /^Sections on/ });
+    const buttons = within(list).getAllByRole("button");
+    buttons[1].focus();
+    fireEvent.click(buttons[1]);
+    expect(current(buttons[1])).toBe("true");
+    expect(document.activeElement).toBe(buttons[1]);
+    expect(current(buttons[0])).toBeNull();
+    expect(text(screen.getByRole("status"))).toContain(
+      UI.sectionSelected("About", 2, studio.pages[0].sections.length),
+    );
+  });
+
+  it("moves the selection to the next section, not adds to it", () => {
+    shell();
+    const buttons = within(
+      screen.getByRole("region", { name: /^Sections on/ }),
+    ).getAllByRole("button");
+    fireEvent.click(buttons[0]);
+    fireEvent.click(buttons[1]);
+    expect(current(buttons[0])).toBeNull();
+    expect(current(buttons[1])).toBe("true");
+  });
+});
+
+describe("the editor shell: sections that are hidden or have no design yet", () => {
+  const contact = studio.pages[2];
+
+  it("says so in words, and says it will not be in the preview", () => {
+    shell();
+    fireEvent.click(within(pagesNav()).getAllByRole("button")[2]);
+    const list = screen.getByRole("region", { name: /^Sections on/ });
+    const rows = within(list).getAllByRole("listitem");
+    const gallery =
+      rows[contact.sections.findIndex((s) => s.type === "gallery")];
+    const footer = rows[contact.sections.findIndex((s) => s.type === "footer")];
+    expect(text(gallery)).toContain(UI.notDrawn);
+    expect(text(footer)).toContain(UI.hidden);
+    expect(text(footer)).not.toContain(UI.notDrawn);
+
+    fireEvent.click(within(gallery).getByRole("button"));
+    expect(text(screen.getByRole("status"))).toContain(
+      UI.sectionSelectedNotShown("Gallery", 1, contact.sections.length),
+    );
+  });
+});
+
+describe("the editor shell: odd specs", () => {
+  it("says so for a page with no sections", () => {
+    const spec = editedSpec("valid-studio", (raw) => {
+      at(raw, "pages", 1).sections = [];
+    });
+    shell(spec);
+    fireEvent.click(within(pagesNav()).getAllByRole("button")[1]);
+    expect(screen.getByText(UI.noSections)).toBeTruthy();
+    expect(frame()).toBeTruthy();
+  });
+
+  it("repairs a selection when the spec changes under it", () => {
+    const { rerender } = shell();
+    fireEvent.click(within(pagesNav()).getAllByRole("button")[2]);
+    const smaller = fixtureSpec("valid-small");
+    rerender(<EditorShell spec={smaller} sectionCss={sectionCss} />);
+    expect(within(pagesNav()).getAllByRole("button")).toHaveLength(1);
+    expect(
+      screen.getByRole("heading", {
+        level: 2,
+        name: `Sections on ${smaller.pages[0].title}`,
+      }),
+    ).toBeTruthy();
+  });
+});
+
+describe("the editor shell: accessibility (axe, WCAG 2.2 AA)", () => {
+  // jsdom cannot load the frame, so axe looks at the shell only (iframes:
+  // false); the frame's title is checked by axe in the outer page, and the
+  // site inside it by the renderer's own page tests and the e2e (with contrast).
+  it("has no violations on the first page", async () => {
+    const { container } = shell();
+    await expectNoA11yViolations(container, { page: true, iframes: false });
+  });
+
+  it("has no violations with a page and a section selected", async () => {
+    const { container } = shell();
+    fireEvent.click(within(pagesNav()).getAllByRole("button")[1]);
+    fireEvent.click(
+      within(screen.getByRole("region", { name: /^Sections on/ })).getAllByRole(
+        "button",
+      )[0],
+    );
+    await expectNoA11yViolations(container, { page: true, iframes: false });
+  });
+
+  it("has no violations on a page with hidden and undrawn sections", async () => {
+    const { container } = shell();
+    fireEvent.click(within(pagesNav()).getAllByRole("button")[2]);
+    await expectNoA11yViolations(container, { page: true, iframes: false });
+  });
+
+  it("has no violations for a page with no sections", async () => {
+    const spec = editedSpec("valid-studio", (raw) => {
+      at(raw, "pages", 1).sections = [];
+    });
+    const { container } = shell(spec);
+    fireEvent.click(within(pagesNav()).getAllByRole("button")[1]);
+    await expectNoA11yViolations(container, { page: true, iframes: false });
+  });
+});

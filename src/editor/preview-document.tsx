@@ -1,0 +1,44 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { PageDocument, planPage, siteCss, type PagePlan } from "@/renderer";
+import type { SiteSpec } from "@/spec";
+
+/**
+ * Where the previewed site is "mounted": every link between pages is written
+ * under it (`/preview`, `/preview/about`), so the preview can tell a link to
+ * another page from any other link and turn it into a selection.
+ */
+export const PREVIEW_BASE = "/preview";
+
+export interface PreviewDocument {
+  /** The whole HTML document, for the `srcDoc` of the preview frame. */
+  html: string;
+  /** What was drawn: `plan.main` then `plan.footers` are the sections in the frame. */
+  plan: PagePlan;
+}
+
+/**
+ * One page of the spec as the real renderer draws it (`PageDocument`, the same
+ * component the live site and the export use), with the stylesheet from the
+ * spec's tokens. Hidden sections are drawn too (`includeHidden`), because the
+ * team must see and be able to bring back a section the live site leaves out.
+ *
+ * `sectionCss` is the text of the section stylesheets. Reading them needs the
+ * file system (`readSectionCss`, Node only), so the server reads them and
+ * hands the text to the browser; everything else here is pure and runs in the
+ * browser, so a change to the spec can be shown without asking the server.
+ *
+ * Throws a `RangeError` for a slug the spec has no page for.
+ */
+export function renderPreviewDocument(
+  spec: SiteSpec,
+  slug: string,
+  sectionCss: readonly string[],
+): PreviewDocument {
+  const plan = planPage(spec, slug, {
+    includeHidden: true,
+    basePath: PREVIEW_BASE,
+  });
+  const css = siteCss(spec.design.tokens, sectionCss);
+  const markup = renderToStaticMarkup(<PageDocument plan={plan} css={css} />);
+  return { html: `<!DOCTYPE html>${markup}`, plan };
+}

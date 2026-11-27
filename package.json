@@ -12,7 +12,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --project unit --project component",
     "test:watch": "vitest --project unit --project component",
-    "test:e2e": "playwright test --project=e2e",
+    "test:e2e": "playwright test --project=\"e2e*\"",
     "test:screenshots": "playwright test --project=\"screenshot-*\"",
     "test:screenshots:update": "playwright test --project=\"screenshot-*\" --update-snapshots",
     "test:integration": "vitest run --project integration",
