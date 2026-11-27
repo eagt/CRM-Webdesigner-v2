@@ -748,6 +748,59 @@ test("design: change a colour and a font, see a contrast warning, take the sugge
   ).toHaveValue("#0b5fff");
 });
 
+test("device previews: the frame is as wide as the device, its media queries answer, and the draft is untouched", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const frame = page.locator('iframe[title^="Preview of the"]');
+  const group = page.getByRole("group", { name: "Preview size" });
+  const srcdoc = await frame.getAttribute("srcdoc");
+  const inside = () =>
+    previewFrame(page)
+      .locator("html")
+      .evaluate((el) => {
+        const win = el.ownerDocument.defaultView!;
+        return {
+          width: win.innerWidth,
+          md: win.matchMedia("(min-width: 768px)").matches,
+          sm: win.matchMedia("(min-width: 640px)").matches,
+        };
+      });
+
+  // Desktop (the start): as wide as the pane (the frame's own width, inside its border).
+  await expect(group.getByRole("button", { name: /^Desktop/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const pane = await frame.evaluate((el) => el.clientWidth);
+  expect((await inside()).width).toBe(pane);
+  expect((await inside()).md).toBe(true);
+
+  // Phone: 390px wide for real, below the first breakpoint.
+  const phone = group.getByRole("button", { name: /^Phone/ });
+  await phone.focus();
+  await page.keyboard.press("Enter");
+  await expect(phone).toBeFocused();
+  await expect(phone).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status")).toHaveText(
+    "Preview size: Phone, 390 pixels wide.",
+  );
+  await expect.poll(inside).toEqual({ width: 390, md: false, sm: false });
+  expect(await axeViolations(page), "axe with the phone size").toEqual([]);
+
+  // Tablet: exactly 768px, so the md breakpoint applies.
+  const tablet = group.getByRole("button", { name: /^Tablet/ });
+  await tablet.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(inside).toEqual({ width: 768, md: true, sm: true });
+
+  // Back to the pane's width. No device ever changed the document or saved.
+  await group.getByRole("button", { name: /^Desktop/ }).click();
+  await expect.poll(async () => (await inside()).width).toBe(pane);
+  expect(await frame.getAttribute("srcdoc")).toBe(srcdoc);
+  await expect(page.getByText("Changes are not saved yet.")).toBeVisible();
+});
+
 test("the shell saved nothing: the site still has version 1 only", async () => {
   const sites = await readSites(stack);
   expect(sites).toHaveLength(1);

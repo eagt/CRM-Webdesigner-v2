@@ -66,3 +66,12 @@ The page list, the section list and a live preview. P4.2 added reorder, add from
 | `TokenPanel.tsx`      | The **Design** region: selects of scale steps, curated fonts, hex fields with inline warnings                                                                                      |
 
 **Rules.** Nothing takes a free-form value: steps come from the scales in `src/spec/tokens.ts`, fonts from the curated list, colours are hex and go through the contrast checker. Any change sets `design.template` to `custom`. Warnings are shown, never a gate. Add a token control by adding a transform, a test and its words in `UI.tokens`.
+
+## Device previews (P4.6)
+
+| Path               | What                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| `devices.ts`       | `DEVICE_IDS`, `deviceWidth`: phone 390px, tablet 768px (`md`), desktop `null` (fills the pane) |
+| `DevicePicker.tsx` | The "Preview size" group of toggle buttons                                                     |
+
+**Rules.** The device is view state in `EditorShell`, never in the spec. It sets the frame's real width (content-box, no CSS scale) so media queries answer it; a wider device scrolls sideways in `.previewViewport`.

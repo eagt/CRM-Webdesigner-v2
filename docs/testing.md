@@ -90,6 +90,13 @@ A stopgap until P5.1. Nobody can sign in yet and `generateSiteAction` refuses ev
 - **e2e (`e2e-editor`):** type a colour and choose a font (the preview's `--color-primary` and `--font-heading` follow), a bad hex, a too-faint colour with axe while its warning shows, the suggestion, and a reload dropping the draft.
 - **Screenshots:** `design-edited`, `design-warning`, `design-large-fixed` on the Contact page; every earlier editor shot changed because the panel is in it.
 
+### Device previews (P4.6)
+
+- **`tests/editor/devices.test.ts` (unit):** phone below the first breakpoint, tablet exactly `md`, desktop has no fixed width, the order.
+- **`tests/editor/device-preview.test.tsx` (component, with axe):** labelled group, pressed state exposed, the frame's width (and `content-box`, no transform) per device, plain buttons keeping focus, announcements, the `srcdoc` unchanged by a device, the device kept across pages.
+- **e2e (`e2e-editor`):** the frame's inner width is the pane's, 390 (`md` and `sm` queries false) and 768 (both true), by keyboard, axe at the phone size, the draft and `srcdoc` untouched.
+- **Screenshots:** `device-phone`, `device-tablet` on the Contact page; every earlier editor shot changed (the control is in it).
+
 ## Network guard: no real AI or scraper calls
 
 `tests/setup/no-network.ts` runs in every Vitest project. Any `fetch`, `http` or `https` request to a host other than localhost throws `ExternalNetworkError`. A test that forgets to mock fails loudly instead of spending money or hitting a real site. Localhost stays open for the local Supabase stack.

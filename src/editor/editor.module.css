@@ -458,3 +458,56 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+
+/* P4.6: device previews. */
+.deviceGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2);
+}
+
+.deviceButton {
+  display: grid;
+  justify-items: start;
+  min-height: var(--crm-target);
+  padding: var(--crm-space-1) var(--crm-space-3);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+  color: var(--crm-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.deviceButton:hover {
+  background: var(--crm-color-subtle);
+}
+
+/* Pressed: a thicker edge and a tint, not colour alone (the word "pressed" is exposed too). */
+.deviceButton[aria-pressed="true"] {
+  border-color: var(--crm-color-primary);
+  box-shadow: inset 0 0 0 2px var(--crm-color-primary);
+  background: var(--crm-color-subtle);
+  font-weight: 700;
+}
+
+.deviceButton:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+.deviceWidth {
+  color: var(--crm-color-muted);
+  font-size: var(--crm-text-small);
+  font-weight: 400;
+}
+
+/* A device wider than the pane scrolls sideways: the frame keeps its true width. */
+.previewViewport {
+  overflow-x: auto;
+}
+
+.previewViewport > .frame {
+  margin-inline: auto;
+  max-width: none;
+}

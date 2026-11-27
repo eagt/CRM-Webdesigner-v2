@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { SiteSpec } from "@/spec";
+import { deviceWidth, type DeviceId } from "./devices";
 import { UI } from "./strings";
 import { pageSlugOfHref, showSelection } from "./preview-dom";
 import { renderPreviewDocument } from "./preview-document";
@@ -18,6 +19,8 @@ export interface PreviewPaneProps {
   selectedSectionId: string | null;
   /** A link to another page of the site was followed inside the preview. */
   onOpenPage: (slug: string) => void;
+  /** The device size (P4.6): the frame's width. Default: as wide as the pane. */
+  device?: DeviceId;
 }
 
 /** The editor's own highlight colour: read from its token, never from the site. */
@@ -33,7 +36,7 @@ function highlightColor(): string {
  * A frame (not a component in the editor's own page) because the site's
  * stylesheet styles `:root` and `body`, and its width must answer the
  * pane's width, not the editor's, so the page's media queries work like they
- * do on a phone (P4.6 sets the width per device).
+ * do on a phone (`device` sets the width, P4.6).
  *
  * The frame is `sandbox="allow-same-origin"`: no script of the preview can
  * run, no form can be sent and no link can leave. The editor, which is in the
@@ -49,7 +52,9 @@ export function PreviewPane({
   sectionCss,
   selectedSectionId,
   onOpenPage,
+  device = "desktop",
 }: PreviewPaneProps) {
+  const width = deviceWidth(device);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const attachedTo = useRef<HTMLElement | null>(null);
   const refocus = useRef(false);
@@ -132,13 +137,22 @@ export function PreviewPane({
   }, [selectedSectionId, select]);
 
   return (
-    <iframe
-      ref={frameRef}
-      className={styles.frame}
-      title={UI.previewFrame(pageTitle)}
-      srcDoc={preview.html}
-      sandbox="allow-same-origin"
-      onLoad={attach}
-    />
+    <div className={styles.previewViewport}>
+      <iframe
+        ref={frameRef}
+        className={styles.frame}
+        data-device={device}
+        // content-box: the device's width is the page's viewport, inside the frame's border.
+        style={
+          width === null
+            ? undefined
+            : { width: `${width}px`, boxSizing: "content-box" }
+        }
+        title={UI.previewFrame(pageTitle)}
+        srcDoc={preview.html}
+        sandbox="allow-same-origin"
+        onLoad={attach}
+      />
+    </div>
   );
 }

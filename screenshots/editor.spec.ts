@@ -363,3 +363,25 @@ test("the design panel with a large type scale that does not grow", async ({
   await expect(design.getByText(/on every screen/)).toBeVisible();
   await shot(page, "design-large-fixed");
 });
+
+/**
+ * P4.6: device previews. The Contact page, with the preview as a phone and as a
+ * tablet: the frame has the device's real width (390 and 768px), so a pane
+ * narrower than that scrolls sideways. The device control is in every shot above
+ * (desktop, pressed).
+ */
+for (const [name, label] of [
+  ["phone", "Phone"],
+  ["tablet", "Tablet"],
+] as const) {
+  test(`the preview as a ${name}`, async ({ page }) => {
+    await openDesign(page);
+    const button = page
+      .getByRole("group", { name: "Preview size" })
+      .getByRole("button", { name: new RegExp(`^${label}`) });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("status")).toContainText("Preview size:");
+    await shot(page, `device-${name}`);
+  });
+}

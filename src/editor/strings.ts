@@ -107,6 +107,18 @@ export const UI = {
   previewFrame: (pageTitle: string) => `Preview of the ${pageTitle} page`,
   previewHelp:
     "This is the site as visitors see it. Links and forms do nothing here.",
+  device: {
+    group: "Preview size",
+    phone: "Phone",
+    tablet: "Tablet",
+    desktop: "Desktop",
+    widthNote: (px: number) => `${px}px wide`,
+    fitsPane: "fits the pane",
+    chosen: (name: string, px: number | null) =>
+      px === null
+        ? `Preview size: ${name}, as wide as the pane.`
+        : `Preview size: ${name}, ${px} pixels wide.`,
+  },
   pageSelected: (pageTitle: string, count: number) =>
     `${pageTitle} page selected, ${UI.sectionCount(count)}.`,
   sectionSelected: (label: string, position: number, total: number) =>

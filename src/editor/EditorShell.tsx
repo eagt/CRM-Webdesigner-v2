@@ -3,6 +3,8 @@
 import { useId, useMemo, useState } from "react";
 import type { MediaItem, SiteSpec } from "@/spec";
 import type { MediaEnv, MediaHost } from "./media-types";
+import { DevicePicker } from "./DevicePicker";
+import { DEFAULT_DEVICE, deviceWidth, type DeviceId } from "./devices";
 import { PageList } from "./PageList";
 import { PreviewPane } from "./PreviewPane";
 import type { LibraryType } from "./section-starter";
@@ -77,6 +79,8 @@ export function EditorShell({
   }
   const [chosen, setChosen] = useState<Selection>(() => initialSelection(spec));
   const [announcement, setAnnouncement] = useState("");
+  // View state, not part of the spec: it never touches the draft (P4.6).
+  const [device, setDevice] = useState<DeviceId>(DEFAULT_DEVICE);
   const ids = useId();
   const pagesId = `${ids}-pages`;
   const sectionsId = `${ids}-sections`;
@@ -287,12 +291,22 @@ export function EditorShell({
           {UI.previewHeading}
         </h2>
         <p className={styles.help}>{UI.previewHelp}</p>
+        <DevicePicker
+          device={device}
+          onChange={(next) => {
+            setDevice(next);
+            setAnnouncement(
+              UI.device.chosen(UI.device[next], deviceWidth(next)),
+            );
+          }}
+        />
         <PreviewPane
           spec={spec}
           slug={page.slug}
           pageTitle={page.title}
           sectionCss={sectionCss}
           selectedSectionId={selection.sectionId}
+          device={device}
           onOpenPage={(slug) => {
             const target = spec.pages.find(
               (candidate) => candidate.slug === slug,
