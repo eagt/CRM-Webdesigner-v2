@@ -57,6 +57,18 @@ export const limitsSchema = z.strictObject({
    * storage plan changes. P4.4 enforces it (and the platform cap) on upload.
    */
   maxUploadMb: z.number().int().min(1).max(50),
+  /**
+   * AI use (P3.7; the rules are in `ai-limits.ts`). Requests by the whole
+   * organisation in a UTC day. 0 turns the AI off.
+   */
+  aiRequestsPerDay: z.number().int().min(0).max(1_000_000),
+  /**
+   * Tokens by the whole organisation in a UTC month: the cost limit, because
+   * the API is billed per token. The database caps every limit at 1,000,000.
+   */
+  aiTokensPerMonth: z.number().int().min(0).max(1_000_000),
+  /** Requests for one site in a rolling hour. */
+  aiSiteRequestsPerHour: z.number().int().min(0).max(1_000_000),
 });
 
 export const organisationSettingsSchema = z
@@ -123,6 +135,9 @@ export const DEFAULT_FEATURES: OrganisationFeatures = {
 export const DEFAULT_LIMITS: OrganisationLimits = {
   maxSites: 100,
   maxUploadMb: 50,
+  aiRequestsPerDay: 100,
+  aiTokensPerMonth: 500_000,
+  aiSiteRequestsPerHour: 10,
 };
 
 export type OrganisationSettingsErrorCode =

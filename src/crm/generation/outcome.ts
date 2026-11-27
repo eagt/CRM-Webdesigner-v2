@@ -1,6 +1,7 @@
 import { AiGenerationError, type TokenUsage } from "@/ai";
 import { SLOTS } from "@/ai/content";
 import type { SiteSpec } from "@/spec";
+import { UsageError } from "../ai-usage-repository";
 import { SiteRepositoryError } from "../sites";
 import type { FailureCode, GenerationOutcome, SiteView } from "./types";
 
@@ -45,6 +46,8 @@ export interface RunContext {
 function codeOf(error: unknown): FailureCode {
   if (error instanceof GenerationFailure) return error.code;
   if (error instanceof AiGenerationError) return error.code;
+  if (error instanceof UsageError && error.code === "not_found")
+    return "not_found";
   if (error instanceof SiteRepositoryError) {
     switch (error.code) {
       case "not_found":

@@ -329,6 +329,41 @@ describe("failed", () => {
     });
   });
 
+  it("a limit before the first write saves nothing: no retry now, the answers can still be edited", async () => {
+    const { answer, onEditAnswers } = setup();
+    fireEvent.click(button("Write my site"));
+    await answer({ ok: false, code: "limit_day" });
+    expect(heading().textContent).toBe(FAILURE.limit_day.title);
+    expect(screen.getByText(FAILURE.limit_day.body)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    fireEvent.click(button("Edit answers"));
+    expect(onEditAnswers).toHaveBeenCalledTimes(1);
+  });
+
+  it("a limit on a rewrite keeps the site and offers no retry, only the way back", async () => {
+    for (const code of ["limit_month", "limit_day", "limit_site"] as const) {
+      const { answer, unmount } = setup(done());
+      fireEvent.click(
+        button("Write again: contact section on the Contact page"),
+      );
+      await answer({ ok: false, code, site: site(2) });
+      expect(heading().textContent).toBe(FAILURE[code].title);
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+      fireEvent.click(button("Back to the site"));
+      expect(screen.getByText(/Saved as version 2\./)).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("a site that is already being written can be tried again", async () => {
+    const { run, answer } = setup(done());
+    fireEvent.click(button("Write again: contact section on the Contact page"));
+    await answer({ ok: false, code: "busy", site: site(2) });
+    expect(heading().textContent).toBe(FAILURE.busy.title);
+    fireEvent.click(button("Try again"));
+    expect(run.mock.calls[1]?.[0]).toEqual(run.mock.calls[0]?.[0]);
+  });
+
   it("says no answer came back when the request itself fails, and lets the person try again", async () => {
     const run = vi
       .fn()

@@ -69,6 +69,15 @@ export const FAILURE_CODES = [
   "no_answers",
   /** Someone saved a newer version first; nothing was written. */
   "conflict",
+  // The AI limits (P3.7), checked before any billed call. Nothing was written.
+  /** This organisation's AI month is used up (a UTC month). */
+  "limit_month",
+  /** This organisation's AI day is used up (a UTC day). */
+  "limit_day",
+  /** This site was written too many times in the last hour. */
+  "limit_site",
+  /** Another request for this site is still running (another tab, say). */
+  "busy",
   // The four `AiGenerationError` codes:
   "api_error",
   "no_output",
@@ -102,7 +111,7 @@ export type GenerationOutcome =
       site: SiteView;
       /** Things worth telling the person, already in plain words (from the plan). */
       warnings: string[];
-      /** Tokens used, for the cost log (P3.7). */
+      /** Tokens used. Already in the usage log by the time the outcome is returned (P3.7). */
       usage: TokenUsage;
     }
   | {
@@ -114,6 +123,9 @@ export type GenerationOutcome =
        * the newer version.
        */
       site?: SiteView;
-      /** Tokens spent before the failure (they are billed even when the answer is unusable). */
+      /**
+       * Tokens spent before the failure (they are billed even when the answer
+       * is unusable). Logged too (P3.7).
+       */
       usage?: TokenUsage;
     };

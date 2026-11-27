@@ -98,6 +98,12 @@ const RETRYABLE: Record<FailureCode, boolean> = {
   section_not_found: false,
   no_answers: false,
   conflict: false,
+  // A limit does not lift until its window has passed, so a retry now would
+  // only be refused again. A request that is still running will finish.
+  limit_month: false,
+  limit_day: false,
+  limit_site: false,
+  busy: true,
   api_error: true,
   no_output: true,
   truncated: true,

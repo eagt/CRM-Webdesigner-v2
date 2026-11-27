@@ -32,7 +32,7 @@ const row = (
   email_sender_address: null,
   support_email: null,
   features: { clientTextEdits: false },
-  limits: { maxSites: 100, maxUploadMb: 50 },
+  limits: { ...DEFAULT_LIMITS },
   ...changes,
 });
 
@@ -44,7 +44,13 @@ const valid: OrganisationSettings = {
   emailSenderAddress: "hello@northside.example",
   supportEmail: "support@northside.example",
   features: { clientTextEdits: true },
-  limits: { maxSites: 10, maxUploadMb: 20 },
+  limits: {
+    maxSites: 10,
+    maxUploadMb: 20,
+    aiRequestsPerDay: 20,
+    aiTokensPerMonth: 100_000,
+    aiSiteRequestsPerHour: 3,
+  },
 };
 
 const accepts = (changes: Partial<OrganisationSettings>) =>
@@ -142,9 +148,18 @@ describe("organisationSettingsSchema", () => {
   });
 
   it("rejects a limit out of range", () => {
-    expect(accepts({ limits: { maxSites: -1, maxUploadMb: 50 } })).toBe(false);
-    expect(accepts({ limits: { maxSites: 1, maxUploadMb: 51 } })).toBe(false);
-    expect(accepts({ limits: { maxSites: 1.5, maxUploadMb: 50 } })).toBe(false);
+    const limits = (changes: Partial<typeof DEFAULT_LIMITS>) => ({
+      limits: { ...DEFAULT_LIMITS, ...changes },
+    });
+    expect(accepts(limits({ maxSites: -1 }))).toBe(false);
+    expect(accepts(limits({ maxSites: 1, maxUploadMb: 51 }))).toBe(false);
+    expect(accepts(limits({ maxSites: 1.5 }))).toBe(false);
+    // The AI limits (P3.7): whole numbers from 0 (AI off) to the database cap.
+    expect(accepts(limits({ aiRequestsPerDay: 0 }))).toBe(true);
+    expect(accepts(limits({ aiTokensPerMonth: 1_000_000 }))).toBe(true);
+    expect(accepts(limits({ aiRequestsPerDay: -1 }))).toBe(false);
+    expect(accepts(limits({ aiTokensPerMonth: 1_000_001 }))).toBe(false);
+    expect(accepts(limits({ aiSiteRequestsPerHour: 2.5 }))).toBe(false);
   });
 });
 

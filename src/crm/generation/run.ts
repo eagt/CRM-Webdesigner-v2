@@ -1,4 +1,5 @@
 import {
+  AiGenerationError,
   applySectionContent,
   generateSectionContent,
   generateSpecFromAnswers,
@@ -10,9 +11,13 @@ import {
   DEFAULT_TEMPLATE,
   findTemplate,
   readQuestionnaireAnswers,
+  type QuestionnaireAnswers,
   type Section,
   type SiteSpec,
 } from "@/spec";
+import type { AiRequestKind, LimitReason } from "../ai-limits";
+import { finishAiCall, NO_USAGE, reserveAiCall } from "../ai-usage-repository";
+import { getOrganisationSettings } from "../organisation-settings-repository";
 import { createSiteFromAnswers } from "../questionnaire-repository";
 import { getSite, saveSite } from "../site-repository";
 import { SiteRepositoryError } from "../sites";
@@ -26,6 +31,7 @@ import {
 import { SUMMARY } from "./strings";
 import {
   generationRequestSchema,
+  type FailureCode,
   type GenerationOutcome,
   type GenerationRequest,
 } from "./types";
@@ -40,10 +46,14 @@ import {
  * 1. the request is valid (it is user input);
  * 2. there is an actor, and the AI is set up;
  * 3. the site exists, is at the version the person saw (`conflict`) and has
- *    answers to write from;
- * 4. only then the AI is called, and the result is saved with the same
+ *    answers to write from (and, for one section, the section exists);
+ * 4. the organisation's AI limits are checked and a usage row is reserved
+ *    (`metered`, P3.7), so two tabs cannot both pass;
+ * 5. only then the AI is called, and the result is saved with the same
  *    `baseVersion` (a race after the call is still a `conflict`: nothing is
- *    overwritten, and the tokens spent are reported).
+ *    overwritten, and the tokens spent are reported);
+ * 6. whatever happened in step 5, the tokens the AI used (a failed call is
+ *    billed too) are written to the usage log, and the outcome carries them.
  *
  * What is saved, and what never is:
  * - `create`: the answers are saved first as version 1 (`createSiteFromAnswers`),
@@ -66,7 +76,10 @@ export interface GenerationDeps {
   actor: GenerationActor | null;
   /** From `claudeClientFromEnv()`; `null` means no key. */
   ai: { client: ClaudeClient; model?: string } | null;
-  /** For tests: the time stamped on a created site, and the retry waits. */
+  /**
+   * For tests: the time stamped on a created site and on the usage log (and so
+   * the day, month and hour the limits count in), and the retry waits.
+   */
   now?: Date;
   retryDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
@@ -125,25 +138,40 @@ async function run(
   const { db, organisationId, authorId } = actor;
 
   if (request.kind === "create") {
-    const site = await createSiteFromAnswers(db, {
-      organisationId,
-      projectId: actor.projectId,
-      authorId,
-      answers: request.answers,
-      ...(deps.now ? { now: deps.now } : {}),
-    });
-    // The answers are safe from here on: a failure below keeps version 1.
-    context.site = siteView(site.id, site.current.version, site.current.spec);
-    return writeWholeSite(deps, actor, ai, context, {
-      siteId: site.id,
-      baseVersion: site.current.version,
-      spec: site.current.spec,
-      did: "create",
-      summary: SUMMARY.created,
-    });
+    // The limit is checked before the answers are saved, so a person over a
+    // limit saves nothing and keeps the answers on the page.
+    return metered(
+      deps,
+      actor,
+      context,
+      { kind: "create", projectId: actor.projectId },
+      async () => {
+        const site = await createSiteFromAnswers(db, {
+          organisationId,
+          projectId: actor.projectId,
+          authorId,
+          answers: request.answers,
+          ...(deps.now ? { now: deps.now } : {}),
+        });
+        // The answers are safe from here on: a failure below keeps version 1.
+        context.site = siteView(
+          site.id,
+          site.current.version,
+          site.current.spec,
+        );
+        return writeWholeSite(deps, actor, ai, context, {
+          siteId: site.id,
+          baseVersion: site.current.version,
+          spec: site.current.spec,
+          answers: answersOf(site.current.spec),
+          did: "create",
+          summary: SUMMARY.created,
+        });
+      },
+    );
   }
 
-  const { current } = await getSite(db, {
+  const { projectId, current } = await getSite(db, {
     organisationId,
     siteId: request.siteId,
   });
@@ -156,21 +184,127 @@ async function run(
     });
   }
 
+  const spend = { projectId, siteId: request.siteId };
   if (request.kind === "all") {
-    return writeWholeSite(deps, actor, ai, context, {
+    const answers = answersOf(current.spec);
+    return metered(deps, actor, context, { ...spend, kind: "all" }, () =>
+      writeWholeSite(deps, actor, ai, context, {
+        siteId: request.siteId,
+        baseVersion: current.version,
+        spec: current.spec,
+        answers,
+        did: "all",
+        summary: SUMMARY.all,
+      }),
+    );
+  }
+  const section = findWritableSection(current.spec, request.sectionId);
+  const answers = answersOf(current.spec);
+  return metered(deps, actor, context, { ...spend, kind: "section" }, () =>
+    writeSection(deps, actor, ai, context, {
       siteId: request.siteId,
       baseVersion: current.version,
       spec: current.spec,
-      did: "all",
-      summary: SUMMARY.all,
-    });
+      answers,
+      section,
+    }),
+  );
+}
+
+/** The answers a stored site is written from, or the failure that says it has none. */
+function answersOf(spec: SiteSpec): QuestionnaireAnswers {
+  const answers = readQuestionnaireAnswers(spec.source);
+  if (!answers) throw new GenerationFailure("no_answers");
+  return answers;
+}
+
+/** A section the AI writes, or the failure that says there is none like it. */
+function findWritableSection(spec: SiteSpec, sectionId: string): Section {
+  const section = spec.pages
+    .flatMap((page) => page.sections)
+    .find((candidate) => candidate.id === sectionId);
+  if (!section || !slotOf(section)) {
+    throw new GenerationFailure("section_not_found");
   }
-  return writeSection(deps, actor, ai, context, {
-    siteId: request.siteId,
-    baseVersion: current.version,
-    spec: current.spec,
-    sectionId: request.sectionId,
+  return section;
+}
+
+const LIMIT_CODE: Record<LimitReason, FailureCode> = {
+  month: "limit_month",
+  day: "limit_day",
+  site_hour: "limit_site",
+  busy: "busy",
+};
+
+/**
+ * Everything that spends the organisation's AI allowance happens inside
+ * `work`, and only after the limits said yes (P3.7):
+ *
+ * - the organisation's own limits are read, and a usage row is reserved before
+ *   anything is billed. A limit that is reached ends the request here with its
+ *   own failure code, and nothing was created, called or saved;
+ * - when `work` ends, however it ends, the tokens it used go to the log: from
+ *   the AI error on a failed call (they are billed even when the answer is
+ *   unusable), or from the call that did answer when the save then fails or
+ *   loses a race. A request that never reached the AI is logged as cancelled
+ *   and is not counted.
+ * - a failure to write the log is reported to the server log (the name only)
+ *   and never changes what the person sees: the row keeps counting its
+ *   estimate, which is the safe side.
+ */
+async function metered(
+  deps: GenerationDeps,
+  actor: GenerationActor,
+  context: RunContext,
+  spend: { kind: AiRequestKind; projectId: string; siteId?: string },
+  work: () => Promise<GenerationOutcome>,
+): Promise<GenerationOutcome> {
+  const { limits } = await getOrganisationSettings(
+    actor.db,
+    actor.organisationId,
+  );
+  const reservation = await reserveAiCall(actor.db, {
+    organisationId: actor.organisationId,
+    projectId: spend.projectId,
+    ...(spend.siteId ? { siteId: spend.siteId } : {}),
+    authorId: actor.authorId,
+    kind: spend.kind,
+    limits,
+    now: deps.now ?? new Date(),
   });
+  if (!reservation.ok)
+    throw new GenerationFailure(LIMIT_CODE[reservation.reason]);
+
+  const settle = async (usage: TokenUsage) => {
+    // A first write learns its site while it runs.
+    const siteId = spend.siteId ? undefined : context.site?.siteId;
+    try {
+      await finishAiCall(actor.db, {
+        id: reservation.id,
+        usage,
+        ...(siteId ? { siteId } : {}),
+        now: deps.now ?? new Date(),
+      });
+    } catch (error) {
+      console.error(
+        "[generation] usage_not_logged:",
+        error instanceof Error ? error.name : typeof error,
+      );
+    }
+  };
+
+  try {
+    const outcome = await work();
+    await settle(outcome.ok ? outcome.usage : (context.usage ?? NO_USAGE));
+    return outcome;
+  } catch (error) {
+    await settle(
+      error instanceof AiGenerationError
+        ? error.usage
+        : (context.usage ?? NO_USAGE),
+    );
+    throw error;
+  }
 }
 
 function aiOptions(deps: GenerationDeps, ai: Ai) {
@@ -194,17 +328,16 @@ async function writeWholeSite(
     siteId: string;
     baseVersion: number;
     spec: SiteSpec;
+    answers: QuestionnaireAnswers;
     did: "create" | "all";
     summary: string;
   },
 ): Promise<GenerationOutcome> {
   const stored = target.spec;
-  const answers = readQuestionnaireAnswers(stored.source);
-  if (!answers) throw new GenerationFailure("no_answers");
 
   const fresh = await generateSpecFromAnswers({
     ...aiOptions(deps, ai),
-    answers,
+    answers: target.answers,
     template: findTemplate(stored.design.template) ?? DEFAULT_TEMPLATE,
     siteId: target.siteId,
     updatedBy: actor.authorId,
@@ -250,21 +383,18 @@ async function writeSection(
     siteId: string;
     baseVersion: number;
     spec: SiteSpec;
-    sectionId: string;
+    answers: QuestionnaireAnswers;
+    section: Section;
   },
 ): Promise<GenerationOutcome> {
   const stored = target.spec;
-  const section: Section | undefined = stored.pages
-    .flatMap((page) => page.sections)
-    .find((candidate) => candidate.id === target.sectionId);
-  const slot = section ? slotOf(section) : undefined;
-  if (!section || !slot) throw new GenerationFailure("section_not_found");
-  const answers = readQuestionnaireAnswers(stored.source);
-  if (!answers) throw new GenerationFailure("no_answers");
+  const { section } = target;
+  const slot = slotOf(section);
+  if (!slot) throw new GenerationFailure("section_not_found");
 
   const generated = await generateSectionContent({
     ...aiOptions(deps, ai),
-    answers,
+    answers: target.answers,
     template: findTemplate(stored.design.template) ?? DEFAULT_TEMPLATE,
     slot,
     heroButton: section.type === "hero" && !!section.content.primaryButton,

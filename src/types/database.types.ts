@@ -34,6 +34,80 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_usage: {
+        Row: {
+          author_id: string
+          calls: number
+          finished_at: string | null
+          id: string
+          input_tokens: number
+          kind: string
+          organisation_id: string
+          output_tokens: number
+          project_id: string
+          reserved_tokens: number
+          site_id: string | null
+          started_at: string
+        }
+        Insert: {
+          author_id: string
+          calls?: number
+          finished_at?: string | null
+          id?: string
+          input_tokens?: number
+          kind: string
+          organisation_id: string
+          output_tokens?: number
+          project_id: string
+          reserved_tokens: number
+          site_id?: string | null
+          started_at?: string
+        }
+        Update: {
+          author_id?: string
+          calls?: number
+          finished_at?: string | null
+          id?: string
+          input_tokens?: number
+          kind?: string
+          organisation_id?: string
+          output_tokens?: number
+          project_id?: string
+          reserved_tokens?: number
+          site_id?: string | null
+          started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_usage_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_usage_project_same_organisation_fkey"
+            columns: ["project_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organisation_id"]
+          },
+          {
+            foreignKeyName: "ai_usage_site_same_organisation_fkey"
+            columns: ["site_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "organisation_id"]
+          },
+          {
+            foreignKeyName: "ai_usage_site_same_project_fkey"
+            columns: ["site_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "project_id"]
+          },
+        ]
+      }
       organisation_settings: {
         Row: {
           agency_name: string
@@ -211,6 +285,34 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ai_usage_snapshot: {
+        Args: {
+          p_day_start: string
+          p_exclude_id?: string
+          p_hour_start: string
+          p_month_start: string
+          p_organisation_id: string
+          p_site_id?: string
+          p_stale_before: string
+        }
+        Returns: {
+          day_requests: number
+          month_tokens: number
+          site_hour_requests: number
+          site_in_flight: number
+        }[]
+      }
+      ai_usage_totals: {
+        Args: { p_from: string; p_organisation_id: string; p_to: string }
+        Returns: {
+          calls: number
+          input_tokens: number
+          output_tokens: number
+          project_id: string
+          requests: number
+          unfinished: number
+        }[]
+      }
       create_site: {
         Args: {
           p_author_id: string

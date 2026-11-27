@@ -218,6 +218,35 @@ export const limitsCases: Case<unknown>[] = [
     ok: false,
     db: "reject",
   },
+  // The AI limits (P3.7): 0 turns the AI off, and every limit is capped at 1,000,000.
+  {
+    name: "AI requests per day of 0 (AI off)",
+    value: { aiRequestsPerDay: 0 },
+    ok: true,
+  },
+  {
+    name: "AI tokens per month at the cap",
+    value: { aiTokensPerMonth: 1_000_000 },
+    ok: true,
+  },
+  {
+    name: "a negative AI limit",
+    value: { aiSiteRequestsPerHour: -1 },
+    ok: false,
+    db: "reject",
+  },
+  {
+    name: "a fractional AI limit",
+    value: { aiRequestsPerDay: 2.5 },
+    ok: false,
+    db: "reject",
+  },
+  {
+    name: "AI tokens per month above the cap",
+    value: { aiTokensPerMonth: 1_000_001 },
+    ok: false,
+    db: "reject",
+  },
   // Stricter in the schema only: 50 MB is the platform cap, and 0 is no upload.
   {
     name: "an upload limit above the platform cap",

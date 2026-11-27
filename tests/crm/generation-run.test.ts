@@ -10,11 +10,13 @@ import {
 } from "@/crm/generation/outcome";
 import { runGeneration } from "@/crm/generation/run";
 import { SiteRepositoryError } from "@/crm/sites";
+import { UsageError } from "@/crm/ai-usage-repository";
 import type { Database } from "@/types/database.types";
 import { createMockClaude } from "../mocks/claude";
 import { bakery } from "../ai/helpers";
 import { siteSpecSchema } from "@/spec";
 import { validSpec } from "../spec/helpers";
+import { fakeSupabase } from "../helpers/fake-supabase";
 
 const spec = () => siteSpecSchema.parse(validSpec());
 
@@ -102,6 +104,120 @@ describe("runGeneration: refused before anything is spent", () => {
   });
 });
 
+describe("runGeneration: the AI limits are checked before anything is created, called or saved (P3.7)", () => {
+  const settings = (limits: Record<string, number> = {}) => ({
+    data: {
+      id: actor.organisationId,
+      name: "Agency",
+      organisation_settings: {
+        organisation_id: actor.organisationId,
+        agency_name: "Agency",
+        logo_path: null,
+        email_sender_name: null,
+        email_sender_address: null,
+        support_email: null,
+        features: {},
+        limits,
+      },
+    },
+    error: null,
+  });
+  const snapshot = (
+    used: Partial<{
+      day_requests: number;
+      month_tokens: number;
+      site_hour_requests: number;
+      site_in_flight: number;
+    }>,
+  ) => ({
+    data: [
+      {
+        day_requests: 0,
+        month_tokens: 0,
+        site_hour_requests: 0,
+        site_in_flight: 0,
+        ...used,
+      },
+    ],
+    error: null,
+  });
+  const create = { kind: "create", answers: bakery() };
+
+  it.each([
+    ["the day", { day_requests: 100 }, "limit_day"],
+    ["the month", { month_tokens: 500_000 }, "limit_month"],
+  ] as const)(
+    "reaching %s ends a first write with its own code: no site, no AI call, nothing logged",
+    async (_name, used, code) => {
+      const fake = fakeSupabase({
+        organisations: [settings()],
+        "rpc:ai_usage_snapshot": [snapshot(used)],
+      });
+      const claude = createMockClaude([]);
+      const outcome = await runGeneration(
+        { actor: { ...actor, db: fake.db }, ai: { client: claude } },
+        create,
+      );
+      // No site in the outcome: nothing was saved, so the answers stay on the page.
+      expect(outcome).toEqual({ ok: false, code });
+      expect(claude.calls).toHaveLength(0);
+      expect(fake.calls.map((c) => c.target)).toEqual([
+        "organisations",
+        "rpc:ai_usage_snapshot",
+      ]);
+      expect(fake.unused()).toEqual([]);
+    },
+  );
+
+  it("uses the organisation's own limits, not the defaults", async () => {
+    const fake = fakeSupabase({
+      organisations: [settings({ aiRequestsPerDay: 3 })],
+      "rpc:ai_usage_snapshot": [snapshot({ day_requests: 3 })],
+    });
+    const outcome = await runGeneration(
+      {
+        actor: { ...actor, db: fake.db },
+        ai: { client: createMockClaude([]) },
+      },
+      create,
+    );
+    expect(outcome).toEqual({ ok: false, code: "limit_day" });
+  });
+
+  it("a limit of 0 turns the AI off for the organisation", async () => {
+    const fake = fakeSupabase({
+      organisations: [settings({ aiTokensPerMonth: 0 })],
+      "rpc:ai_usage_snapshot": [snapshot({})],
+    });
+    const outcome = await runGeneration(
+      {
+        actor: { ...actor, db: fake.db },
+        ai: { client: createMockClaude([]) },
+      },
+      create,
+    );
+    expect(outcome).toEqual({ ok: false, code: "limit_month" });
+  });
+
+  it("fails closed when the limits cannot be read: nothing is spent, and the server log has the kind of error only", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const fake = fakeSupabase({
+      organisations: [
+        { data: null, error: { message: "secret sk-ant-xyz down" } },
+      ],
+    });
+    const claude = createMockClaude([]);
+    const outcome = await runGeneration(
+      { actor: { ...actor, db: fake.db }, ai: { client: claude } },
+      create,
+    );
+    expect(outcome).toEqual({ ok: false, code: "unexpected" });
+    expect(claude.calls).toHaveLength(0);
+    expect(fake.calls.map((c) => c.target)).toEqual(["organisations"]);
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("sk-ant");
+  });
+});
+
 describe("the server action and the auth seam", () => {
   it("answers 'not signed in' to everyone until auth exists (P5), without a key and without a database", async () => {
     expect(await resolveGenerationActor()).toBeNull();
@@ -143,6 +259,19 @@ describe("outcomeFor", () => {
     expect(code("unreadable").code).toBe("unreadable");
     expect(code("invalid").code).toBe("save_failed");
     expect(code("query_failed").code).toBe("save_failed");
+  });
+
+  it("maps a usage error: a project that is not there is not found; anything else is unexpected and logged by name only", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(
+      outcomeFor(new UsageError("not_found", "no such project sk-secret")),
+    ).toEqual({ ok: false, code: "not_found" });
+    expect(spy).not.toHaveBeenCalled();
+    expect(
+      outcomeFor(new UsageError("query_failed", "db down sk-secret")),
+    ).toEqual({ ok: false, code: "unexpected" });
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("sk-secret");
+    expect(JSON.stringify(spy.mock.calls)).toContain("UsageError");
   });
 
   it("maps the flow's own failures, and anything unknown to 'unexpected'", () => {

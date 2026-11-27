@@ -26,6 +26,7 @@ export class SiteFixtures {
   private orgs: string[] = [];
   private projects: string[] = [];
   private users: string[] = [];
+  private settings: string[] = [];
 
   /** A new organisation (name only). */
   async organisation(): Promise<string> {
@@ -38,6 +39,28 @@ export class SiteFixtures {
     );
     this.orgs.push(id);
     return id;
+  }
+
+  /**
+   * A settings row for an organisation of this test, with some limits changed
+   * (the rest take the column defaults). For limit tests, which must not touch
+   * organisation #1's.
+   */
+  async limits(
+    organisationId: string,
+    limits: Record<string, number>,
+  ): Promise<void> {
+    await withPg(async (db) => {
+      await db.query(
+        "insert into public.organisation_settings (organisation_id, agency_name) values ($1, 'Test agency')",
+        [organisationId],
+      );
+      await db.query(
+        "update public.organisation_settings set limits = limits || $2::jsonb where organisation_id = $1",
+        [organisationId, JSON.stringify(limits)],
+      );
+    });
+    this.settings.push(organisationId);
   }
 
   /** A new project, in organisation #1 unless another organisation is given. */
@@ -101,13 +124,28 @@ export class SiteFixtures {
 
   /** Removes everything created through this object, and nothing else. */
   async cleanup(): Promise<void> {
-    if (!this.orgs.length && !this.projects.length && !this.users.length)
+    if (
+      !this.orgs.length &&
+      !this.projects.length &&
+      !this.users.length &&
+      !this.settings.length
+    )
       return;
     await withPg(async (db: Client) => {
       await db.query("begin");
       try {
         await db.query(
           "alter table public.site_versions disable trigger site_versions_immutable_row",
+        );
+        // The usage log refers to sites and projects; it has no delete grant,
+        // so this is the only way it is ever removed.
+        await db.query(
+          "delete from public.ai_usage where project_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
+          [this.projects, this.orgs],
+        );
+        await db.query(
+          "delete from public.organisation_settings where organisation_id = any($1::uuid[])",
+          [this.settings],
         );
         const sites = `select id from public.sites where project_id = any($1::uuid[])`;
         await db.query(
@@ -141,5 +179,6 @@ export class SiteFixtures {
     this.orgs = [];
     this.projects = [];
     this.users = [];
+    this.settings = [];
   }
 }

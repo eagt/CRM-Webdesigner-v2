@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database.types";
 import { ClaudeApiError } from "@/ai";
 import { runGeneration, type GenerationDeps } from "@/crm/generation/run";
 import { retryRequest } from "@/crm/generation/state";
@@ -23,7 +25,7 @@ import {
   type MockClaude,
 } from "../mocks/claude";
 import { AGENCY_ID, SiteFixtures } from "../helpers/site-fixtures";
-import { serviceDb } from "../helpers/supabase";
+import { serviceDb, withPg } from "../helpers/supabase";
 import { validSpec } from "../spec/helpers";
 
 // P3.6 against the real local database, with a mock Claude (no AI call is ever
@@ -81,8 +83,8 @@ async function failed(
   return result;
 }
 
-const history = async (siteId: string) =>
-  (await listVersions(db, { organisationId: AGENCY_ID, siteId })).map(
+const history = async (siteId: string, organisationId = AGENCY_ID) =>
+  (await listVersions(db, { organisationId, siteId })).map(
     (v) => [v.version, v.changeSummary] as const,
   );
 
@@ -103,8 +105,8 @@ async function writtenSite(answers = bakery()) {
   return result.site;
 }
 
-const current = async (siteId: string) =>
-  (await getSite(db, { organisationId: AGENCY_ID, siteId })).current;
+const current = async (siteId: string, organisationId = AGENCY_ID) =>
+  (await getSite(db, { organisationId, siteId })).current;
 
 describe("create: the answers are saved first, then the site is written", () => {
   it("saves version 1 (the answers) and version 2 (the text), and returns the site to rewrite", async () => {
@@ -624,6 +626,594 @@ describe("regenerate one section", () => {
       }),
     ).toEqual({ ok: false, code: "ai_not_set_up" });
     expect((await history(site.siteId)).length).toBe(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// P3.7: the usage log and the limits, through the whole flow.
+// ---------------------------------------------------------------------------
+
+/** An organisation of its own, so its limits and its counts are the test's alone. */
+async function limitedOrg(limits: Record<string, number> = {}) {
+  const org = await fixtures.organisation();
+  await fixtures.limits(org, limits);
+  const projectId = await fixtures.project(org);
+  return {
+    org,
+    projectId,
+    actor: { db, organisationId: org, projectId, authorId: author },
+  };
+}
+type Org = Awaited<ReturnType<typeof limitedOrg>>;
+
+const at = (iso: string) => new Date(iso);
+const later = (date: Date, minutes: number) =>
+  new Date(date.getTime() + minutes * 60_000);
+
+const usageRows = async (organisationId: string) =>
+  (
+    await withPg((pg) =>
+      pg.query(
+        "select * from public.ai_usage where organisation_id = $1 order by started_at, id",
+        [organisationId],
+      ),
+    )
+  ).rows;
+
+const sitesOf = async (projectId: string) => {
+  const { count } = await db
+    .from("sites")
+    .select("id", { count: "exact", head: true })
+    .eq("project_id", projectId);
+  return count;
+};
+
+function asOrg(
+  o: Org,
+  claude: MockClaude | null,
+  now: Date,
+  over: Partial<GenerationDeps> = {},
+) {
+  return deps(claude, { actor: o.actor, now, ...over });
+}
+
+/** A first write for the organisation, at a given time. */
+async function createFor(
+  o: Org,
+  now: Date,
+  claude = createMockClaude([whole()]),
+) {
+  return runGeneration(asOrg(o, claude, now), {
+    kind: "create",
+    answers: bakery(),
+  });
+}
+
+/**
+ * The database, with every query of one kind on one table answered with an
+ * error: how a save, or the log itself, fails after the AI has answered.
+ */
+function breaking(
+  base: SupabaseClient<Database>,
+  table: string,
+  method: "insert" | "update",
+): SupabaseClient<Database> {
+  const error = { code: "XX000", message: "the database is down (test)" };
+  const dead: object = new Proxy(
+    {},
+    {
+      get(_, key) {
+        if (key === "then") {
+          return (resolve: (value: unknown) => void) =>
+            resolve({ data: null, error });
+        }
+        return () => dead;
+      },
+    },
+  );
+  return new Proxy(base, {
+    get(target, key, receiver) {
+      if (key !== "from") return Reflect.get(target, key, receiver);
+      return (name: string) => {
+        const builder = target.from(name as "sites");
+        if (name !== table) return builder;
+        return new Proxy(builder, {
+          get(b, k, r) {
+            return k === method ? () => dead : Reflect.get(b, k, r);
+          },
+        });
+      };
+    },
+  });
+}
+
+describe("the usage log (P3.7)", () => {
+  const NOW1 = at("2032-01-10T10:00:00.000Z");
+
+  it("logs a first write against its project and its site, with the tokens it used", async () => {
+    const o = await limitedOrg();
+    const outcome = await ok(createFor(o, NOW1));
+    const rows = await usageRows(o.org);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      organisation_id: o.org,
+      project_id: o.projectId,
+      site_id: outcome.site.siteId,
+      author_id: author,
+      kind: "create",
+      input_tokens: 812,
+      output_tokens: 436,
+      calls: 1,
+      reserved_tokens: 12_000,
+    });
+    expect(rows[0].started_at.toISOString()).toBe(NOW1.toISOString());
+    expect(rows[0].finished_at).not.toBeNull();
+  });
+
+  it("logs a rewrite against the project the site belongs to, which is not in the request", async () => {
+    const o = await limitedOrg();
+    const site = (await ok(createFor(o, NOW1))).site;
+    await ok(
+      runGeneration(asOrg(o, createMockClaude([whole()]), later(NOW1, 5)), {
+        kind: "all",
+        siteId: site.siteId,
+        baseVersion: site.version,
+      }),
+    );
+    const section = await ok(
+      runGeneration(
+        asOrg(
+          o,
+          createMockClaude([loadClaudeFixture("section-about")]),
+          later(NOW1, 10),
+        ),
+        {
+          kind: "section",
+          siteId: site.siteId,
+          baseVersion: 3,
+          sectionId: "sec_about_about",
+        },
+      ),
+    );
+    expect(section.usage).toEqual({
+      inputTokens: 310,
+      outputTokens: 64,
+      calls: 1,
+    });
+    const rows = await usageRows(o.org);
+    expect(
+      rows.map((r) => [
+        r.kind,
+        r.input_tokens + r.output_tokens,
+        r.reserved_tokens,
+      ]),
+    ).toEqual([
+      ["create", 1248, 12_000],
+      ["all", 1248, 12_000],
+      ["section", 374, 4_000],
+    ]);
+    for (const row of rows) {
+      expect(row.project_id).toBe(o.projectId);
+      expect(row.site_id).toBe(site.siteId);
+    }
+  });
+
+  it("logs the tokens of an AI failure, the billed calls included, and of a failure that made no call", async () => {
+    const o = await limitedOrg();
+    // Three calls answered (the first and two repairs) and nothing usable.
+    const claude = createMockClaude([invalid(), invalid(), invalid()]);
+    const outcome = await failed(createFor(o, NOW1, claude));
+    expect(outcome.code).toBe("invalid_output");
+    expect(outcome.usage?.calls).toBe(3);
+    // The API refused: no call answered, so nothing was billed.
+    const refused = await failed(
+      createFor(
+        o,
+        later(NOW1, 5),
+        createMockClaude([
+          new ClaudeApiError("api_error", "401", {
+            status: 401,
+            retryable: false,
+          }),
+        ]),
+      ),
+    );
+    expect(refused.code).toBe("api_error");
+
+    const rows = await usageRows(o.org);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      calls: 3,
+      input_tokens: outcome.usage!.inputTokens,
+      output_tokens: outcome.usage!.outputTokens,
+    });
+    expect(rows[0].input_tokens).toBeGreaterThan(0);
+    // The first write kept version 1 and so has a site, and the log knows it.
+    expect(rows[0].site_id).toBe(outcome.site!.siteId);
+    expect(rows[1]).toMatchObject({
+      calls: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+    });
+    expect(rows[1].finished_at).not.toBeNull();
+  });
+
+  it("logs the tokens of a call whose answer could not be saved because someone else saved first", async () => {
+    const o = await limitedOrg();
+    const site = (await ok(createFor(o, NOW1))).site;
+    const inner = createMockClaude([whole()]);
+    const racing: MockClaude = {
+      ...inner,
+      messages: {
+        async create(params) {
+          const latest = await current(site.siteId, o.org);
+          await saveSite(db, {
+            organisationId: o.org,
+            siteId: site.siteId,
+            baseVersion: latest.version,
+            authorId: author,
+            spec: latest.spec,
+            changeSummary: "Someone else's save",
+          });
+          return inner.messages.create(params);
+        },
+      },
+    };
+    const outcome = await failed(
+      runGeneration(asOrg(o, racing, later(NOW1, 5)), {
+        kind: "all",
+        siteId: site.siteId,
+        baseVersion: 2,
+      }),
+    );
+    expect(outcome.code).toBe("conflict");
+    const rows = await usageRows(o.org);
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({
+      kind: "all",
+      calls: 1,
+      input_tokens: 812,
+      output_tokens: 436,
+    });
+  });
+
+  it("logs the tokens of a call whose text could not be stored at all", async () => {
+    const o = await limitedOrg();
+    const site = (await ok(createFor(o, NOW1))).site;
+    const outcome = await failed(
+      runGeneration(
+        {
+          ...asOrg(o, createMockClaude([whole()]), later(NOW1, 5)),
+          // Saving a version fails; everything else works.
+          actor: { ...o.actor, db: breaking(db, "site_versions", "insert") },
+        },
+        { kind: "all", siteId: site.siteId, baseVersion: 2 },
+      ),
+    );
+    expect(outcome.code).toBe("save_failed");
+    expect(outcome.usage).toEqual({
+      inputTokens: 812,
+      outputTokens: 436,
+      calls: 1,
+    });
+    const rows = await usageRows(o.org);
+    expect(rows[1]).toMatchObject({
+      kind: "all",
+      calls: 1,
+      input_tokens: 812,
+      output_tokens: 436,
+    });
+    expect((await history(site.siteId, o.org)).length).toBe(2);
+  });
+
+  it("does not change what the person sees when the log cannot be written: the site is saved, the row keeps counting its estimate, and the server log has a name only", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const o = await limitedOrg();
+    const outcome = await ok(
+      runGeneration(
+        {
+          ...asOrg(o, createMockClaude([whole()]), NOW1),
+          actor: { ...o.actor, db: breaking(db, "ai_usage", "update") },
+        },
+        { kind: "create", answers: bakery() },
+      ),
+    );
+    expect(outcome.site.version).toBe(2);
+    const rows = await usageRows(o.org);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].finished_at).toBeNull();
+    expect(rows[0].reserved_tokens).toBe(12_000);
+    expect(spy).toHaveBeenCalledWith(
+      "[generation] usage_not_logged:",
+      "UsageError",
+    );
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("down (test)");
+    spy.mockRestore();
+  });
+
+  it("logs nothing for what is refused before the AI is reached: no key, a stale version, no answers, a section that is not there, another organisation's project", async () => {
+    const o = await limitedOrg();
+    const site = (await ok(createFor(o, NOW1))).site;
+    const before = (await usageRows(o.org)).length;
+    const claude = createMockClaude([]);
+    const at5 = later(NOW1, 5);
+    expect(
+      await runGeneration(asOrg(o, null, at5), {
+        kind: "create",
+        answers: bakery(),
+      }),
+    ).toEqual({ ok: false, code: "ai_not_set_up" });
+    expect(
+      (
+        await failed(
+          runGeneration(asOrg(o, claude, at5), {
+            kind: "all",
+            siteId: site.siteId,
+            baseVersion: 1,
+          }),
+        )
+      ).code,
+    ).toBe("conflict");
+    expect(
+      (
+        await failed(
+          runGeneration(asOrg(o, claude, at5), {
+            kind: "section",
+            siteId: site.siteId,
+            baseVersion: 2,
+            sectionId: "sec_nope",
+          }),
+        )
+      ).code,
+    ).toBe("section_not_found");
+    const noAnswers = await fixtures.rawSite({
+      organisationId: o.org,
+      projectId: o.projectId,
+      authorId: author,
+      versions: [
+        {
+          version: 1,
+          spec: {
+            ...validSpec(),
+            source: {
+              origin: "questionnaire",
+              questionnaireAnswers: { businessName: "Old" },
+            },
+          },
+        },
+      ],
+    });
+    expect(
+      (
+        await failed(
+          runGeneration(asOrg(o, claude, at5), {
+            kind: "all",
+            siteId: noAnswers,
+            baseVersion: 1,
+          }),
+        )
+      ).code,
+    ).toBe("no_answers");
+    expect(
+      (
+        await failed(
+          runGeneration(
+            asOrg(o, claude, at5, {
+              actor: { ...o.actor, projectId: otherProject },
+            }),
+            { kind: "create", answers: bakery() },
+          ),
+        )
+      ).code,
+    ).toBe("not_found");
+    expect(claude.calls).toHaveLength(0);
+    expect(await usageRows(o.org)).toHaveLength(before);
+    // Nothing was reserved against the other organisation's project either.
+    const { rows } = await withPg((pg) =>
+      pg.query("select id from public.ai_usage where project_id = $1", [
+        otherProject,
+      ]),
+    );
+    expect(rows).toEqual([]);
+  });
+});
+
+describe("the limits (P3.7)", () => {
+  const NOW1 = at("2032-02-10T10:00:00.000Z");
+
+  it("the daily limit refuses the next first write: no site, no AI call, nothing logged, and the person is told", async () => {
+    const o = await limitedOrg({ aiRequestsPerDay: 1 });
+    await ok(createFor(o, NOW1));
+    const claude = createMockClaude([]);
+    const outcome = await runGeneration(asOrg(o, claude, later(NOW1, 5)), {
+      kind: "create",
+      answers: bakery(),
+    });
+    // No site in the outcome: the answers were not saved, so they stay on the page.
+    expect(outcome).toEqual({ ok: false, code: "limit_day" });
+    expect(claude.calls).toHaveLength(0);
+    expect(await sitesOf(o.projectId)).toBe(1);
+    expect(await usageRows(o.org)).toHaveLength(1);
+  });
+
+  it("a limit of 0 turns the AI off for the organisation", async () => {
+    const o = await limitedOrg({ aiRequestsPerDay: 0 });
+    const claude = createMockClaude([]);
+    expect(await createFor(o, NOW1, claude)).toEqual({
+      ok: false,
+      code: "limit_day",
+    });
+    expect(claude.calls).toHaveLength(0);
+    expect(await sitesOf(o.projectId)).toBe(0);
+  });
+
+  it("the monthly token limit refuses a rewrite at the limit and allows one just under it; a limit refusal leaves the site as it was", async () => {
+    // One whole site used 1,248 tokens.
+    const exact = await limitedOrg({ aiTokensPerMonth: 1248 });
+    const site = (await ok(createFor(exact, NOW1))).site;
+    const claude = createMockClaude([]);
+    const outcome = await failed(
+      runGeneration(asOrg(exact, claude, later(NOW1, 5)), {
+        kind: "all",
+        siteId: site.siteId,
+        baseVersion: 2,
+      }),
+    );
+    expect(outcome.code).toBe("limit_month");
+    // The site is still shown, at the version the person has.
+    expect(outcome.site?.version).toBe(2);
+    expect(claude.calls).toHaveLength(0);
+    expect((await history(site.siteId, exact.org)).length).toBe(2);
+
+    const roomy = await limitedOrg({ aiTokensPerMonth: 1249 });
+    const site2 = (await ok(createFor(roomy, NOW1))).site;
+    const again = await ok(
+      runGeneration(asOrg(roomy, createMockClaude([whole()]), later(NOW1, 5)), {
+        kind: "all",
+        siteId: site2.siteId,
+        baseVersion: 2,
+      }),
+    );
+    expect(again.site.version).toBe(3);
+  });
+
+  it("the per-site limit refuses a rewrite of that site but not of another", async () => {
+    const o = await limitedOrg({ aiSiteRequestsPerHour: 1 });
+    const first = (await ok(createFor(o, NOW1))).site;
+    const second = (await ok(createFor(o, later(NOW1, 1)))).site;
+    const claude = createMockClaude([]);
+    const outcome = await failed(
+      runGeneration(asOrg(o, claude, later(NOW1, 5)), {
+        kind: "section",
+        siteId: first.siteId,
+        baseVersion: 2,
+        sectionId: "sec_home_hero",
+      }),
+    );
+    expect(outcome.code).toBe("limit_site");
+    expect(outcome.site?.version).toBe(2);
+    expect(claude.calls).toHaveLength(0);
+    // The other site had its own one request in the hour too, so it is also at its limit...
+    expect(
+      (
+        await failed(
+          runGeneration(asOrg(o, claude, later(NOW1, 5)), {
+            kind: "all",
+            siteId: second.siteId,
+            baseVersion: 2,
+          }),
+        )
+      ).code,
+    ).toBe("limit_site");
+    // ...and an hour later (plus a moment) both are free again.
+    const free = await ok(
+      runGeneration(
+        asOrg(
+          o,
+          createMockClaude([loadClaudeFixture("section-hero")]),
+          later(NOW1, 61),
+        ),
+        {
+          kind: "section",
+          siteId: first.siteId,
+          baseVersion: 2,
+          sectionId: "sec_home_hero",
+        },
+      ),
+    );
+    expect(free.site.version).toBe(3);
+  });
+
+  it("lets the window pass: the daily limit lifts at midnight UTC and the monthly one on the first", async () => {
+    const day = await limitedOrg({ aiRequestsPerDay: 1 });
+    const lateEvening = at("2032-03-10T23:59:00.000Z");
+    await ok(createFor(day, lateEvening));
+    expect(
+      (
+        await createFor(
+          day,
+          at("2032-03-10T23:59:59.999Z"),
+          createMockClaude([]),
+        )
+      ).ok,
+    ).toBe(false);
+    await ok(createFor(day, at("2032-03-11T00:00:00.000Z")));
+
+    const month = await limitedOrg({ aiTokensPerMonth: 1000 });
+    await ok(createFor(month, at("2032-04-30T23:59:00.000Z")));
+    expect(
+      await createFor(
+        month,
+        at("2032-04-30T23:59:59.999Z"),
+        createMockClaude([]),
+      ),
+    ).toEqual({ ok: false, code: "limit_month" });
+    await ok(createFor(month, at("2032-05-01T00:00:00.000Z")));
+  });
+
+  it("counts each organisation on its own", async () => {
+    const a = await limitedOrg({ aiRequestsPerDay: 1 });
+    const b = await limitedOrg({ aiRequestsPerDay: 1 });
+    await ok(createFor(a, NOW1));
+    // A is at its limit; B has not used anything.
+    expect((await createFor(a, later(NOW1, 1), createMockClaude([]))).ok).toBe(
+      false,
+    );
+    await ok(createFor(b, later(NOW1, 1)));
+  });
+
+  it("refuses a second request for a site that is being written, without calling the AI, and does not disturb the first", async () => {
+    const o = await limitedOrg();
+    const site = (await ok(createFor(o, NOW1))).site;
+    const secondClaude = createMockClaude([]);
+    let second: GenerationOutcome | undefined;
+    const inner = createMockClaude([whole()]);
+    const slow: MockClaude = {
+      ...inner,
+      messages: {
+        async create(params) {
+          // A second tab asks while this call is in flight.
+          second = await runGeneration(asOrg(o, secondClaude, later(NOW1, 6)), {
+            kind: "all",
+            siteId: site.siteId,
+            baseVersion: 2,
+          });
+          return inner.messages.create(params);
+        },
+      },
+    };
+    const first = await ok(
+      runGeneration(asOrg(o, slow, later(NOW1, 5)), {
+        kind: "all",
+        siteId: site.siteId,
+        baseVersion: 2,
+      }),
+    );
+    expect(first.site.version).toBe(3);
+    expect(second).toMatchObject({ ok: false, code: "busy" });
+    expect(secondClaude.calls).toHaveLength(0);
+    // The refused request left nothing behind, and once the first is done the site is free.
+    expect(await usageRows(o.org)).toHaveLength(2);
+    await ok(
+      runGeneration(asOrg(o, createMockClaude([whole()]), later(NOW1, 7)), {
+        kind: "all",
+        siteId: site.siteId,
+        baseVersion: 3,
+      }),
+    );
+  });
+
+  it("when two first writes start together under a limit of one, at most one is written", async () => {
+    const o = await limitedOrg({ aiRequestsPerDay: 1 });
+    const outcomes = await Promise.all(
+      [1, 2, 3].map(() => createFor(o, NOW1, createMockClaude([whole()]))),
+    );
+    expect(outcomes.filter((x) => x.ok).length).toBeLessThanOrEqual(1);
+    for (const x of outcomes) if (!x.ok) expect(x.code).toBe("limit_day");
+    // The log counts what ran, and nothing else.
+    const counted = (await usageRows(o.org)).filter((r) => r.calls > 0);
+    expect(counted.length).toBe(outcomes.filter((x) => x.ok).length);
+    expect(await sitesOf(o.projectId)).toBe(counted.length);
   });
 });
 

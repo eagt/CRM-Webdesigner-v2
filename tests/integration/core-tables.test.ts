@@ -166,9 +166,11 @@ describe("table shape", () => {
          where contype = 'f' and connamespace = 'public'::regnamespace`,
       ),
     );
-    // 3 organisation_id, 2 composite parent links, 1 author (P1.5), and the
-    // organisation_settings -> organisations link (P1.5a).
-    expect(rows).toHaveLength(7);
+    // 3 organisation_id, 2 composite parent links, 1 author (P1.5), the
+    // organisation_settings -> organisations link (P1.5a), and the five of
+    // ai_usage (P3.7): organisation, author, and its project, its site and
+    // that site's project.
+    expect(rows).toHaveLength(12);
     expect(rows.filter((r) => r.confdeltype !== "r")).toEqual([]);
   });
 

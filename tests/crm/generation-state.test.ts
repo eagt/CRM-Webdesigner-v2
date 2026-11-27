@@ -231,6 +231,15 @@ describe("retryRequest", () => {
       expect(retryRequest(error(request, code, site(3)))).toBeNull();
     }
   });
+
+  it("offers no retry for a limit until its window has passed (P3.7), but does for a request still running", () => {
+    const request = rewriteSite(site(3));
+    for (const code of ["limit_month", "limit_day", "limit_site"] as const) {
+      expect(retryRequest(error(request, code, site(3)))).toBeNull();
+      expect(retryRequest(error(create, code))).toBeNull();
+    }
+    expect(retryRequest(error(request, "busy", site(3)))).toBe(request);
+  });
 });
 
 describe("requests", () => {

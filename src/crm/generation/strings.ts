@@ -101,6 +101,22 @@ export const FAILURE: Record<FailureCode, { title: string; body: string }> = {
     title: "Someone saved a newer version",
     body: "Nothing was written, so their work is safe. Show the latest version first, then write again if you still want to.",
   },
+  limit_month: {
+    title: "This month's AI allowance is used up",
+    body: "To keep the cost under control, the team can use the AI a limited amount each month. Nothing was written and nothing was changed. The allowance starts again on the first of next month (UTC), or the owner can raise it. Your answers are still on this page.",
+  },
+  limit_day: {
+    title: "Today's AI limit is reached",
+    body: "To keep the cost under control, the team can ask the AI only so many times a day. Nothing was written and nothing was changed. The count starts again at midnight UTC, or the owner can raise the limit. Your answers are still on this page.",
+  },
+  limit_site: {
+    title: "This site was written again too often",
+    body: "It has been written again several times in the last hour, so the AI is resting for this site. Nothing was written and nothing was changed. Try again in about an hour. Your answers are still on this page.",
+  },
+  busy: {
+    title: "This site is already being written",
+    body: "Another request for this site is still running, perhaps in another tab. Nothing was written here. Wait for it to finish, then try again.",
+  },
   api_error: {
     title: "The AI service did not answer",
     body: "It may be busy. Nothing was changed. Try again in a moment.",
