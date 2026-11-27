@@ -16,7 +16,7 @@ import {
 import { blockOtherHosts } from "./support/questionnaire";
 
 /**
- * P4.1: the editor shell on a STORED site, in a real browser, against the real
+ * P4.1 and P4.2: the editor shell, and its edits, on a STORED site, in a real browser, against the real
  * server, the real local database and the real renderer.
  *
  * The test saves the site itself (the studio fixture, through the repository's
@@ -311,6 +311,175 @@ test("hidden sections and sections with no design yet are named, and the hidden 
       .frameLocator('iframe[title="Preview of the Contact page"]')
       .getByRole("contentinfo"),
   ).toBeVisible();
+});
+
+/**
+ * P4.2: the edits, in a real browser on the stored site. The draft lives in
+ * the page only: each test opens the editor afresh, so each starts from
+ * version 1, and the last test checks that nothing was saved.
+ */
+const sectionsRegion = (page: Page) =>
+  page.getByRole("region", { name: /^Sections on/ });
+const previewFrame = (page: Page) =>
+  page.frameLocator('iframe[title^="Preview of the"]');
+const sectionNames = (page: Page) =>
+  sectionsRegion(page)
+    .getByRole("listitem")
+    .evaluateAll((items) =>
+      items.map((item) => item.querySelector("button")?.textContent ?? ""),
+    );
+/** The headings of the preview's sections, in the order the page shows them (a type with no design yet is not drawn). */
+const previewOrder = (page: Page) =>
+  previewFrame(page).locator("main > * h1, main > * h2").allTextContents();
+
+test("reorder by keyboard: Move down changes the list and the preview, and focus stays on the button", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const before = await previewOrder(page);
+  expect(before.slice(0, 2)).toEqual([
+    "Design that gets remembered",
+    "A studio of six",
+  ]);
+
+  const down = sectionsRegion(page).getByRole("button", {
+    name: /^Move down: Top banner/,
+  });
+  await down.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText(
+    "Top banner moved to position 2 of 6.",
+  );
+  // The same section's button, in its new row, keeps focus: Enter again moves it on.
+  await expect(down).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("status")).toHaveText(
+    "Top banner moved to position 3 of 6.",
+  );
+  await expect(down).toBeFocused();
+  expect((await sectionNames(page)).slice(0, 3)).toEqual([
+    expect.stringContaining("About"),
+    expect.stringContaining("Features"),
+    expect.stringContaining("Top banner"),
+  ]);
+  // The preview was redrawn in the new order.
+  await expect
+    .poll(async () => (await previewOrder(page)).slice(0, 2))
+    .toEqual(["A studio of six", "Design that gets remembered"]);
+
+  // At the end of the others the button is unavailable but still focusable; the footer stays last.
+  const names = await sectionNames(page);
+  expect(names.at(-1)).toContain("Footer");
+});
+
+test("reorder by dragging a row onto another", async ({ page }) => {
+  // Tall enough that every row is in view: Playwright works out where to press
+  // before it scrolls the target into view, and a scroll in between would make
+  // it press on another row.
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await openEditor(page);
+  const rows = sectionsRegion(page).getByRole("listitem");
+  await rows.nth(0).dragTo(rows.nth(2));
+  await expect(page.getByRole("status")).toHaveText(
+    "Top banner moved to position 3 of 6.",
+  );
+  expect((await sectionNames(page)).slice(0, 3)).toEqual([
+    expect.stringContaining("About"),
+    expect.stringContaining("Features"),
+    expect.stringContaining("Top banner"),
+  ]);
+  // A footer cannot be dragged above the others.
+  await rows.nth(5).dragTo(rows.nth(0));
+  await expect(page.getByRole("status")).toHaveText(
+    "Footer did not move. A footer always stays at the end of the page.",
+  );
+});
+
+test("add a section after the selected one, then change its layout", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const sections = sectionsRegion(page);
+  await sections.getByRole("button", { name: /^Top banner/ }).click();
+
+  await sections.getByRole("button", { name: "Add Services" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Services added at position 2 of 7 and selected.",
+  );
+  await expect(sections.getByRole("listitem")).toHaveCount(7);
+  await expect(
+    sections.getByRole("listitem").nth(1).getByRole("button").first(),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(
+    previewFrame(page).getByRole("heading", { name: "Our services" }),
+  ).toBeVisible();
+  await expect(
+    previewFrame(page).locator("[data-editor-selected]"),
+  ).toHaveCount(1);
+
+  // The layout of the new section, by keyboard.
+  const frame = page.locator('iframe[title^="Preview of the"]');
+  const before = await frame.getAttribute("srcdoc");
+  const layout = page.getByLabel("Layout of Services");
+  await expect(layout).toHaveValue("grid");
+  await layout.focus();
+  await layout.selectOption("list");
+  await expect(page.getByRole("status")).toHaveText(
+    "Services layout changed to List.",
+  );
+  await expect(layout).toBeFocused();
+  await expect.poll(() => frame.getAttribute("srcdoc")).not.toBe(before);
+  await expect(
+    previewFrame(page).getByRole("heading", { name: "Our services" }),
+  ).toBeVisible();
+
+  // One footer per page: the button says so and adds nothing.
+  const footer = sections.getByRole("button", { name: "Add Footer" });
+  await expect(footer).toHaveAttribute("aria-disabled", "true");
+  // `force`: Playwright treats aria-disabled as not enabled; a real click still lands.
+  await footer.click({ force: true });
+  await expect(sections.getByRole("listitem")).toHaveCount(7);
+});
+
+test("edits are in memory only: a reload starts again from the stored site", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await expect(
+    page.getByText("Changes are not saved yet", { exact: false }),
+  ).toBeVisible();
+  await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
+  await expect(sectionsRegion(page).getByRole("listitem")).toHaveCount(7);
+  await page.reload();
+  await expect(sectionsRegion(page).getByRole("listitem")).toHaveCount(6);
+});
+
+test("the edited editor and the edited site meet WCAG 2.2 AA (axe, with contrast)", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const sections = sectionsRegion(page);
+  await sections.getByRole("button", { name: /^Top banner/ }).click();
+  await sections.getByRole("button", { name: "Add Services" }).click();
+  await sections.getByRole("button", { name: "Add Contact" }).click();
+  await sections.getByRole("button", { name: /^Move up: Contact/ }).click();
+  await page.getByLabel(/^Layout of/).selectOption({ index: 1 });
+  expect(await axeViolations(page), "axe on the edited editor").toEqual([]);
+
+  // The edited preview (starter content included), in a page of its own.
+  const frame = page.locator('iframe[title^="Preview of the"]');
+  const box = await frame.boundingBox();
+  const html = (await frame.getAttribute("srcdoc")) ?? "";
+  const copy = await page.context().newPage();
+  await blockOtherHosts(copy);
+  await copy.setViewportSize({
+    width: Math.round(box!.width),
+    height: Math.round(box!.height),
+  });
+  await copy.setContent(html);
+  await expect(copy.getByRole("main")).toBeVisible();
+  expect(await axeViolations(copy), "axe on the edited preview").toEqual([]);
+  await copy.close();
 });
 
 test("the shell saved nothing: the site still has version 1 only", async () => {

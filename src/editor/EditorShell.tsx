@@ -4,8 +4,19 @@ import { useId, useMemo, useState } from "react";
 import type { SiteSpec } from "@/spec";
 import { PageList } from "./PageList";
 import { PreviewPane } from "./PreviewPane";
+import type { LibraryType } from "./section-starter";
+import { SectionLibrary } from "./SectionLibrary";
 import { SectionList } from "./SectionList";
+import { VariantPicker } from "./VariantPicker";
 import { pageEntries, sectionEntries } from "./outline";
+import {
+  addSection,
+  canAdd,
+  canMoveBy,
+  changeVariant,
+  moveSection,
+  type EditRefusal,
+} from "./transforms";
 import {
   initialSelection,
   reconcile,
@@ -13,7 +24,7 @@ import {
   selectSection,
   type Selection,
 } from "./state";
-import { UI } from "./strings";
+import { SECTION_TYPE_LABEL, UI, variantName } from "./strings";
 import styles from "./editor.module.css";
 
 export interface EditorShellProps {
@@ -36,7 +47,20 @@ export interface EditorShellProps {
  * control. A change of selection is announced in a polite live region, and
  * focus is never moved by it: the person stays on the button they used.
  */
-export function EditorShell({ spec, sectionCss }: EditorShellProps) {
+export function EditorShell({
+  spec: initialSpec,
+  sectionCss,
+}: EditorShellProps) {
+  // The draft: the spec with the team's edits, in memory only (P4.2). Saving,
+  // versions and undo are P4.7; until then a reload starts again from the host's spec.
+  const [spec, setDraft] = useState<SiteSpec>(initialSpec);
+  // A different spec from the host (another site, a newer version) is a new
+  // baseline: it replaces the draft. React's way to reset state on a prop change.
+  const [baseline, setBaseline] = useState<SiteSpec>(initialSpec);
+  if (baseline !== initialSpec) {
+    setBaseline(initialSpec);
+    setDraft(initialSpec);
+  }
   const [chosen, setChosen] = useState<Selection>(() => initialSelection(spec));
   const [announcement, setAnnouncement] = useState("");
   const ids = useId();
@@ -73,6 +97,66 @@ export function EditorShell({ spec, sectionCss }: EditorShellProps) {
     setAnnouncement(say(entry.label, index + 1, sections.length));
   };
 
+  const labelOf = (sectionId: string) =>
+    sections.find((section) => section.id === sectionId)?.label ?? "Section";
+
+  const refusalText = (reason: EditRefusal) =>
+    reason === "footer-last"
+      ? UI.refusal.footerLast
+      : reason === "unchanged"
+        ? UI.refusal.unchanged
+        : UI.refusal.other;
+
+  /** Move to `toIndex` (its place in the list after the move). */
+  const moveTo = (sectionId: string, toIndex: number) => {
+    if (!page) return;
+    const label = labelOf(sectionId);
+    const result = moveSection(spec, page.id, sectionId, toIndex);
+    if (!result.ok) {
+      setAnnouncement(UI.notMoved(label, refusalText(result.reason)));
+      return;
+    }
+    setDraft(result.spec);
+    setAnnouncement(UI.moved(label, result.position, result.total));
+  };
+
+  const moveBy = (sectionId: string, step: -1 | 1) => {
+    const from = sections.findIndex((section) => section.id === sectionId);
+    if (from !== -1) moveTo(sectionId, from + step);
+  };
+
+  const dropOn = (draggedId: string, targetId: string) => {
+    const to = sections.findIndex((section) => section.id === targetId);
+    if (to !== -1) moveTo(draggedId, to);
+  };
+
+  const add = (type: LibraryType) => {
+    if (!page) return;
+    const result = addSection(spec, page.id, type, selection.sectionId);
+    if (!result.ok) return;
+    setDraft(result.spec);
+    setChosen(selectSection(result.spec, selection, result.sectionId));
+    setAnnouncement(
+      UI.added(SECTION_TYPE_LABEL[type], result.position, result.total),
+    );
+  };
+
+  const selectedEntry =
+    sections.find((section) => section.id === selection.sectionId) ?? null;
+  const selectedVariant =
+    page?.sections.find((section) => section.id === selection.sectionId)
+      ?.variant ?? null;
+
+  const setVariant = (variant: string) => {
+    if (!selectedEntry) return;
+    const result = changeVariant(spec, selectedEntry.id, variant);
+    if (!result.ok) return;
+    setDraft(result.spec);
+    setAnnouncement(
+      UI.variantChanged(selectedEntry.label, variantName(variant)),
+    );
+  };
+
   if (!page) {
     return (
       <main className={styles.shell}>
@@ -88,6 +172,8 @@ export function EditorShell({ spec, sectionCss }: EditorShellProps) {
         {UI.skipToPreview}
       </a>
       <h1 className={styles.title}>{UI.title(spec.meta.name)}</h1>
+
+      <p className={styles.note}>{UI.notSaved}</p>
 
       <div className={styles.sidebar}>
         <nav aria-labelledby={pagesId} className={styles.panel}>
@@ -109,6 +195,18 @@ export function EditorShell({ spec, sectionCss }: EditorShellProps) {
             sections={sections}
             selectedSectionId={selection.sectionId}
             onSelect={openSection}
+            canMove={(id, step) => canMoveBy(spec, page.id, id, step)}
+            onMove={moveBy}
+            onDrop={dropOn}
+          />
+          <VariantPicker
+            section={selectedEntry}
+            variant={selectedVariant}
+            onChange={setVariant}
+          />
+          <SectionLibrary
+            canAdd={(type) => canAdd(spec, page.id, type)}
+            onAdd={add}
           />
         </section>
       </div>

@@ -9,17 +9,35 @@ import { blockOtherHosts } from "../e2e/support/questionnaire";
  * studio fixture, which has hidden and not-yet-designed sections.
  *
  * Stable by construction, as the other screenshot tests: our own production
- * build, every request to another host refused (so the preview's web fonts and
- * the fixture's images are not loaded and the system fonts show), reduced
- * motion.
+ * build, every request to another host refused (so the preview's web fonts are
+ * not loaded and the system fonts show) except the fixture's images, which get
+ * a local transparent pixel, reduced motion.
  */
 
 /** The page list (a section can have the same name as a page: "Contact"). */
 const pagesNav = (page: Page) =>
   page.getByRole("navigation", { name: "Pages" });
 
+/** A 1x1 transparent PNG, served from memory. */
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+
 async function open(page: Page) {
   const attempts = await blockOtherHosts(page);
+  // A refused image's broken box can change size after it is "complete", which
+  // moved the preview by up to 15px at a random time. Answer the fixture's
+  // images with a local pixel instead (still recorded, still never fetched).
+  // Routes added later win, so other requests (fonts, the video) stay refused.
+  await page.route(
+    (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+    (route) => {
+      if (route.request().resourceType() !== "image") return route.fallback();
+      attempts.push(route.request().url());
+      return route.fulfill({ contentType: "image/png", body: PIXEL });
+    },
+  );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dev/editor/fixture/valid-studio");
   await expect(
@@ -29,14 +47,54 @@ async function open(page: Page) {
   return attempts;
 }
 
-const shot = (page: Page, name: string) =>
-  expect(page).toHaveScreenshot(`editor-${name}.png`, { fullPage: true });
+/**
+ * The preview has stopped moving: its images have all finished
+ * (loaded), the selected section is scrolled to the top again (the editor did
+ * it while the page was still shorter), and it is where it was 150ms ago. Late layout changes of a few pixels would otherwise make a shot flaky.
+ */
+async function settled(page: Page) {
+  const frame = page.frameLocator("iframe").locator("body");
+  let previous: string | null = null;
+  await expect
+    .poll(
+      async () => {
+        const now = await frame.evaluate((body) => {
+          const doc = body.ownerDocument;
+          if (!Array.from(doc.images).every((i) => i.complete)) return "";
+          const marked = doc.querySelector("[data-editor-selected]");
+          // The editor scrolled before the images were in (they can grow
+          // it later), so the scroll may have been cut short: do it again.
+          // Scroll the frame's own window only: scrollIntoView could also
+          // scroll the editor page around it.
+          const win = doc.defaultView;
+          if (!win) return "";
+          win.scrollTo(
+            0,
+            marked
+              ? Math.round(marked.getBoundingClientRect().top + win.scrollY)
+              : 0,
+          );
+          return `${Math.round((marked ?? doc.body).getBoundingClientRect().top)}:${doc.body.scrollHeight}`;
+        });
+        const same = now !== "" && now === previous;
+        previous = now;
+        return same;
+      },
+      { intervals: [150], timeout: 10_000 },
+    )
+    .toBe(true);
+}
+
+const shot = async (page: Page, name: string) => {
+  await settled(page);
+  await expect(page).toHaveScreenshot(`editor-${name}.png`, { fullPage: true });
+};
 
 test("the first page", async ({ page }) => {
   const attempts = await open(page);
   await shot(page, "home");
-  // The font stylesheet of the preview and the images of the fixture were
-  // refused; nothing else left the machine.
+  // The font stylesheet of the preview was refused and the images of the
+  // fixture were answered locally; nothing else left the machine.
   expect(
     [...new Set(attempts.map((url) => new URL(url).hostname))].sort(),
   ).toEqual(["assets.studio-north.example", "fonts.googleapis.com"]);
@@ -70,4 +128,66 @@ test("a page with a hidden section and one with no design yet", async ({
       .getByRole("main"),
   ).toBeVisible();
   await shot(page, "contact-hidden");
+});
+
+/**
+ * P4.2: the edit states. The draft is in memory, so each test makes its edit
+ * on the fixture page and the picture is taken straight after.
+ */
+const sectionsRegion = (page: Page) =>
+  page.getByRole("region", { name: /^Sections on/ });
+const selected = (page: Page) =>
+  page.frameLocator("iframe").locator("[data-editor-selected]");
+
+test("a section moved up one place and still selected", async ({ page }) => {
+  await open(page);
+  // The contact page: no video or image in what it draws, so nothing loads
+  // late and moves (the top banner's video does).
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  const sections = sectionsRegion(page);
+  await sections.getByRole("button", { name: /^Contact/ }).click();
+  await sections.getByRole("button", { name: /^Move up: Contact/ }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Contact moved to position 1 of 3.",
+  );
+  await expect(selected(page)).toHaveCount(1);
+  await shot(page, "section-moved");
+});
+
+test("a section added from the library, selected, with its layout choice", async ({
+  page,
+}) => {
+  await open(page);
+  // The contact page again: nothing in it loads late.
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  const sections = sectionsRegion(page);
+  await sections.getByRole("button", { name: /^Contact/ }).click();
+  await sections.getByRole("button", { name: "Add Services" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Services added at position 3 of 4 and selected.",
+  );
+  await expect(selected(page)).toHaveCount(1);
+  await shot(page, "section-added");
+});
+
+test("the layout of a selected section changed", async ({ page }) => {
+  await open(page);
+  // The contact section has no video or image, so nothing in the preview
+  // loads late and moves (the top banner's video does).
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  await sectionsRegion(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  await page.getByLabel("Layout of Contact").selectOption("split");
+  await expect(page.getByRole("status")).toHaveText(
+    "Contact layout changed to Split.",
+  );
+  await expect(selected(page)).toHaveCount(1);
+  await shot(page, "layout-changed");
 });

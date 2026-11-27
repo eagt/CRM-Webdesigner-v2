@@ -53,11 +53,26 @@ export function PreviewPane({
   const frameRef = useRef<HTMLIFrameElement>(null);
   const attachedTo = useRef<HTMLElement | null>(null);
   const refocus = useRef(false);
+  const edited = useRef(false);
+  const shown = useRef<{ html: string | null; slug: string }>({
+    html: null,
+    slug,
+  });
 
   const preview = useMemo(
     () => renderPreviewDocument(spec, slug, sectionCss),
     [spec, slug, sectionCss],
   );
+
+  // The same page drawn again from a changed spec is an edit (P4.2).
+  useEffect(() => {
+    const before = shown.current;
+    edited.current =
+      before.html !== null &&
+      before.slug === slug &&
+      before.html !== preview.html;
+    shown.current = { html: preview.html, slug };
+  }, [preview.html, slug]);
 
   // Always the newest values, for handlers set up once per document.
   const latest = useRef({ preview, slug, selectedSectionId, onOpenPage });
@@ -94,7 +109,10 @@ export function PreviewPane({
         latest.current.onOpenPage(target);
       }
     });
-    select(doc, false);
+    // A reload caused by an edit (a move, a new layout) starts at the top:
+    // bring the selected section back into view. Showing a page does not scroll.
+    select(doc, edited.current);
+    edited.current = false;
     if (refocus.current) {
       refocus.current = false;
       frameRef.current?.focus();

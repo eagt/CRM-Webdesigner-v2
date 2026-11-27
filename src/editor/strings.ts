@@ -48,4 +48,42 @@ export const UI = {
     `${label} selected, section ${position} of ${total}. It is shown in the preview.`,
   sectionSelectedNotShown: (label: string, position: number, total: number) =>
     `${label} selected, section ${position} of ${total}. It is not shown in the preview.`,
+
+  // P4.2: the draft, reorder, add, change variant.
+  notSaved:
+    "Changes are not saved yet. They are lost if you leave or reload this page.",
+  reorderHelp:
+    "Use Move up and Move down to change the order, or drag a section by its row.",
+  moveUp: "Move up",
+  moveDown: "Move down",
+  moveUpName: (name: string) => `Move up: ${name}`,
+  moveDownName: (name: string) => `Move down: ${name}`,
+  moved: (label: string, position: number, total: number) =>
+    `${label} moved to position ${position} of ${total}.`,
+  notMoved: (label: string, reason: string) =>
+    `${label} did not move. ${reason}`,
+  refusal: {
+    footerLast: "A footer always stays at the end of the page.",
+    unchanged: "It is already there.",
+    other: "That change is not possible.",
+  },
+  dragging: (label: string) => `Dragging ${label}. Drop it on another section.`,
+  libraryHeading: "Add a section",
+  libraryHelp:
+    "Adds a section with placeholder text, after the selected one. Replace the text before the site goes live.",
+  addName: (label: string) => `Add ${label}`,
+  addFooterTaken: "This page already has a footer.",
+  added: (label: string, position: number, total: number) =>
+    `${label} added at position ${position} of ${total} and selected.`,
+  variantLabel: (label: string) => `Layout of ${label}`,
+  variantNone: "Select a section to change its layout.",
+  variantOnly: (label: string) => `${label} has one layout.`,
+  variantChanged: (label: string, variant: string) =>
+    `${label} layout changed to ${variant}.`,
 } as const;
+
+/** A variant id as a person reads it: `image-left` becomes `Image left`. */
+export function variantName(variant: string): string {
+  const words = variant.replace(/-/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

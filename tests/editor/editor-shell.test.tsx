@@ -20,6 +20,9 @@ const shell = (spec = studio) =>
 const text = (element: Element | null) => element?.textContent ?? "";
 const current = (element: Element) => element.getAttribute("aria-current");
 
+/** The buttons that select a section (the region also holds Move and Add buttons, P4.2). */
+const SELECT_ONLY = { name: /^(?!Move |Add )/ };
+
 const frame = () => screen.getByTitle(/^Preview of the/) as HTMLIFrameElement;
 const pagesNav = () =>
   screen.getByRole("navigation", { name: UI.pagesHeading });
@@ -150,10 +153,10 @@ describe("the editor shell: choosing a page", () => {
   it("clears the selected section", () => {
     shell();
     const list = screen.getByRole("region", { name: /^Sections on/ });
-    fireEvent.click(within(list).getAllByRole("button")[1]);
+    fireEvent.click(within(list).getAllByRole("button", SELECT_ONLY)[1]);
     fireEvent.click(within(pagesNav()).getAllByRole("button")[1]);
     const next = screen.getByRole("region", { name: /^Sections on/ });
-    for (const button of within(next).getAllByRole("button")) {
+    for (const button of within(next).getAllByRole("button", SELECT_ONLY)) {
       expect(current(button)).toBeNull();
     }
   });
@@ -163,7 +166,7 @@ describe("the editor shell: choosing a section", () => {
   it("marks it current, says where it is, and keeps focus on the button", () => {
     shell();
     const list = screen.getByRole("region", { name: /^Sections on/ });
-    const buttons = within(list).getAllByRole("button");
+    const buttons = within(list).getAllByRole("button", SELECT_ONLY);
     buttons[1].focus();
     fireEvent.click(buttons[1]);
     expect(current(buttons[1])).toBe("true");
@@ -178,7 +181,7 @@ describe("the editor shell: choosing a section", () => {
     shell();
     const buttons = within(
       screen.getByRole("region", { name: /^Sections on/ }),
-    ).getAllByRole("button");
+    ).getAllByRole("button", SELECT_ONLY);
     fireEvent.click(buttons[0]);
     fireEvent.click(buttons[1]);
     expect(current(buttons[0])).toBeNull();
@@ -201,7 +204,7 @@ describe("the editor shell: sections that are hidden or have no design yet", () 
     expect(text(footer)).toContain(UI.hidden);
     expect(text(footer)).not.toContain(UI.notDrawn);
 
-    fireEvent.click(within(gallery).getByRole("button"));
+    fireEvent.click(within(gallery).getByRole("button", SELECT_ONLY));
     expect(text(screen.getByRole("status"))).toContain(
       UI.sectionSelectedNotShown("Gallery", 1, contact.sections.length),
     );
