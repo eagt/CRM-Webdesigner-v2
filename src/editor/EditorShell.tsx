@@ -9,6 +9,7 @@ import type { LibraryType } from "./section-starter";
 import { SectionLibrary } from "./SectionLibrary";
 import { SectionList } from "./SectionList";
 import { SectionPanel } from "./SectionPanel";
+import { TokenPanel } from "./TokenPanel";
 import { VariantPicker } from "./VariantPicker";
 import { pageEntries, sectionEntries } from "./outline";
 import {
@@ -276,6 +277,8 @@ export function EditorShell({
           onVisible={setVisible}
           announce={setAnnouncement}
         />
+
+        <TokenPanel spec={spec} onSpec={setDraft} announce={setAnnouncement} />
       </div>
 
       <section aria-labelledby={previewId} className={styles.preview}>

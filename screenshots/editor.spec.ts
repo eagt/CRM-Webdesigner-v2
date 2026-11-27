@@ -299,3 +299,67 @@ test("the details of a chosen image with a missing alt text", async ({
   await expect(page.getByText("Enter alt text.")).toBeVisible();
   await shot(page, "media-details-problem");
 });
+
+/**
+ * P4.5: the design panel. The Contact page again (nothing in it loads late).
+ * The panel is in every shot above; these show it after choices: a colour, a
+ * font, corners and buttons changed; a colour that is too faint with its
+ * warning and suggested shade; and a large type scale that does not grow.
+ */
+async function openDesign(page: Page) {
+  await open(page);
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  await expect(
+    page
+      .frameLocator('iframe[title="Preview of the Contact page"]')
+      .getByRole("main"),
+  ).toBeVisible();
+  const design = page.getByRole("region", { name: "Design" });
+  await expect(design).toBeVisible();
+  return design;
+}
+
+test("the design panel after a colour, a font, corners and buttons were changed", async ({
+  page,
+}) => {
+  const design = await openDesign(page);
+  await design
+    .getByRole("textbox", { name: "Primary colour", exact: true })
+    .fill("#0b6e4f");
+  await design.getByLabel("Heading font").selectOption("Lora");
+  await design.getByLabel("Corners").selectOption("full");
+  await design.getByLabel("Buttons").selectOption("soft");
+  await expect(page.getByRole("status")).toContainText(
+    "Buttons changed to Soft",
+  );
+  await shot(page, "design-edited");
+});
+
+test("the design panel with a colour that is too faint, its warning and suggested shade", async ({
+  page,
+}) => {
+  const design = await openDesign(page);
+  await design
+    .getByRole("textbox", { name: "Primary colour", exact: true })
+    .fill("#ffeb99");
+  await expect(design.getByText(/^Primary colour #ffeb99 has/)).toBeVisible();
+  await expect(
+    design.getByRole("button", { name: /^Set Primary colour to #/ }),
+  ).toBeVisible();
+  await shot(page, "design-warning");
+});
+
+test("the design panel with a large type scale that does not grow", async ({
+  page,
+}) => {
+  const design = await openDesign(page);
+  await design.getByLabel("Heading scale").selectOption("1.5");
+  await design.getByLabel("Body text size").selectOption("22");
+  await design
+    .getByRole("checkbox", { name: "Headings grow with the screen width" })
+    .uncheck();
+  await expect(design.getByText(/on every screen/)).toBeVisible();
+  await shot(page, "design-large-fixed");
+});

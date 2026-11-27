@@ -83,6 +83,13 @@ A stopgap until P5.1. Nobody can sign in yet and `generateSiteAction` refuses ev
 - **Screenshots:** `media-picker`, `media-chosen`, `media-details-problem` on the Services page; the fixture host has no uploads.
 - If every upload fails with `42P10` locally, the storage container is older than the database: `pnpm db:stop && pnpm db:start`.
 
+### Design tokens (P4.5)
+
+- **`tests/editor/token-transforms.test.ts` (unit):** every control produces a spec the schema accepts (each colour, the six ratios, 16 to 24 px, every radius, shadow, button and motion step, curated fonts and pairings) with the other tokens untouched, refusals (bad hex, off-scale values, unlisted or hostile font names, unknown pairing), the template-to-`custom` rule and `unchanged` leaving it alone, no mutation and no throwing for odd input, the contrast wiring (paths, one warning per colour, the suggestion passes, `applyContrastFixes`, `applyPalette`) and the large-heading/fluid rule at its limit.
+- **`tests/editor/token-panel.test.tsx` (component, with axe):** labelled controls, the exact scales offered, curated fonts only (and an unlisted current font shown), preview change, focus kept, announcements, a half-typed hex tied to its field, a contrast warning with its suggestion, fix all, palette, and the large-heading warning tied to its controls. The studio fixture has one faint colour of its own, so contrast tests start from `applyContrastFixes(studio)`.
+- **e2e (`e2e-editor`):** type a colour and choose a font (the preview's `--color-primary` and `--font-heading` follow), a bad hex, a too-faint colour with axe while its warning shows, the suggestion, and a reload dropping the draft.
+- **Screenshots:** `design-edited`, `design-warning`, `design-large-fixed` on the Contact page; every earlier editor shot changed because the panel is in it.
+
 ## Network guard: no real AI or scraper calls
 
 `tests/setup/no-network.ts` runs in every Vitest project. Any `fetch`, `http` or `https` request to a host other than localhost throws `ExternalNetworkError`. A test that forgets to mock fails loudly instead of spending money or hitting a real site. Localhost stays open for the local Supabase stack.

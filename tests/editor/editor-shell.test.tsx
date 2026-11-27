@@ -28,7 +28,7 @@ const pagesNav = () =>
   screen.getByRole("navigation", { name: UI.pagesHeading });
 
 describe("the editor shell: what is on the screen", () => {
-  it("names the site and has one h1, with the four areas as h2", () => {
+  it("names the site and has one h1, with the five areas as h2", () => {
     shell();
     expect(
       screen.getByRole("heading", {
@@ -44,6 +44,8 @@ describe("the editor shell: what is on the screen", () => {
       `Sections on ${studio.pages[0].title}`,
       // P4.3: the copy panel, before anything is selected.
       "Edit text",
+      // P4.5: the design panel.
+      "Design",
       "Preview",
     ]);
   });

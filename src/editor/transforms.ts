@@ -41,6 +41,8 @@ export type EditRefusal =
   | "one-footer"
   | "not-in-library"
   | "unknown-variant"
+  | "not-on-scale"
+  | "not-curated"
   | "invalid";
 
 export type EditResult<Extra = object> =

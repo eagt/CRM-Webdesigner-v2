@@ -56,3 +56,13 @@ The page list, the section list and a live preview. P4.2 added reorder, add from
 - `media-upload.ts` has the steps without any interface (check, read size, make copies, ask the server, send, build the item); `media-browser.ts` has the canvas and `fetch` half; `media-types.ts` has `MediaHost` (how files are sent) and `MediaEnv`. `EditorShell` takes an optional `mediaHost`; with none, uploads say they are unavailable and the library and video links still work. `EditorWithUploads` is the host with the server action (the dev stored editor uses it; P5.1 may replace the action with a direct signed-in upload).
 - A pick, an upload or a link is one edit: `updateSectionContent(spec, id, content, { addMedia })` adds the item to the library and sets the field in one parse, and every content edit sets `section.media` to the ids its content uses. `updateMediaItem` changes alt text, title, credit or captions everywhere.
 - Must not: pick paths or organisations in the browser (the server builds paths from the actor), or import `@/crm/media/uploads` in client code (it is server-only; use `send.ts`).
+
+## Design tokens (P4.5)
+
+| Path                  | What                                                                                                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `token-transforms.ts` | `setColor`, `applyPalette`, `applyContrastFixes`, `setFont`, `setFontPairing`, `setTypeRatio`, `setBaseSize`, `setFluid`, `setRadius`, `setShadows`, `setButtonStyle`, `setMotion` |
+| `token-warnings.ts`   | Which contrast warning belongs beside which colour, and the large-heading-with-`fluid: false` rule                                                                                 |
+| `TokenPanel.tsx`      | The **Design** region: selects of scale steps, curated fonts, hex fields with inline warnings                                                                                      |
+
+**Rules.** Nothing takes a free-form value: steps come from the scales in `src/spec/tokens.ts`, fonts from the curated list, colours are hex and go through the contrast checker. Any change sets `design.template` to `custom`. Warnings are shown, never a gate. Add a token control by adding a transform, a test and its words in `UI.tokens`.

@@ -686,6 +686,68 @@ test("add a YouTube link: only the video id is kept", async ({ page }) => {
   );
 });
 
+/**
+ * P4.5: the design panel. A colour and a font change the preview at once, a
+ * colour that is too faint shows its warning and the suggested shade fixes
+ * it, and nothing is saved.
+ */
+test("design: change a colour and a font, see a contrast warning, take the suggestion, and a reload drops it", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const design = page.getByRole("region", { name: "Design" });
+  const cssVar = (name: string) =>
+    previewFrame(page)
+      .locator("html")
+      .evaluate(
+        (el, variable) =>
+          getComputedStyle(el).getPropertyValue(variable).trim(),
+        name,
+      );
+
+  // A colour, typed: the preview's token follows, focus stays in the field.
+  const primary = design.getByRole("textbox", {
+    name: "Primary colour",
+    exact: true,
+  });
+  await primary.focus();
+  await primary.fill("#0b6e4f");
+  await expect(primary).toBeFocused();
+  await expect.poll(() => cssVar("--color-primary")).toBe("#0b6e4f");
+  await expect(page.getByText(/^Template: custom/)).toBeVisible();
+
+  // A font, chosen from the list.
+  await design.getByLabel("Heading font").selectOption("Lora");
+  await expect.poll(() => cssVar("--font-heading")).toContain("Lora");
+
+  // A half-typed colour is a problem tied to the field; the preview keeps the last good colour.
+  await primary.fill("#0b6");
+  await expect(primary).toHaveAttribute("aria-invalid", "true");
+  await expect(design.getByText(/^Enter a 6-digit hex colour/)).toBeVisible();
+  await expect.poll(() => cssVar("--color-primary")).toBe("#0b6e4f");
+
+  // Too faint: the warning is beside the colour, with a suggested shade.
+  await primary.fill("#ffeb99");
+  await expect(design.getByText(/^Primary colour #ffeb99 has/)).toBeVisible();
+  expect(await axeViolations(page), "axe with a warning showing").toEqual([]);
+  await design
+    .getByRole("button", { name: /^Set Primary colour to #[0-9a-f]{6}$/ })
+    .click();
+  await expect(design.getByText(/^Primary colour #/)).toHaveCount(0);
+  await expect(primary).not.toHaveValue("#ffeb99");
+  await expect
+    .poll(() => cssVar("--color-primary"))
+    .toBe(await primary.inputValue());
+
+  // Nothing was saved: a reload starts again from the stored site.
+  await page.reload();
+  await expect(
+    page
+      .getByRole("region", { name: "Design" })
+      .getByRole("textbox", { name: "Primary colour", exact: true }),
+  ).toHaveValue("#0b5fff");
+});
+
 test("the shell saved nothing: the site still has version 1 only", async () => {
   const sites = await readSites(stack);
   expect(sites).toHaveLength(1);

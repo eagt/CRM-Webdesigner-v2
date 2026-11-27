@@ -146,6 +146,92 @@ export const UI = {
   variantChanged: (label: string, variant: string) =>
     `${label} layout changed to ${variant}.`,
 
+  // P4.5: the design token editor.
+  tokens: {
+    heading: "Design",
+    help: "Colours, fonts and shapes are chosen from fixed lists, so the site stays consistent and readable.",
+    template: (name: string | null) =>
+      name === null
+        ? "Template: custom. The design was edited by hand."
+        : `Template: ${name}.`,
+    customised:
+      "Template changed to custom: the design no longer matches the preset.",
+    colours: "Colours",
+    colourNames: {
+      primary: "Primary colour",
+      secondary: "Secondary colour",
+      background: "Background colour",
+      text: "Text colour",
+      success: "Success colour",
+      warning: "Warning colour",
+      error: "Error colour",
+      info: "Information colour",
+    },
+    hexHelp: "A 6-digit hex colour such as #1d4ed8.",
+    badHex: "Enter a 6-digit hex colour such as #1d4ed8.",
+    pick: (name: string) => `Pick ${name}`,
+    useSuggestion: (name: string, hex: string) => `Set ${name} to ${hex}`,
+    fixAll: "Fix every colour that is too faint",
+    fixAllHelp:
+      "Moves each failing colour to the nearest shade that reads well. The background and colours that pass stay as they are.",
+    palette: "Make a palette from the primary colour",
+    paletteHelp:
+      "Replaces every colour with a matching set. A primary that is too light is darkened until text on it is readable.",
+    warningCount: (n: number) =>
+      n === 0
+        ? "All colours have enough contrast."
+        : n === 1
+          ? "1 colour has too little contrast."
+          : `${n} colours have too little contrast.`,
+    fonts: "Fonts",
+    pairing: "Font pairing",
+    pairingMixed: "Your own combination",
+    pairingOption: (heading: string, body: string, mood: string) =>
+      heading === body
+        ? `${heading} (${mood})`
+        : `${heading} with ${body} (${mood})`,
+    headingFont: "Heading font",
+    bodyFont: "Body font",
+    notListed: (family: string) => `${family} (not on the list)`,
+    fontsHelp: "Only fonts from the curated list can be chosen.",
+    type: "Text size",
+    ratio: "Heading scale",
+    ratioOption: (name: string, ratio: number) => `${name} (${ratio})`,
+    baseSize: "Body text size",
+    baseSizeOption: (px: number) => `${px} px`,
+    fluid: "Headings grow with the screen width",
+    largeFixed: (px: number) =>
+      `The largest heading is ${Math.round(px)} px on every screen, so it can wrap into many short lines on a phone. Turn on growing headings, or choose a smaller scale.`,
+    makeFluid: "Turn on growing headings",
+    shape: "Shape and motion",
+    radius: "Corners",
+    shadows: "Shadows",
+    buttonStyle: "Buttons",
+    motion: "Motion",
+    steps: {
+      radius: {
+        none: "Square",
+        sm: "Slightly rounded",
+        md: "Rounded",
+        lg: "Very rounded",
+        full: "Pill",
+      },
+      shadows: { none: "Flat", sm: "Light", md: "Medium", lg: "Deep" },
+      buttonStyle: { solid: "Solid", outline: "Outline", soft: "Soft" },
+      motion: { none: "None", subtle: "Subtle" },
+    },
+    changed: (what: string, to: string) => `${what} changed to ${to}.`,
+    notChanged: (what: string) => `${what}: it is already set that way.`,
+    notAllowed: (what: string) =>
+      `${what} was not changed: that value is not on the list.`,
+    paletteMade: (n: number) =>
+      n === 0
+        ? "Palette made from the primary colour."
+        : `Palette made from the primary colour. ${n === 1 ? "1 colour was" : `${n} colours were`} darkened so text stays readable.`,
+    fixed: (n: number) => (n === 1 ? "1 colour fixed." : `${n} colours fixed.`),
+    nothingToFix: "Every colour already has enough contrast.",
+  },
+
   // P4.3: the copy forms.
   form: {
     panelHeading: "Edit text",

@@ -254,6 +254,7 @@
 }
 
 .select {
+  max-width: 100%;
   min-height: var(--crm-target);
   padding: var(--crm-space-1) var(--crm-space-2);
   border: 1px solid var(--crm-color-border);
@@ -421,5 +422,39 @@
 }
 
 .mediaName {
+  overflow-wrap: anywhere;
+}
+
+/* P4.5: the design token panel. */
+.tokenColorRow {
+  display: grid;
+  grid-template-columns: var(--crm-target) minmax(0, 1fr);
+  gap: var(--crm-space-2);
+  align-items: center;
+}
+
+.tokenSwatch {
+  width: var(--crm-target);
+  height: var(--crm-target);
+  padding: 0;
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+  cursor: pointer;
+}
+
+.tokenSwatch:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+/* A contrast or size warning: the warning colour and a rule, never colour alone (the text says what is wrong). */
+.tokenWarning {
+  margin: 0;
+  padding-inline-start: var(--crm-space-2);
+  border-inline-start: var(--crm-space-1) solid var(--crm-color-warning);
+  color: var(--crm-color-warning);
+  font-size: var(--crm-text-small);
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
