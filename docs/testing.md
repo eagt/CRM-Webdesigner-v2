@@ -27,6 +27,17 @@ Run only one Playwright invocation at a time on this machine.
 - Tests: `tests/app/dev-previews.test.ts` (the flag, `isPreviewState`, the guards, the proxy) and `e2e/dev-previews.spec.ts`. The e2e uses one build and two servers: the default one on port 3100 with the flag on, and a second one on port 3101 serving the same build with the flag off, so it covers "built with, served without" without a second build.
 - **Checked by hand** (needs a second build, so it is not in CI): `pnpm build` with no flag, then `.next/server/app/dev` holds only the `off` pages and the dynamic shells, and `next start` answers 404 for `/dev/generation/done`, `/dev/generation/constructor` and `/dev/site/valid-studio`.
 
+### The /questionnaire page and `ENABLE_QUESTIONNAIRE` (P3.8a)
+
+A stopgap until P5.1. Nobody can sign in yet and `generateSiteAction` refuses every anonymous request (P3.8), so the form cannot be submitted; without a switch a visitor would fill in every step and only learn at the end that sign-in is not set up. `/questionnaire` is therefore served only when `ENABLE_QUESTIONNAIRE=true` (exactly `true`; server only). Without it the address, and any sub-address, is a real 404. This hides the page only: a server action is found by its id, not by its address, so the proxy cannot stop one; `generateSiteAction` refuses anonymous callers on its own (P3.8).
+
+- **Separate from `ENABLE_DEV_PREVIEWS`.** The previews are a permanent testing aid; this switch goes away when P5.1 gates the page. Neither flag implies the other.
+- **`src/proxy.ts` answers the 404**, for the same reason as the previews (a `notFound()` inside a streaming page is status 200). The proxy reads the flag on every request, so it only has to hold **at serve time**: no build step needs it, and one build serves both states.
+- `playwright.config.ts` sets it for the first server (port 3100) and clears it for the second (3101); `ci.yml` and `linux-screenshot-baselines.yml` set it on the job. `.env.example` has it commented out. Never set it on Vercel until sign-in exists.
+- **Using the page by hand:** put `ENABLE_QUESTIONNAIRE=true` in `.env.local` for `pnpm dev`, or run `ENABLE_QUESTIONNAIRE=true pnpm start`.
+- **P3.9** (the questionnaire to preview e2e) needs no new work for access: it runs on port 3100, where the flag is on. It still needs a test actor or P5 to get past `not_signed_in`.
+- Tests: `tests/app/questionnaire-switch.test.ts` (the flag, the proxy for the page, independence from the preview flag) and `e2e/questionnaire-switch.spec.ts` (served on 3100; a 404 on 3101). The existing questionnaire e2e and screenshot suites run on 3100 unchanged.
+
 ## Network guard: no real AI or scraper calls
 
 `tests/setup/no-network.ts` runs in every Vitest project. Any `fetch`, `http` or `https` request to a host other than localhost throws `ExternalNetworkError`. A test that forgets to mock fails loudly instead of spending money or hitting a real site. Localhost stays open for the local Supabase stack.

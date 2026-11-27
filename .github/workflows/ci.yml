@@ -79,9 +79,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # The /dev preview pages exist only with this flag, at build and at serve
-    # time (P3.8; docs/testing.md).
+    # time (P3.8; docs/testing.md). /questionnaire is a 404 without its own flag
+    # (P3.8a); it is read when serving only.
     env:
       ENABLE_DEV_PREVIEWS: "true"
+      ENABLE_QUESTIONNAIRE: "true"
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

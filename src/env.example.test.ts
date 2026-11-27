@@ -40,6 +40,11 @@ describe(".env.example", () => {
     expect(example).toMatch(/^# ENABLE_DEV_PREVIEWS=true$/m);
   });
 
+  it("leaves the /questionnaire page off by default (P3.8a)", () => {
+    expect(vars.has("ENABLE_QUESTIONNAIRE")).toBe(false);
+    expect(example).toMatch(/^# ENABLE_QUESTIONNAIRE=true$/m);
+  });
+
   it("holds no key or token values (secrets are never committed)", () => {
     for (const name of [
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",

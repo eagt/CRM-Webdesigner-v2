@@ -2,8 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 import { SCREENSHOT_HEIGHT, SCREENSHOT_WIDTHS } from "./screenshots/widths";
 
 const PORT = 3100;
-// A second server for the same build with the /dev previews switched off (P3.8),
-// so e2e/dev-previews.spec.ts can see the 404s without a second build.
+// A second server for the same build with the /dev previews and /questionnaire switched
+// off (P3.8, P3.8a), so e2e/dev-previews.spec.ts and e2e/questionnaire-switch.spec.ts can see the 404s without a second build.
 const PORT_PREVIEWS_OFF = 3101;
 
 export default defineConfig({
@@ -45,6 +45,10 @@ export default defineConfig({
   // (docs/testing.md). Here it is set for both; CI sets it on the build step
   // and on the Playwright step. The second server serves the same build with
   // the flag off.
+  //
+  // /questionnaire (P3.8a, a stopgap until P5.1) is a 404 unless
+  // ENABLE_QUESTIONNAIRE=true. It is read when serving, not when building, so
+  // the first server sets it and the second one has it off.
   webServer: [
     {
       command: process.env.PLAYWRIGHT_SKIP_BUILD
@@ -53,14 +57,14 @@ export default defineConfig({
       url: `http://localhost:${PORT}`,
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
-      env: { ENABLE_DEV_PREVIEWS: "true" },
+      env: { ENABLE_DEV_PREVIEWS: "true", ENABLE_QUESTIONNAIRE: "true" },
     },
     {
       command: `pnpm exec next start --port ${PORT_PREVIEWS_OFF}`,
       url: `http://localhost:${PORT_PREVIEWS_OFF}`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
-      env: { ENABLE_DEV_PREVIEWS: "" },
+      env: { ENABLE_DEV_PREVIEWS: "", ENABLE_QUESTIONNAIRE: "" },
     },
   ],
 });

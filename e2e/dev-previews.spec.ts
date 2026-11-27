@@ -64,6 +64,6 @@ test.describe("with the flag off", () => {
     const response = await page.goto("/dev/generation/done");
     expect(response?.status()).toBe(404);
     await expect(page.getByText("could not be found")).toBeVisible();
-    expect((await page.goto("/questionnaire"))?.status()).toBe(200);
+    expect((await page.goto("/"))?.status()).toBe(200);
   });
 });
