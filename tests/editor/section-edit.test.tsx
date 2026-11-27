@@ -42,9 +42,11 @@ const add = (label: string) =>
   within(region()).getByRole("button", { name: `Add ${label}` });
 
 describe("the draft", () => {
-  it("says changes are not saved yet", () => {
+  it("says there are no changes, then that they are unsaved and cannot be saved here (a host with no repository)", () => {
     shell();
-    expect(screen.getByText(UI.notSaved)).toBeTruthy();
+    expect(screen.getByText(UI.save.status.clean(null))).toBeTruthy();
+    fireEvent.click(add("About"));
+    expect(screen.getByText(UI.save.status.unsavedHere)).toBeTruthy();
   });
 
   it("is replaced when the host passes another spec", () => {

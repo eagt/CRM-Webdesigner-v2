@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { createSite } from "../src/crm/site-repository";
+import { createSite, saveSite } from "../src/crm/site-repository";
 import type { Database } from "../src/types/database.types";
 import {
   E2E_AUTHOR_ID,
@@ -501,13 +501,11 @@ test("edit a heading: the preview follows, a missing heading is a problem, and a
   ).toHaveValue("Design that gets remembered");
 });
 
-test("edits are in memory only: a reload starts again from the stored site", async ({
+test("an edit is a draft, not a version: a reload starts again from the stored site", async ({
   page,
 }) => {
   await openEditor(page);
-  await expect(
-    page.getByText("Changes are not saved yet", { exact: false }),
-  ).toBeVisible();
+  await expect(page.getByText("No unsaved changes.")).toBeVisible();
   await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
   await expect(sectionsRegion(page).getByRole("listitem")).toHaveCount(7);
   await page.reload();
@@ -798,10 +796,10 @@ test("device previews: the frame is as wide as the device, its media queries ans
   await group.getByRole("button", { name: /^Desktop/ }).click();
   await expect.poll(async () => (await inside()).width).toBe(pane);
   expect(await frame.getAttribute("srcdoc")).toBe(srcdoc);
-  await expect(page.getByText("Changes are not saved yet.")).toBeVisible();
+  await expect(page.getByText("No unsaved changes.")).toBeVisible();
 });
 
-test("the shell saved nothing: the site still has version 1 only", async () => {
+test("edits and kept drafts alone wrote no version: the site still has version 1 only", async () => {
   const sites = await readSites(stack);
   expect(sites).toHaveLength(1);
   expect(sites[0].siteId).toBe(siteId);
@@ -865,4 +863,188 @@ test("the fixed-data editor needs only the previews, and is a 404 without them",
   const gone = await offPage.goto("/dev/editor/fixture/valid-studio");
   expect(gone?.status()).toBe(404);
   await off.close();
+});
+
+// ---------------------------------------------------------------------------
+// P4.7: undo and redo, a draft kept on the device, and "Save version".
+// These come last: they write versions 2 and 3 to the site.
+// ---------------------------------------------------------------------------
+
+/** The one live status line ("Unsaved changes.", "Version 2 saved."). */
+const saveStatus = (page: Page) => page.locator('span[aria-live="polite"]');
+const saveGroup = (page: Page) =>
+  page.getByRole("group", { name: "Save and undo" });
+
+test("undo, redo, a draft kept across a reload, and a saved version with its summary", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const items = sectionsRegion(page).getByRole("listitem");
+  await expect(saveStatus(page)).toHaveText(
+    "No unsaved changes. This is version 1.",
+  );
+
+  // An edit, undone and redone by button and by keyboard; the device is not touched.
+  await page.getByRole("button", { name: /^Phone/ }).click();
+  await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
+  await expect(items).toHaveCount(7);
+  await expect(saveStatus(page)).toHaveText("Unsaved changes.");
+  const undo = saveGroup(page).getByRole("button", {
+    name: "Undo last change",
+  });
+  const redo = saveGroup(page).getByRole("button", { name: "Redo change" });
+  await undo.focus();
+  await page.keyboard.press("Enter");
+  await expect(items).toHaveCount(6);
+  await expect(undo).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText(
+    "Undone. Nothing more to undo.",
+  );
+  await expect(page.getByRole("button", { name: /^Phone/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await redo.focus();
+  await page.keyboard.press("Space");
+  await expect(items).toHaveCount(7);
+  await page.keyboard.press("Control+z");
+  await expect(items).toHaveCount(6);
+  await page.keyboard.press("Control+Shift+z");
+  await expect(items).toHaveCount(7);
+
+  // Native undo inside a field stays native: the editor's history does not move.
+  await sectionsRegion(page)
+    .getByRole("button", { name: /^About/ })
+    .last()
+    .click();
+  const heading = page.getByRole("textbox", { name: "Heading (required)" });
+  await heading.fill("A new about heading");
+  await heading.press("Control+z");
+  await expect(items).toHaveCount(7);
+
+  // The draft is kept on this device after a pause, and a reload offers it back.
+  await expect(page.getByText("Draft kept on this device.")).toBeVisible();
+  await page.reload();
+  const found = page.getByRole("group", { name: "Unsaved draft found" });
+  await expect(found).toBeVisible();
+  await expect(items).toHaveCount(6);
+  expect(await axeViolations(page), "axe with the draft prompt").toEqual([]);
+  await found.getByRole("button", { name: "Restore draft" }).click();
+  await expect(items).toHaveCount(7);
+  await expect(page.getByRole("status")).toHaveText(
+    "Draft restored. You can undo it.",
+  );
+  await expect(
+    saveGroup(page).getByRole("button", { name: "Undo last change" }),
+  ).toBeFocused();
+  // A draft is not a version.
+  expect((await readSites(stack))[0].versions.map((v) => v.version)).toEqual([
+    1,
+  ]);
+
+  // "Save version" asks what changed first.
+  const save = saveGroup(page).getByRole("button", { name: "Save version" });
+  await save.click();
+  await expect(
+    page.getByText("Say what changed, in a few words."),
+  ).toBeVisible();
+  const summary = page.getByRole("textbox", { name: /^What changed/ });
+  await expect(summary).toBeFocused();
+  expect(await axeViolations(page), "axe with the problem").toEqual([]);
+  await summary.fill("Added an About section and a heading");
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expect(saveStatus(page)).toHaveText("Version 2 saved.");
+  await expect(save).toBeFocused();
+
+  // The database has the new version, with its summary and the actor as author.
+  const [site] = await readSites(stack);
+  expect(site.versions.map((v) => v.version)).toEqual([1, 2]);
+  expect(site.versions[1].changeSummary).toBe(
+    "Added an About section and a heading",
+  );
+  expect(site.versions[1].authorId).toBe(E2E_AUTHOR_ID);
+  expect(site.versions[0].changeSummary).toBe(
+    "Saved by the editor shell's end-to-end test",
+  );
+  expect(await axeViolations(page), "axe after saving").toEqual([]);
+
+  // A reload shows the saved version, with no draft left behind.
+  await page.reload();
+  await expect(items).toHaveCount(7);
+  await expect(saveStatus(page)).toHaveText(
+    "No unsaved changes. This is version 2.",
+  );
+  await expect(
+    page.getByRole("group", { name: "Unsaved draft found" }),
+  ).toHaveCount(0);
+});
+
+test("a stale editor cannot overwrite a newer version: it is refused in words and keeps its changes", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const items = sectionsRegion(page).getByRole("listitem");
+  await expect(saveStatus(page)).toHaveText(
+    "No unsaved changes. This is version 2.",
+  );
+
+  // Someone else saves version 3 while this editor is open.
+  const db = createClient<Database>(stack.apiUrl, stack.secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const [site] = await readSites(stack);
+  const newer = structuredClone(site.versions[1].spec) as {
+    meta: { name: string };
+  };
+  newer.meta.name = "Studio North (someone else's edit)";
+  await saveSite(db, {
+    organisationId: E2E_ORGANISATION_ID,
+    siteId,
+    baseVersion: 2,
+    spec: newer,
+    authorId: E2E_AUTHOR_ID,
+    changeSummary: "Saved by someone else",
+  });
+
+  await sectionsRegion(page)
+    .getByRole("button", { name: "Add Services" })
+    .click();
+  await expect(items).toHaveCount(8);
+  await page
+    .getByRole("textbox", { name: /^What changed/ })
+    .fill("My change, from the old version");
+  await saveGroup(page).getByRole("button", { name: "Save version" }).click();
+  await expect(saveStatus(page)).toContainText(
+    "Not saved: someone saved version 3 first.",
+  );
+  await expect(items).toHaveCount(8);
+  expect(await axeViolations(page), "axe with the refusal").toEqual([]);
+
+  const [after] = await readSites(stack);
+  expect(after.versions.map((v) => v.version)).toEqual([1, 2, 3]);
+  expect(after.versions[2].changeSummary).toBe("Saved by someone else");
+});
+
+test("the fixed example can undo and redo but cannot save, and says so", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ baseURL: PREVIEWS_ON_ACTOR_OFF });
+  const page = await context.newPage();
+  await blockOtherHosts(page);
+  await page.goto("/dev/editor/fixture/valid-studio");
+  const items = sectionsRegion(page).getByRole("listitem");
+  const before = await items.count();
+  await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
+  await expect(items).toHaveCount(before + 1);
+  await expect(saveStatus(page)).toContainText("Saving is not available here");
+  await expect(
+    saveGroup(page).getByRole("button", { name: "Save version" }),
+  ).toHaveAttribute("aria-disabled", "true");
+  await saveGroup(page)
+    .getByRole("button", { name: "Undo last change" })
+    .click();
+  await expect(items).toHaveCount(before);
+  await expect(saveStatus(page)).toHaveText("No changes.");
+  await context.close();
 });

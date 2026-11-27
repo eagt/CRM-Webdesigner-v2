@@ -1,0 +1,49 @@
+import { UI } from "./strings";
+
+/**
+ * What the one status line says (P4.7). A union, so the words are chosen in
+ * one place and a test can list every case.
+ */
+export type SaveStatus =
+  | { kind: "clean"; version: number | null }
+  | { kind: "unsaved" }
+  /** Unsaved, and this host has nowhere to save (the fixture). */
+  | { kind: "unsaved-here" }
+  | { kind: "saving" }
+  | { kind: "saved"; version: number }
+  | { kind: "conflict"; currentVersion: number | null }
+  | { kind: "failed" }
+  | { kind: "signed-out" }
+  | { kind: "invalid" };
+
+const S = UI.save.status;
+
+export function statusText(status: SaveStatus): string {
+  switch (status.kind) {
+    case "clean":
+      return S.clean(status.version);
+    case "unsaved":
+      return S.unsaved;
+    case "unsaved-here":
+      return S.unsavedHere;
+    case "saving":
+      return S.saving;
+    case "saved":
+      return S.saved(status.version);
+    case "conflict":
+      return S.conflict(status.currentVersion);
+    case "failed":
+      return S.failed;
+    case "signed-out":
+      return S.signedOut;
+    case "invalid":
+      return S.invalid;
+  }
+}
+
+/** Is this a problem (drawn in the error colour, and with a word, never colour alone)? */
+export const statusIsProblem = (status: SaveStatus) =>
+  status.kind === "conflict" ||
+  status.kind === "failed" ||
+  status.kind === "signed-out" ||
+  status.kind === "invalid";

@@ -1,12 +1,43 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react";
 import type { MediaItem, SiteSpec } from "@/spec";
 import type { MediaEnv, MediaHost } from "./media-types";
 import { DevicePicker } from "./DevicePicker";
 import { DEFAULT_DEVICE, deviceWidth, type DeviceId } from "./devices";
+import {
+  clearDraft,
+  draftIsCurrent,
+  parseDraft,
+  readDraftText,
+  sameContent,
+  writeDraft,
+  type Draft,
+} from "./drafts";
+import {
+  breakRun,
+  canRedo,
+  canUndo,
+  commit,
+  createHistory,
+  redo,
+  undo,
+  type History,
+} from "./history";
 import { PageList } from "./PageList";
 import { PreviewPane } from "./PreviewPane";
+import { DraftPrompt, SavePanel, type DraftNote } from "./SavePanel";
+import type { SaveStatus } from "./save-status";
+import type { SaveHost } from "./save-types";
 import type { LibraryType } from "./section-starter";
 import { SectionLibrary } from "./SectionLibrary";
 import { SectionList } from "./SectionList";
@@ -47,15 +78,38 @@ export interface EditorShellProps {
    * uploads (the library and video links still work).
    */
   mediaHost?: MediaHost | null;
+  /**
+   * How a version is saved and where drafts are kept (P4.7), or `null`/absent
+   * when this host has no repository (the fixture): undo and redo still work,
+   * saving is unavailable and says so.
+   */
+  saveHost?: SaveHost | null;
+}
+
+/** How long the draft waits after the last change before it is kept (ms). */
+export const AUTOSAVE_DELAY_MS = 800;
+
+/** The draft in storage changes only through this editor, so there is nothing to subscribe to. */
+const subscribeToNothing = () => () => {};
+
+/** A field where the browser's own undo must keep working. */
+function isEditableTarget(target: EventTarget): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT" ||
+    target.isContentEditable
+  );
 }
 
 /**
  * The editor shell (P4.1): the pages of a site, the sections of the selected
  * page, and a live preview of that page. It is a page of its own (`<main>`):
- * the host puts nothing around it. It reads nothing and saves nothing: the
- * spec comes in as a prop, so where it is loaded from (a stored site, a
- * fixture) and who may see it are the host's to decide, and editing it is
- * for P4.2 onwards.
+ * the host puts nothing around it. It reads nothing and writes nothing by
+ * itself: the spec comes in as a prop, so where it is loaded from (a stored
+ * site, a fixture) and who may see it are the host's to decide, and how a
+ * version is written and where drafts are kept come in as `saveHost` (P4.7).
  *
  * Landmarks: `main`, a `navigation` for the pages, and a labelled region each
  * for the sections and the preview. "Skip to the preview" is the first
@@ -66,17 +120,53 @@ export function EditorShell({
   spec: initialSpec,
   sectionCss,
   mediaHost = null,
+  saveHost = null,
 }: EditorShellProps) {
-  // The draft: the spec with the team's edits, in memory only (P4.2). Saving,
-  // versions and undo are P4.7; until then a reload starts again from the host's spec.
-  const [spec, setDraft] = useState<SiteSpec>(initialSpec);
+  // The draft is the history's present: the spec with the team's edits, in
+  // memory (P4.2). Undo and redo move along the history (P4.7); a draft is
+  // kept on the device by the autosave below; a version is written only by
+  // "Save version".
+  const [history, setHistory] = useState<History>(() =>
+    createHistory(initialSpec),
+  );
+  const spec = history.present;
+  // The spec as last saved (or as loaded) and its version: what "unsaved" is measured against.
+  const [saved, setSaved] = useState<SiteSpec>(initialSpec);
+  const [version, setVersion] = useState<number | null>(
+    saveHost?.version ?? null,
+  );
+  const [summary, setSummary] = useState("");
+  const [summaryProblem, setSummaryProblem] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  // The last save attempt's result, shown only while the draft is as it was then.
+  const [result, setResult] = useState<{
+    at: SiteSpec;
+    status: SaveStatus;
+  } | null>(null);
+  // What the last autosave did, for the draft that was kept (`spec` identity).
+  const [kept, setKept] = useState<{ spec: SiteSpec; ok: boolean } | null>(
+    null,
+  );
+  // The found draft was restored or discarded: stop offering it.
+  const [answered, setAnswered] = useState(false);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const summaryRef = useRef<HTMLInputElement>(null);
   // A different spec from the host (another site, a newer version) is a new
-  // baseline: it replaces the draft. React's way to reset state on a prop change.
+  // baseline: it replaces the draft and its history. React's way to reset state on a prop change.
   const [baseline, setBaseline] = useState<SiteSpec>(initialSpec);
   if (baseline !== initialSpec) {
     setBaseline(initialSpec);
-    setDraft(initialSpec);
+    setHistory(createHistory(initialSpec));
+    setSaved(initialSpec);
+    setVersion(saveHost?.version ?? null);
+    setResult(null);
+    setKept(null);
+    setAnswered(false);
   }
+  /** An edit: becomes the present. Edits with the same `key` in a row are one undo step. */
+  const setDraft = useCallback((next: SiteSpec, key?: string) => {
+    setHistory((current) => commit(current, next, key ?? null));
+  }, []);
   const [chosen, setChosen] = useState<Selection>(() => initialSelection(spec));
   const [announcement, setAnnouncement] = useState("");
   // View state, not part of the spec: it never touches the draft (P4.6).
@@ -98,6 +188,7 @@ export function EditorShell({
   );
 
   const openPage = (pageId: string) => {
+    setHistory(breakRun);
     const next = selectPage(spec, selection, pageId);
     const target = spec.pages.find((candidate) => candidate.id === next.pageId);
     setChosen(next);
@@ -107,6 +198,7 @@ export function EditorShell({
   };
 
   const openSection = (sectionId: string) => {
+    setHistory(breakRun);
     setChosen(selectSection(spec, selection, sectionId));
     const index = sections.findIndex((section) => section.id === sectionId);
     const entry = sections[index];
@@ -192,7 +284,13 @@ export function EditorShell({
     extra?: { addMedia?: MediaItem },
   ): ContentResult => {
     const result = updateSectionContent(spec, sectionId, content, extra);
-    if (result.ok) setDraft(result.spec);
+    // Typing in one section is one undo step; a media pick is a step of its own.
+    if (result.ok) {
+      setDraft(
+        result.spec,
+        extra?.addMedia ? undefined : `content:${sectionId}`,
+      );
+    }
     return result;
   };
 
@@ -219,6 +317,153 @@ export function EditorShell({
     );
   };
 
+  const touched = canUndo(history) || canRedo(history);
+  const dirty = useMemo(() => !sameContent(spec, saved), [spec, saved]);
+
+  // Drafts: found once when the editor opens, kept after a pause in editing.
+  const drafts = saveHost?.drafts ?? null;
+  const siteId = saveHost?.siteId ?? null;
+  // The stored draft is read from the browser's storage as an external store
+  // (nothing on the server), so the first render matches the server's.
+  const storedDraft = useSyncExternalStore(
+    subscribeToNothing,
+    () => (drafts && siteId !== null ? readDraftText(drafts, siteId) : null),
+    () => null,
+  );
+  const found = useMemo<Draft | null>(() => {
+    // Once this editor has kept a draft itself, what is in storage is its own: never offered back.
+    if (answered || kept !== null || siteId === null) return null;
+    const read = parseDraft(storedDraft, siteId);
+    // A draft that says what the saved version says is nothing to restore.
+    return read.kind === "found" && !sameContent(read.draft.spec, saved)
+      ? read.draft
+      : null;
+  }, [answered, kept, siteId, storedDraft, saved]);
+
+  useEffect(() => {
+    // While a found draft waits for an answer, nothing is written over it.
+    if (!drafts || siteId === null || version === null || found) return;
+    if (!dirty) {
+      // Back to the saved spec (an undo, or a save): the draft is no longer needed.
+      // Never before the first edit: the first render after a reload has not
+      // looked at a draft that is waiting there (it hydrates from the server's
+      // snapshot, which has none).
+      if (touched) clearDraft(drafts, siteId);
+      return;
+    }
+    const timer = setTimeout(() => {
+      const ok = writeDraft(drafts, { siteId, baseVersion: version, spec });
+      setKept({ spec, ok });
+    }, AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [drafts, siteId, version, found, dirty, touched, spec]);
+
+  const draftNote: DraftNote =
+    dirty && kept?.spec === spec ? (kept.ok ? "kept" : "not-kept") : "none";
+
+  const status: SaveStatus = saving
+    ? { kind: "saving" }
+    : result && result.at === spec
+      ? result.status
+      : dirty
+        ? saveHost
+          ? { kind: "unsaved" }
+          : { kind: "unsaved-here" }
+        : { kind: "clean", version };
+
+  const undoStep = () => {
+    if (!canUndo(history)) {
+      setAnnouncement(UI.save.nothingToUndo);
+      return;
+    }
+    const next = undo(history);
+    setHistory(next);
+    setAnnouncement(UI.save.undone(next.past.length));
+  };
+
+  const redoStep = () => {
+    if (!canRedo(history)) {
+      setAnnouncement(UI.save.nothingToRedo);
+      return;
+    }
+    const next = redo(history);
+    setHistory(next);
+    setAnnouncement(UI.save.redone(next.future.length));
+  };
+
+  /** Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or Y), except in a field, where the browser's own undo stays. */
+  const onShortcut = (event: KeyboardEvent<HTMLElement>) => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+    if (isEditableTarget(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (key === "z" && !event.shiftKey) {
+      event.preventDefault();
+      undoStep();
+    } else if ((key === "z" && event.shiftKey) || key === "y") {
+      event.preventDefault();
+      redoStep();
+    }
+  };
+
+  const saveVersion = async () => {
+    if (!saveHost || version === null || saving) return;
+    if (!dirty) {
+      setAnnouncement(UI.save.nothingToSave);
+      return;
+    }
+    const text = summary.trim();
+    if (!text) {
+      setSummaryProblem(UI.save.summaryRequired);
+      summaryRef.current?.focus();
+      return;
+    }
+    const snapshot = spec;
+    setSummaryProblem(null);
+    setSaving(true);
+    const outcome = await saveHost
+      .save({ spec: snapshot, baseVersion: version, summary: text })
+      .catch((): { ok: false; reason: "failed" } => ({
+        ok: false,
+        reason: "failed",
+      }));
+    setSaving(false);
+    if (outcome.ok) {
+      setSaved(snapshot);
+      setVersion(outcome.version);
+      setSummary("");
+      setResult({
+        at: snapshot,
+        status: { kind: "saved", version: outcome.version },
+      });
+      return;
+    }
+    const failure: SaveStatus =
+      outcome.reason === "conflict"
+        ? { kind: "conflict", currentVersion: outcome.currentVersion }
+        : outcome.reason === "signed-out"
+          ? { kind: "signed-out" }
+          : outcome.reason === "invalid"
+            ? { kind: "invalid" }
+            : { kind: "failed" };
+    setResult({ at: snapshot, status: failure });
+  };
+
+  const restoreDraft = () => {
+    if (!found) return;
+    // One step on the history, so restoring can be undone.
+    setDraft(found.spec);
+    setAnswered(true);
+    setAnnouncement(UI.save.draftFound.restored);
+    undoRef.current?.focus();
+  };
+
+  const discardDraft = () => {
+    if (drafts && siteId !== null) clearDraft(drafts, siteId);
+    setAnswered(true);
+    setAnnouncement(UI.save.draftFound.discarded);
+    undoRef.current?.focus();
+  };
+
   if (!page) {
     return (
       <main className={styles.shell}>
@@ -229,13 +474,41 @@ export function EditorShell({
   }
 
   return (
-    <main className={styles.shell}>
+    <main className={styles.shell} onKeyDown={onShortcut}>
       <a className={styles.skip} href={`#${previewId}`}>
         {UI.skipToPreview}
       </a>
       <h1 className={styles.title}>{UI.title(spec.meta.name)}</h1>
 
-      <p className={styles.note}>{UI.notSaved}</p>
+      {found ? (
+        <DraftPrompt
+          usable={version !== null && draftIsCurrent(found, version)}
+          when={new Date(found.keptAt).toLocaleString("en")}
+          base={found.baseVersion}
+          current={version ?? found.baseVersion}
+          onRestore={restoreDraft}
+          onDiscard={discardDraft}
+        />
+      ) : null}
+
+      <SavePanel
+        status={status}
+        draftNote={draftNote}
+        canUndo={canUndo(history)}
+        canRedo={canRedo(history)}
+        onUndo={undoStep}
+        onRedo={redoStep}
+        canSave={saveHost !== null && dirty}
+        summary={summary}
+        onSummary={(value) => {
+          setSummary(value);
+          setSummaryProblem(null);
+        }}
+        summaryProblem={summaryProblem}
+        onSave={() => void saveVersion()}
+        undoRef={undoRef}
+        summaryRef={summaryRef}
+      />
 
       <div className={styles.sidebar}>
         <nav aria-labelledby={pagesId} className={styles.panel}>

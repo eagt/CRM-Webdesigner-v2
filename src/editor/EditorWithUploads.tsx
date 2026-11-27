@@ -2,13 +2,22 @@
 
 import { useMemo } from "react";
 import { prepareMediaUploadAction } from "@/crm/media/actions";
+import { saveVersionAction } from "@/crm/save-version-action";
 import { EditorShell, type EditorShellProps } from "./EditorShell";
+import type { DraftStorage } from "./drafts";
 import { browserMediaHost } from "./media-browser";
+import type { SaveHost } from "./save-types";
 
 export interface EditorWithUploadsProps extends Omit<
   EditorShellProps,
   "mediaHost"
 > {
+  /**
+   * The stored site being edited (P4.7): with it the editor can save versions
+   * (a server action) and keep drafts on this device. Without it (a fixed
+   * example) saving is unavailable.
+   */
+  site?: { siteId: string; version: number };
   /** The organisation's per-file limit and what it has stored (read on the server). */
   maxUploadBytes: number;
   usedBytes: number | null;
@@ -23,6 +32,7 @@ export interface EditorWithUploadsProps extends Omit<
 export function EditorWithUploads({
   maxUploadBytes,
   usedBytes,
+  site,
   ...shell
 }: EditorWithUploadsProps) {
   const mediaHost = useMemo(
@@ -34,5 +44,29 @@ export function EditorWithUploads({
       }),
     [maxUploadBytes, usedBytes],
   );
-  return <EditorShell {...shell} mediaHost={mediaHost} />;
+  const siteId = site?.siteId;
+  const version = site?.version;
+  const saveHost = useMemo<SaveHost | null>(
+    () =>
+      siteId === undefined || version === undefined
+        ? null
+        : {
+            siteId,
+            version,
+            save: ({ spec, baseVersion, summary }) =>
+              saveVersionAction({ siteId, baseVersion, summary, spec }),
+            drafts: browserDraftStorage(),
+          },
+    [siteId, version],
+  );
+  return <EditorShell {...shell} mediaHost={mediaHost} saveHost={saveHost} />;
+}
+
+/** This browser's `localStorage`, or `null` where it is missing or blocked (and on the server). */
+function browserDraftStorage(): DraftStorage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
 }

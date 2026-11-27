@@ -9,7 +9,7 @@ import { getSite } from "@/crm/site-repository";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * The current spec of a STORED site for the editor shell (P4.1): the one place
+ * The current spec and version of a STORED site for the editor shell (P4.1, P4.7): the one place
  * the editor's dev address reads the database, and a 404 unless every switch
  * is on, exactly like `/dev/stored` (P3.9): the `/dev/*` previews
  * (`ENABLE_DEV_PREVIEWS=true`) AND the test actor (`e2e-actor.ts`: its own
@@ -22,7 +22,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * started, so it is a 404 page with status 200); this is the second line.
  * P5.1 replaces the actor with the signed-in person and the real address.
  */
-export async function loadStoredSpec(siteId: string) {
+export async function loadStoredSite(siteId: string) {
   if (!devPreviewsEnabled()) notFound();
   const actor = e2eActor();
   if (!actor || !UUID.test(siteId)) notFound();
@@ -31,10 +31,15 @@ export async function loadStoredSpec(siteId: string) {
       organisationId: actor.organisationId,
       siteId,
     });
-    return site.current.spec;
+    return { spec: site.current.spec, version: site.current.version };
   } catch {
     notFound();
   }
+}
+
+/** Just the spec of `loadStoredSite`. */
+export async function loadStoredSpec(siteId: string) {
+  return (await loadStoredSite(siteId)).spec;
 }
 
 /** The actor's upload limit and what its organisation has stored, for the picker (P4.4). */

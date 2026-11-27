@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { E2E_ORGANISATION_ID } from "@/crm/generation/e2e-actor";
-import { loadStoredSpec } from "@/app/(app)/dev/editor/stored/load";
+import {
+  loadStoredSite,
+  loadStoredSpec,
+} from "@/app/(app)/dev/editor/stored/load";
 import { siteSpecSchema } from "@/spec";
 import { proxy } from "@/proxy";
 import studio from "../fixtures/spec/valid-studio.json";
@@ -31,7 +34,7 @@ function switchesOn() {
 
 beforeEach(() => {
   getSite.mockReset();
-  getSite.mockResolvedValue({ current: { spec } });
+  getSite.mockResolvedValue({ current: { spec, version: 4 } });
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -116,9 +119,15 @@ describe("loadStoredSpec (the second line)", () => {
     });
   });
 
+  it("also returns the version the editor saves on top of (P4.7)", async () => {
+    switchesOn();
+    expect(await loadStoredSite(SITE)).toEqual({ spec, version: 4 });
+  });
+
   it("is a 404, and reads nothing, while the previews are off", async () => {
     switchesOn();
     vi.stubEnv("ENABLE_DEV_PREVIEWS", "");
+    await expect(loadStoredSite(SITE)).rejects.toThrow(NOT_FOUND);
     await expect(loadStoredSpec(SITE)).rejects.toThrow(NOT_FOUND);
     expect(getSite).not.toHaveBeenCalled();
   });

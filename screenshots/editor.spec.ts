@@ -385,3 +385,44 @@ for (const [name, label] of [
     await shot(page, `device-${name}`);
   });
 }
+
+/**
+ * P4.7: the save and undo group (in every shot above, at rest). The Contact
+ * page, after a section was added (unsaved, and this fixed example cannot save,
+ * so it says so; Undo is available) and after the undo (clean, Redo is
+ * available). The states with a stored site (a kept draft, a draft found, a
+ * saved version, a refusal) need the test actor and are checked in the e2e.
+ */
+async function addServicesOnContact(page: Page) {
+  await open(page);
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  const sections = sectionsRegion(page);
+  await sections.getByRole("button", { name: /^Contact/ }).click();
+  await sections.getByRole("button", { name: "Add Services" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Services added at position 3 of 4 and selected.",
+  );
+  await expect(selected(page)).toHaveCount(1);
+}
+
+test("unsaved changes on a host that cannot save, with Undo available", async ({
+  page,
+}) => {
+  await addServicesOnContact(page);
+  await expect(
+    page.getByText(/^Unsaved changes\. Saving is not available/),
+  ).toBeVisible();
+  await shot(page, "save-unsaved");
+});
+
+test("after an undo: no changes, Redo available", async ({ page }) => {
+  await addServicesOnContact(page);
+  await page.getByRole("button", { name: "Undo last change" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Undone. Nothing more to undo.",
+  );
+  await expect(page.getByText("No changes.")).toBeVisible();
+  await shot(page, "save-undone");
+});

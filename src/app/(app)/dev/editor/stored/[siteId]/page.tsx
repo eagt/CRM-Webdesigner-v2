@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { EditorWithUploads } from "@/editor/EditorWithUploads";
 import { readSectionCss } from "@/renderer/section-css";
-import { loadMediaLimits, loadStoredSpec } from "../load";
+import { loadMediaLimits, loadStoredSite } from "../load";
 
 /**
  * The editor shell on a STORED site: `/dev/editor/stored/<site id>` (P4.1),
@@ -25,10 +25,15 @@ async function StoredEditor({
   params: PageProps<"/dev/editor/stored/[siteId]">["params"];
 }) {
   const { siteId } = await params;
-  const spec = await loadStoredSpec(siteId);
+  const { spec, version } = await loadStoredSite(siteId);
   const limits = await loadMediaLimits();
   return (
-    <EditorWithUploads spec={spec} sectionCss={readSectionCss()} {...limits} />
+    <EditorWithUploads
+      spec={spec}
+      sectionCss={readSectionCss()}
+      site={{ siteId, version }}
+      {...limits}
+    />
   );
 }
 

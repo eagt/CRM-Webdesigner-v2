@@ -127,8 +127,69 @@ export const UI = {
     `${label} selected, section ${position} of ${total}. It is not shown in the preview.`,
 
   // P4.2: the draft, reorder, add, change variant.
-  notSaved:
-    "Changes are not saved yet. They are lost if you leave or reload this page.",
+  // P4.7: undo, redo, drafts and versions. `notSaved` (P4.2) is replaced by `save.status`.
+  save: {
+    region: "Save and undo",
+    undo: "Undo last change",
+    redo: "Redo change",
+    undone: (remaining: number) =>
+      remaining === 0
+        ? "Undone. Nothing more to undo."
+        : `Undone. ${remaining === 1 ? "1 more change" : `${remaining} more changes`} can be undone.`,
+    redone: (remaining: number) =>
+      remaining === 0
+        ? "Redone. Nothing more to redo."
+        : `Redone. ${remaining === 1 ? "1 more change" : `${remaining} more changes`} can be redone.`,
+    nothingToUndo: "There is nothing to undo.",
+    nothingToRedo: "There is nothing to redo.",
+    summaryLabel: "What changed (required, up to 500 characters)",
+    summaryHelp:
+      "A few words for the history, for example: New opening hours on the contact page.",
+    summaryRequired: "Say what changed, in a few words.",
+    saveVersion: "Save version",
+    saving: "Saving version…",
+    nothingToSave: "There is nothing new to save.",
+    // The one live status line. It changes only when the situation does.
+    status: {
+      clean: (version: number | null) =>
+        version === null
+          ? "No changes."
+          : `No unsaved changes. This is version ${version}.`,
+      unsaved: "Unsaved changes.",
+      saving: "Saving a version…",
+      saved: (version: number) => `Version ${version} saved.`,
+      conflict: (current: number | null) =>
+        current === null
+          ? "Not saved: someone saved a newer version first. Your changes are still here and nothing was overwritten. Reload to see the newer version."
+          : `Not saved: someone saved version ${current} first. Your changes are still here and nothing was overwritten. Reload to see version ${current}.`,
+      failed:
+        "Not saved: the version could not be written. Your changes are still here. Try again.",
+      signedOut:
+        "Not saved: you are not signed in here. Your changes are still here.",
+      invalid:
+        "Not saved: the site was refused as invalid. Your changes are still here.",
+      unsavedHere:
+        "Unsaved changes. Saving is not available here: this is a fixed example, so nothing is stored and a reload loses them.",
+    },
+    // The part of the line that says where the draft is. Not announced on its own.
+    draft: {
+      kept: "Draft kept on this device.",
+      notKept:
+        "The draft could not be kept on this device, so a reload would lose these changes.",
+      none: "",
+    },
+    draftFound: {
+      heading: "Unsaved draft found",
+      usable: (when: string) =>
+        `A draft from ${when} was kept on this device. Restore it, or discard it and keep the saved version.`,
+      stale: (when: string, base: number, current: number) =>
+        `A draft from ${when} was started from version ${base}, but the site is now at version ${current}, so it cannot be applied. You can discard it.`,
+      restore: "Restore draft",
+      discard: "Discard draft",
+      restored: "Draft restored. You can undo it.",
+      discarded: "Draft discarded.",
+    },
+  },
   reorderHelp:
     "Use Move up and Move down to change the order, or drag a section by its row.",
   moveUp: "Move up",

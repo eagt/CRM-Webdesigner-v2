@@ -164,7 +164,9 @@
   }
 
   .title,
-  .note {
+  .note,
+  .saveBar,
+  .draftPrompt {
     grid-column: 1 / -1;
   }
 
@@ -510,4 +512,65 @@
 .previewViewport > .frame {
   margin-inline: auto;
   max-width: none;
+}
+
+/* P4.7: undo, redo, save a version, the status line and the draft prompt. */
+.saveBar {
+  display: grid;
+  gap: var(--crm-space-2);
+  padding: var(--crm-space-3);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+}
+
+.saveButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2);
+}
+
+.saveButton {
+  min-height: var(--crm-target);
+  min-width: var(--crm-target);
+  padding: var(--crm-space-1) var(--crm-space-3);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+  color: var(--crm-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.saveButton:hover {
+  background: var(--crm-color-subtle);
+}
+
+/* Unavailable, but still focusable: a dashed edge and muted text, not colour alone. */
+.saveButton[aria-disabled="true"] {
+  border-style: dashed;
+  color: var(--crm-color-muted);
+  cursor: not-allowed;
+}
+
+.saveButton:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+.saveStatus {
+  margin: 0;
+  font-weight: 700;
+}
+
+.saveStatusError {
+  color: var(--crm-color-error);
+}
+
+.draftPrompt {
+  display: grid;
+  gap: var(--crm-space-2);
+  padding: var(--crm-space-3);
+  border: 1px solid var(--crm-color-warning);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-warning-bg);
 }

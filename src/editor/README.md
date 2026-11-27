@@ -36,7 +36,7 @@ The page list, the section list and a live preview. P4.2 added reorder, add from
 | `SectionList.tsx`                         | Move up / Move down per row (`aria-disabled` at the ends, focus put back on the button used) and native drag and drop onto another row                                                                                                                                            |
 | `SectionLibrary.tsx`, `VariantPicker.tsx` | "Add a section" buttons; the layout select for the selected section                                                                                                                                                                                                               |
 
-**Rules.** The draft is state in `EditorShell`, replaced when the host passes a different `spec`; it is shown with a "not saved yet" note. The renderer draws footers after `<main>`, so every edit leaves a page with its footers last, and a page has one footer. A moved, added or re-laid-out section is announced in the live region, and focus stays on the control used. Drag and drop is an addition (pointer only), never the only way. To add a type to the library, give it a component first (`implementedSectionTypes`) and a starter in `section-starter.ts`.
+**Rules.** The draft is state in `EditorShell`, replaced when the host passes a different `spec`; its status is the save line (P4.7). The renderer draws footers after `<main>`, so every edit leaves a page with its footers last, and a page has one footer. A moved, added or re-laid-out section is announced in the live region, and focus stays on the control used. Drag and drop is an addition (pointer only), never the only way. To add a type to the library, give it a component first (`implementedSectionTypes`) and a starter in `section-starter.ts`.
 
 ## Copy forms (P4.3)
 
@@ -75,3 +75,14 @@ The page list, the section list and a live preview. P4.2 added reorder, add from
 | `DevicePicker.tsx` | The "Preview size" group of toggle buttons                                                     |
 
 **Rules.** The device is view state in `EditorShell`, never in the spec. It sets the frame's real width (content-box, no CSS scale) so media queries answer it; a wider device scrolls sideways in `.previewViewport`.
+
+## Saving, drafts and undo (P4.7)
+
+| Path                              | What                                                                                                                                   |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `history.ts`                      | Undo history of whole valid specs: `commit` (same-key runs merge), `undo`, `redo`, `breakRun`, limit 100. No selection, no device      |
+| `drafts.ts`                       | Drafts kept on the device (`localStorage`, one per site, parsed with `siteSpecSchema` on the way back), `sameContent` (ignores `meta`) |
+| `SavePanel.tsx`, `save-status.ts` | Undo, redo, summary, Save version, the one status line; the prompt for a found draft                                                   |
+| `save-types.ts`                   | `SaveHost`: how a version is written and where drafts are kept; the host passes it, a host with none (the fixture) cannot save         |
+
+A draft is not a version. A version is written only by Save version, through `src/crm/save-version.ts` (`saveSite`, `baseVersion` check). The editor never reaches a database.
