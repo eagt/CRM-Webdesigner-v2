@@ -19,8 +19,10 @@ import {
 import {
   generatedContentSchema,
   planContent,
+  planSection,
   type ContentPlan,
   type GeneratedContent,
+  type Slot,
 } from "./content";
 import { buildRequest, TOOL_NAME } from "./prompt";
 
@@ -80,6 +82,8 @@ export interface GenerateOptions {
   answers: unknown;
   /** The template whose section order the plan follows. Default `DEFAULT_TEMPLATE`. */
   template?: SiteTemplate;
+  /** Replaces the plan made from the answers (P3.6: `planSection` for one section). */
+  plan?: ContentPlan;
   model?: string;
   maxTokens?: number;
   /** How many times an invalid answer is sent back. Default 2. */
@@ -139,7 +143,7 @@ export async function generateContent(
   options: GenerateOptions,
 ): Promise<GeneratedResult> {
   const answers = questionnaireAnswersSchema.parse(options.answers);
-  const plan = planContent(answers, options.template);
+  const plan = options.plan ?? planContent(answers, options.template);
   const schema = generatedContentSchema(plan, answers);
   const model = options.model ?? DEFAULT_CLAUDE_MODEL;
   const maxRepairs = options.maxRepairs ?? 2;
@@ -240,6 +244,26 @@ export async function generateContent(
     `The AI content was still not valid after ${maxRepairs} repair${maxRepairs === 1 ? "" : "s"}`,
     { issues: lastIssues, usage },
   );
+}
+
+/**
+ * Rewrites the text of one slot (P3.6): the same call, repair and retry as
+ * `generateContent`, with a plan of that single slot, so one section costs one
+ * small request, not the whole site. `heroButton` says the stored hero has a
+ * button whose label may change. Place the text with `applySectionContent`.
+ */
+export async function generateSectionContent(
+  options: Omit<GenerateOptions, "plan"> & {
+    slot: Slot;
+    heroButton?: boolean;
+  },
+): Promise<GeneratedResult> {
+  const { slot, heroButton, ...rest } = options;
+  const plan = planSection(slot, {
+    ...(rest.template ? { template: rest.template } : {}),
+    ...(heroButton === undefined ? {} : { heroButton }),
+  });
+  return generateContent({ ...rest, plan });
 }
 
 export interface GenerateSpecOptions extends GenerateOptions {

@@ -1,0 +1,21 @@
+{
+  "name": "section-about",
+  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). One slot only, as asked by planSection (P3.6). Replace with a recording once the owner has a key; see docs/testing.md.",
+  "response": {
+    "toolUses": [
+      {
+        "name": "write_site_content",
+        "input": {
+          "about": {
+            "heading": "Baked by one family",
+            "body": "Fennel & Flour is run by a family in Bristol. We bake every morning with locally milled flour."
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 310,
+      "output_tokens": 64
+    }
+  }
+}

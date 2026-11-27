@@ -1,0 +1,144 @@
+import type { SectionType } from "@/spec";
+import type { FailureCode, GenerationRequest } from "./types";
+
+/**
+ * Every word the generation screen shows, and the change summaries it writes
+ * into the version history (P3.6). Plain words for the person, no codes and no
+ * technical terms; change them here only. (The plan's own warnings come from
+ * `src/ai` already as plain sentences and are shown as they are.)
+ */
+
+const UI_REWRITE = "Write again";
+
+export const UI = {
+  /** The heading of the idle panel stays what the completed questionnaire said. */
+  readyTitle: "Your answers are complete",
+  readyBody:
+    "Next the AI writes the text of your site from your answers. This usually takes under a minute. Your answers are saved first, so nothing you typed is lost if it fails.",
+  start: "Write my site",
+  editAnswers: "Edit answers",
+
+  workingStatus: {
+    create: "Writing your site…",
+    all: "Writing the whole site again…",
+    section: "Writing this section again…",
+  } satisfies Record<GenerationRequest["kind"], string>,
+  workingHint:
+    "Please keep this page open. It can take up to a minute, and nothing is lost if you wait.",
+  workingLong:
+    "This is taking longer than usual. It is still working; if it fails you can try again.",
+
+  errorTitle: "The site could not be written",
+  answersSaved:
+    "Your answers are saved, so trying again does not need them typed again.",
+  tryAgain: "Try again",
+  useLatest: "Show the latest version",
+  backToSite: "Back to the site",
+
+  doneTitle: {
+    latest: "The latest version of the site",
+    create: "Your site is written and saved",
+    all: "The whole site was written again",
+    section: "The section was written again",
+  } satisfies Record<GenerationRequest["kind"] | "latest", string>,
+  doneVersion: (version: number) => `Saved as version ${version}.`,
+  doneHistory:
+    "Earlier versions are kept in the history, so you can go back to them.",
+  warningsTitle: "Worth knowing",
+  sectionsTitle: "Write one section again",
+  sectionsHint:
+    "Only the text of that section changes. Its pictures, layout and visibility stay as they are.",
+  noSections: "There is nothing the AI can write again on this site.",
+  rewrite: UI_REWRITE,
+  // Starts with the visible words ("Write again"): the name must contain them.
+  rewriteLabel: (section: string, page: string) =>
+    `${UI_REWRITE}: ${section} section on the ${page} page`,
+  rewriteAll: "Write the whole site again",
+  confirmAllTitle: "Write the whole site again?",
+  confirmAllBody:
+    "All the text the AI wrote is replaced with new text. The current version stays in the history and can be restored.",
+  confirmAll: "Yes, write it again",
+  cancel: "Cancel",
+} as const;
+
+export const SECTION_LABEL: Partial<Record<SectionType, string>> = {
+  hero: "top banner",
+  about: "about",
+  services: "services",
+  contact: "contact",
+};
+
+export const sectionLabel = (type: SectionType): string =>
+  SECTION_LABEL[type] ?? type;
+
+/** What went wrong and what to do, for each reason a request can fail. */
+export const FAILURE: Record<FailureCode, { title: string; body: string }> = {
+  not_signed_in: {
+    title: "Sign-in is not set up yet",
+    body: "Writing a site needs a signed-in person and a project, and sign-in is not built yet. Your answers are still on this page: nothing was sent and nothing was saved.",
+  },
+  ai_not_set_up: {
+    title: "AI is not set up",
+    body: "The AI service has no key yet, so nothing was written. Ask the owner to set it up. Your answers are still on this page.",
+  },
+  invalid_request: {
+    title: "Something is missing from the request",
+    body: "The answers could not be checked. Go back, look at each step, and try again.",
+  },
+  not_found: {
+    title: "The site was not found",
+    body: "It may have been removed, or it belongs to someone else. Nothing was changed.",
+  },
+  section_not_found: {
+    title: "That section is not there any more",
+    body: "It was removed or changed since this page was loaded. Show the latest version and choose again.",
+  },
+  no_answers: {
+    title: "This site has no saved answers",
+    body: "It was not made from the questionnaire, so there is nothing to write it from. Nothing was changed.",
+  },
+  conflict: {
+    title: "Someone saved a newer version",
+    body: "Nothing was written, so their work is safe. Show the latest version first, then write again if you still want to.",
+  },
+  api_error: {
+    title: "The AI service did not answer",
+    body: "It may be busy. Nothing was changed. Try again in a moment.",
+  },
+  no_output: {
+    title: "The AI did not write anything",
+    body: "It declined or gave no text. Nothing was changed. Try again; if it keeps happening, make your descriptions simpler.",
+  },
+  truncated: {
+    title: "The AI's answer was cut short",
+    body: "The text it wrote was too long to finish. Nothing was changed. Try again; shorter descriptions help.",
+  },
+  invalid_output: {
+    title: "The AI's text could not be used",
+    body: "It was checked and corrected more than once and still did not fit the site. Nothing was changed. Try again.",
+  },
+  unreadable: {
+    title: "This version cannot be opened",
+    body: "It was saved by a newer version of the app. Nothing was changed.",
+  },
+  save_failed: {
+    title: "The text could not be saved",
+    body: "It was written but not stored, so nothing was changed. Try again.",
+  },
+  no_response: {
+    title: "No answer came back",
+    body: "The connection may have dropped, or it took too long, so we cannot tell whether the site was saved. Try again. If the site shows up twice in your list afterwards, the older one can be ignored.",
+  },
+  unexpected: {
+    title: "Something went wrong",
+    body: "Nothing was changed. Try again; if it keeps happening, tell the team.",
+  },
+};
+
+/** Version history entries (what the history panel shows next to a version). */
+export const SUMMARY = {
+  all: "Wrote the whole site again with AI",
+  created: "Wrote the site with AI",
+  section: (type: SectionType) =>
+    `Wrote the ${sectionLabel(type)} section again with AI`,
+} as const;

@@ -51,6 +51,8 @@ export interface ContentPlan {
   heroButton: { kind: "page"; pageId: string } | { kind: "anchor" } | null;
   /** Things worth telling the person (a page that stays empty, for example). */
   warnings: string[];
+  /** Whether the answer also holds `seo.description`. False when one section is rewritten (P3.6). */
+  writeSeo: boolean;
 }
 
 /** The details the contact section can show, taken from the answers (never written by the AI). */
@@ -120,7 +122,29 @@ export function planContent(
     : contactPage === home
       ? ({ kind: "anchor" } as const)
       : ({ kind: "page", pageId: contactPage.pageId } as const);
-  return { template, pages, slots, heroButton, warnings };
+  return { template, pages, slots, heroButton, warnings, writeSeo: true };
+}
+
+/**
+ * The plan for rewriting ONE section of a stored site (P3.6): a single slot,
+ * no `seo.description`, no pages (nothing is placed; the caller merges the text
+ * into the section it already has, `applySectionContent`). The hero asks for a
+ * button label only when the stored hero has a button (`heroButton`), because
+ * the label is the only part of a button the AI may change.
+ */
+export function planSection(
+  slot: Slot,
+  options: { template?: SiteTemplate; heroButton?: boolean } = {},
+): ContentPlan {
+  return {
+    template: options.template ?? DEFAULT_TEMPLATE,
+    pages: [],
+    slots: [slot],
+    heroButton:
+      slot === "hero" && options.heroButton ? { kind: "anchor" } : null,
+    warnings: [],
+    writeSeo: false,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -195,7 +219,7 @@ export function generatedContentSchema(
   // The keys depend on the plan, so TypeScript cannot see them: the type is
   // declared (`GeneratedContent`) and the tests check that they agree.
   return z.strictObject({
-    seo: seoSchema,
+    ...(plan.writeSeo ? { seo: seoSchema } : {}),
     ...wanted,
   }) as unknown as GeneratedContentSchema;
 }
@@ -206,7 +230,8 @@ export type GeneratedContentSchema = z.ZodType<GeneratedContent> & {
 };
 
 export type GeneratedContent = {
-  seo: { description: string };
+  /** Absent when one section is rewritten (`planSection`). */
+  seo?: { description: string };
   hero?: { heading: string; subheading: string; buttonLabel?: string };
   about?: { heading: string; body: string };
   services?: {

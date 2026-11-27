@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { generateSiteAction } from "@/crm/generation/actions";
 import { QuestionnaireScreen } from "@/crm/questionnaire/QuestionnaireScreen";
 
 export const metadata: Metadata = {
@@ -6,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function QuestionnairePage() {
-  return <QuestionnaireScreen />;
+  return <QuestionnaireScreen generate={generateSiteAction} />;
 }

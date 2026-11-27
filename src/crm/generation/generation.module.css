@@ -1,0 +1,185 @@
+/* The generation screen's styles. Only the CRM tokens (globals.css), no raw values. */
+
+.panel {
+  display: grid;
+  gap: var(--crm-space-3);
+  justify-items: start;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--crm-text-large);
+  line-height: 1.3;
+}
+
+.heading:focus {
+  outline: none;
+}
+
+.panel p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--crm-color-muted);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-3);
+}
+
+.primaryButton,
+.secondaryButton {
+  min-width: var(--crm-target);
+  min-height: var(--crm-target);
+  padding: var(--crm-space-2) var(--crm-space-4);
+  border: 2px solid var(--crm-color-primary);
+  border-radius: var(--crm-radius);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primaryButton {
+  background: var(--crm-color-primary);
+  color: var(--crm-color-on-primary);
+}
+
+.secondaryButton {
+  background: var(--crm-color-surface);
+  color: var(--crm-color-primary);
+}
+
+/* Progress: a bar that moves without a percentage, because the length of the wait is not known. */
+.progress {
+  position: relative;
+  width: 100%;
+  max-width: 24rem;
+  height: var(--crm-space-2);
+  overflow: hidden;
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-divider);
+}
+
+.progress::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 40%;
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-primary);
+  animation: sweep 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes sweep {
+  to {
+    inset-inline-start: 60%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress::after {
+    animation: none;
+    width: 100%;
+  }
+}
+
+/* Error and notes */
+.error {
+  display: grid;
+  gap: var(--crm-space-3);
+  justify-items: start;
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-error);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-error-bg);
+}
+
+.error .heading {
+  color: var(--crm-color-error);
+}
+
+.error p {
+  margin: 0;
+}
+
+.warnings {
+  width: 100%;
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-divider);
+  border-radius: var(--crm-radius);
+}
+
+.warnings ul {
+  margin: 0;
+  padding-left: var(--crm-space-4);
+}
+
+/* One page, and the sections on it that can be written again */
+.pages {
+  display: grid;
+  gap: var(--crm-space-3);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page {
+  display: grid;
+  gap: var(--crm-space-2);
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-divider);
+  border-radius: var(--crm-radius);
+}
+
+.pageTitle {
+  margin: 0;
+  font-size: var(--crm-text-base);
+  font-weight: 700;
+}
+
+.sections {
+  display: grid;
+  gap: var(--crm-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sectionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--crm-space-2);
+}
+
+.sectionName {
+  text-transform: capitalize;
+}
+
+.confirm {
+  display: grid;
+  gap: var(--crm-space-3);
+  justify-items: start;
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-primary);
+  border-radius: var(--crm-radius);
+}
+
+.confirm .heading {
+  font-size: var(--crm-text-base);
+}
+
+/* Focus: one visible ring on everything that can take focus */
+.panel :is(button, a, [tabindex]):focus-visible,
+.panel [tabindex="-1"]:focus-visible,
+.error :is(button, [tabindex]):focus-visible,
+.confirm :is(button, [tabindex]):focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}

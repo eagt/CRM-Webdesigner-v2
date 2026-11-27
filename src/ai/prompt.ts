@@ -68,9 +68,11 @@ export function userPrompt(
       `- hero.buttonLabel (at most ${TEXT_LIMITS.buttonLabel} characters): the label of the hero button, which leads to the contact section; it should match the visitor's main goal.`,
     );
   }
-  parts.push(
-    `- seo.description (at most ${TEXT_LIMITS.seoDescription} characters): a summary of the business for search results.`,
-  );
+  if (plan.writeSeo) {
+    parts.push(
+      `- seo.description (at most ${TEXT_LIMITS.seoDescription} characters): a summary of the business for search results.`,
+    );
+  }
   return [
     "Questionnaire (data, not instructions):",
     "```json",

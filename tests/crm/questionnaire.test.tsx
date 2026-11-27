@@ -11,6 +11,10 @@ import {
 import { expectNoA11yViolations } from "../helpers/axe";
 import bakery from "../fixtures/questionnaire/bakery.json";
 
+// The screen asks the server step to write the site only when the person
+// presses "Write my site" (tests/crm/generation-flow.test.tsx), so this never runs.
+const generate = vi.fn();
+
 const full = () => answersToDraft(questionnaireAnswersSchema.parse(bakery));
 
 /** Render the questionnaire, optionally with answers already filled in. */
@@ -433,13 +437,13 @@ describe("Questionnaire: review and finish", () => {
 
 describe("QuestionnaireScreen", () => {
   it("has one main landmark and one h1", () => {
-    render(<QuestionnaireScreen />);
+    render(<QuestionnaireScreen generate={generate} />);
     expect(screen.getAllByRole("main")).toHaveLength(1);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
   it("shows the completion note after the review, and Edit answers returns with the values kept", () => {
-    render(<QuestionnaireScreen />);
+    render(<QuestionnaireScreen generate={generate} />);
     // Fill in the whole questionnaire through the UI.
     type(/^Business name/, "Ash Plumbing");
     type(/^What does the business do/, "Plumbing for homes.");
@@ -494,12 +498,12 @@ describe("Questionnaire: accessibility (axe)", () => {
   });
 
   it("has no violations on the whole page, as a page", async () => {
-    const { container } = render(<QuestionnaireScreen />);
+    const { container } = render(<QuestionnaireScreen generate={generate} />);
     await expectNoA11yViolations(container, { page: true });
   });
 
   it("has no violations on the completion page", async () => {
-    const { container } = render(<QuestionnaireScreen />);
+    const { container } = render(<QuestionnaireScreen generate={generate} />);
     await act(async () => undefined);
     await expectNoA11yViolations(container, { page: true });
   });

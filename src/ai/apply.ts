@@ -1,10 +1,13 @@
 import {
+  sectionSchema,
   siteSpecSchema,
   type QuestionnaireAnswers,
+  type Section,
   type SiteSpec,
 } from "@/spec";
 import {
   contactDetails,
+  SLOTS,
   type ContentPlan,
   type GeneratedContent,
   type Slot,
@@ -131,9 +134,102 @@ export function applyContent(
     ...structuredClone(starter),
     meta: {
       ...starter.meta,
-      seo: { ...starter.meta.seo, description: content.seo.description },
+      seo: {
+        ...starter.meta.seo,
+        ...(content.seo ? { description: content.seo.description } : {}),
+      },
     },
     pages,
   });
   return { spec, warnings: [...plan.warnings] };
+}
+
+/**
+ * The slot (what the AI can write) a stored section is, or `undefined` for a
+ * section type the AI never writes (footer, pricing, gallery...).
+ */
+export function slotOf(section: Section): Slot | undefined {
+  return SLOTS.find((slot) => slot === section.type);
+}
+
+/**
+ * Rewrites the text of ONE stored section (P3.6) and nothing else.
+ *
+ * Only the text fields the AI writes are replaced. The id, type, variant,
+ * `media`, `visible` and `anchorId` stay exactly as they are, and so does
+ * every part of the content that is not AI text: a button's target, a hero's
+ * visual, the contact details and form, a service's image or button. A hero
+ * button keeps its target and gets the new label, and only when it already has
+ * a button. The result is parsed with `sectionSchema`, so a mistake throws
+ * instead of reaching the database.
+ */
+export function applySectionContent(
+  section: Section,
+  content: GeneratedContent,
+): Section {
+  switch (section.type) {
+    case "hero": {
+      const hero = content.hero;
+      if (!hero) return missing(section);
+      const { primaryButton, ...rest } = section.content;
+      return sectionSchema.parse({
+        ...section,
+        content: {
+          ...rest,
+          heading: hero.heading,
+          subheading: hero.subheading,
+          ...(primaryButton
+            ? {
+                primaryButton: {
+                  ...primaryButton,
+                  label: hero.buttonLabel ?? primaryButton.label,
+                },
+              }
+            : {}),
+        },
+      });
+    }
+    case "about": {
+      const about = content.about;
+      if (!about) return missing(section);
+      return sectionSchema.parse({
+        ...section,
+        content: { ...section.content, ...about },
+      });
+    }
+    case "services": {
+      const services = content.services;
+      if (!services) return missing(section);
+      const old = section.content.items;
+      return sectionSchema.parse({
+        ...section,
+        content: {
+          ...section.content,
+          heading: services.heading,
+          intro: services.intro,
+          // The same service in the same place keeps its image and button.
+          items: services.items.map((item, index) => ({
+            ...old[index],
+            ...item,
+          })),
+        },
+      });
+    }
+    case "contact": {
+      const contact = content.contact;
+      if (!contact) return missing(section);
+      return sectionSchema.parse({
+        ...section,
+        content: { ...section.content, ...contact },
+      });
+    }
+    default:
+      throw new RangeError(
+        `The ${section.type} section is not written by the AI`,
+      );
+  }
+}
+
+function missing(section: Section): never {
+  throw new RangeError(`No new text was written for the ${section.type}`);
 }

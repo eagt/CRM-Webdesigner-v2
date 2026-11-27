@@ -59,7 +59,7 @@ The repository over `sites` and `site_versions`. Nothing else reads or writes th
 - `feedback.ts`: the brand colour's contrast result (from `generatePalette`, `checkContrast`, `adjustColors`) and the named-font message (from `resolveFontChoice`). Pure.
 - `fields.tsx`, `steps.tsx`, `Questionnaire.tsx`, `QuestionnaireScreen.tsx`, `questionnaire.module.css`: the components. Each step is checked when the person moves on; Back never blocks; a failed check focuses an error summary that links to the fields; a move focuses the step heading.
 - Styling uses only the CRM tokens `--crm-*` (`src/app/(app)/globals.css`), which are separate from a site's tokens. The P2.6 check covers `src/sections` only, so this is by convention and by the axe and screenshot tests.
-- The answers leave through `onComplete`. Nothing is stored (P3.2) and nothing calls the AI (P3.3). No draft is kept in the browser.
+- The answers leave through `onComplete`, and `QuestionnaireScreen` hands them to the generation flow (below). `Questionnaire` itself stores nothing and calls nothing. No draft is kept in the browser.
 - The logo is a web address; uploading arrives with the media library (P4.4).
 
 ## Questionnaire answers in the spec (P3.2)
@@ -69,4 +69,23 @@ The repository over `sites` and `site_versions`. Nothing else reads or writes th
 - `createSiteFromAnswers(db, { organisationId, projectId, authorId, answers, now? })`: validates the answers (`invalid` with `issues` inside the answers, nothing written), builds the starter spec (`starterSpec` in `@/spec`: pages with no sections yet, the default template's tokens under the brand, `design.template` its id) and calls `createSite` (summary "Created from the questionnaire").
 - `saveQuestionnaireAnswers(db, { organisationId, siteId, baseVersion, authorId, answers })`: the next version with new answers; only `source` changes. `invalid` for a site that came from a URL, `conflict` if `baseVersion` is not current (as `saveSite`).
 - `getQuestionnaireAnswers(db, { organisationId, siteId })`: `{ answers, version }`; `answers` is `null` for a URL site or legacy answers (saved before they had a shape): ask the person again.
-- Nothing in the UI calls these yet: they need a signed-in author and a project (auth is P5; the generation flow, P3.6, wires them).
+- The generation flow (P3.6, below) calls `createSiteFromAnswers`, behind the auth seam. `saveQuestionnaireAnswers` has no caller yet: editing the answers of a stored site needs a screen that loads them (the editor, P4, or the project screens, P5).
+
+## Generation flow (P3.6)
+
+`generation/` is what happens after the questionnaire: the answers are saved, the AI writes the text, and the person can write one section or the whole site again. It is the only caller of `src/ai`.
+
+- `types.ts` (browser-safe): the request (`generationRequestSchema`: `create` with the answers, `all`, `section`, each strict; the organisation, project and author are never in it), the outcome (`ok` with the site, warnings and token usage; or `ok: false` with a `FailureCode`, the saved site if there is one, and the tokens spent) and `SiteView` (version and the sections the AI can write, for the screen).
+- `run.ts` (server): `runGeneration({ actor, ai }, request)` returns an outcome and never throws. Order: valid request, signed in, AI set up, site exists, at the version the person saw (`conflict`, before any billed call), has answers; then the AI call; then a save with the same `baseVersion` (a race lost after the call is a `conflict`, nothing is overwritten and the tokens are reported).
+  - `create` saves the answers first as **version 1** (`createSiteFromAnswers`), then writes the text as **version 2**. A failed AI call keeps version 1, so nothing typed is lost and a retry is "write the whole site again" on that site, never a second one (`retryRequest`).
+  - `all` replaces pages, navigation and the SEO description from the stored answers and the site's template (`findTemplate(design.template) ?? DEFAULT_TEMPLATE`). Tokens, `design.template`, source, media library, forms, redirects, blog and the rest of `meta` stay as stored. Text and sections made by hand are replaced; the version before is in the history.
+  - `section` merges the new text into that one section (`applySectionContent`): id, variant, media and visibility stay.
+  - A failure writes nothing, except that a failed `create` keeps version 1.
+- `outcome.ts`: `siteView`, and `outcomeFor(error, context)`: every error becomes a code. Only the code, the saved site and the token count reach the browser: never a message, a cause, an issue list, a stack or anything from the API.
+- `actor.ts`: **the seam for auth (P5).** `resolveGenerationActor()` returns the signed-in person with their organisation, project, author and server database client, or `null`. It returns `null` for everyone today, on purpose: nobody can be trusted yet, and a server action must not write with a service key on a stranger's say-so. So the real app answers "Sign-in is not set up yet" (tested end to end); everything else is tested with an actor passed in. P5 replaces this one function (session, membership, client); nothing else changes.
+- `actions.ts`: the server action `generateSiteAction(request)`: actor, `claudeClientFromEnv()`, `runGeneration`. The page passes it to `QuestionnaireScreen` as a prop, so the screen imports nothing server-side.
+- `state.ts`: the screen's state as a pure reducer (`idle`, `working`, `error`, `done`): one request at a time, only the answer to the current request is accepted, a failed rewrite keeps the site, `retryRequest` says what "Try again" sends (nothing for a conflict, which needs a look at the newer version first).
+- `GenerationFlow.tsx`, `generation.module.css`: the screen. Focus moves to the heading of each new panel; the wait has a status line that says so when it is slow (`LONG_WAIT_MS`); writing the whole site again asks first; the section buttons are named "Write again: ...". CRM tokens only.
+- `strings.ts`: every word of the screen, one plain explanation per failure code, and the change summaries written into the history. The plan's warnings come from `src/ai` already as plain sentences and are shown as they are.
+- A preview of each state with fixed data is at `/dev/generation/<state>` (`src/app/(app)/dev/generation`), for the screenshot and browser tests. It talks to no server.
+- **Not here:** cost and rate limits and the usage log (P3.7; `usage` is on every outcome for it), spam protection (P3.8), editing the answers of a stored site, a link to the preview of the saved site (P3.9, the editor).

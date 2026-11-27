@@ -1,0 +1,35 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database.types";
+
+/**
+ * Who is asking, and where the site goes (P3.6). Everything a write needs that
+ * the browser must never choose: the organisation, the project, the author and
+ * the database client.
+ */
+export interface GenerationActor {
+  /** A server-side client (`service_role` until P5.3 adds policies). Never sent to the browser. */
+  db: SupabaseClient<Database>;
+  organisationId: string;
+  /** The project a new site is created in. */
+  projectId: string;
+  /** An `auth.users` id: the author of every version written. */
+  authorId: string;
+}
+
+/**
+ * THE SEAM FOR AUTH (P5). Returns the signed-in person and their project, or
+ * `null` when nobody is signed in or they may not write here.
+ *
+ * It returns `null` for everyone today, on purpose: there is no sign-in yet, so
+ * there is nobody the server can trust, and a server action reachable by anyone
+ * must not write with a service key on a stranger's say-so. The generation flow
+ * is complete and tested without it (the server step takes the actor as an
+ * argument), and it answers "not signed in" until P5 replaces this function.
+ *
+ * P5 must: read the session, find the person's organisation and the project
+ * (membership, not a value from the request), create the server client, and
+ * return them. Nothing else in the flow changes.
+ */
+export async function resolveGenerationActor(): Promise<GenerationActor | null> {
+  return null;
+}

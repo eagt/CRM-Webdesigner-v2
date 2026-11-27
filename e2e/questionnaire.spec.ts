@@ -59,6 +59,27 @@ test.describe("questionnaire flow", () => {
     expect(attempts).toEqual([]);
   });
 
+  test("asking for the site with no sign-in and no AI key says so in plain words, keeps the answers and never leaves the machine (P3.6)", async ({
+    page,
+  }) => {
+    const attempts = await openQuestionnaire(page);
+    await walkSteps(page, STEP_FILLERS.length);
+    await page.getByRole("button", { name: "Finish questionnaire" }).click();
+    await page.getByRole("button", { name: "Write my site" }).click();
+    // The real server action answers; until auth exists (P5) nobody is signed in.
+    const heading = page.getByRole("heading", { level: 2 });
+    await expect(heading).toHaveText("Sign-in is not set up yet");
+    await expect(heading).toBeFocused();
+    await expect(page.getByText(/nothing was saved/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    // Nothing is lost: back to the form, with the values still in it.
+    await page.getByRole("button", { name: "Edit answers" }).click();
+    await expect(page.getByLabel(/^Business name/)).toHaveValue(
+      "Fennel & Flour Bakery",
+    );
+    expect(attempts).toEqual([]);
+  });
+
   test("Back keeps the answers; Edit on the review changes one step", async ({
     page,
   }) => {
@@ -294,3 +315,45 @@ async function walkSteps2(page: Page) {
     await next(page);
   }
 }
+
+test.describe("generation screen in the browser (P3.6)", () => {
+  const STATES = [
+    "working",
+    "working-section",
+    "error-ai-not-set-up",
+    "error-saved-answers",
+    "error-conflict",
+    "done",
+    "done-warnings",
+  ];
+  for (const width of WIDTHS) {
+    test(`every state at ${width}px: no horizontal scroll, targets of 44px, no axe violations (contrast included)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      for (const state of STATES) {
+        await page.goto(`/dev/generation/${state}`);
+        await expect(page.getByRole("heading", { level: 2 })).toBeVisible();
+        expect(await axeViolations(page), state).toEqual([]);
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        );
+        expect(overflow, `${state}: horizontal scroll`).toBeLessThanOrEqual(0);
+        for (const control of await page.getByRole("button").all()) {
+          const box = await control.boundingBox();
+          expect(
+            box?.height ?? 0,
+            `${state}: button height`,
+          ).toBeGreaterThanOrEqual(44);
+          expect(
+            box?.width ?? 0,
+            `${state}: button width`,
+          ).toBeGreaterThanOrEqual(44);
+        }
+      }
+    });
+  }
+});

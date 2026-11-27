@@ -51,10 +51,6 @@ export const UI = {
       ? "There is 1 thing to fix before you continue"
       : `There are ${count} things to fix before you continue`,
   notProvided: "Not provided",
-  doneTitle: "Your answers are complete",
-  doneBody:
-    "Saving them and generating the site are the next steps of this project, so nothing is stored yet.",
-  startAgain: "Edit answers",
 } as const;
 
 export const FIELDS = {

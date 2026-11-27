@@ -1,0 +1,22 @@
+{
+  "name": "section-hero",
+  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). One slot only, as asked by planSection (P3.6). Replace with a recording once the owner has a key; see docs/testing.md.",
+  "response": {
+    "toolUses": [
+      {
+        "name": "write_site_content",
+        "input": {
+          "hero": {
+            "heading": "Every loaf starts before sunrise",
+            "subheading": "Sourdough and pastries from our Bristol bakery, ready when you are.",
+            "buttonLabel": "Come and say hello"
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 301,
+      "output_tokens": 58
+    }
+  }
+}
