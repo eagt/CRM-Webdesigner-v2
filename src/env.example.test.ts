@@ -35,6 +35,11 @@ describe(".env.example", () => {
     expect(example).toMatch(/^# AI_ALLOW_LOCAL_SERVICE=true$/m);
   });
 
+  it("leaves the /dev preview pages off by default (P3.8)", () => {
+    expect(vars.has("ENABLE_DEV_PREVIEWS")).toBe(false);
+    expect(example).toMatch(/^# ENABLE_DEV_PREVIEWS=true$/m);
+  });
+
   it("holds no key or token values (secrets are never committed)", () => {
     for (const name of [
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",

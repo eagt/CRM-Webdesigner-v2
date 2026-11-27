@@ -1,0 +1,152 @@
+import { NextRequest } from "next/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { devPreviewsEnabled } from "@/app/dev-previews";
+import { requirePreviewState } from "@/app/(app)/dev/generation/guard";
+import {
+  isPreviewState,
+  PREVIEW_STATES,
+} from "@/app/(app)/dev/generation/states";
+import { allParams, planFor } from "@/app/(site)/dev/site/plan";
+import { proxy } from "@/proxy";
+
+// P3.8: the /dev/* preview pages exist only while ENABLE_DEV_PREVIEWS=true.
+// (A build and serve without the flag are checked in e2e/dev-previews.spec.ts,
+// which serves the same build without the flag.)
+
+afterEach(() => vi.unstubAllEnvs());
+
+const on = () => vi.stubEnv("ENABLE_DEV_PREVIEWS", "true");
+const off = () => vi.stubEnv("ENABLE_DEV_PREVIEWS", "");
+
+/** What `notFound()` throws. */
+const NOT_FOUND = /NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/;
+
+describe("devPreviewsEnabled", () => {
+  it("is on only for exactly 'true'", () => {
+    for (const value of ["", "false", "1", "TRUE", "yes", " true"]) {
+      vi.stubEnv("ENABLE_DEV_PREVIEWS", value);
+      expect(devPreviewsEnabled(), value).toBe(false);
+    }
+    vi.stubEnv("ENABLE_DEV_PREVIEWS", "true");
+    expect(devPreviewsEnabled()).toBe(true);
+  });
+
+  it("is off when the variable is not set at all", () => {
+    vi.stubEnv("ENABLE_DEV_PREVIEWS", undefined);
+    expect(devPreviewsEnabled()).toBe(false);
+  });
+});
+
+describe("isPreviewState (bug fix: `in` found names on the prototype)", () => {
+  it("knows the states and nothing inherited from Object", () => {
+    for (const name of Object.keys(PREVIEW_STATES)) {
+      expect(isPreviewState(name), name).toBe(true);
+    }
+    for (const name of [
+      "constructor",
+      "toString",
+      "hasOwnProperty",
+      "valueOf",
+      "__proto__",
+      "isPrototypeOf",
+      "nope",
+      "",
+    ]) {
+      expect(isPreviewState(name), name).toBe(false);
+    }
+  });
+
+  it("is the case the old `in` check got wrong", () => {
+    // Kept as the record of the bug: this is what the page used to ask.
+    expect("constructor" in PREVIEW_STATES).toBe(true);
+    expect("toString" in PREVIEW_STATES).toBe(true);
+  });
+});
+
+describe("the generation preview page guard", () => {
+  it("is a 404 for everything while the flag is off", () => {
+    off();
+    for (const name of Object.keys(PREVIEW_STATES)) {
+      expect(() => requirePreviewState(name), name).toThrow(NOT_FOUND);
+    }
+  });
+
+  it("returns a real state, and 404s a prototype name, while the flag is on", () => {
+    on();
+    expect(requirePreviewState("working")).toBe("working");
+    for (const name of ["constructor", "toString", "nope"]) {
+      expect(() => requirePreviewState(name), name).toThrow(NOT_FOUND);
+    }
+  });
+});
+
+describe("the dev site", () => {
+  it("builds one placeholder page, and renders no fixture, while the flag is off", () => {
+    off();
+    expect(allParams()).toEqual([{ fixture: "off", slug: [] }]);
+    expect(() => planFor("valid-studio", [])).toThrow(NOT_FOUND);
+  });
+
+  it("builds every fixture page and renders them while the flag is on", () => {
+    on();
+    const params = allParams();
+    expect(params.length).toBeGreaterThan(5);
+    expect(params).toContainEqual({ fixture: "valid-studio", slug: [] });
+    expect(planFor("valid-studio", []).plan.head.lang).toBeTruthy();
+    expect(() => planFor("off", [])).toThrow(NOT_FOUND);
+  });
+});
+
+describe("the proxy in front of /dev/*", () => {
+  const run = (path: string) =>
+    proxy(new NextRequest(`http://localhost:3100${path}`));
+  const rewritten = (response: Response) =>
+    response.headers.get("x-middleware-rewrite");
+  const passes = (response: Response) =>
+    response.headers.get("x-middleware-next") === "1";
+
+  it("answers a 404 to every /dev address while the flag is off", () => {
+    off();
+    for (const path of [
+      "/dev/generation/done",
+      "/dev/generation/constructor",
+      "/dev/site/valid-studio",
+      "/dev/site/valid-studio/about",
+      "/dev",
+    ]) {
+      const response = run(path);
+      expect(response.status, path).toBe(404);
+      expect(rewritten(response), path).toBeTruthy();
+      expect(passes(response), path).toBe(false);
+    }
+  });
+
+  it("lets real previews through while the flag is on", () => {
+    on();
+    for (const path of [
+      "/dev/generation/done",
+      "/dev/generation/working/",
+      "/dev/site/valid-studio",
+      "/dev/site/valid-studio/about",
+    ]) {
+      const response = run(path);
+      expect(passes(response), path).toBe(true);
+      expect(response.status, path).toBe(200);
+    }
+  });
+
+  it("answers a 404 to a generation state that does not exist, even with the flag on", () => {
+    on();
+    for (const path of [
+      "/dev/generation/constructor",
+      "/dev/generation/toString",
+      "/dev/generation/%63onstructor",
+      "/dev/generation/nope",
+      "/dev/generation/%E0%A4%A", // malformed percent-encoding
+    ]) {
+      const response = run(path);
+      expect(response.status, path).toBe(404);
+      expect(passes(response), path).toBe(false);
+    }
+  });
+});

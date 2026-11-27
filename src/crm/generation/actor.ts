@@ -26,7 +26,18 @@ export interface GenerationActor {
  * is complete and tested without it (the server step takes the actor as an
  * argument), and it answers "not signed in" until P5 replaces this function.
  *
- * P5 must: read the session, find the person's organisation and the project
+ * NEVER a public, shared or anonymous actor (P3.8). There is no public,
+ * no-login questionnaire: the questionnaire is filled in signed in, by the
+ * agency, by a client with an account, or by a client the agency invited to
+ * that same account (P5.9). The P3.7 limits are per organisation and per site,
+ * so a fixed "guest" actor, a demo organisation or a service-key actor for
+ * everyone would let one anonymous caller use up the whole organisation's
+ * allowance (and spend its AI key). If a person cannot be identified, return
+ * `null`. `tests/crm/generation-no-anonymous.test.ts` holds the refusal in
+ * place.
+ *
+ * P5.1 replaces this one function with a real session and membership. It must:
+ * read the session, find the person's organisation and the project
  * (membership, not a value from the request), create the server client, and
  * return them. Nothing else in the flow changes.
  */

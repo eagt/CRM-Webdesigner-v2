@@ -17,6 +17,16 @@ How the test infrastructure (P0.2a) is laid out and how to use it. The rules for
 
 Run only one Playwright invocation at a time on this machine.
 
+### The /dev preview pages and `ENABLE_DEV_PREVIEWS` (P3.8)
+
+`/dev/generation/<state>` and `/dev/site/<fixture>/<page>` are fixed-data views for the screenshot and e2e tests, not part of the product. They are served only when `ENABLE_DEV_PREVIEWS=true`; without it every `/dev/*` address is a 404 (a Vercel preview, production, a plain `pnpm build && pnpm start`).
+
+- **It must hold at build time and at serve time.** The pages are generated at `pnpm build` (`generateStaticParams`). Built without the flag, nothing is prerendered (the build lists only `/dev/generation/off` and `/dev/site/off`, placeholders that render as a 404, because Cache Components needs at least one param). Built with the flag and served without it, `src/proxy.ts` still answers 404, because it reads the flag on every request.
+- `playwright.config.ts` sets it for the build and the server; `.github/workflows/ci.yml` and `linux-screenshot-baselines.yml` set it for the build step and the Playwright step. `.env.example` has it commented out. Never set it on Vercel.
+- To run the app with the previews by hand: `ENABLE_DEV_PREVIEWS=true pnpm build && ENABLE_DEV_PREVIEWS=true pnpm start`.
+- Tests: `tests/app/dev-previews.test.ts` (the flag, `isPreviewState`, the guards, the proxy) and `e2e/dev-previews.spec.ts`. The e2e uses one build and two servers: the default one on port 3100 with the flag on, and a second one on port 3101 serving the same build with the flag off, so it covers "built with, served without" without a second build.
+- **Checked by hand** (needs a second build, so it is not in CI): `pnpm build` with no flag, then `.next/server/app/dev` holds only the `off` pages and the dynamic shells, and `next start` answers 404 for `/dev/generation/done`, `/dev/generation/constructor` and `/dev/site/valid-studio`.
+
 ## Network guard: no real AI or scraper calls
 
 `tests/setup/no-network.ts` runs in every Vitest project. Any `fetch`, `http` or `https` request to a host other than localhost throws `ExternalNetworkError`. A test that forgets to mock fails loudly instead of spending money or hitting a real site. Localhost stays open for the local Supabase stack.

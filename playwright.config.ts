@@ -2,6 +2,9 @@ import { defineConfig, devices } from "@playwright/test";
 import { SCREENSHOT_HEIGHT, SCREENSHOT_WIDTHS } from "./screenshots/widths";
 
 const PORT = 3100;
+// A second server for the same build with the /dev previews switched off (P3.8),
+// so e2e/dev-previews.spec.ts can see the 404s without a second build.
+const PORT_PREVIEWS_OFF = 3101;
 
 export default defineConfig({
   fullyParallel: true,
@@ -36,12 +39,28 @@ export default defineConfig({
   // Production build, not `next dev`: one fixed port, no shared dev server.
   // CI builds in its own step (so the build is checked and happens once) and
   // sets PLAYWRIGHT_SKIP_BUILD to serve that build.
-  webServer: {
-    command: process.env.PLAYWRIGHT_SKIP_BUILD
-      ? `pnpm exec next start --port ${PORT}`
-      : `pnpm build && pnpm exec next start --port ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-  },
+  //
+  // The /dev preview pages (screenshots, fixtures) exist only with
+  // ENABLE_DEV_PREVIEWS=true, and it must be set for the build AND the server
+  // (docs/testing.md). Here it is set for both; CI sets it on the build step
+  // and on the Playwright step. The second server serves the same build with
+  // the flag off.
+  webServer: [
+    {
+      command: process.env.PLAYWRIGHT_SKIP_BUILD
+        ? `pnpm exec next start --port ${PORT}`
+        : `pnpm build && pnpm exec next start --port ${PORT}`,
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+      env: { ENABLE_DEV_PREVIEWS: "true" },
+    },
+    {
+      command: `pnpm exec next start --port ${PORT_PREVIEWS_OFF}`,
+      url: `http://localhost:${PORT_PREVIEWS_OFF}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+      env: { ENABLE_DEV_PREVIEWS: "" },
+    },
+  ],
 });

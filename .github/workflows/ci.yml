@@ -78,6 +78,10 @@ jobs:
     name: Build, e2e and screenshots
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # The /dev preview pages exist only with this flag, at build and at serve
+    # time (P3.8; docs/testing.md).
+    env:
+      ENABLE_DEV_PREVIEWS: "true"
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

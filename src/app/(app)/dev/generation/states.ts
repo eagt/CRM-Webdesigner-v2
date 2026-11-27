@@ -99,3 +99,12 @@ export const PREVIEW_STATES = {
 } satisfies Record<string, FlowState>;
 
 export type PreviewState = keyof typeof PREVIEW_STATES;
+
+/**
+ * Whether `name` is one of the states above. `Object.hasOwn`, not `in`: names
+ * such as `constructor` and `toString` are on every object's prototype, so `in`
+ * called them states and the page rendered one that does not exist.
+ */
+export function isPreviewState(name: string): name is PreviewState {
+  return Object.hasOwn(PREVIEW_STATES, name);
+}
