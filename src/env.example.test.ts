@@ -45,6 +45,11 @@ describe(".env.example", () => {
     expect(example).toMatch(/^# ENABLE_QUESTIONNAIRE=true$/m);
   });
 
+  it("leaves the end-to-end test actor off by default (P3.9)", () => {
+    expect(vars.has("ENABLE_E2E_ACTOR")).toBe(false);
+    expect(example).toMatch(/^# ENABLE_E2E_ACTOR=true$/m);
+  });
+
   it("holds no key or token values (secrets are never committed)", () => {
     for (const name of [
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",

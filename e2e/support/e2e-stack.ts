@@ -1,0 +1,342 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { join } from "node:path";
+import { Client } from "pg";
+
+/**
+ * What the questionnaire-to-preview test (P3.9) needs around the app, all on
+ * this machine:
+ *
+ * - `localStack()`: the address and keys of this project's local Supabase
+ *   stack, from `supabase status -o env` (nothing is stored). Refuses anything
+ *   that is not a loopback address.
+ * - `seedTestOrganisation` / `removeTestOrganisation`: the organisation,
+ *   project and author the test actor uses (`src/crm/generation/e2e-actor.ts`),
+ *   and the organisation's AI settings pointing at the fake service below.
+ *   Removal is the same test-only door as `tests/helpers/site-fixtures.ts`:
+ *   `site_versions` rows cannot be deleted, so the table owner switches the
+ *   immutability trigger off inside one transaction that removes only what
+ *   the test created.
+ * - `startFakeAi`: a service on 127.0.0.1 that speaks the OpenAI-compatible
+ *   chat API and answers with the recorded fixture. The app's real AI code
+ *   runs against it, and no real AI is called.
+ */
+
+// One source for the ids: the app's test actor.
+import {
+  E2E_AUTHOR_ID,
+  E2E_ORGANISATION_ID,
+  E2E_PROJECT_ID,
+} from "../../src/crm/generation/e2e-actor";
+
+export { E2E_AUTHOR_ID, E2E_ORGANISATION_ID };
+
+export interface LocalStack {
+  apiUrl: string;
+  dbUrl: string;
+  secretKey: string;
+}
+
+const LOOPBACK = new Set(["127.0.0.1", "localhost"]);
+const CACHE_ENV = "E2E_LOCAL_STACK";
+
+function readStack(): LocalStack | null {
+  let stdout: string;
+  try {
+    stdout = execFileSync("supabase", ["status", "-o", "env"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 20_000,
+    });
+  } catch {
+    return null;
+  }
+  const env: Record<string, string> = {};
+  for (const line of stdout.split("\n")) {
+    const match = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(line.trim());
+    if (match) env[match[1]] = match[2].replace(/^"(.*)"$/, "$1");
+  }
+  const stack = {
+    apiUrl: env.API_URL,
+    dbUrl: env.DB_URL,
+    secretKey: env.SECRET_KEY ?? env.SERVICE_ROLE_KEY,
+  };
+  if (!stack.apiUrl || !stack.dbUrl || !stack.secretKey) return null;
+  for (const url of [stack.apiUrl, stack.dbUrl]) {
+    // Never seed, or point a server at, anything but this machine.
+    if (!LOOPBACK.has(new URL(url).hostname)) return null;
+  }
+  return stack;
+}
+
+/**
+ * The local stack, or `null` when it is not running. Read once and passed on
+ * through the environment (Playwright loads the config in every worker).
+ */
+export function localStack(): LocalStack | null {
+  const cached = process.env[CACHE_ENV];
+  if (cached !== undefined) {
+    return cached === "" ? null : (JSON.parse(cached) as LocalStack);
+  }
+  const stack = readStack();
+  process.env[CACHE_ENV] = stack ? JSON.stringify(stack) : "";
+  return stack;
+}
+
+export function requireLocalStack(): LocalStack {
+  const stack = localStack();
+  if (!stack) {
+    throw new Error(
+      "Local Supabase is not running. Start it with `pnpm db:start`, then re-run.",
+    );
+  }
+  return stack;
+}
+
+async function withPg<T>(
+  stack: LocalStack,
+  fn: (db: Client) => Promise<T>,
+): Promise<T> {
+  const db = new Client({ connectionString: stack.dbUrl });
+  await db.connect();
+  try {
+    return await fn(db);
+  } finally {
+    await db.end();
+  }
+}
+
+/** Removes everything the test created (and anything a crashed run left). */
+export async function removeTestOrganisation(stack: LocalStack) {
+  await withPg(stack, async (db) => {
+    await db.query("begin");
+    try {
+      await db.query(
+        "alter table public.site_versions disable trigger site_versions_immutable_row",
+      );
+      await db.query("delete from public.ai_usage where organisation_id = $1", [
+        E2E_ORGANISATION_ID,
+      ]);
+      await db.query(
+        "delete from public.ai_provider_settings where organisation_id = $1",
+        [E2E_ORGANISATION_ID],
+      );
+      await db.query(
+        "delete from public.organisation_settings where organisation_id = $1",
+        [E2E_ORGANISATION_ID],
+      );
+      await db.query(
+        "delete from public.site_versions where organisation_id = $1",
+        [E2E_ORGANISATION_ID],
+      );
+      await db.query("delete from public.sites where organisation_id = $1", [
+        E2E_ORGANISATION_ID,
+      ]);
+      await db.query("delete from public.projects where id = $1", [
+        E2E_PROJECT_ID,
+      ]);
+      await db.query("delete from public.organisations where id = $1", [
+        E2E_ORGANISATION_ID,
+      ]);
+      await db.query("delete from auth.users where id = $1", [E2E_AUTHOR_ID]);
+      await db.query(
+        "alter table public.site_versions enable trigger site_versions_immutable_row",
+      );
+      await db.query("commit");
+    } catch (error) {
+      await db.query("rollback");
+      throw error;
+    }
+  });
+}
+
+/** A clean organisation, project and author, and AI settings that use the fake service. */
+export async function seedTestOrganisation(
+  stack: LocalStack,
+  ai: { baseUrl: string; model: string },
+) {
+  await removeTestOrganisation(stack);
+  await withPg(stack, async (db) => {
+    await db.query("insert into auth.users (id) values ($1)", [E2E_AUTHOR_ID]);
+    await db.query(
+      "insert into public.organisations (id, name) values ($1, 'E2E organisation')",
+      [E2E_ORGANISATION_ID],
+    );
+    await db.query(
+      "insert into public.projects (id, organisation_id, name) values ($1, $2, 'E2E project')",
+      [E2E_PROJECT_ID, E2E_ORGANISATION_ID],
+    );
+    // A service on this machine needs no key (so no encryption secret).
+    await db.query(
+      `insert into public.ai_provider_settings
+         (organisation_id, kind, base_url, model, updated_by)
+       values ($1, 'openai_compatible', $2, $3, $4)`,
+      [E2E_ORGANISATION_ID, ai.baseUrl, ai.model, E2E_AUTHOR_ID],
+    );
+  });
+}
+
+/** What the test reads back from the database. */
+export interface StoredVersion {
+  version: number;
+  changeSummary: string | null;
+  authorId: string;
+  spec: Record<string, unknown>;
+}
+
+export async function readSites(
+  stack: LocalStack,
+): Promise<{ siteId: string; versions: StoredVersion[] }[]> {
+  return withPg(stack, async (db) => {
+    const sites = await db.query<{ id: string }>(
+      "select id from public.sites where organisation_id = $1 order by created_at",
+      [E2E_ORGANISATION_ID],
+    );
+    const result = [];
+    for (const { id } of sites.rows) {
+      const versions = await db.query<{
+        version: number;
+        change_summary: string | null;
+        author_id: string;
+        spec: Record<string, unknown>;
+      }>(
+        "select version, change_summary, author_id, spec from public.site_versions where site_id = $1 order by version",
+        [id],
+      );
+      result.push({
+        siteId: id,
+        versions: versions.rows.map((row) => ({
+          version: row.version,
+          changeSummary: row.change_summary,
+          authorId: row.author_id,
+          spec: row.spec,
+        })),
+      });
+    }
+    return result;
+  });
+}
+
+export async function readUsage(stack: LocalStack) {
+  return withPg(stack, async (db) => {
+    const { rows } = await db.query<{
+      kind: string;
+      calls: number;
+      input_tokens: number;
+      output_tokens: number;
+    }>(
+      "select kind, calls, input_tokens, output_tokens from public.ai_usage where organisation_id = $1",
+      [E2E_ORGANISATION_ID],
+    );
+    return rows;
+  });
+}
+
+export interface FakeAi {
+  /** The address to store as the service (`…/v1`). */
+  baseUrl: string;
+  /** The request bodies received, in order. */
+  requests: Record<string, unknown>[];
+  close(): Promise<void>;
+}
+
+/**
+ * An OpenAI-compatible service on 127.0.0.1 that answers a forced tool call
+ * with the recorded fixture's input (`tests/fixtures/claude/<fixture>.json`).
+ * Any call it cannot answer (another tool, another path) is a 500, so an
+ * unexpected extra call shows up as a failed site, never a silent success.
+ */
+export async function startFakeAi(fixture: string): Promise<FakeAi> {
+  const recorded = JSON.parse(
+    readFileSync(
+      join(process.cwd(), "tests/fixtures/claude", `${fixture}.json`),
+      "utf8",
+    ),
+  ) as {
+    response: {
+      toolUses: { name: string; input: unknown }[];
+      usage?: { input_tokens: number; output_tokens: number };
+    };
+  };
+  const [tool] = recorded.response.toolUses;
+  const usage = recorded.response.usage ?? {
+    input_tokens: 0,
+    output_tokens: 0,
+  };
+  const requests: Record<string, unknown>[] = [];
+
+  const server: Server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      let body: Record<string, unknown> = {};
+      try {
+        body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<
+          string,
+          unknown
+        >;
+      } catch {
+        // answered below
+      }
+      requests.push(body);
+      const forced = (
+        body.tool_choice as { function?: { name?: string } } | undefined
+      )?.function?.name;
+      if (
+        req.method !== "POST" ||
+        req.url !== "/v1/chat/completions" ||
+        forced !== tool.name
+      ) {
+        res.writeHead(500, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: { message: "unexpected request" } }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          id: "chatcmpl-e2e",
+          model: body.model,
+          choices: [
+            {
+              index: 0,
+              finish_reason: "tool_calls",
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [
+                  {
+                    id: "call_e2e_1",
+                    type: "function",
+                    function: {
+                      name: tool.name,
+                      arguments: JSON.stringify(tool.input),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+          usage: {
+            prompt_tokens: usage.input_tokens,
+            completion_tokens: usage.output_tokens,
+          },
+        }),
+      );
+    });
+  });
+  await new Promise<void>((resolve) =>
+    server.listen(0, "127.0.0.1", () => resolve()),
+  );
+  const { port } = server.address() as AddressInfo;
+  return {
+    baseUrl: `http://127.0.0.1:${port}/v1`,
+    requests,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
+  };
+}

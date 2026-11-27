@@ -80,7 +80,9 @@ jobs:
     timeout-minutes: 20
     # The /dev preview pages exist only with this flag, at build and at serve
     # time (P3.8; docs/testing.md). /questionnaire is a 404 without its own flag
-    # (P3.8a); it is read when serving only.
+    # (P3.8a); it is read when serving only. The end-to-end test actor
+    # (ENABLE_E2E_ACTOR, P3.9) is NOT set here: playwright.config.ts sets it on
+    # its own third server only, so no other step or test can write a site.
     env:
       ENABLE_DEV_PREVIEWS: "true"
       ENABLE_QUESTIONNAIRE: "true"
@@ -92,6 +94,14 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The questionnaire-to-site test (P3.9) writes to a local database, so
+      # this job needs the stack too. Same trimmed container list as the
+      # integration job (nothing here needs auth, storage or realtime).
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Start local Supabase
+        run: supabase start -x studio,mailpit,imgproxy,edge-runtime,postgres-meta,logflare,vector,supavisor,realtime
       - run: pnpm build
       - name: Cache Playwright browsers
         id: playwright-cache
@@ -113,6 +123,9 @@ jobs:
         run: pnpm exec playwright test
         env:
           PLAYWRIGHT_SKIP_BUILD: "1"
+      - name: Supabase logs on failure
+        if: failure()
+        run: docker ps -a && for c in $(docker ps -aq); do echo "=== $c"; docker logs --tail 50 "$c" 2>&1; done
       - name: Upload report on failure
         if: failure()
         uses: actions/upload-artifact@v7

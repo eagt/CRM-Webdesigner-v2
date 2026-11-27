@@ -10,7 +10,7 @@ How the test infrastructure (P0.2a) is laid out and how to use it. The rules for
 | Component + axe | `pnpm test` | `src/**/*.test.tsx`, `tests/**/*.test.tsx` | nothing |
 | Integration (incl. RLS) | `pnpm test:integration` | `tests/integration/**/*.test.ts` | local Supabase running (`pnpm db:start`) |
 | Screenshots | `pnpm test:screenshots` | `screenshots/*.spec.ts` | Chromium installed |
-| End-to-end | `pnpm test:e2e` | `e2e/*.spec.ts` | Chromium installed |
+| End-to-end | `pnpm test:e2e` | `e2e/*.spec.ts` | Chromium installed; local Supabase running for `e2e/questionnaire-to-site.spec.ts` (P3.9) |
 | **Everything** | `pnpm test:all` | | all of the above |
 
 `pnpm test:all` runs typecheck, lint, format check, unit and component tests, integration tests, then Playwright (e2e and all seven screenshot widths) in one run, so the app is built once. It stops at the first failure.
@@ -35,8 +35,19 @@ A stopgap until P5.1. Nobody can sign in yet and `generateSiteAction` refuses ev
 - **`src/proxy.ts` answers the 404**, for the same reason as the previews (a `notFound()` inside a streaming page is status 200). The proxy reads the flag on every request, so it only has to hold **at serve time**: no build step needs it, and one build serves both states.
 - `playwright.config.ts` sets it for the first server (port 3100) and clears it for the second (3101); `ci.yml` and `linux-screenshot-baselines.yml` set it on the job. `.env.example` has it commented out. Never set it on Vercel until sign-in exists.
 - **Using the page by hand:** put `ENABLE_QUESTIONNAIRE=true` in `.env.local` for `pnpm dev`, or run `ENABLE_QUESTIONNAIRE=true pnpm start`.
-- **P3.9** (the questionnaire to preview e2e) needs no new work for access: it runs on port 3100, where the flag is on. It still needs a test actor or P5 to get past `not_signed_in`.
+- **P3.9** (the questionnaire to preview e2e) needs the switch on, and a way past `not_signed_in`: see the next section.
 - Tests: `tests/app/questionnaire-switch.test.ts` (the flag, the proxy for the page, independence from the preview flag) and `e2e/questionnaire-switch.spec.ts` (served on 3100; a 404 on 3101). The existing questionnaire e2e and screenshot suites run on 3100 unchanged.
+
+### Questionnaire to saved site to rendered preview, and the test actor `ENABLE_E2E_ACTOR` (P3.9)
+
+`e2e/questionnaire-to-site.spec.ts` fills in the questionnaire in a real browser, presses "Write my site", and checks what was saved (version 1 is the answers, version 2 the AI's text, by whom, with what summary, what the usage log says) and the saved site rendered at `/dev/stored/<site id>` (language, title, heading, navigation, the other pages, the brand colour in the stylesheet, axe with contrast on every page). No sign-in exists yet (P5.1), so it needs a way past `not_signed_in`. **Decision: a test actor, not P5.1**, because P5.1 is a whole phase of work and this task closes Phase 3; the actor is deleted by P5.1, when the test signs in instead.
+
+- **Where it runs:** a third `next start` server on port 3102 (`playwright.config.ts`), the same build as ports 3100 and 3101. Only this server has the actor; 3100 (the real app, previews on) and 3101 (previews off) have it cleared, so the existing "Sign-in is not set up yet" e2e test and the screenshot tests run unchanged, and the new spec re-checks on 3100 that a questionnaire still writes nothing.
+- **Why it cannot be reached in production** (`src/crm/generation/e2e-actor.ts`; `tests/crm/e2e-actor.test.ts` breaks each condition on its own): (1) off by default, on only for exactly `ENABLE_E2E_ACTOR=true` (commented out in `.env.example`, which `src/env.example.test.ts` checks; set only by `playwright.config.ts` on port 3102, not by CI as a job variable); (2) off when `VERCEL` is set; (3) off unless `NEXT_PUBLIC_SUPABASE_URL` is a loopback address (127.0.0.1, localhost, ::1), so even a leaked flag cannot reach a hosted database; (4) off without `SUPABASE_SECRET_KEY`. It is a fixed identity (fixed organisation, project and author ids), not a guest: the rows exist only while the spec runs, so without them every call fails like an unknown project. `actor.ts` still says a public, shared or anonymous actor must never be added.
+- **The preview of a stored site** (`src/app/(site)/dev/stored`) shows a site only with BOTH `ENABLE_DEV_PREVIEWS=true` and the test actor on, and only the test organisation's sites (`tests/app/stored-preview.test.ts`). It is rendered when asked for (the route sets `instant = false`; Cache Components would otherwise refuse a root layout that reads data). Because it streams, an unknown site or page shows the 404 page with status **200**, the same limit as P3.8; only the proxy's switched-off 404 has a real status.
+- **No real AI call, with the real AI code:** the spec starts a fake OpenAI-compatible service on 127.0.0.1 (`e2e/support/e2e-stack.ts`, `startFakeAi`) that answers a forced tool call with the recorded fixture `tests/fixtures/claude/site-content-bakery.json` (synthetic, like the other `site-content-*` fixtures), and stores its address in the test organisation's AI settings (P3.7a). So the provider code, retry and repair, and the usage log all run. Port 3102 has `AI_ALLOW_LOCAL_SERVICE=true` (needed for an address on this machine) and `ANTHROPIC_API_KEY` cleared, so it cannot reach the real AI whatever `.env.local` holds. The spec asserts the service was asked exactly once, and that the browser contacted no other host while writing (the rendered site's Google Fonts link is cut off and is the only host it tries).
+- **The database** is this project's local Supabase stack (`pnpm db:start`; the spec fails with that message when it is not running). It reads the keys from `supabase status -o env`, refuses anything but loopback, creates the organisation, project, author and AI settings, and removes them and everything under them in `afterAll` (the same test-only door as `SiteFixtures`: the table owner switches the version-immutability trigger off inside one transaction). It never resets the database, so other Supabase stacks and your dev data are left alone. `pnpm test:all` runs the integration tests first, which reset it.
+- **By hand:** `pnpm db:start`, then `pnpm exec playwright test e2e/questionnaire-to-site.spec.ts`. Run one Playwright invocation at a time.
 
 ## Network guard: no real AI or scraper calls
 
@@ -236,7 +247,7 @@ No test makes an AI call: the unit and integration tests use `createMockClaude` 
 | --- | --- |
 | Static checks and unit tests | typecheck, lint, format check, unit and component tests (axe included) |
 | Integration tests (Supabase) | `supabase start` in the runner (Supabase CLI pinned to the version used locally), then `pnpm test:integration` (RLS included) |
-| Build, e2e and screenshots | `pnpm build` once, then one Playwright run for e2e and all seven screenshot widths against that build (`PLAYWRIGHT_SKIP_BUILD`) |
+| Build, e2e and screenshots | `supabase start` (same trimmed container list as the integration job; the P3.9 test writes to it), `pnpm build` once, then one Playwright run for e2e and all seven screenshot widths against that build (`PLAYWRIGHT_SKIP_BUILD`) |
 
 **A red run does not block the merge button.** GitHub branch protection needs a paid plan on a private repo, so it is not used. The rule in `CLAUDE.md` applies: check that all three jobs are green before every squash-merge (`gh pr checks <number>`).
 
