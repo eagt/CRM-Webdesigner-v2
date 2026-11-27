@@ -7,20 +7,22 @@ import {
   type QuestionnaireAnswers,
 } from "./questionnaire";
 import { siteSpecSchema, type SiteSpec } from "./schema";
+import { DEFAULT_TEMPLATE, type SiteTemplate } from "./templates";
 import { CURRENT_SCHEMA_VERSION } from "./version";
 
 /**
- * The first spec of a questionnaire site (P3.2): everything the answers decide
- * without an AI call and without a template, so the answers can be stored the
- * moment they are complete.
+ * The first spec of a questionnaire site (P3.2): everything the answers and the
+ * template decide without an AI call, so the answers can be stored the moment
+ * they are complete.
  *
  * - `meta` and SEO from the business (name, language, tagline or description).
  * - `source` holds the answers, kept for re-generation.
  * - One page per page asked for, in the order of `PAGE_OPTIONS`, **with no
- *   sections yet**: the content is P3.3's (AI) and the default section order
- *   P3.5's (template). The header links to every page.
- * - Design tokens: the brand style (`brandToTokens`, P3.4) over the defaults,
- *   `template` is `"custom"` until a template (P3.5) is chosen.
+ *   sections yet**: the content is P3.3's (AI), written into the slots and in
+ *   the order the template (P3.5) gives. The header links to every page.
+ * - Design tokens: the brand style (`brandToTokens`, P3.4) over the template's
+ *   tokens, and `design.template` is the template's id. The default template
+ *   is `DEFAULT_TEMPLATE`.
  *
  * Pure and deterministic: the caller passes the id, the time and the author.
  * The repository replaces `meta.id`, `meta.version`, `meta.updatedAt` and
@@ -57,11 +59,13 @@ export interface StarterSpecInput {
   now: string;
   /** The user id of the author. */
   updatedBy: string;
+  /** The template to build from; `DEFAULT_TEMPLATE` when absent. */
+  template?: SiteTemplate;
 }
 
 export function starterSpec(
   answers: QuestionnaireAnswers,
-  { siteId, now, updatedBy }: StarterSpecInput,
+  { siteId, now, updatedBy, template = DEFAULT_TEMPLATE }: StarterSpecInput,
 ): SiteSpec {
   const checked = questionnaireAnswersSchema.parse(answers);
   const { business } = checked;
@@ -87,7 +91,10 @@ export function starterSpec(
       updatedBy,
     },
     source: questionnaireSource(checked),
-    design: { template: "custom", tokens: brandToTokens(checked.brand).tokens },
+    design: {
+      template: template.id,
+      tokens: brandToTokens(checked.brand, template).tokens,
+    },
     pages: pages.map((page) => ({
       id: `page_${page}`,
       slug: slugOf(page),

@@ -35,7 +35,8 @@ describe("planContent", () => {
       {
         pageId: "page_home",
         slug: "",
-        slots: ["hero", "about", "services", "contact"],
+        // The template's order for the home page: services before about.
+        slots: ["hero", "services", "about", "contact"],
       },
     ]);
     expect(plan.heroButton).toEqual({ kind: "anchor" });
@@ -43,7 +44,7 @@ describe("planContent", () => {
 
   it("leaves contact out when there is nothing to show in it, and says so if a page was asked for", () => {
     const none = planContent(minimal());
-    expect(none.slots).toEqual(["hero", "about", "services"]);
+    expect(none.slots).toEqual(["hero", "services", "about"]);
     expect(none.heroButton).toBeNull();
     expect(none.warnings).toEqual([]);
 
@@ -105,8 +106,8 @@ describe("generatedContentSchema", () => {
     expect(Object.keys(schema.shape)).toEqual([
       "seo",
       "hero",
-      "about",
       "services",
+      "about",
     ]);
     const withContact = {
       ...(input("site-content-minimal") as object),

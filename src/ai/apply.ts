@@ -14,9 +14,10 @@ import {
  * Puts the AI's text into the starter spec (P3.3). Pure: no API, no clock (the
  * year of the copyright line comes from `starter.meta.updatedAt`).
  *
- * Everything that is not prose comes from code or from the answers: the section
- * ids, types and variants (the first variant of each type until a template,
- * P3.5, chooses), the button target, the contact details, the copyright line.
+ * Everything that is not prose comes from code, the template or the answers:
+ * the section ids and types, the variants (the template's, P3.5), the button
+ * target, the contact details, the copyright line. The order of the sections is
+ * the plan's, which follows the template.
  * The result is parsed with `siteSpecSchema`, so a mistake here throws instead
  * of reaching the database.
  */
@@ -29,6 +30,7 @@ export function applyContent(
   generated: { content: GeneratedContent; plan: ContentPlan },
 ): { spec: SiteSpec; warnings: string[] } {
   const { content, plan } = generated;
+  const { variants } = plan.template;
   const details = contactDetails(answers);
   const year = new Date(starter.meta.updatedAt).getUTCFullYear();
   const name = answers.business.name;
@@ -60,7 +62,7 @@ export function applyContent(
         return {
           ...base,
           type: "hero",
-          variant: "centered",
+          variant: variants.hero,
           content: {
             heading: hero.heading,
             subheading: hero.subheading,
@@ -73,7 +75,7 @@ export function applyContent(
           ? {
               ...base,
               type: "about",
-              variant: "text",
+              variant: variants.about,
               content: { ...content.about },
             }
           : undefined;
@@ -82,7 +84,7 @@ export function applyContent(
           ? {
               ...base,
               type: "services",
-              variant: "grid",
+              variant: variants.services,
               content: {
                 heading: content.services.heading,
                 intro: content.services.intro,
@@ -95,7 +97,7 @@ export function applyContent(
           ? {
               ...base,
               type: "contact",
-              variant: "split",
+              variant: variants.contact,
               content: { ...content.contact, ...details },
             }
           : undefined;
@@ -105,7 +107,7 @@ export function applyContent(
   const footer = (slug: string) => ({
     id: idOf(slug, "footer"),
     type: "footer",
-    variant: "simple",
+    variant: variants.footer,
     content: {
       ...(answers.business.tagline
         ? { tagline: answers.business.tagline }

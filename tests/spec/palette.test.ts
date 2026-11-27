@@ -363,11 +363,12 @@ describe("generatePalette: extremes never throw and stay usable", () => {
   });
 
   it("never throws for any colour of the grid, the sweep or the edge cases", () => {
-    for (const primary of [
-      ...grid,
-      ...hueSweep,
-      ...edgeCases.map(([, hex]) => hex),
-    ]) {
+    // The grid's palettes were all made when this file loaded (`sweep`): a
+    // throw there fails the whole file, so they are not made a second time
+    // here (4,096 more calls, about 5 s, which was Vitest's default limit and
+    // made this test fail at random on a busy machine).
+    expect(sweep).toHaveLength(grid.length);
+    for (const primary of [...hueSweep, ...edgeCases.map(([, hex]) => hex)]) {
       expect(() => generatePalette(primary)).not.toThrow();
     }
   });

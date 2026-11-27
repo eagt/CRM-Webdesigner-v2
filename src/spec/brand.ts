@@ -6,16 +6,19 @@ import {
   type FontChoice,
   type QuestionnaireAnswers,
 } from "./questionnaire";
+import { templateTokens, type SiteTemplate } from "./templates";
 import { createDefaultTokens, type DesignTokens } from "./tokens";
 
 /**
  * Brand style to design tokens (P3.4): the questionnaire's `brand` answers
  * (one colour, a font mood, an optional named font) become the `colors` and
  * `fonts` of `design.tokens`. Everything else in the tokens (type scale,
- * spacing, radius, shadows, buttons, motion) stays at the defaults: the
- * questionnaire asks nothing about them, and a template (P3.5) or the editor
- * (P4.5) owns them. In particular the type scale is never changed here, so a
- * large ratio is never paired with `fluid: false`.
+ * spacing, radius, shadows, buttons, motion) comes from the template (P3.5), or
+ * from the defaults when there is none: the questionnaire asks nothing about
+ * them, and the editor (P4.5) changes them later. The brand wins over the
+ * template for colours and fonts; the template owns the rest. In particular the
+ * type scale is never changed here, so a large ratio is never paired with
+ * `fluid: false` unless a template does it (a template's tokens are tested).
  *
  * Pure and deterministic. The result always passes `tokensSchema`, every
  * colour pair passes the AA checks (`checkContrast`), and every font is on the
@@ -38,12 +41,20 @@ export interface BrandColors {
 /**
  * The palette for a brand colour: `generatePalette`, then `adjustColors` (the
  * only colour that can fail is the primary; the generator guarantees the
- * rest). With no colour, the default palette. The questionnaire's live
- * feedback calls this too, so what a person is told is what is stored.
+ * rest). With no colour, the template's palette, or the default palette when
+ * there is no template. The questionnaire's live feedback calls this too, so
+ * what a person is told is what is stored.
  */
-export function brandColors(brandColor: string | undefined): BrandColors {
+export function brandColors(
+  brandColor: string | undefined,
+  template?: SiteTemplate,
+): BrandColors {
   if (brandColor === undefined) {
-    return { colors: createDefaultTokens().colors, adjusted: null };
+    return {
+      colors: (template ? templateTokens(template) : createDefaultTokens())
+        .colors,
+      adjusted: null,
+    };
   }
   const { colors, adjustments } = adjustColors(generatePalette(brandColor));
   const primary = adjustments.find((a) => a.path.endsWith(".primary"));
@@ -97,14 +108,21 @@ export interface BrandTokens {
   choice: FontChoice;
 }
 
-/** The design tokens for the `brand` answers: default tokens with the brand's colours and fonts. */
+/**
+ * The design tokens for the `brand` answers: the template's tokens (the default
+ * tokens when there is no template) with the brand's fonts, and the brand's
+ * colours when a colour was given (otherwise the template's colours stay). The
+ * font mood is always answered, so the brand's fonts always win.
+ */
 export function brandToTokens(
   brand: QuestionnaireAnswers["brand"],
+  template?: SiteTemplate,
 ): BrandTokens {
-  const { colors, adjusted } = brandColors(brand.brandColor);
+  const { colors, adjusted } = brandColors(brand.brandColor, template);
   const { fonts, choice } = brandFonts(brand);
+  const base = template ? templateTokens(template) : createDefaultTokens();
   return {
-    tokens: { ...createDefaultTokens(), colors, fonts },
+    tokens: { ...base, colors, fonts },
     adjusted,
     choice,
   };

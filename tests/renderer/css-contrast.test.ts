@@ -4,6 +4,7 @@ import {
   contrastRatio,
   createDefaultTokens,
   generatePalette,
+  TEMPLATES,
   type DesignTokens,
 } from "@/spec";
 import { SITE_CSS } from "@/renderer";
@@ -240,6 +241,13 @@ describe("contrast of the colours the stylesheets paint", () => {
   it.each(fixtureNames)("passes for the colours of %s", (name) => {
     expect(failures(fixtureSpec(name).design.tokens.colors)).toEqual([]);
   });
+
+  it.each(TEMPLATES.map((template) => [template.id, template] as const))(
+    "passes for the palette of template %s, where no brand colour was given",
+    (_id, template) => {
+      expect(failures(template.tokens.colors)).toEqual([]);
+    },
+  );
 
   it("passes for generated palettes, adjusted to pass the token check", () => {
     // What the questionnaire (P3.4) will hand the renderer: one brand colour in.

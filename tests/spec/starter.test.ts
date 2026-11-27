@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderSiteHtml, type HtmlOptions } from "@/renderer/html";
 import { readSectionCss } from "@/renderer/section-css";
 import {
+  DEFAULT_TEMPLATE,
   migrateSpec,
   questionnaireAnswersSchema,
   questionnaireSource,
@@ -195,10 +196,10 @@ describe("starterSpec", () => {
     expect(spec.navigation.footer).toEqual([]);
   });
 
-  it("uses the default design tokens and a fresh object each call", () => {
+  it("uses the default template's tokens and a fresh object each call", () => {
     const a = starterSpec(answers(bakery), input);
     const b = starterSpec(answers(bakery), input);
-    expect(a.design.template).toBe("custom");
+    expect(a.design.template).toBe(DEFAULT_TEMPLATE.id);
     expect(a.design.tokens).toEqual(b.design.tokens);
     a.design.tokens.colors.primary = "#000000";
     expect(b.design.tokens.colors.primary).not.toBe("#000000");

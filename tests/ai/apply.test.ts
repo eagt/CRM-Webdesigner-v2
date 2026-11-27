@@ -75,8 +75,8 @@ describe("applyContent", () => {
     const sections = spec.pages[0]!.sections;
     expect(sections.map((s) => s.type)).toEqual([
       "hero",
-      "about",
       "services",
+      "about",
       "contact",
       "footer",
     ]);

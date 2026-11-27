@@ -1,5 +1,11 @@
 import { z } from "zod";
-import type { QuestionnaireAnswers } from "@/spec";
+import {
+  DEFAULT_TEMPLATE,
+  orderSections,
+  type PageOption,
+  type QuestionnaireAnswers,
+  type SiteTemplate,
+} from "@/spec";
 
 /**
  * What the AI is asked to write, and the rules its answer must meet (P3.3).
@@ -8,8 +14,8 @@ import type { QuestionnaireAnswers } from "@/spec";
  * on which page, with which variant, button target and contact details is
  * decided here in code (`planContent`, and `applyContent` in `apply.ts`), so
  * the model cannot invent a page, a link or a phone number, and the result is
- * always a valid spec. The default section order and variants are a template's
- * job (P3.5); this plan is the fixed one until then.
+ * always a valid spec. Which slots exist is decided here from the answers; the
+ * order they go in and the variant of each belong to the template (P3.5).
  */
 
 /** A piece of the site the AI writes text for. */
@@ -36,6 +42,8 @@ export interface PlannedPage {
 }
 
 export interface ContentPlan {
+  /** The template the plan follows: its section order is applied here, its variants in `applyContent`. */
+  template: SiteTemplate;
   pages: PlannedPage[];
   /** The slots the AI must write, each once. */
   slots: Slot[];
@@ -62,11 +70,16 @@ export function contactDetails(answers: QuestionnaireAnswers): {
 const pageIdOf = (page: string) => `page_${page}`;
 
 /**
- * The fixed plan: home has the hero; about, services and contact go on their
- * own page when it was asked for and on the home page when it was not (a
- * one-page site). Contact is left out when there is nothing to show in it.
+ * The plan: home has the hero; about, services and contact go on their own page
+ * when it was asked for and on the home page when it was not (a one-page
+ * site). Contact is left out when there is nothing to show in it. The slots of
+ * each page are put in the template's section order for that kind of page
+ * (`DEFAULT_TEMPLATE` when none is given).
  */
-export function planContent(answers: QuestionnaireAnswers): ContentPlan {
+export function planContent(
+  answers: QuestionnaireAnswers,
+  template: SiteTemplate = DEFAULT_TEMPLATE,
+): ContentPlan {
   const wanted = new Set(answers.pages.wanted);
   const hasContact = Object.keys(contactDetails(answers)).length > 0;
   const warnings: string[] = [];
@@ -94,6 +107,12 @@ export function planContent(answers: QuestionnaireAnswers): ContentPlan {
     }
   }
 
+  for (const page of pages) {
+    const kind: PageOption =
+      page.slug === "" ? "home" : (page.slug as PageOption);
+    page.slots = orderSections(template, kind, page.slots);
+  }
+
   const slots = pages.flatMap((page) => page.slots);
   const contactPage = pages.find((page) => page.slots.includes("contact"));
   const heroButton = !contactPage
@@ -101,7 +120,7 @@ export function planContent(answers: QuestionnaireAnswers): ContentPlan {
     : contactPage === home
       ? ({ kind: "anchor" } as const)
       : ({ kind: "page", pageId: contactPage.pageId } as const);
-  return { pages, slots, heroButton, warnings };
+  return { template, pages, slots, heroButton, warnings };
 }
 
 // ---------------------------------------------------------------------------

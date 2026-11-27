@@ -1,9 +1,11 @@
 import type { z } from "zod";
 import {
+  DEFAULT_TEMPLATE,
   questionnaireAnswersSchema,
   starterSpec,
   type QuestionnaireAnswers,
   type SiteSpec,
+  type SiteTemplate,
 } from "@/spec";
 import { applyContent } from "./apply";
 import {
@@ -76,6 +78,8 @@ export class AiGenerationError extends Error {
 export interface GenerateOptions {
   client: ClaudeClient;
   answers: unknown;
+  /** The template whose section order the plan follows. Default `DEFAULT_TEMPLATE`. */
+  template?: SiteTemplate;
   model?: string;
   maxTokens?: number;
   /** How many times an invalid answer is sent back. Default 2. */
@@ -135,7 +139,7 @@ export async function generateContent(
   options: GenerateOptions,
 ): Promise<GeneratedResult> {
   const answers = questionnaireAnswersSchema.parse(options.answers);
-  const plan = planContent(answers);
+  const plan = planContent(answers, options.template);
   const schema = generatedContentSchema(plan, answers);
   const model = options.model ?? DEFAULT_CLAUDE_MODEL;
   const maxRepairs = options.maxRepairs ?? 2;
@@ -262,12 +266,14 @@ export async function generateSpecFromAnswers(
     options.answers,
   );
   const now = options.now ?? new Date();
+  const template = options.template ?? DEFAULT_TEMPLATE;
   const starter = starterSpec(answers, {
     siteId: options.siteId ?? "pending",
     now: now.toISOString(),
     updatedBy: options.updatedBy,
+    template,
   });
-  const result = await generateContent({ ...options, answers });
+  const result = await generateContent({ ...options, answers, template });
   const { spec, warnings } = applyContent(starter, answers, result);
   return {
     spec,

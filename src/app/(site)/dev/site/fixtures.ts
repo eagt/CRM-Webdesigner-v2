@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { siteSpecSchema, type SiteSpec } from "@/spec";
+import { loadTemplateSite, TEMPLATE_FIXTURE } from "./essential-site";
 import { loadVariants, VARIANTS_FIXTURE } from "./variants";
 
 /**
@@ -13,7 +14,8 @@ const DIR = join(process.cwd(), "tests", "fixtures", "spec");
 
 /**
  * Names such as `valid-studio`, sorted, then `variants` (P2.10): one page per
- * section variant, made in `variants.ts`, not a file.
+ * section variant, made in `variants.ts`, not a file; and `template-essential`
+ * (P3.5): a questionnaire site made with the first template, in `essential-site.ts`.
  */
 export function fixtureNames(): string[] {
   return [
@@ -22,12 +24,14 @@ export function fixtureNames(): string[] {
       .map((file) => file.replace(/\.json$/, ""))
       .sort(),
     VARIANTS_FIXTURE,
+    TEMPLATE_FIXTURE,
   ];
 }
 
 /** The parsed fixture, or `undefined` for a name that is not a fixture. */
 export function loadFixture(name: string): SiteSpec | undefined {
   if (name === VARIANTS_FIXTURE) return loadVariants();
+  if (name === TEMPLATE_FIXTURE) return loadTemplateSite();
   if (!fixtureNames().includes(name)) return undefined;
   return siteSpecSchema.parse(
     JSON.parse(readFileSync(join(DIR, `${name}.json`), "utf8")),

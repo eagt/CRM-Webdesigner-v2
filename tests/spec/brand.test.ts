@@ -6,6 +6,7 @@ import {
   brandToTokens,
   checkContrast,
   CURATED_FONTS,
+  DEFAULT_TEMPLATE,
   DEFAULT_TOKENS,
   FONT_MOODS,
   fontPairingsByMood,
@@ -227,8 +228,10 @@ describe("the starter spec uses the brand", () => {
   };
   it("stores the tokens made from the brand answers", () => {
     const spec = starterSpec(questionnaireAnswersSchema.parse(bakery), input);
-    expect(spec.design.tokens).toEqual(brandToTokens(brandOf(bakery)).tokens);
+    expect(spec.design.tokens).toEqual(
+      brandToTokens(brandOf(bakery), DEFAULT_TEMPLATE).tokens,
+    );
     expect(spec.design.tokens.colors.primary).toBe("#b45309");
-    expect(spec.design.template).toBe("custom");
+    expect(spec.design.template).toBe(DEFAULT_TEMPLATE.id);
   });
 });

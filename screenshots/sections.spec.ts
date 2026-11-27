@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { sectionVariants } from "../src/spec";
+import { TEMPLATE_FIXTURE } from "../src/app/(site)/dev/site/essential-site";
 import {
   loadVariants,
   VARIANTS_FIXTURE,
@@ -18,6 +19,9 @@ import {
  *   header, hero, the rest of the page and the footer. `valid-restaurant` also
  *   has `fluid: false` with an 18px body and a 1.333 ratio, so its biggest
  *   heading is the largest step the type scale can produce at 320px.
+ * - `template`: the home page of a questionnaire site built with the first
+ *   template (P3.5): its palette (no brand colour), corners, shadows, type
+ *   scale and section order, as the generation flow makes them.
  *
  * Stable by construction: the page is served by our own production build and
  * nothing else is reachable. Requests to other hosts (Google Fonts, photos,
@@ -99,3 +103,8 @@ for (const fixture of FIXTURE_HOMES) {
     await shot(page, `fixture-${fixture}`);
   });
 }
+
+test("template essential", async ({ page }) => {
+  await openStable(page, `/dev/site/${TEMPLATE_FIXTURE}`);
+  await shot(page, TEMPLATE_FIXTURE);
+});

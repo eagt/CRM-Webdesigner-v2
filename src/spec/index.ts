@@ -12,5 +12,6 @@ export * from "./questionnaire";
 export * from "./schema";
 export * from "./sections";
 export * from "./starter";
+export * from "./templates";
 export * from "./tokens";
 export * from "./version";
