@@ -7,6 +7,7 @@ import { PreviewPane } from "./PreviewPane";
 import type { LibraryType } from "./section-starter";
 import { SectionLibrary } from "./SectionLibrary";
 import { SectionList } from "./SectionList";
+import { SectionPanel } from "./SectionPanel";
 import { VariantPicker } from "./VariantPicker";
 import { pageEntries, sectionEntries } from "./outline";
 import {
@@ -15,6 +16,9 @@ import {
   canMoveBy,
   changeVariant,
   moveSection,
+  setSectionVisible,
+  updateSectionContent,
+  type ContentResult,
   type EditRefusal,
 } from "./transforms";
 import {
@@ -157,6 +161,32 @@ export function EditorShell({
     );
   };
 
+  const selectedSection =
+    page?.sections.find((section) => section.id === selection.sectionId) ??
+    null;
+  const formContext = useMemo(
+    () => ({
+      pages: spec.pages.map(({ id, title }) => ({ id, title })),
+    }),
+    [spec.pages],
+  );
+
+  /** A change of copy from the form: into the draft when the schema accepts it. */
+  const editContent = (sectionId: string, content: unknown): ContentResult => {
+    const result = updateSectionContent(spec, sectionId, content);
+    if (result.ok) setDraft(result.spec);
+    return result;
+  };
+
+  const setVisible = (sectionId: string, visible: boolean) => {
+    const result = setSectionVisible(spec, sectionId, visible);
+    if (!result.ok) return;
+    setDraft(result.spec);
+    setAnnouncement(
+      UI.form.visibleChanged(selectedEntry?.label ?? "Section", visible),
+    );
+  };
+
   if (!page) {
     return (
       <main className={styles.shell}>
@@ -209,6 +239,15 @@ export function EditorShell({
             onAdd={add}
           />
         </section>
+
+        <SectionPanel
+          section={selectedSection}
+          entry={selectedEntry}
+          context={formContext}
+          onContent={editContent}
+          onVisible={setVisible}
+          announce={setAnnouncement}
+        />
       </div>
 
       <section aria-labelledby={previewId} className={styles.preview}>

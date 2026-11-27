@@ -441,6 +441,66 @@ test("add a section after the selected one, then change its layout", async ({
   await expect(sections.getByRole("listitem")).toHaveCount(7);
 });
 
+/** P4.3: the copy form of the selected section. */
+test("edit a heading: the preview follows, a missing heading is a problem, and a reload drops the draft", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const sections = sectionsRegion(page);
+  await sections.getByRole("button", { name: /^Top banner/ }).click();
+  const form = page.getByRole("region", { name: "Edit Top banner" });
+  const heading = form.getByRole("textbox", { name: "Heading (required)" });
+  await expect(heading).toHaveValue("Design that gets remembered");
+
+  // By keyboard: type, and the focus stays where it is.
+  await heading.focus();
+  await heading.fill("Design that works hard");
+  await expect(heading).toBeFocused();
+  await expect(
+    previewFrame(page).getByRole("heading", {
+      level: 1,
+      name: "Design that works hard",
+    }),
+  ).toBeVisible();
+  await expect(
+    previewFrame(page).locator("[data-editor-selected]"),
+  ).toHaveCount(1);
+  await expect(
+    sections.getByRole("button", { name: /^Top banner/ }),
+  ).toContainText("Design that works hard");
+
+  // A missing heading is a problem, told next to the field; the preview keeps the last good one.
+  await heading.fill("");
+  await expect(heading).toHaveAttribute("aria-invalid", "true");
+  await expect(form.getByText("Required", { exact: true })).toBeVisible();
+  await expect(form.getByText(/^1 problem\./)).toBeVisible();
+  await expect(
+    previewFrame(page).getByRole("heading", {
+      level: 1,
+      name: "Design that works hard",
+    }),
+  ).toBeVisible();
+  expect(await axeViolations(page), "axe with a problem showing").toEqual([]);
+
+  // Fixed: the problem goes and the preview follows.
+  await heading.fill("Back again");
+  await expect(heading).not.toHaveAttribute("aria-invalid", "true");
+  await expect(
+    previewFrame(page).getByRole("heading", { level: 1, name: "Back again" }),
+  ).toBeVisible();
+
+  // Nothing was saved: a reload starts again from the stored site.
+  await page.reload();
+  await sectionsRegion(page)
+    .getByRole("button", { name: /^Top banner/ })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: "Edit Top banner" })
+      .getByRole("textbox", { name: "Heading (required)" }),
+  ).toHaveValue("Design that gets remembered");
+});
+
 test("edits are in memory only: a reload starts again from the stored site", async ({
   page,
 }) => {

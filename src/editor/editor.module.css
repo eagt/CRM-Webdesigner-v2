@@ -272,3 +272,113 @@
   color: var(--crm-color-warning);
   font-weight: 700;
 }
+
+/* P4.3: the copy form of the selected section. */
+.form {
+  display: grid;
+  gap: var(--crm-space-3);
+}
+
+.input,
+.textarea {
+  width: 100%;
+  min-height: var(--crm-target);
+  padding: var(--crm-space-1) var(--crm-space-2);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+  color: var(--crm-color-text);
+  font: inherit;
+}
+
+.textarea {
+  resize: vertical;
+}
+
+.input:focus-visible,
+.textarea:focus-visible,
+.check input:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+/* A control with a problem: a thicker edge in the error colour, and the message under it says what is wrong. */
+.input[aria-invalid="true"],
+.textarea[aria-invalid="true"],
+.select[aria-invalid="true"] {
+  border-color: var(--crm-color-error);
+  box-shadow: inset 0 0 0 1px var(--crm-color-error);
+}
+
+.requiredMark {
+  color: var(--crm-color-muted);
+  font-weight: 400;
+  font-size: var(--crm-text-small);
+}
+
+.errorText {
+  margin: 0;
+  color: var(--crm-color-error);
+  font-size: var(--crm-text-small);
+  font-weight: 700;
+}
+
+.problems {
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 1px solid var(--crm-color-error);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-error-bg);
+  color: var(--crm-color-error);
+  font-size: var(--crm-text-small);
+  font-weight: 700;
+}
+
+.problems p,
+.problems ul {
+  margin: 0;
+}
+
+.problems ul {
+  padding-inline-start: var(--crm-space-4);
+}
+
+.group {
+  display: grid;
+  gap: var(--crm-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--crm-space-2) var(--crm-space-3) var(--crm-space-3);
+  border: 1px solid var(--crm-color-divider);
+  border-radius: var(--crm-radius);
+}
+
+.legend {
+  padding-inline: var(--crm-space-1);
+  font-weight: 700;
+}
+
+.entry {
+  display: grid;
+  gap: var(--crm-space-2);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--crm-space-2);
+  min-height: var(--crm-target);
+}
+
+.check input {
+  width: var(--crm-space-4);
+  height: var(--crm-space-4);
+  flex: none;
+}
+
+.readOnly {
+  margin: 0;
+  padding: var(--crm-space-1) var(--crm-space-2);
+  border: 1px dashed var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  overflow-wrap: anywhere;
+}

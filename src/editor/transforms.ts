@@ -5,6 +5,7 @@ import {
   type SectionType,
   type SiteSpec,
 } from "@/spec";
+import type { ContentIssue } from "./content-form";
 import {
   isLibraryType,
   starterSection,
@@ -245,4 +246,106 @@ export function changeVariant(
   );
   if (!next) return refuse("invalid");
   return { ok: true, spec: next, variant };
+}
+
+/** Where a section is: its page, and its place on it. */
+function locate(spec: SiteSpec, sectionId: string) {
+  for (const [pageIndex, page] of spec.pages.entries()) {
+    const sectionIndex = page.sections.findIndex(
+      (candidate) => candidate.id === sectionId,
+    );
+    if (sectionIndex !== -1) {
+      return {
+        page,
+        pageIndex,
+        sectionIndex,
+        section: page.sections[sectionIndex],
+      };
+    }
+  }
+  return null;
+}
+
+export type ContentResult =
+  | { ok: true; spec: SiteSpec }
+  | { ok: false; reason: Exclude<EditRefusal, "invalid">; issues: [] }
+  | { ok: false; reason: "invalid"; issues: ContentIssue[] };
+
+/**
+ * Replace a section's `content` (P4.3). The result is the whole spec parsed
+ * with `siteSpecSchema`, so a value the schema refuses never reaches the
+ * draft, and the rules are the spec's own: the form copies none of them. An
+ * invalid value comes back as `reason: "invalid"` with the schema's issues,
+ * paths relative to `content`, for the form to show next to its fields.
+ * `unchanged`: the content is what it already was. The envelope (id, type,
+ * variant, media list, visibility) is never touched.
+ */
+export function updateSectionContent(
+  spec: SiteSpec,
+  sectionId: string,
+  content: unknown,
+): ContentResult {
+  const found = locate(spec, sectionId);
+  if (!found) return { ok: false, reason: "unknown-section", issues: [] };
+  const { page, pageIndex, sectionIndex, section } = found;
+  if (JSON.stringify(section.content) === JSON.stringify(content)) {
+    return { ok: false, reason: "unchanged", issues: [] };
+  }
+  const parsed = siteSpecSchema.safeParse({
+    ...spec,
+    pages: spec.pages.map((candidate) =>
+      candidate.id === page.id
+        ? {
+            ...candidate,
+            sections: candidate.sections.map((entry) =>
+              entry.id === sectionId ? { ...entry, content } : entry,
+            ),
+          }
+        : candidate,
+    ),
+  });
+  if (parsed.success) return { ok: true, spec: parsed.data };
+  const prefix = ["pages", pageIndex, "sections", sectionIndex, "content"];
+  const issues = parsed.error.issues.map((issue): ContentIssue => {
+    const inContent = prefix.every((step, i) => issue.path[i] === step);
+    const extra = issue as {
+      origin?: string;
+      minimum?: unknown;
+      format?: string;
+    };
+    return {
+      // An issue elsewhere in the spec is reported against the content as a whole.
+      path: inContent
+        ? issue.path
+            .slice(prefix.length)
+            .filter((step): step is string | number => typeof step !== "symbol")
+        : [],
+      code: issue.code,
+      message: issue.message,
+      origin: extra.origin,
+      minimum: typeof extra.minimum === "number" ? extra.minimum : undefined,
+      format: extra.format,
+    };
+  });
+  return { ok: false, reason: "invalid", issues };
+}
+
+/** Show or hide a section on the live site (the preview always shows it). */
+export function setSectionVisible(
+  spec: SiteSpec,
+  sectionId: string,
+  visible: boolean,
+): EditResult<{ visible: boolean }> {
+  const found = locate(spec, sectionId);
+  if (!found) return refuse("unknown-section");
+  if (found.section.visible === visible) return refuse("unchanged");
+  const next = withSections(
+    spec,
+    found.page.id,
+    found.page.sections.map((candidate) =>
+      candidate.id === sectionId ? { ...candidate, visible } : candidate,
+    ),
+  );
+  if (!next) return refuse("invalid");
+  return { ok: true, spec: next, visible };
 }

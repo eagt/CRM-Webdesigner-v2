@@ -191,3 +191,55 @@ test("the layout of a selected section changed", async ({ page }) => {
   await expect(selected(page)).toHaveCount(1);
   await shot(page, "layout-changed");
 });
+
+/**
+ * P4.3: the copy form of the selected section. The Contact page again (no
+ * video or image in what it draws), with its Contact section selected.
+ */
+async function openContactForm(page: Page) {
+  await open(page);
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  await sectionsRegion(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  const form = page.getByRole("region", { name: "Edit Contact" });
+  await expect(form).toBeVisible();
+  await expect(selected(page)).toHaveCount(1);
+  return form;
+}
+
+test("the copy form of the selected section", async ({ page }) => {
+  await openContactForm(page);
+  await shot(page, "copy-form");
+});
+
+test("the copy form after an edit: the preview shows the new text", async ({
+  page,
+}) => {
+  const form = await openContactForm(page);
+  await form
+    .getByRole("textbox", { name: "Heading (required)" })
+    .fill("Come and say hello");
+  await expect(
+    page.frameLocator("iframe").getByRole("heading", {
+      name: "Come and say hello",
+    }),
+  ).toBeVisible();
+  await expect(selected(page)).toHaveCount(1);
+  await shot(page, "copy-edited");
+});
+
+test("the copy form with problems: tied to their fields, preview keeps the last good text", async ({
+  page,
+}) => {
+  const form = await openContactForm(page);
+  await form.getByRole("textbox", { name: "Heading (required)" }).fill("");
+  await form
+    .getByRole("textbox", { name: "Email address" })
+    .fill("not an email");
+  await expect(form.getByText(/^2 problems\./)).toBeVisible();
+  await expect(selected(page)).toHaveCount(1);
+  await shot(page, "copy-problems");
+});

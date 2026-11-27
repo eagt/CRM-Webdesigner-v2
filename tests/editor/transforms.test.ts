@@ -7,6 +7,8 @@ import {
   changeVariant,
   moveSection,
   newSectionId,
+  setSectionVisible,
+  updateSectionContent,
 } from "@/editor/transforms";
 import { implementedSectionTypes } from "@/sections";
 import { sectionVariants, siteSpecSchema, type SiteSpec } from "@/spec";
@@ -332,6 +334,162 @@ describe("changeVariant", () => {
   it("does not mutate its input", () => {
     const before = structuredClone(studio);
     ok(changeVariant(studio, hero.id, "background"));
+    expect(studio).toEqual(before);
+  });
+});
+
+// P4.3: copy edits.
+describe("updateSectionContent", () => {
+  const heroId = "sec_home_hero";
+  const heroContent = () =>
+    studio.pages[0].sections.find((s) => s.id === heroId)!.content as Record<
+      string,
+      unknown
+    >;
+
+  it("replaces the content of one section and nothing else", () => {
+    const content = { ...heroContent(), heading: "A new heading" };
+    const result = updateSectionContent(studio, heroId, content);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const next = result.spec.pages[0].sections.find((s) => s.id === heroId)!;
+    expect((next.content as { heading: string }).heading).toBe("A new heading");
+    // Envelope kept, other sections and pages untouched.
+    const before = studio.pages[0].sections.find((s) => s.id === heroId)!;
+    expect({ ...next, content: null }).toEqual({ ...before, content: null });
+    expect(result.spec.pages[0].sections.slice(1)).toEqual(
+      studio.pages[0].sections.slice(1),
+    );
+    expect(result.spec.pages.slice(1)).toEqual(studio.pages.slice(1));
+  });
+
+  it("returns a spec that parses with the schema", () => {
+    const result = updateSectionContent(studio, heroId, {
+      ...heroContent(),
+      subheading: "Fresh",
+    });
+    expect(result.ok && siteSpecSchema.safeParse(result.spec).success).toBe(
+      true,
+    );
+  });
+
+  it("does not mutate its input", () => {
+    const before = structuredClone(studio);
+    updateSectionContent(studio, heroId, { ...heroContent(), heading: "x" });
+    updateSectionContent(studio, heroId, { heading: "" });
+    expect(studio).toEqual(before);
+  });
+
+  it("refuses an invalid value with the schema's issues, paths relative to the content", () => {
+    const result = updateSectionContent(studio, heroId, {
+      ...heroContent(),
+      heading: "",
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe("invalid");
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0]).toMatchObject({
+      path: ["heading"],
+      code: "too_small",
+      origin: "string",
+    });
+  });
+
+  it("reports a wrong email at its field with the format", () => {
+    const contact = studio.pages[2].sections.find((s) => s.type === "contact")!;
+    const result = updateSectionContent(studio, contact.id, {
+      ...(contact.content as object),
+      email: "not an email",
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        path: ["email"],
+        code: "invalid_format",
+        format: "email",
+      }),
+    ]);
+  });
+
+  it("reports a rule about the whole content at the empty path", () => {
+    const result = updateSectionContent(studio, "sec_contact_form", {
+      heading: "Contact",
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues.map((i) => i.path)).toContainEqual([]);
+  });
+
+  it("reports an entry's field with its position in the path", () => {
+    const result = updateSectionContent(studio, "sec_services_list", {
+      heading: "Services",
+      items: [
+        { title: "a", description: "b" },
+        { title: "", description: "c" },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues[0].path).toEqual(["items", 1, "title"]);
+  });
+
+  it("refuses a link to a page that does not exist, at the link's field", () => {
+    const result = updateSectionContent(studio, heroId, {
+      ...heroContent(),
+      primaryButton: {
+        label: "Go",
+        target: { kind: "page", pageId: "no_such_page" },
+      },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe("invalid");
+    expect(result.issues.length).toBeGreaterThan(0);
+  });
+
+  it("refuses a key the type does not have", () => {
+    const result = updateSectionContent(studio, heroId, {
+      ...heroContent(),
+      price: "£5",
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("refuses an unknown section, and the same content as 'unchanged'", () => {
+    expect(updateSectionContent(studio, "nope", {})).toMatchObject({
+      ok: false,
+      reason: "unknown-section",
+    });
+    expect(updateSectionContent(studio, heroId, heroContent())).toMatchObject({
+      ok: false,
+      reason: "unchanged",
+    });
+  });
+});
+
+describe("setSectionVisible", () => {
+  it("hides and shows a section, keeping everything else", () => {
+    const hidden = ok(setSectionVisible(studio, "sec_home_about", false));
+    const section = hidden.spec.pages[0].sections.find(
+      (s) => s.id === "sec_home_about",
+    )!;
+    expect(section.visible).toBe(false);
+    const shown = ok(setSectionVisible(hidden.spec, "sec_home_about", true));
+    expect(shown.spec).toEqual(studio);
+  });
+
+  it("refuses an unknown section and no change, and leaves the input alone", () => {
+    const before = structuredClone(studio);
+    expect(setSectionVisible(studio, "nope", false)).toMatchObject({
+      ok: false,
+      reason: "unknown-section",
+    });
+    expect(setSectionVisible(studio, "sec_home_hero", true)).toMatchObject({
+      ok: false,
+      reason: "unchanged",
+    });
     expect(studio).toEqual(before);
   });
 });
