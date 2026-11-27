@@ -24,8 +24,15 @@ describe(".env.example", () => {
         "SUPABASE_SECRET_KEY",
         "DATABASE_URL",
         "ANTHROPIC_API_KEY",
+        "AI_KEY_ENCRYPTION_SECRET",
+        "AI_KEY_ENCRYPTION_SECRET_PREVIOUS",
       ]),
     );
+  });
+
+  it("leaves a local AI service off by default (P3.7b)", () => {
+    expect(vars.has("AI_ALLOW_LOCAL_SERVICE")).toBe(false);
+    expect(example).toMatch(/^# AI_ALLOW_LOCAL_SERVICE=true$/m);
   });
 
   it("holds no key or token values (secrets are never committed)", () => {
@@ -33,6 +40,8 @@ describe(".env.example", () => {
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
       "SUPABASE_SECRET_KEY",
       "ANTHROPIC_API_KEY",
+      "AI_KEY_ENCRYPTION_SECRET",
+      "AI_KEY_ENCRYPTION_SECRET_PREVIOUS",
     ]) {
       expect(vars.get(name)).toBe("");
     }

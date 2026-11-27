@@ -103,10 +103,19 @@ The repository over `sites` and `site_versions`. Nothing else reads or writes th
 - **What is stored:** ids, the kind (`create`, `all` or `section`), times and counts. Never a prompt, an answer or generated text, and a test checks the table has no text column but `kind`.
 - **Not here:** a usage screen, money (the price per token is not known here, so the limits count tokens), the RLS policies (P5.3), and the screen to choose a provider (P5.6).
 
-## AI provider settings (P3.7a)
+## AI provider settings (P3.7a, hardened in P3.7b)
 
-Which AI service an organisation uses: Claude, or any OpenAI-compatible service (OpenRouter, Groq, a local Ollama, and similar). Table `ai_provider_settings` (one row per organisation, or none), `service_role` only until P5.3.
+Which AI service an organisation uses: Claude, or any OpenAI-compatible service (OpenRouter, Groq, a local Ollama, and similar). Table `ai_provider_settings` (one row per organisation, or none; migrations `20261127120000_ai_provider_settings.sql` and `20261127150000_ai_provider_key_hardening.sql`).
 
-- `../secret-box.ts`: `encryptSecret` and `decryptSecret` (AES-256-GCM; the organisation id is authenticated data; the secret is `AI_KEY_ENCRYPTION_SECRET`, 32 random bytes in base64). Errors never contain the key or the secret.
-- `../ai-provider-settings-repository.ts`: `getAiProviderSettings` (the choice, whether there is a key, its last four characters; never the key), `saveAiProviderSettings` (validates with `providerConfigSchema`, encrypts the key; `apiKey` undefined keeps it, `null` removes it), `clearAiProviderSettings` (back to the environment's Claude key), and `resolveAiClient` (what generation calls: the stored choice with the key decrypted for the call, or `ANTHROPIC_API_KEY` when there is no choice; `null` means "AI is not set up"). A stored choice that cannot be used never falls back to the environment's key.
-- **Not here:** the settings screen (P5.6), RLS policies (P5.3), a list of tested models.
+- `../secret-box.ts`: `encryptSecret` and `decryptSecret` (AES-256-GCM, a random 12-byte IV, a full 16-byte tag whose length is enforced; stored as `v2:<key id>:<iv>:<tag>:<ciphertext>`). The secret is `AI_KEY_ENCRYPTION_SECRET` (32 random bytes, base64). The caller's `context` and the header are authenticated data. Errors (`not_configured`, `unknown_secret`, `cannot_decrypt`) never contain the key or the secret. `needsReencryption` and `reencryptSecret` are for rotation.
+- `../ai-provider-settings-repository.ts`:
+  - `getAiProviderSettings`: the choice, `hasKey` (the generated column `has_key`) and, for a key of 16 characters or more, its last four characters. It never reads the ciphertext: only `resolveAiClient`, a save that keeps the key, and rotation select `encrypted_key`.
+  - `saveAiProviderSettings`: validates with `providerConfigSchema` and `apiKeySchema` (8 to 500 printable ASCII characters), encrypts the key. `apiKey` undefined keeps it, `null` removes it, a string replaces it.
+  - `clearAiProviderSettings`: back to the environment's Claude key.
+  - `resolveAiClient`: what generation calls. The stored choice with the key decrypted for the call, or `ANTHROPIC_API_KEY` when there is no choice; `null` means "AI is not set up". A stored choice that cannot be used never falls back to the environment's key.
+  - `reencryptAiProviderKeys`: rotation (below).
+- **A key never follows a change of service.** The stored key is bound to the organisation, the kind and the address (`keyContext`). A save that changes the kind or the address without a new key is refused (`key_required`), and a change made straight in the database makes the key undecryptable, so it is never sent to the new address. Changing only the model keeps the key.
+- **A service on this machine** (`localhost`, `127.0.0.0/8`, `[::1]`, `*.localhost`) is saved and called only when the server sets `AI_ALLOW_LOCAL_SERVICE=true`. Leave it off on a hosted server.
+- **The table stays `service_role` only, for good.** P5.3 adds no policy for it; the admin screen (P5.6) checks the person in its server action and calls this repository. A policy would let a browser read the ciphertext or change the address directly.
+- **Rotating the encryption secret:** set the new secret as `AI_KEY_ENCRYPTION_SECRET` and the old one as `AI_KEY_ENCRYPTION_SECRET_PREVIOUS` (both decrypt; only the new one encrypts). Run `reencryptAiProviderKeys(db)` once with a `service_role` client from a reviewed one-off on the server. It returns `{ checked, reencrypted, failed }` (organisation ids, never keys) and writes a row only if its ciphertext is unchanged. When `failed` is empty and a second run re-encrypts nothing, empty the previous secret. A lost secret cannot be recovered: those organisations enter their key again.
+- **Not here:** the settings screen (P5.6), a list of tested models, a DNS check of the address at call time (X.3).

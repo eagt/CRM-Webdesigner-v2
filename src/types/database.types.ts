@@ -38,6 +38,7 @@ export type Database = {
         Row: {
           base_url: string | null
           encrypted_key: string | null
+          has_key: boolean | null
           key_hint: string | null
           kind: string
           model: string | null
@@ -48,6 +49,7 @@ export type Database = {
         Insert: {
           base_url?: string | null
           encrypted_key?: string | null
+          has_key?: boolean | null
           key_hint?: string | null
           kind: string
           model?: string | null
@@ -58,6 +60,7 @@ export type Database = {
         Update: {
           base_url?: string | null
           encrypted_key?: string | null
+          has_key?: boolean | null
           key_hint?: string | null
           kind?: string
           model?: string | null

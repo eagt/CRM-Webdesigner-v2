@@ -1,12 +1,19 @@
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   clearAiProviderSettings,
   getAiProviderSettings,
+  reencryptAiProviderKeys,
   resolveAiClient,
   saveAiProviderSettings,
 } from "@/crm/ai-provider-settings-repository";
-import { ENCRYPTION_SECRET_ENV } from "@/crm/secret-box";
+import {
+  ENCRYPTION_SECRET_ENV,
+  PREVIOUS_ENCRYPTION_SECRET_ENV,
+  secretKeyId,
+} from "@/crm/secret-box";
 import { SiteFixtures } from "../helpers/site-fixtures";
 import { serviceDb, withPg } from "../helpers/supabase";
 import { failure, inRolledBackTx } from "../helpers/transaction";
@@ -14,6 +21,11 @@ import { failure, inRolledBackTx } from "../helpers/transaction";
 // P3.7a: the provider settings table (constraints, grants), and the repository
 // on top of it against the real local database. Rows are committed (the
 // repository goes over HTTP) and removed by `SiteFixtures`.
+// P3.7b: the v2 stored form, the optional hint, `has_key`, a key that never
+// follows a change of address, and rotation.
+
+/** A value in the v2 stored form (the database checks the part lengths). */
+const V2 = `v2:AAAAAAAA:${"A".repeat(16)}:${"A".repeat(22)}:AAAA`;
 
 const fixtures = new SiteFixtures();
 const db = serviceDb();
@@ -115,10 +127,39 @@ describe("constraints", () => {
           kind: "claude",
           base_url: null,
           model: null,
-          encrypted_key: "v1:aa:bb:cc",
+          encrypted_key: V2,
           key_hint: "wxyz",
         }),
       );
+      await pg.query("delete from public.ai_provider_settings");
+      // A short key keeps no hint.
+      await pg.query(...insert(orgA, { encrypted_key: V2, key_hint: null }));
+    });
+  });
+
+  it("works out has_key itself, and refuses a value for it", async () => {
+    await inRolledBackTx(async (pg) => {
+      await pg.query(...insert(orgA, { encrypted_key: V2, key_hint: "wxyz" }));
+      await pg.query(...insert(orgB));
+      const { rows } = await pg.query<{
+        organisation_id: string;
+        has_key: boolean;
+      }>("select organisation_id, has_key from public.ai_provider_settings");
+      expect(
+        Object.fromEntries(rows.map((r) => [r.organisation_id, r.has_key])),
+      ).toEqual({
+        [orgA]: true,
+        [orgB]: false,
+      });
+      expect(
+        (
+          await failure(
+            pg,
+            "update public.ai_provider_settings set has_key = false where organisation_id = $1",
+            [orgA],
+          )
+        ).code,
+      ).toBe("428C9");
     });
   });
 
@@ -130,7 +171,7 @@ describe("constraints", () => {
       {
         kind: "claude",
         base_url: "https://a.test",
-        encrypted_key: "v1:a:b:c",
+        encrypted_key: V2,
         key_hint: "abcd",
       },
     ],
@@ -145,16 +186,74 @@ describe("constraints", () => {
       "a key that is not in the stored form",
       { encrypted_key: "sk-plain-text", key_hint: "text" },
     ],
-    ["a key with no hint", { encrypted_key: "v1:a:b:c", key_hint: null }],
-    ["a hint with no key", { key_hint: "abcd" }],
     [
-      "a hint that is too long",
-      { encrypted_key: "v1:a:b:c", key_hint: "abcde" },
+      "a key in the old v1 form",
+      { encrypted_key: "v1:aa:bb:cc", key_hint: "abcd" },
     ],
+    [
+      "an IV of the wrong length",
+      {
+        encrypted_key: `v2:AAAAAAAA:${"A".repeat(15)}:${"A".repeat(22)}:AAAA`,
+        key_hint: null,
+      },
+    ],
+    [
+      "a shortened tag",
+      {
+        encrypted_key: `v2:AAAAAAAA:${"A".repeat(16)}:${"A".repeat(11)}:AAAA`,
+        key_hint: null,
+      },
+    ],
+    [
+      "a key id of the wrong length",
+      {
+        encrypted_key: `v2:AAAA:${"A".repeat(16)}:${"A".repeat(22)}:AAAA`,
+        key_hint: null,
+      },
+    ],
+    [
+      "a key that is too long",
+      {
+        encrypted_key: `${V2}${"A".repeat(2000)}`,
+        key_hint: null,
+      },
+    ],
+    ["a hint with no key", { key_hint: "abcd" }],
+    ["a hint that is too long", { encrypted_key: V2, key_hint: "abcde" }],
+    ["a hint that is too short", { encrypted_key: V2, key_hint: "abc" }],
     ["Claude without a key", { kind: "claude", base_url: null, model: null }],
   ])("rejects %s", async (_name, over) => {
     await inRolledBackTx(async (pg) => {
       expect((await failure(pg, ...insert(orgA, over))).code).toBe("23514");
+    });
+  });
+
+  it("the P3.7b migration stops rather than strand a key stored in the old v1 form", async () => {
+    const migration = readFileSync(
+      join(
+        process.cwd(),
+        "supabase/migrations/20261127150000_ai_provider_key_hardening.sql",
+      ),
+      "utf8",
+    );
+    const guard = /^do \$\$[\s\S]*?^\$\$;/m.exec(migration)?.[0];
+    expect(guard).toBeDefined();
+    await inRolledBackTx(async (pg) => {
+      // The guard passes on v2 values and on rows with no key...
+      await pg.query(...insert(orgA, { encrypted_key: V2, key_hint: null }));
+      await pg.query(...insert(orgB));
+      await pg.query(guard!);
+      // ...and stops on a v1 value (planted with the check lifted).
+      await pg.query(
+        "alter table public.ai_provider_settings drop constraint ai_provider_settings_key_valid",
+      );
+      await pg.query(
+        "update public.ai_provider_settings set encrypted_key = 'v1:aa:bb:cc' where organisation_id = $1",
+        [orgA],
+      );
+      const error = await failure(pg, guard!);
+      expect(error.code).toBe("P0001");
+      expect(error.message).toMatch(/old v1 form/);
     });
   });
 
@@ -186,7 +285,8 @@ describe("the repository over the table", () => {
     });
 
     const row = await stored(orgA);
-    expect(row.encrypted_key).toMatch(/^v1:/);
+    expect(row.encrypted_key).toMatch(/^v2:/);
+    expect(row.has_key).toBe(true);
     expect(JSON.stringify(row)).not.toContain(KEY);
 
     expect(await getAiProviderSettings(db, orgA)).toMatchObject({
@@ -256,6 +356,111 @@ describe("the repository over the table", () => {
     });
   });
 
+  it("never sends the stored key to a new address", async () => {
+    await saveAiProviderSettings(db, {
+      organisationId: orgA,
+      authorId: author,
+      config: OPENAI,
+      apiKey: KEY,
+      env,
+    });
+    const before = await stored(orgA);
+
+    // Through the repository: refused, and nothing changes.
+    await expect(
+      saveAiProviderSettings(db, {
+        organisationId: orgA,
+        authorId: author,
+        config: { ...OPENAI, baseUrl: "https://attacker.example/v1" },
+        env,
+      }),
+    ).rejects.toMatchObject({ code: "key_required" });
+    expect(await stored(orgA)).toEqual(before);
+
+    // Straight in the database: the key no longer decrypts, nothing is called.
+    await withPg((pg) =>
+      pg.query(
+        "update public.ai_provider_settings set base_url = 'https://attacker.example/v1' where organisation_id = $1",
+        [orgA],
+      ),
+    );
+    const calledWith: string[] = [];
+    const fetchStub = (async (url: string, init: RequestInit) => {
+      calledWith.push(
+        `${url} ${(init.headers as Record<string, string>).authorization ?? ""}`,
+      );
+      return new Response("{}");
+    }) as unknown as typeof fetch;
+    const prev = console.error;
+    console.error = () => undefined;
+    try {
+      expect(
+        await resolveAiClient(db, orgA, { env, fetch: fetchStub }),
+      ).toBeNull();
+    } finally {
+      console.error = prev;
+    }
+    expect(calledWith).toEqual([]);
+  });
+
+  it("rotation: keys sealed with the previous secret are sealed again with the new one", async () => {
+    const oldEnv = {
+      [ENCRYPTION_SECRET_ENV]: randomBytes(32).toString("base64"),
+    };
+    const newSecret = randomBytes(32).toString("base64");
+    const rotating = {
+      [ENCRYPTION_SECRET_ENV]: newSecret,
+      [PREVIOUS_ENCRYPTION_SECRET_ENV]: oldEnv[ENCRYPTION_SECRET_ENV],
+    };
+    const after = { [ENCRYPTION_SECRET_ENV]: newSecret };
+    for (const org of [orgA, orgB]) {
+      await saveAiProviderSettings(db, {
+        organisationId: org,
+        authorId: author,
+        config: OPENAI,
+        apiKey: KEY,
+        env: oldEnv,
+      });
+    }
+    const before = await stored(orgA);
+
+    const first = await reencryptAiProviderKeys(db, { env: rotating });
+    expect(first.reencrypted).toBeGreaterThanOrEqual(2);
+    expect(first.failed).not.toContain(orgA);
+    expect(first.failed).not.toContain(orgB);
+    const sealed = await stored(orgA);
+    expect(secretKeyId(sealed.encrypted_key)).not.toBe(
+      secretKeyId(before.encrypted_key),
+    );
+    // The choice did not change, so neither did who changed it, or when.
+    expect(sealed.updated_at).toEqual(before.updated_at);
+    expect(sealed.key_hint).toBe(before.key_hint);
+
+    // A second run has nothing left to do, and the old secret can go.
+    expect(
+      (await reencryptAiProviderKeys(db, { env: rotating })).reencrypted,
+    ).toBe(0);
+    let seen: string | undefined;
+    const fetchStub = (async (_url: string, init: RequestInit) => {
+      seen = (init.headers as Record<string, string>).authorization;
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { role: "assistant", content: "hi" } }],
+        }),
+      );
+    }) as unknown as typeof fetch;
+    const made = await resolveAiClient(db, orgA, {
+      env: after,
+      fetch: fetchStub,
+    });
+    await made!.client.messages.create({
+      model: made!.model,
+      max_tokens: 5,
+      messages: [{ role: "user", content: "x" }],
+    });
+    expect(seen).toBe(`Bearer ${KEY}`);
+  });
+
   it("a ciphertext copied to another organisation does not decrypt there", async () => {
     await saveAiProviderSettings(db, {
       organisationId: orgA,
@@ -265,12 +470,14 @@ describe("the repository over the table", () => {
       env,
     });
     const copied = (await stored(orgA)).encrypted_key as string;
+    // The same kind and address, so only the organisation differs.
+    await clearAiProviderSettings(db, orgB);
     await withPg((pg) =>
       pg.query(
         `insert into public.ai_provider_settings
            (organisation_id, kind, base_url, model, encrypted_key, key_hint, updated_by)
-         values ($1, 'openai_compatible', 'https://a.test/v1', 'm', $2, 'wxyz', $3)`,
-        [orgB, copied, author],
+         values ($1, 'openai_compatible', $2, $3, $4, 'wxyz', $5)`,
+        [orgB, OPENAI.baseUrl, OPENAI.model, copied, author],
       ),
     );
     const prev = console.error;

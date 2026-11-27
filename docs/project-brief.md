@@ -53,6 +53,8 @@ The project runs on free plans only (Vercel Hobby, Supabase Free). Sources and d
 |---|---|---|---|
 | Scope | All projects | Assigned projects, optionally specific sections | Own projects only |
 | View project and preview | Yes | Yes (assigned) | Yes (own) |
+| Complete the questionnaire | Yes | Yes (assigned) | Yes (own, when invited) |
+| Start AI writing (whole site or one section) | Yes | Yes (assigned) | No |
 | Comment and leave notes | Yes | Yes | Yes |
 | Approve or request changes | Yes | Yes | Yes |
 | Edit content (copy, media) | Yes | Yes, in granted sections | Opt-in: text fields only, goes to pending for team approval |

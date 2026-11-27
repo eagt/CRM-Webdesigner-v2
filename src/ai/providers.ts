@@ -21,20 +21,56 @@ export type ProviderKind = (typeof PROVIDER_KINDS)[number];
 export const MAX_BASE_URL_LENGTH = 300;
 export const MAX_MODEL_LENGTH = 200;
 
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+/**
+ * A service on THIS machine (a local Ollama or LM Studio): the name
+ * `localhost` or any `*.localhost`, the whole IPv4 loopback range 127.0.0.0/8,
+ * or `[::1]`. The URL parser has already turned other spellings of an IPv4
+ * address (decimal, hex, octal) into dotted form.
+ */
+function isLoopbackHost(host: string): boolean {
+  const name = host.replace(/\.$/, "");
+  return (
+    name === "localhost" ||
+    name.endsWith(".localhost") ||
+    name === "[::1]" ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(name)
+  );
+}
 
-/** True for an IPv4 literal in a private, link-local, metadata or unspecified range. */
-function isPrivateIpv4(host: string): boolean {
+/**
+ * True for an IPv4 literal the server must never call: unspecified, private,
+ * shared (carrier-grade NAT), link-local and cloud metadata, the IETF and
+ * documentation blocks, benchmarking, multicast and reserved (including
+ * broadcast). Loopback is handled apart (`isLoopbackHost`).
+ */
+function isBlockedIpv4(host: string): boolean {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (!m) return false;
-  const [a, b] = [Number(m[1]), Number(m[2])];
+  const [a, b, c] = [Number(m[1]), Number(m[2]), Number(m[3])];
   return (
     a === 0 ||
     a === 10 ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127) ||
     (a === 169 && b === 254) ||
-    (a === 100 && b >= 64 && b <= 127)
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 192 && b === 168) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && c === 100) ||
+    (a === 203 && b === 0 && c === 113) ||
+    a >= 224
+  );
+}
+
+/**
+ * Names that can only point inside a network: one label with no dot (resolved
+ * through local search domains), and the suffixes kept for private use.
+ */
+function isInternalName(host: string): boolean {
+  const name = host.replace(/\.$/, "");
+  return (
+    !name.includes(".") ||
+    /\.(internal|local|localdomain|lan|intranet|corp|home\.arpa)$/.test(name)
   );
 }
 
@@ -43,12 +79,18 @@ export type BaseUrlResult =
 
 /**
  * The address of an OpenAI-compatible service, checked and tidied: `https`
- * (plain `http` only for this machine, `localhost` or `127.0.0.1`, for a local
- * model), no login in the address, no query or fragment, no trailing slash,
- * and no private, link-local or metadata IP address (the server will call this
- * address, so it must not reach inside our network). A NAME that resolves to
- * a private address is not caught here (that needs a DNS check at call time;
- * X.3 owns it), which is acceptable because only an administrator can set it.
+ * (plain `http` only for this machine, for a local model), no login in the
+ * address, no query or fragment, no trailing slash, and nothing that points
+ * inside a network: no private, link-local, metadata or reserved IP address, no
+ * IPv6 literal but `[::1]`, and no internal-only name (the server will call
+ * this address, so it must not reach inside our network).
+ *
+ * An address on this machine passes HERE (the settings form runs in a browser
+ * and cannot know the server's setting), but the server refuses to save or
+ * call one unless `AI_ALLOW_LOCAL_SERVICE` is on (`isLocalBaseUrl`,
+ * `localServiceAllowed`). A public NAME that resolves to a private address is
+ * not caught here (that needs a DNS check at call time; X.3 owns it), which is
+ * acceptable because only an administrator can set it.
  */
 export function normaliseBaseUrl(input: string): BaseUrlResult {
   const text = input.trim();
@@ -65,7 +107,7 @@ export function normaliseBaseUrl(input: string): BaseUrlResult {
     return { ok: false, message: "That is not a web address." };
   }
   const host = url.hostname.toLowerCase();
-  const loopback = LOOPBACK.has(host);
+  const loopback = isLoopbackHost(host);
   if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
     return {
       ok: false,
@@ -82,13 +124,66 @@ export function normaliseBaseUrl(input: string): BaseUrlResult {
       message: "The address must not have a query or a fragment.",
     };
   }
-  if (!loopback && (isPrivateIpv4(host) || host.startsWith("["))) {
+  if (
+    !loopback &&
+    (isBlockedIpv4(host) || host.startsWith("[") || isInternalName(host))
+  ) {
     return {
       ok: false,
       message: "The address must not point at a private network.",
     };
   }
   return { ok: true, url: `${url.origin}${url.pathname.replace(/\/+$/, "")}` };
+}
+
+/** The server setting that allows a service on this machine. Off unless it is exactly `true`. */
+export const LOCAL_SERVICE_ENV = "AI_ALLOW_LOCAL_SERVICE";
+
+/**
+ * Whether an address (already through `normaliseBaseUrl`) is on this machine.
+ * Such an address is saved and called only when `localServiceAllowed` says so:
+ * on a hosted server, "this machine" is the server itself and whatever runs
+ * next to it.
+ */
+export function isLocalBaseUrl(baseUrl: string): boolean {
+  try {
+    return isLoopbackHost(new URL(baseUrl).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+export function localServiceAllowed(
+  env: Record<string, string | undefined>,
+): boolean {
+  return env[LOCAL_SERVICE_ENV]?.trim() === "true";
+}
+
+/**
+ * The key a person types for a service (P3.7b). Printable ASCII with no
+ * spaces (real keys are; it also keeps the stored form small), 8 to 500
+ * characters after trimming. Only the key's last four characters are ever
+ * shown, and only when it has at least `KEY_HINT_MIN_LENGTH`.
+ */
+export const API_KEY_LIMITS = { min: 8, max: 500 } as const;
+export const KEY_HINT_MIN_LENGTH = 16;
+
+export const apiKeySchema = z
+  .string()
+  .trim()
+  .min(
+    API_KEY_LIMITS.min,
+    `A key has at least ${API_KEY_LIMITS.min} characters.`,
+  )
+  .max(
+    API_KEY_LIMITS.max,
+    `A key has at most ${API_KEY_LIMITS.max} characters.`,
+  )
+  .regex(/^[\x21-\x7e]+$/, "A key has no spaces or special characters.");
+
+/** The last four characters of a key, or `null` when the key is too short to show any of it. */
+export function keyHintOf(key: string): string | null {
+  return key.length >= KEY_HINT_MIN_LENGTH ? key.slice(-4) : null;
 }
 
 const modelSchema = z
