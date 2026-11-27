@@ -144,6 +144,10 @@ export class SiteFixtures {
           [this.projects, this.orgs],
         );
         await db.query(
+          "delete from public.ai_provider_settings where organisation_id = any($1::uuid[])",
+          [this.orgs],
+        );
+        await db.query(
           "delete from public.organisation_settings where organisation_id = any($1::uuid[])",
           [this.settings],
         );

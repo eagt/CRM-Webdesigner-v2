@@ -101,7 +101,9 @@ export class ClaudeApiError extends Error {
   }
 }
 
-const RETRYABLE_STATUS = new Set([408, 409, 429, 500, 502, 503, 504, 529]);
+export const RETRYABLE_STATUS = new Set([
+  408, 409, 429, 500, 502, 503, 504, 529,
+]);
 
 export interface ClaudeClientOptions {
   apiKey: string;
@@ -112,7 +114,7 @@ export interface ClaudeClientOptions {
 }
 
 /** Seconds (or an HTTP date) in a `retry-after` header, as milliseconds. */
-function retryAfterMs(value: string | null): number | undefined {
+export function retryAfterMs(value: string | null): number | undefined {
   if (!value) return undefined;
   const seconds = Number(value);
   if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;

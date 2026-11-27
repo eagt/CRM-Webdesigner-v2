@@ -101,4 +101,12 @@ The repository over `sites` and `site_versions`. Nothing else reads or writes th
 - **Windows** come from the server's clock (`usageWindows`), which also stamps the rows. Days and months are UTC, so they do not move with a server's time zone, and a request counts if it started at or after the window start. Nothing bounds a window above, on purpose: a row stamped a moment ahead by another server's clock still counts.
 - **`getUsageTotals(db, { organisationId, from, to })`**: requests, calls, input and output tokens, and requests that never reported, for the organisation and per project, over `[from, to)`. For the team's cost view (a later screen); it reads at most 1,000 projects (the API's row cap).
 - **What is stored:** ids, the kind (`create`, `all` or `section`), times and counts. Never a prompt, an answer or generated text, and a test checks the table has no text column but `kind`.
-- **Not here:** a usage screen, money (the price per token is not known here, so the limits count tokens), the RLS policies (P5.3), and any other provider (P3.7a).
+- **Not here:** a usage screen, money (the price per token is not known here, so the limits count tokens), the RLS policies (P5.3), and the screen to choose a provider (P5.6).
+
+## AI provider settings (P3.7a)
+
+Which AI service an organisation uses: Claude, or any OpenAI-compatible service (OpenRouter, Groq, a local Ollama, and similar). Table `ai_provider_settings` (one row per organisation, or none), `service_role` only until P5.3.
+
+- `../secret-box.ts`: `encryptSecret` and `decryptSecret` (AES-256-GCM; the organisation id is authenticated data; the secret is `AI_KEY_ENCRYPTION_SECRET`, 32 random bytes in base64). Errors never contain the key or the secret.
+- `../ai-provider-settings-repository.ts`: `getAiProviderSettings` (the choice, whether there is a key, its last four characters; never the key), `saveAiProviderSettings` (validates with `providerConfigSchema`, encrypts the key; `apiKey` undefined keeps it, `null` removes it), `clearAiProviderSettings` (back to the environment's Claude key), and `resolveAiClient` (what generation calls: the stored choice with the key decrypted for the call, or `ANTHROPIC_API_KEY` when there is no choice; `null` means "AI is not set up"). A stored choice that cannot be used never falls back to the environment's key.
+- **Not here:** the settings screen (P5.6), RLS policies (P5.3), a list of tested models.

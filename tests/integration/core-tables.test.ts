@@ -169,8 +169,9 @@ describe("table shape", () => {
     // 3 organisation_id, 2 composite parent links, 1 author (P1.5), the
     // organisation_settings -> organisations link (P1.5a), and the five of
     // ai_usage (P3.7): organisation, author, and its project, its site and
-    // that site's project.
-    expect(rows).toHaveLength(12);
+    // that site's project; ai_provider_settings (P3.7a): organisation and the
+    // person who changed it.
+    expect(rows).toHaveLength(14);
     expect(rows.filter((r) => r.confdeltype !== "r")).toEqual([]);
   });
 

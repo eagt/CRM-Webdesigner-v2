@@ -34,6 +34,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_provider_settings: {
+        Row: {
+          base_url: string | null
+          encrypted_key: string | null
+          key_hint: string | null
+          kind: string
+          model: string | null
+          organisation_id: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          base_url?: string | null
+          encrypted_key?: string | null
+          key_hint?: string | null
+          kind: string
+          model?: string | null
+          organisation_id: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          base_url?: string | null
+          encrypted_key?: string | null
+          key_hint?: string | null
+          kind?: string
+          model?: string | null
+          organisation_id?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_provider_settings_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: true
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_usage: {
         Row: {
           author_id: string
