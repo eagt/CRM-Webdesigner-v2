@@ -323,18 +323,21 @@ export type Database = {
       }
       projects: {
         Row: {
+          archived_at: string | null
           created_at: string
           id: string
           name: string
           organisation_id: string
         }
         Insert: {
+          archived_at?: string | null
           created_at?: string
           id?: string
           name: string
           organisation_id: string
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           id?: string
           name?: string
@@ -452,18 +455,21 @@ export type Database = {
       }
       sites: {
         Row: {
+          archived_at: string | null
           created_at: string
           id: string
           organisation_id: string
           project_id: string
         }
         Insert: {
+          archived_at?: string | null
           created_at?: string
           id?: string
           organisation_id: string
           project_id: string
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           id?: string
           organisation_id?: string
@@ -519,6 +525,11 @@ export type Database = {
           unfinished: number
         }[]
       }
+      can_view_project: {
+        Args: { org: string; project: string }
+        Returns: boolean
+      }
+      can_view_site: { Args: { site: string }; Returns: boolean }
       create_site: {
         Args: {
           p_author_id: string
@@ -530,9 +541,16 @@ export type Database = {
         }
         Returns: string
       }
+      erase_person: { Args: { person: string }; Returns: Json }
+      erase_project: { Args: { target: string }; Returns: Json }
+      erased_person_id: { Args: never; Returns: string }
       has_org_role: { Args: { org: string; roles: string[] }; Returns: boolean }
+      is_org_member: { Args: { org: string }; Returns: boolean }
       keepalive: { Args: never; Returns: string }
       media_object_org: { Args: { name: string }; Returns: string }
+      member_role: { Args: { org: string; person: string }; Returns: string }
+      spec_content_keys: { Args: { spec: Json }; Returns: string[] }
+      spec_nav_count: { Args: { list: string; spec: Json }; Returns: number }
     }
     Enums: {
       [_ in never]: never

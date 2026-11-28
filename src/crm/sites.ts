@@ -42,6 +42,8 @@ export type SiteErrorCode =
    * that removes content (P5.4). Nothing was written.
    */
   | "not_allowed"
+  /** The site or its project is archived (P5.4a): read only until un-archived. */
+  | "archived"
   /** The site, version, project or author does not exist in this organisation. */
   | "not_found"
   /**
@@ -320,6 +322,12 @@ export function fromDbError(
       return new SiteRepositoryError(
         "not_allowed",
         `${what} failed: this person is not allowed to remove content.`,
+        { cause: error },
+      );
+    case "55000":
+      return new SiteRepositoryError(
+        "archived",
+        `${what} failed: this site is archived. Un-archive it first.`,
         { cause: error },
       );
     case "23514":

@@ -36,7 +36,7 @@ export async function findMembership(
 }
 
 /**
- * The project new sites go into: the organisation's oldest one. There is no
+ * The project new sites go into: the organisation's oldest live (not archived) one. There is no
  * project picker yet (project assignment is P5.2, the project screens come
  * with the CRM tasks), so this is deliberately simple. `null` when the
  * organisation has no project.
@@ -49,6 +49,7 @@ export async function findDefaultProject(
     .from("projects")
     .select("id")
     .eq("organisation_id", organisationId)
+    .is("archived_at", null)
     .order("created_at", { ascending: true })
     .order("id", { ascending: true })
     .limit(1);
