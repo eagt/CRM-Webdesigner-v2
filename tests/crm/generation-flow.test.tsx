@@ -445,6 +445,91 @@ describe("the questionnaire screen", () => {
   });
 });
 
+/** What the server works out from the stored site (P4.12). */
+const teamSite = (): SiteView => ({
+  ...site(),
+  rewrite: {
+    textReplaced: [
+      { page: "Home", sections: ["hero", "footer"] },
+      { page: "About", sections: ["about", "footer"] },
+    ],
+    pagesRemoved: ["About"],
+    pagesAdded: [],
+    pictures: [{ page: "Home", section: "hero", count: 2 }],
+    hidden: [{ page: "About", section: "about" }],
+    addedByHand: [{ page: "About", section: "services", movedTo: "Home" }],
+    pageSeo: [],
+    notKept: [{ page: "Contact", section: "contact", why: "no-place" }],
+  },
+});
+
+describe("asking before writing the whole site again: what is replaced and kept (P4.12)", () => {
+  function confirmation() {
+    const result = setup(done({ site: teamSite() }));
+    fireEvent.click(button("Write the whole site again"));
+    const group = screen.getByRole("group", {
+      name: "Write the whole site again?",
+    });
+    return { ...result, group };
+  }
+
+  it("lists in words what is replaced, what is kept and what cannot be kept, by page and section", () => {
+    const { group } = confirmation();
+    const lists = (title: string) =>
+      within(within(group).getByRole("region", { name: title }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent);
+    expect(lists("Will be replaced")).toEqual([
+      "The text of the top banner and footer on the Home page",
+      "The text of the about and footer on the About page",
+      "The About page, which the answers no longer ask for",
+      "Page names, the menu links and the search description of the site",
+    ]);
+    expect(lists("Will be kept")).toEqual([
+      "The 2 pictures in the top banner section on the Home page",
+      "The about section on the About page stays hidden",
+      "The services section your team added on the About page, moved to the Home page",
+      "The layout of each kept section, the design settings, the media library, forms, redirects and the blog",
+    ]);
+    expect(lists("Cannot be kept")).toEqual([
+      "The contact section on the Contact page: the new site has no place for it",
+    ]);
+  });
+
+  it("no longer says the team's work is not carried over", () => {
+    const { group } = confirmation();
+    expect(group.textContent).not.toMatch(/not carried over/);
+    expect(group.textContent).toMatch(/Your team's own work is kept/);
+  });
+
+  it("focus is on the question's heading, and the list does not add a live region", () => {
+    const { group } = confirmation();
+    expect(document.activeElement).toBe(
+      within(group).getByRole("heading", { level: 3 }),
+    );
+    // The lists are plain text: no live region is added to the screen.
+    expect(screen.queryAllByRole("status")).toHaveLength(0);
+  });
+
+  it("leaves out an empty group, and shows only the sentence for a site with no summary", () => {
+    setup(done());
+    fireEvent.click(button("Write the whole site again"));
+    const group = screen.getByRole("group");
+    expect(within(group).queryAllByRole("region")).toHaveLength(0);
+    expect(within(group).getByText(UI.confirmAllBody)).toBeTruthy();
+  });
+
+  it("sends the same request as before once confirmed", async () => {
+    const { run } = confirmation();
+    fireEvent.click(button("Yes, write it again"));
+    expect(run).toHaveBeenCalledWith({
+      kind: "all",
+      siteId: SITE_ID,
+      baseVersion: 2,
+    });
+  });
+});
+
 describe("accessibility (axe)", () => {
   const states: [string, FlowState | undefined][] = [
     ["ready", undefined],
@@ -481,6 +566,12 @@ describe("accessibility (axe)", () => {
       await expectNoA11yViolations(container);
     });
   }
+
+  it("has no violations: asking, with the lists of what is replaced and kept", async () => {
+    const { container } = setup(done({ site: teamSite() }));
+    fireEvent.click(button("Write the whole site again"));
+    await expectNoA11yViolations(container);
+  });
 
   it("has no violations: asking before writing the whole site again", async () => {
     const { container } = setup(done());

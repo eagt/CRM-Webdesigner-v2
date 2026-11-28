@@ -1,3 +1,4 @@
+import type { RewriteSummary } from "@/ai/carry-over";
 import type { SectionType } from "@/spec";
 import type { FailureCode, GenerationRequest } from "./types";
 
@@ -56,7 +57,10 @@ export const UI = {
   rewriteAll: "Write the whole site again",
   confirmAllTitle: "Write the whole site again?",
   confirmAllBody:
-    "All the text the AI wrote is replaced with new text, and so is anything your team added by hand to the pages: sections you added, hidden sections and the pictures in them are not carried over yet. Design settings, the media library, forms and redirects stay. The current version stays in the history and can be restored.",
+    "The text the AI wrote is replaced with new text. Your team's own work is kept where the new site has a place for it: pictures, hidden sections and sections added by hand. The current version stays in the history and can be restored.",
+  replacedTitle: "Will be replaced",
+  keptTitle: "Will be kept",
+  notKeptTitle: "Cannot be kept",
   confirmAll: "Yes, write it again",
   cancel: "Cancel",
 } as const;
@@ -158,3 +162,60 @@ export const SUMMARY = {
   section: (type: SectionType) =>
     `Wrote the ${sectionLabel(type)} section again with AI`,
 } as const;
+
+/** Said after a rewrite, for each section that was meant to be kept and could not be. */
+export const notKeptWarning = (type: SectionType, page: string): string =>
+  `The ${sectionLabel(type)} section on the ${page} page could not be kept, so it is not in the new site. It is still in the version before.`;
+
+const list = (items: readonly string[]): string => {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+};
+const pictures = (count: number) =>
+  count === 1 ? "1 picture" : `${count} pictures`;
+
+/**
+ * The lists the confirmation shows, in words, from what the server worked out
+ * from the stored site (`SiteView.rewrite`). Every line names a page and a
+ * section; nothing is generic. The three lines that are always true come last.
+ */
+export function describeRewrite(summary: RewriteSummary): {
+  replaced: string[];
+  kept: string[];
+  notKept: string[];
+} {
+  const replaced = [
+    ...summary.textReplaced.map(
+      ({ page, sections }) =>
+        `The text of the ${list(sections.map(sectionLabel))} on the ${page} page`,
+    ),
+    ...summary.pagesRemoved.map(
+      (page) => `The ${page} page, which the answers no longer ask for`,
+    ),
+    ...summary.pagesAdded.map((page) => `A new ${page} page is added`),
+    "Page names, the menu links and the search description of the site",
+  ];
+  const kept = [
+    ...summary.pictures.map(
+      ({ page, section, count }) =>
+        `The ${pictures(count)} in the ${sectionLabel(section)} section on the ${page} page`,
+    ),
+    ...summary.hidden.map(
+      ({ page, section }) =>
+        `The ${sectionLabel(section)} section on the ${page} page stays hidden`,
+    ),
+    ...summary.addedByHand.map(({ page, section, movedTo }) =>
+      movedTo
+        ? `The ${sectionLabel(section)} section your team added on the ${page} page, moved to the ${movedTo} page`
+        : `The ${sectionLabel(section)} section your team added on the ${page} page`,
+    ),
+    ...summary.pageSeo.map((page) => `The search settings of the ${page} page`),
+    "The layout of each kept section, the design settings, the media library, forms, redirects and the blog",
+  ];
+  const notKept = summary.notKept.map(({ page, section, why }) =>
+    why === "link"
+      ? `The ${sectionLabel(section)} section your team added on the ${page} page links to a page the new site does not have`
+      : `The ${sectionLabel(section)} section on the ${page} page: the new site has no place for it`,
+  );
+  return { replaced, kept, notKept };
+}

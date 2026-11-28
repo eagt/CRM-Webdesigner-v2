@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
+import type { RewriteSummary } from "@/ai/carry-over";
 import type { QuestionnaireAnswers } from "@/spec";
 import styles from "./generation.module.css";
 import {
@@ -11,7 +12,7 @@ import {
   rewriteSite,
   type FlowState,
 } from "./state";
-import { FAILURE, sectionLabel, UI } from "./strings";
+import { describeRewrite, FAILURE, sectionLabel, UI } from "./strings";
 import type { GenerationOutcome, GenerationRequest, SiteView } from "./types";
 
 /** How long the wait is silent before the screen says it is slower than usual. */
@@ -331,6 +332,7 @@ function ConfirmAll({
         {UI.confirmAllTitle}
       </h3>
       <p>{UI.confirmAllBody}</p>
+      {site.rewrite ? <RewriteLists summary={site.rewrite} /> : null}
       <div className={styles.buttons}>
         <button
           type="button"
@@ -347,6 +349,29 @@ function ConfirmAll({
           {UI.cancel}
         </button>
       </div>
+    </div>
+  );
+}
+
+function RewriteLists({ summary }: { summary: RewriteSummary }) {
+  const { replaced, kept, notKept } = describeRewrite(summary);
+  const groups = [
+    { title: UI.replacedTitle, items: replaced },
+    { title: UI.keptTitle, items: kept },
+    { title: UI.notKeptTitle, items: notKept },
+  ].filter((group) => group.items.length > 0);
+  return (
+    <div className={styles.rewriteLists}>
+      {groups.map((group) => (
+        <section key={group.title} aria-label={group.title}>
+          <h4 className={styles.pageTitle}>{group.title}</h4>
+          <ul>
+            {group.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

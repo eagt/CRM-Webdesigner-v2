@@ -27,7 +27,7 @@ export const UI = {
     next: "You can write a section or the whole site again from the new answers, or leave the text as it is.",
     status: (version: number) => `Answers saved as version ${version}.`,
     notKept:
-      "Writing again does not keep the team's own work yet: pictures, hidden sections and sections added by hand are not carried over to a rewritten site.",
+      "Writing the whole site again keeps your team's own work where the new site has a place for it: pictures, hidden sections and sections added by hand. The list before you confirm says what is replaced and what stays.",
     noWrite:
       "Writing the text again is not available here, so the site's text stays as it is.",
     editAgain: "Edit the answers again",

@@ -34,6 +34,32 @@ const SITE: SiteView = {
   ],
 };
 
+/** The same site after the team worked on it: what a rewrite would replace and keep (P4.12). */
+const TEAM_SITE: SiteView = {
+  ...SITE,
+  version: 4,
+  rewrite: {
+    textReplaced: [
+      { page: "Home", sections: ["hero", "services", "footer"] },
+      { page: "About", sections: ["about", "footer"] },
+      { page: "Contact", sections: ["contact", "footer"] },
+    ],
+    pagesRemoved: ["About"],
+    pagesAdded: [],
+    pictures: [{ page: "Home", section: "hero", count: 2 }],
+    hidden: [{ page: "About", section: "about" }],
+    addedByHand: [
+      { page: "Home", section: "services" },
+      { page: "About", section: "services", movedTo: "Home" },
+    ],
+    pageSeo: ["Contact"],
+    notKept: [
+      { page: "Contact", section: "contact", why: "no-place" },
+      { page: "Home", section: "hero", why: "link" },
+    ],
+  },
+};
+
 const CREATE_REQUEST = (answers: QuestionnaireAnswers) =>
   ({ kind: "create", answers }) as const;
 
@@ -88,6 +114,12 @@ export const PREVIEW_STATES = {
     site: { ...SITE, version: 5 },
   },
   done: { phase: "done", did: "create", site: SITE, warnings: [] },
+  "done-team-work": {
+    phase: "done",
+    did: "all",
+    site: TEAM_SITE,
+    warnings: [],
+  },
   "done-warnings": {
     phase: "done",
     did: "all",

@@ -1,6 +1,7 @@
 import {
   AiGenerationError,
   applySectionContent,
+  carryOverTeamWork,
   generateSectionContent,
   generateSpecFromAnswers,
   slotOf,
@@ -28,7 +29,7 @@ import {
   siteView,
   type RunContext,
 } from "./outcome";
-import { SUMMARY } from "./strings";
+import { notKeptWarning, SUMMARY } from "./strings";
 import {
   generationRequestSchema,
   type FailureCode,
@@ -63,8 +64,9 @@ import {
  *   template (`findTemplate(design.template) ?? DEFAULT_TEMPLATE`, so a
  *   `custom` site is written with the default template's variants) and a new
  *   SEO description. Tokens, `design.template`, source, media library, forms,
- *   redirects, blog and the rest of `meta` stay as stored. Text and sections
- *   made by hand are replaced: the version before is in the history.
+ *   redirects, blog and the rest of `meta` stay as stored. The team's work on
+ *   the pages is carried over (P4.12): pictures, hidden sections and sections
+ *   added by hand; what cannot be kept is reported in the warnings.
  * - `section`: only the text the AI writes inside that one section
  *   (`applySectionContent`); id, variant, media, visibility and every other
  *   part of the site stay exactly as they were.
@@ -346,16 +348,11 @@ async function writeWholeSite(
   context.usage = fresh.usage;
 
   // Text, pages and links are new. The design, the source and everything the
-  // answers cannot make (media, forms, redirects, blog) stay as stored.
-  const spec: SiteSpec = {
-    ...stored,
-    meta: {
-      ...stored.meta,
-      seo: { ...stored.meta.seo, description: fresh.spec.meta.seo.description },
-    },
-    pages: fresh.spec.pages,
-    navigation: fresh.spec.navigation,
-  };
+  // answers cannot make (media, forms, redirects, blog) stay as stored, and so
+  // does the team's work on the pages: pictures, hidden sections and sections
+  // added by hand (`carryOverTeamWork`, P4.12).
+  const carried = carryOverTeamWork(stored, fresh.spec);
+  const spec: SiteSpec = carried.spec;
   const saved = await saveSite(actor.db, {
     organisationId: actor.organisationId,
     siteId: target.siteId,
@@ -368,7 +365,10 @@ async function writeWholeSite(
     ok: true,
     did: target.did,
     site: siteView(target.siteId, saved.version, saved.spec),
-    warnings: fresh.warnings,
+    warnings: [
+      ...fresh.warnings,
+      ...carried.lost.map((l) => notKeptWarning(l.section.type, l.fromPage)),
+    ],
     usage: fresh.usage,
   };
 }

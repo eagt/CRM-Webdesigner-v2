@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { questionnaireAnswersSchema, type SectionType } from "@/spec";
+import type { RewriteSummary } from "@/ai/carry-over";
 
 /**
  * What goes between the generation screen and the server step (P3.6). Safe to
@@ -49,6 +50,11 @@ export interface SiteView {
   /** The current version: the `baseVersion` of the next request. */
   version: number;
   pages: OutlinePage[];
+  /**
+   * What writing the whole site again would replace and keep (P4.12), from the
+   * stored spec and the plan. Absent for a site with no questionnaire answers.
+   */
+  rewrite?: RewriteSummary;
 }
 
 /**

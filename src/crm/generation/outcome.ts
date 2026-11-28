@@ -1,4 +1,5 @@
 import { AiGenerationError, type TokenUsage } from "@/ai";
+import { summarizeRewriteOf } from "@/ai/carry-over";
 import { SLOTS } from "@/ai/content";
 import type { SiteSpec } from "@/spec";
 import { UsageError } from "../ai-usage-repository";
@@ -12,9 +13,11 @@ export function siteView(
   spec: SiteSpec,
 ): SiteView {
   const writable = new Set<string>(SLOTS);
+  const rewrite = summarizeRewriteOf(spec);
   return {
     siteId,
     version,
+    ...(rewrite ? { rewrite } : {}),
     pages: spec.pages.map((page) => ({
       id: page.id,
       title: page.title,

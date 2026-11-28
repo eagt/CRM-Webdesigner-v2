@@ -318,6 +318,87 @@ describe("regenerate the whole site", () => {
     expect(diff.source).toEqual([]);
   });
 
+  it("keeps the team's work (P4.12): pictures, a hidden section and a section added by hand survive the rewrite; the AI is called once, by the rewrite only", async () => {
+    const site = await writtenSite();
+    const v2 = await current(site.siteId);
+    // The team's work in version 3: a picture and a hidden about section.
+    const worked: SiteSpec = structuredClone(v2.spec);
+    worked.mediaLibrary = [
+      {
+        id: "img_1",
+        kind: "image",
+        url: "/media/img_1.jpg",
+        alt: "The shop front",
+        width: 800,
+        height: 600,
+      },
+    ];
+    const home = worked.pages.find((p) => p.slug === "")!;
+    const hero = home.sections.find((s) => s.type === "hero")!;
+    hero.media = ["img_1"];
+    if (hero.type === "hero") hero.content.visual = "img_1";
+    const about = worked.pages
+      .find((p) => p.slug === "about")!
+      .sections.find((s) => s.type === "about")!;
+    about.visible = false;
+    home.sections.splice(1, 0, {
+      id: "services-1",
+      type: "services",
+      variant: "grid",
+      content: {
+        heading: "Our own list",
+        items: [{ title: "One", description: "Added by the team" }],
+      },
+      media: [],
+      visible: true,
+    } as never);
+    const v3 = await saveSite(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.siteId,
+      baseVersion: 2,
+      authorId: author,
+      spec: siteSpecSchema.parse(worked),
+      changeSummary: "Team's work",
+    });
+
+    // The only AI there is is a mock; the rewrite makes one call, no other.
+    const claude = createMockClaude([whole()]);
+    const outcome = await ok(
+      runGeneration(deps(claude), {
+        kind: "all",
+        siteId: site.siteId,
+        baseVersion: v3.version,
+      }),
+    );
+    expect(claude.calls).toHaveLength(1);
+
+    const next = (await current(site.siteId)).spec;
+    expect(siteSpecSchema.safeParse(next).success).toBe(true);
+    expect(next.mediaLibrary.map((m) => m.id)).toEqual(["img_1"]);
+    const nextHome = next.pages.find((p) => p.slug === "")!;
+    const nextHero = nextHome.sections.find((s) => s.type === "hero")!;
+    expect(nextHero.media).toEqual(["img_1"]);
+    expect(nextHero.type === "hero" && nextHero.content.visual).toBe("img_1");
+    // New text on the hero, the team's section still right after it.
+    expect(nextHome.sections.map((s) => s.id)).toEqual([
+      "sec_home_hero",
+      "services-1",
+      "sec_home_footer",
+    ]);
+    const nextAbout = next.pages
+      .find((p) => p.slug === "about")!
+      .sections.find((s) => s.type === "about")!;
+    expect(nextAbout.visible).toBe(false);
+    // Nothing the team made is reported as lost, and the screen's list is there.
+    expect(outcome.warnings).toEqual([]);
+    expect(outcome.site.rewrite?.hidden).toEqual([
+      { page: "About", section: "about" },
+    ]);
+    expect(outcome.site.rewrite?.addedByHand).toEqual([
+      { page: "Home", section: "services" },
+    ]);
+  });
+
   it("is refused before the AI is called when the person is looking at an old version", async () => {
     const site = await writtenSite();
     const claude = createMockClaude([]);

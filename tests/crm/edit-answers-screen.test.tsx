@@ -121,7 +121,7 @@ describe("EditAnswersScreen", () => {
     expect(status()).toBe(UI.saved.status(3));
     const heading = screen.getByRole("heading", { name: UI.saved.title });
     expect(document.activeElement).toBe(heading);
-    // Says plainly what is not kept yet, before any rewrite runs.
+    // Says plainly what is kept, before any rewrite runs (P4.12).
     expect(screen.getByText(UI.saved.notKept)).toBeTruthy();
     expect(screen.getByRole("button", { name: GEN.rewriteAll })).toBeTruthy();
     expect(generate).not.toHaveBeenCalled();
@@ -133,7 +133,9 @@ describe("EditAnswersScreen", () => {
     await submit();
     click(GEN.rewriteAll);
     expect(screen.getByText(GEN.confirmAllBody)).toBeTruthy();
-    expect(GEN.confirmAllBody).toMatch(/added by hand/);
+    expect(GEN.confirmAllBody).toMatch(/kept/);
+    expect(GEN.confirmAllBody).not.toMatch(/not carried over/);
+    expect(UI.saved.notKept).not.toMatch(/not carried over|does not keep/);
     expect(generate).not.toHaveBeenCalled();
     await act(async () => click(GEN.confirmAll));
     expect(generate).toHaveBeenCalledWith({

@@ -171,6 +171,17 @@
   border-radius: var(--crm-radius);
 }
 
+.rewriteLists {
+  display: grid;
+  gap: var(--crm-space-3);
+  justify-self: stretch;
+}
+
+.rewriteLists ul {
+  margin: var(--crm-space-1) 0 0;
+  padding-left: var(--crm-space-4);
+}
+
 .confirm .heading {
   font-size: var(--crm-text-base);
 }

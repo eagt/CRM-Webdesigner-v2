@@ -50,3 +50,17 @@ test("asking before writing the whole site again", async ({ page }) => {
   await shot(page, "confirm-all");
   expect(attempts).toEqual([]);
 });
+
+test("asking before writing again, with what is replaced and kept (P4.12)", async ({
+  page,
+}) => {
+  const attempts = await open(page, "done-team-work");
+  await page
+    .getByRole("button", { name: "Write the whole site again" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Write the whole site again?" }),
+  ).toBeVisible();
+  await shot(page, "confirm-all-team-work");
+  expect(attempts).toEqual([]);
+});
