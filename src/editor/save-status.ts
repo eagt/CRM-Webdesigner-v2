@@ -1,3 +1,4 @@
+import type { Denial } from "@/crm/save-permission";
 import { UI } from "./strings";
 
 /**
@@ -15,6 +16,8 @@ export type SaveStatus =
   /** A newer version exists (found early, P4.10); nothing was refused yet. */
   | { kind: "behind"; newer: number; version: number | null }
   | { kind: "failed" }
+  /** The person may not make this change (P5.5); `denied` says which rules. */
+  | { kind: "not-allowed"; denied: readonly Denial[] }
   | { kind: "signed-out" }
   | { kind: "invalid" };
 
@@ -38,6 +41,8 @@ export function statusText(status: SaveStatus): string {
       return S.behind(status.newer, status.version);
     case "failed":
       return S.failed;
+    case "not-allowed":
+      return S.notAllowed(status.denied);
     case "signed-out":
       return S.signedOut;
     case "invalid":
@@ -50,5 +55,6 @@ export const statusIsProblem = (status: SaveStatus) =>
   status.kind === "conflict" ||
   status.kind === "behind" ||
   status.kind === "failed" ||
+  status.kind === "not-allowed" ||
   status.kind === "signed-out" ||
   status.kind === "invalid";

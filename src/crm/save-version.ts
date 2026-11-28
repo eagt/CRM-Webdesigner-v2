@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { GenerationActor } from "./generation/actor";
-import { saveSite } from "./site-repository";
+import { siteSpecSchema } from "@/spec";
+import { getSite, saveSite } from "./site-repository";
+import { denialsFor, loadSaveRights, type Denial } from "./save-permission";
 import { SiteRepositoryError } from "./sites";
 
 /**
@@ -21,6 +23,8 @@ export type SaveFailure =
   | { ok: false; reason: "conflict"; currentVersion: number | null }
   /** The request or the spec was refused. */
   | { ok: false; reason: "invalid" }
+  /** The person may not make this change (P5.5); `denied` says which rules. Nothing was written. */
+  | { ok: false; reason: "not-allowed"; denied: Denial[] }
   | { ok: false; reason: "signed-out" }
   | { ok: false; reason: "failed" };
 
@@ -43,6 +47,26 @@ export async function saveVersionFor(
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const { siteId, baseVersion, summary, spec } = parsed.data;
   try {
+    // What may this person change? Decided from the stored current version and
+    // what they send, so it holds whatever client sent it (P5.5).
+    const loaded = await loadSaveRights(actor.db, {
+      organisationId: actor.organisationId,
+      siteId,
+      userId: actor.authorId,
+    });
+    if (loaded.kind === "no-member") {
+      return { ok: false, reason: "not-allowed", denied: ["unassigned"] };
+    }
+    if (loaded.kind === "ok" && loaded.rights.role !== "admin") {
+      const next = siteSpecSchema.safeParse(spec);
+      if (!next.success) return { ok: false, reason: "invalid" };
+      const current = await getSite(actor.db, {
+        organisationId: actor.organisationId,
+        siteId,
+      });
+      const denied = denialsFor(loaded.rights, current.current.spec, next.data);
+      if (denied.length) return { ok: false, reason: "not-allowed", denied };
+    }
     const saved = await saveSite(actor.db, {
       organisationId: actor.organisationId,
       siteId,

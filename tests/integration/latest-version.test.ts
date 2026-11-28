@@ -20,6 +20,8 @@ let otherProject: string;
 beforeAll(async () => {
   project = await fixtures.project();
   author = await fixtures.author();
+  // A save and a restore need a role (P5.5): the actor is an administrator.
+  await fixtures.member(AGENCY_ID, author, "admin");
   otherOrg = await fixtures.organisation();
   otherProject = await fixtures.project(otherOrg);
 });

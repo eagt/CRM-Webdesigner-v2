@@ -504,7 +504,9 @@ export function EditorShell({
           ? { kind: "signed-out" }
           : outcome.reason === "invalid"
             ? { kind: "invalid" }
-            : { kind: "failed" };
+            : outcome.reason === "not-allowed"
+              ? { kind: "not-allowed", denied: outcome.denied }
+              : { kind: "failed" };
     setResult({ at: snapshot, status: failure });
     if (outcome.reason === "conflict") {
       // Show the choices again, and learn what the newer version is.
@@ -544,7 +546,9 @@ export function EditorShell({
             ? H.restoreSignedOut
             : outcome.reason === "not-found"
               ? H.restoreNotFound
-              : H.restoreFailed;
+              : outcome.reason === "not-allowed"
+                ? H.restoreNotAllowed
+                : H.restoreFailed;
       return { ok: false, message };
     }
     const keepWork = dirty;

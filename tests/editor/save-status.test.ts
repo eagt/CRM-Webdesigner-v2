@@ -35,6 +35,22 @@ const cases: [SaveStatus, RegExp, boolean][] = [
   [{ kind: "failed" }, /^Not saved: the version could not be written\./, true],
   [{ kind: "signed-out" }, /^Not saved: you are not signed in/, true],
   [{ kind: "invalid" }, /^Not saved: the site was refused/, true],
+  // P5.5: refused because of who is saving.
+  [
+    { kind: "not-allowed", denied: ["client"] },
+    /^Not saved: clients cannot change the site here\./,
+    true,
+  ],
+  [
+    { kind: "not-allowed", denied: ["unassigned"] },
+    /^Not saved: you are not assigned to this project\./,
+    true,
+  ],
+  [
+    { kind: "not-allowed", denied: ["delete", "design"] },
+    /^Not saved: you may not remove sections, pages, media or links, change the design\./,
+    true,
+  ],
 ];
 
 describe("the status line", () => {

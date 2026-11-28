@@ -90,7 +90,11 @@ export function VersionHistoryPanel({
       if (before === undefined) setLoadedFor({ version: currentVersion });
       if (!outcome || !outcome.ok) {
         setProblem(
-          outcome && outcome.reason === "signed-out" ? H.signedOut : H.failed,
+          outcome && outcome.reason === "signed-out"
+            ? H.signedOut
+            : outcome && outcome.reason === "not-allowed"
+              ? H.notAllowed
+              : H.failed,
         );
         return;
       }
@@ -139,7 +143,9 @@ export function VersionHistoryPanel({
   const showChanges = async (version: number) => {
     const outcome = await host.compare({ version }).catch(() => null);
     if (!outcome || !outcome.ok) {
-      setProblem(H.failed);
+      setProblem(
+        outcome && outcome.reason === "not-allowed" ? H.notAllowed : H.failed,
+      );
       return;
     }
     const lines = outcome.previous

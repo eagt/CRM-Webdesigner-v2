@@ -88,6 +88,16 @@ export const OPTION_LABEL: Record<string, string> = {
   anchor: "A section on this page",
 };
 
+/** What a refused rule is called in "you may not ...". By the rule's name in `Denial` (P5.5). */
+const NOT_ALLOWED_PART: Record<string, string> = {
+  design: "change the design",
+  publish: "publish or unpublish the site",
+  add_reorder: "add or reorder sections and pages",
+  delete: "remove sections, pages, media or links",
+  section: "change sections you were not given",
+  site_wide: "change site-wide content (page titles, navigation, forms)",
+};
+
 export const UI = {
   title: (siteName: string) => `Editing ${siteName}`,
   skipToPreview: "Skip to the preview",
@@ -177,6 +187,17 @@ export const UI = {
         "Not saved: the version could not be written. Your changes are still here. Try again.",
       signedOut:
         "Not saved: you are not signed in here. Your changes are still here.",
+      // P5.5: the server refused the change because of who is making it.
+      notAllowed: (denied: readonly string[]) => {
+        if (denied.includes("client")) {
+          return "Not saved: clients cannot change the site here. Your changes are still here.";
+        }
+        if (denied.includes("unassigned")) {
+          return "Not saved: you are not assigned to this project. Your changes are still here. Ask an administrator.";
+        }
+        const parts = denied.map((d) => NOT_ALLOWED_PART[d] ?? d);
+        return `Not saved: you may not ${parts.join(", ")}. Your changes are still here. Undo those changes, or ask an administrator for the right.`;
+      },
       invalid:
         "Not saved: the site was refused as invalid. Your changes are still here.",
       behind: (newer: number, mine: number | null) =>
@@ -288,6 +309,8 @@ export const UI = {
     more: "Show older versions",
     moreLoaded: (count: number) => `${count} older versions added to the list.`,
     failed: "The history could not be read. Try again.",
+    notAllowed:
+      "You are not allowed to see the history of this site. Ask an administrator.",
     signedOut: "The history is not available: you are not signed in here.",
     diffHeading: (version: number) => `Changes in version ${version}`,
     diffAgainst: (version: number, previous: number) =>
@@ -317,6 +340,8 @@ export const UI = {
       current === null
         ? "Not restored: someone saved a newer version first. Nothing was changed. Reload to see it."
         : `Not restored: someone saved version ${current} first. Nothing was changed. Reload to see version ${current}.`,
+    restoreNotAllowed:
+      "You are not allowed to restore versions of this site. Ask an administrator.",
     restoreFailed: "Not restored: the version could not be written. Try again.",
     restoreSignedOut: "Not restored: you are not signed in here.",
     restoreNotFound: "Not restored: that version could not be found.",
