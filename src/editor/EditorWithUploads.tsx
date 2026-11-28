@@ -3,6 +3,11 @@
 import { useMemo } from "react";
 import { prepareMediaUploadAction } from "@/crm/media/actions";
 import { saveVersionAction } from "@/crm/save-version-action";
+import {
+  compareVersionAction,
+  listHistoryAction,
+  restoreVersionAction,
+} from "@/crm/version-history-actions";
 import { EditorShell, type EditorShellProps } from "./EditorShell";
 import type { DraftStorage } from "./drafts";
 import { browserMediaHost } from "./media-browser";
@@ -56,6 +61,13 @@ export function EditorWithUploads({
             save: ({ spec, baseVersion, summary }) =>
               saveVersionAction({ siteId, baseVersion, summary, spec }),
             drafts: browserDraftStorage(),
+            history: {
+              list: ({ before }) => listHistoryAction({ siteId, before }),
+              compare: ({ version }) =>
+                compareVersionAction({ siteId, version }),
+              restore: ({ version, baseVersion }) =>
+                restoreVersionAction({ siteId, version, baseVersion }),
+            },
           },
     [siteId, version],
   );

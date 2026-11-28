@@ -46,6 +46,8 @@ describe("the editor shell: what is on the screen", () => {
       "Edit text",
       // P4.5: the design panel.
       "Design",
+      // P4.8: the version history panel (says it is unavailable on the fixture).
+      "Version history",
       "Preview",
     ]);
   });

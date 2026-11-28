@@ -86,3 +86,9 @@ The page list, the section list and a live preview. P4.2 added reorder, add from
 | `save-types.ts`                   | `SaveHost`: how a version is written and where drafts are kept; the host passes it, a host with none (the fixture) cannot save         |
 
 A draft is not a version. A version is written only by Save version, through `src/crm/save-version.ts` (`saveSite`, `baseVersion` check). The editor never reaches a database.
+
+## Version history (P4.8)
+
+`VersionHistoryPanel.tsx` (list, "Show changes", Restore with a confirmation, paging), `diff-words.ts` (a `diffSpecs` result as plain sentences), `SaveHost.history` (`HistoryHost`: `list`, `compare`, `restore`, passed by the host; absent on the fixture, where the panel says it is unavailable). Server half: `src/crm/version-history.ts` and `version-history-actions.ts`.
+
+History is append-only: a restore writes a **new** version on top of the one the editor is on (refused with `conflict` if the site moved on). The editor then adopts it as its baseline. With unsaved changes, the undo history is kept and the restored version is one more step, so Undo brings the work back (said in the confirmation); with none, history starts again. The panel adds no `role="status"`: words go through the shell's live region.

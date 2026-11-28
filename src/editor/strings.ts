@@ -190,6 +190,58 @@ export const UI = {
       discarded: "Draft discarded.",
     },
   },
+  // P4.8: the version history panel.
+  history: {
+    heading: "Version history",
+    unavailable:
+      "Version history is not available here: this is a fixed example with no saved versions.",
+    show: "Show version history",
+    hide: "Hide version history",
+    help: "Every save and every restore is one more version. Nothing is overwritten or deleted.",
+    loading: "Loading the history…",
+    loaded: (count: number) =>
+      count === 1 ? "1 version shown." : `${count} versions shown.`,
+    listLabel: "Versions, newest first",
+    current: "current",
+    entry: (version: number, when: string) => `Version ${version}, ${when}`,
+    showChanges: (version: number) => `Show changes in version ${version}`,
+    restore: (version: number) => `Restore version ${version}`,
+    more: "Show older versions",
+    moreLoaded: (count: number) => `${count} older versions added to the list.`,
+    failed: "The history could not be read. Try again.",
+    signedOut: "The history is not available: you are not signed in here.",
+    diffHeading: (version: number) => `Changes in version ${version}`,
+    diffAgainst: (version: number, previous: number) =>
+      `Version ${version} compared with version ${previous}.`,
+    diffFirst: (version: number) =>
+      `Version ${version} is the first version: there is nothing earlier to compare.`,
+    diffNone:
+      "No changes to the content. Only the version details are different.",
+    diffShown: (version: number, count: number) =>
+      count === 0
+        ? `Showing version ${version}: no changes to the content.`
+        : `Showing version ${version}: ${count === 1 ? "1 change" : `${count} changes`}.`,
+    diffClose: "Close the changes",
+    confirmHeading: (version: number) => `Restore version ${version}?`,
+    confirmText: (version: number, next: number) =>
+      `This saves a copy of version ${version} as version ${next}. Version ${version} and every other version stay as they are.`,
+    confirmUnsaved:
+      "You have unsaved changes. They stay in this session: after the restore, Undo last change brings them back. They are not part of any version until you save them.",
+    confirmYes: (version: number) => `Yes, restore version ${version}`,
+    confirmCancel: "Cancel the restore",
+    restoring: "Restoring…",
+    restored: (version: number, next: number, kept: boolean) =>
+      kept
+        ? `Version ${version} restored as version ${next}. Your unsaved changes were kept: Undo last change brings them back.`
+        : `Version ${version} restored as version ${next}.`,
+    restoreConflict: (current: number | null) =>
+      current === null
+        ? "Not restored: someone saved a newer version first. Nothing was changed. Reload to see it."
+        : `Not restored: someone saved version ${current} first. Nothing was changed. Reload to see version ${current}.`,
+    restoreFailed: "Not restored: the version could not be written. Try again.",
+    restoreSignedOut: "Not restored: you are not signed in here.",
+    restoreNotFound: "Not restored: that version could not be found.",
+  },
   reorderHelp:
     "Use Move up and Move down to change the order, or drag a section by its row.",
   moveUp: "Move up",

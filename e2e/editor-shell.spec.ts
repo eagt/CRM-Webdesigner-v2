@@ -1026,6 +1026,167 @@ test("a stale editor cannot overwrite a newer version: it is refused in words an
   expect(after.versions[2].changeSummary).toBe("Saved by someone else");
 });
 
+test("version history: list, see what a version changed, restore it as a new version, and keep unsaved work", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const items = sectionsRegion(page).getByRole("listitem");
+  await expect(saveStatus(page)).toHaveText(
+    "No unsaved changes. This is version 3.",
+  );
+  const before = (await readSites(stack))[0].versions;
+  expect(before.map((v) => v.version)).toEqual([1, 2, 3]);
+
+  // Nothing is read until the team asks; then the list is newest first.
+  const history = page.getByRole("region", { name: "Version history" });
+  await history.getByRole("button", { name: "Show version history" }).click();
+  const list = history.getByRole("list", { name: "Versions, newest first" });
+  const rows = list.getByRole("listitem");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText("Version 3");
+  await expect(rows.first()).toContainText("(current)");
+  await expect(rows.first()).toContainText("Saved by someone else");
+  await expect(rows.nth(1)).toContainText(
+    "Added an About section and a heading",
+  );
+  await expect(
+    history.getByRole("button", { name: "Restore version 3" }),
+  ).toHaveCount(0);
+
+  // The diff is in words, and keyboard use keeps focus on the button.
+  const showTwo = history.getByRole("button", {
+    name: "Show changes in version 2",
+  });
+  await showTwo.focus();
+  await page.keyboard.press("Enter");
+  const diff = history.getByRole("region", { name: "Changes in version 2" });
+  await expect(diff).toContainText("Version 2 compared with version 1.");
+  await expect(diff).toContainText(/Added About to /);
+  await expect(showTwo).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText(
+    "Showing version 2: 1 change.",
+  );
+  await history
+    .getByRole("button", { name: "Show changes in version 3" })
+    .click();
+  await expect(
+    history.getByRole("region", { name: "Changes in version 3" }),
+  ).toContainText("Changed the site details: name.");
+  expect(await axeViolations(page), "axe with the history and a diff").toEqual(
+    [],
+  );
+
+  // Unsaved work in the editor, then a restore of version 1: it asks first and says what happens to it.
+  await sectionsRegion(page)
+    .getByRole("button", { name: "Add Services" })
+    .click();
+  const unsaved = await items.count();
+  await expect(saveStatus(page)).toHaveText("Unsaved changes.");
+  await history.getByRole("button", { name: "Restore version 1" }).click();
+  const confirm = history.getByRole("group", { name: "Restore version 1?" });
+  await expect(confirm).toContainText("as version 4");
+  await expect(confirm).toContainText("You have unsaved changes.");
+  await expect(
+    confirm.getByRole("heading", { name: "Restore version 1?" }),
+  ).toBeFocused();
+  expect(await axeViolations(page), "axe with the confirmation").toEqual([]);
+  // Cancel writes nothing and returns focus to the button.
+  await confirm.getByRole("button", { name: "Cancel the restore" }).click();
+  await expect(
+    history.getByRole("button", { name: "Restore version 1" }),
+  ).toBeFocused();
+  expect((await readSites(stack))[0].versions).toHaveLength(3);
+
+  await history.getByRole("button", { name: "Restore version 1" }).click();
+  await history.getByRole("button", { name: "Yes, restore version 1" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Version 1 restored as version 4. Your unsaved changes were kept: Undo last change brings them back.",
+  );
+  await expect(saveStatus(page)).toHaveText(
+    "No unsaved changes. This is version 4.",
+  );
+  await expect(
+    history.getByRole("heading", { level: 2, name: "Version history" }),
+  ).toBeFocused();
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toContainText("Version 4");
+  await expect(rows.first()).toContainText("Restored version 1");
+
+  // The database has a new version 4 that copies version 1; 1 to 3 are untouched.
+  const [site] = await readSites(stack);
+  expect(site.versions.map((v) => v.version)).toEqual([1, 2, 3, 4]);
+  expect(site.versions[3].changeSummary).toBe("Restored version 1");
+  expect(site.versions[3].authorId).toBe(E2E_AUTHOR_ID);
+  expect(site.versions.slice(0, 3)).toEqual(before);
+  const strip = (spec: unknown) => {
+    const copy = structuredClone(spec) as { meta: Record<string, unknown> };
+    for (const key of ["version", "updatedAt", "updatedBy"]) {
+      delete copy.meta[key];
+    }
+    return copy;
+  };
+  expect(strip(site.versions[3].spec)).toEqual(strip(site.versions[0].spec));
+
+  // Undo brings the unsaved work back; Redo goes to the restored version again.
+  await saveGroup(page)
+    .getByRole("button", { name: "Undo last change" })
+    .click();
+  await expect(items).toHaveCount(unsaved);
+  await expect(saveStatus(page)).toHaveText("Unsaved changes.");
+  await saveGroup(page).getByRole("button", { name: "Redo change" }).click();
+  await expect(saveStatus(page)).toHaveText(
+    "No unsaved changes. This is version 4.",
+  );
+
+  // A reload opens the new current version, and the count is still four.
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Editing Studio North" }),
+  ).toBeVisible();
+  await expect(saveStatus(page)).toHaveText(
+    "No unsaved changes. This is version 4.",
+  );
+  await expect(
+    page.getByRole("group", { name: "Unsaved draft found" }),
+  ).toHaveCount(0);
+  expect((await readSites(stack))[0].versions).toHaveLength(4);
+  expect(await axeViolations(page), "axe after the restore").toEqual([]);
+});
+
+test("a restore from a stale editor is refused in words and writes nothing", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await expect(saveStatus(page)).toHaveText(
+    "No unsaved changes. This is version 4.",
+  );
+  const db = createClient<Database>(stack.apiUrl, stack.secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const [site] = await readSites(stack);
+  await saveSite(db, {
+    organisationId: E2E_ORGANISATION_ID,
+    siteId,
+    baseVersion: 4,
+    spec: site.versions[3].spec,
+    authorId: E2E_AUTHOR_ID,
+    changeSummary: "Saved by someone else, again",
+  });
+  const history = page.getByRole("region", { name: "Version history" });
+  await history.getByRole("button", { name: "Show version history" }).click();
+  await history.getByRole("button", { name: "Restore version 2" }).click();
+  await history.getByRole("button", { name: "Yes, restore version 2" }).click();
+  await expect(history.getByRole("alert")).toContainText(
+    "Not restored: someone saved version 5 first.",
+  );
+  await expect(saveStatus(page)).toHaveText(
+    "No unsaved changes. This is version 4.",
+  );
+  expect((await readSites(stack))[0].versions.map((v) => v.version)).toEqual([
+    1, 2, 3, 4, 5,
+  ]);
+});
+
 test("the fixed example can undo and redo but cannot save, and says so", async ({
   browser,
 }) => {

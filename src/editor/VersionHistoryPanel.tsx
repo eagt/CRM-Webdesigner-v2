@@ -1,0 +1,368 @@
+"use client";
+
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { diffSpecs } from "@/spec";
+import { describeDiff } from "./diff-words";
+import type { HistoryHost, ListOutcome } from "./save-types";
+import type { HistoryEntry } from "@/crm/version-history";
+import { UI } from "./strings";
+import styles from "./editor.module.css";
+
+const H = UI.history;
+
+export interface VersionHistoryPanelProps {
+  /** `null` when this host has no repository (the fixture): the panel says so. */
+  host: HistoryHost | null;
+  /** The version the editor is on; the list is read again when it changes. */
+  currentVersion: number | null;
+  /** Are there changes not yet saved? The restore says what happens to them. */
+  hasUnsaved: boolean;
+  /** Restores `version` on top of the current one; the shell adopts the result. */
+  onRestore: (version: number) => Promise<RestoreResult>;
+  announce: (message: string) => void;
+}
+
+export type RestoreResult =
+  { ok: true; version: number; kept: boolean } | { ok: false; message: string };
+
+interface Shown {
+  version: number;
+  previous: number | null;
+  lines: string[];
+}
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
+/**
+ * The version history (P4.8): the saved versions newest first, "Show changes"
+ * for one, and "Restore" with a confirmation. Opened on request, so the editor
+ * reads nothing until the team asks. Nothing here moves focus except where a
+ * control disappears (the confirmation, the restore): then focus goes to a
+ * heading in this panel, never to the page's start. Words go through the
+ * shell's live region (`announce`); loading and failures are text, not
+ * `role="status"`, so the page keeps its one status.
+ */
+export function VersionHistoryPanel({
+  host,
+  currentVersion,
+  hasUnsaved,
+  onRestore,
+  announce,
+}: VersionHistoryPanelProps) {
+  const ids = useId();
+  const listId = `${ids}-list`;
+  const [open, setOpen] = useState(false);
+  const [entries, setEntries] = useState<HistoryEntry[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const confirmRef = useRef<HTMLHeadingElement>(null);
+  const diffRef = useRef<HTMLHeadingElement>(null);
+  const root = useRef<HTMLElement>(null);
+
+  // Which version the first page was read for (`null`: not read yet). While
+  // it differs from the current version, the list is loading.
+  const [loadedFor, setLoadedFor] = useState<{ version: number | null } | null>(
+    null,
+  );
+  const [paging, setPaging] = useState(false);
+  // Only the read that follows opening the panel is announced: the read after
+  // a restore or a save must not replace that message in the live region.
+  const announceNextLoad = useRef(false);
+  const loading =
+    open && (loadedFor === null || loadedFor.version !== currentVersion);
+
+  /** Takes in an answer from the host: the first page (`before` unset) or a later one. */
+  const apply = useCallback(
+    (outcome: ListOutcome | null, before: number | undefined) => {
+      setPaging(false);
+      if (before === undefined) setLoadedFor({ version: currentVersion });
+      if (!outcome || !outcome.ok) {
+        setProblem(
+          outcome && outcome.reason === "signed-out" ? H.signedOut : H.failed,
+        );
+        return;
+      }
+      setProblem(null);
+      setEntries((old) =>
+        before === undefined ? outcome.entries : [...old, ...outcome.entries],
+      );
+      setHasMore(outcome.hasMore);
+      if (before !== undefined) {
+        announce(H.moreLoaded(outcome.entries.length));
+      } else if (announceNextLoad.current) {
+        announceNextLoad.current = false;
+        announce(H.loaded(outcome.entries.length));
+      }
+    },
+    [announce, currentVersion],
+  );
+
+  // A new current version (a save, a restore) means a new first page. An
+  // answer that arrives after the panel closed or the version moved is dropped.
+  useEffect(() => {
+    if (!open || !host) return;
+    let stale = false;
+    host
+      .list({})
+      .catch(() => null)
+      .then((outcome) => {
+        if (!stale) apply(outcome, undefined);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [open, host, apply]);
+
+  if (!host) {
+    return (
+      <section aria-labelledby={`${ids}-h`} className={styles.panel}>
+        <h2 id={`${ids}-h`} className={styles.heading}>
+          {H.heading}
+        </h2>
+        <p className={styles.help}>{H.unavailable}</p>
+      </section>
+    );
+  }
+
+  const showChanges = async (version: number) => {
+    const outcome = await host.compare({ version }).catch(() => null);
+    if (!outcome || !outcome.ok) {
+      setProblem(H.failed);
+      return;
+    }
+    const lines = outcome.previous
+      ? (() => {
+          const diff = diffSpecs(outcome.previous.spec, outcome.spec);
+          return describeDiff(diff, outcome.previous.spec, outcome.spec);
+        })()
+      : [];
+    setShown({
+      version,
+      previous: outcome.previous?.version ?? null,
+      lines,
+    });
+    setProblem(null);
+    announce(
+      outcome.previous
+        ? H.diffShown(version, lines.length)
+        : H.diffFirst(version),
+    );
+  };
+
+  const confirmRestore = async (version: number) => {
+    setRestoring(true);
+    const result = await onRestore(version);
+    setRestoring(false);
+    setConfirming(null);
+    if (result.ok) {
+      setShown(null);
+      announce(H.restored(version, result.version, result.kept));
+      // The list is read again by the effect (the current version changed).
+      headingRef.current?.focus();
+    } else {
+      setProblem(result.message);
+      announce(result.message);
+      headingRef.current?.focus();
+    }
+  };
+
+  const cancelRestore = (version: number) => {
+    setConfirming(null);
+    root.current
+      ?.querySelector<HTMLButtonElement>(`[data-restore="${version}"]`)
+      ?.focus();
+  };
+
+  const next = (currentVersion ?? 0) + 1;
+  const oldest =
+    entries.length > 0 ? entries[entries.length - 1].version : null;
+
+  return (
+    <section ref={root} aria-labelledby={`${ids}-h`} className={styles.panel}>
+      <h2
+        id={`${ids}-h`}
+        ref={headingRef}
+        tabIndex={-1}
+        className={styles.heading}
+      >
+        {H.heading}
+      </h2>
+      <p className={styles.help}>{H.help}</p>
+      <div className={styles.saveButtons}>
+        <button
+          type="button"
+          className={styles.saveButton}
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => {
+            announceNextLoad.current = !open;
+            setOpen(!open);
+            if (open) {
+              setLoadedFor(null);
+              setShown(null);
+              setConfirming(null);
+            }
+          }}
+        >
+          {open ? H.hide : H.show}
+        </button>
+      </div>
+      <div id={listId}>
+        {open ? (
+          <>
+            {loading && entries.length === 0 ? (
+              <p className={styles.help}>{H.loading}</p>
+            ) : null}
+            {problem ? (
+              <p role="alert" className={styles.errorText}>
+                {problem}
+              </p>
+            ) : null}
+            <ol aria-label={H.listLabel} className={styles.versionList}>
+              {entries.map((entry) => (
+                <li key={entry.version} className={styles.versionRow}>
+                  <p className={styles.versionTitle}>
+                    {H.entry(entry.version, when(entry.createdAt))}
+                    {entry.version === currentVersion ? ` (${H.current})` : ""}
+                  </p>
+                  <p className={styles.versionSummary}>{entry.summary}</p>
+                  <div className={styles.saveButtons}>
+                    <button
+                      type="button"
+                      className={styles.saveButton}
+                      aria-pressed={shown?.version === entry.version}
+                      onClick={() => void showChanges(entry.version)}
+                    >
+                      {H.showChanges(entry.version)}
+                    </button>
+                    {entry.version !== currentVersion ? (
+                      <button
+                        type="button"
+                        className={styles.saveButton}
+                        data-restore={entry.version}
+                        onClick={() => {
+                          setConfirming(entry.version);
+                          // Moves focus to the question, so it is read before the choice.
+                          requestAnimationFrame(() =>
+                            confirmRef.current?.focus(),
+                          );
+                        }}
+                      >
+                        {H.restore(entry.version)}
+                      </button>
+                    ) : null}
+                  </div>
+                  {confirming === entry.version ? (
+                    <div
+                      role="group"
+                      aria-labelledby={`${ids}-c`}
+                      className={styles.draftPrompt}
+                    >
+                      <h3
+                        id={`${ids}-c`}
+                        ref={confirmRef}
+                        tabIndex={-1}
+                        className={styles.saveStatus}
+                      >
+                        {H.confirmHeading(entry.version)}
+                      </h3>
+                      <p>{H.confirmText(entry.version, next)}</p>
+                      {hasUnsaved ? <p>{H.confirmUnsaved}</p> : null}
+                      <div className={styles.saveButtons}>
+                        <button
+                          type="button"
+                          className={styles.saveButton}
+                          aria-disabled={restoring}
+                          onClick={() => {
+                            if (!restoring) void confirmRestore(entry.version);
+                          }}
+                        >
+                          {restoring
+                            ? H.restoring
+                            : H.confirmYes(entry.version)}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.saveButton}
+                          onClick={() => cancelRestore(entry.version)}
+                        >
+                          {H.confirmCancel}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+            {hasMore && oldest !== null ? (
+              <div className={styles.saveButtons}>
+                <button
+                  type="button"
+                  className={styles.saveButton}
+                  aria-disabled={paging}
+                  onClick={() => {
+                    if (paging) return;
+                    setPaging(true);
+                    void host
+                      .list({ before: oldest })
+                      .catch(() => null)
+                      .then((outcome) => apply(outcome, oldest));
+                  }}
+                >
+                  {H.more}
+                </button>
+              </div>
+            ) : null}
+            {shown ? (
+              <div
+                role="region"
+                aria-labelledby={`${ids}-d`}
+                className={styles.versionDiff}
+              >
+                <h3
+                  id={`${ids}-d`}
+                  ref={diffRef}
+                  tabIndex={-1}
+                  className={styles.saveStatus}
+                >
+                  {H.diffHeading(shown.version)}
+                </h3>
+                <p className={styles.help}>
+                  {shown.previous === null
+                    ? H.diffFirst(shown.version)
+                    : H.diffAgainst(shown.version, shown.previous)}
+                </p>
+                {shown.previous !== null && shown.lines.length === 0 ? (
+                  <p>{H.diffNone}</p>
+                ) : (
+                  <ul>
+                    {shown.lines.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className={styles.saveButtons}>
+                  <button
+                    type="button"
+                    className={styles.saveButton}
+                    onClick={() => setShown(null)}
+                  >
+                    {H.diffClose}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+    </section>
+  );
+}

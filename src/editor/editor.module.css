@@ -574,3 +574,38 @@
   border-radius: var(--crm-radius);
   background: var(--crm-color-warning-bg);
 }
+
+/* P4.8: the version history panel. */
+.versionList {
+  display: grid;
+  gap: var(--crm-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.versionRow {
+  display: grid;
+  gap: var(--crm-space-1);
+  padding: var(--crm-space-2);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+}
+
+.versionTitle {
+  margin: 0;
+  font-weight: 700;
+}
+
+.versionSummary {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.versionDiff {
+  display: grid;
+  gap: var(--crm-space-2);
+  padding: var(--crm-space-3);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+}

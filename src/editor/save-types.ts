@@ -1,8 +1,19 @@
 import type { SaveFailure, SaveOutcome } from "@/crm/save-version";
+import type {
+  CompareOutcome,
+  ListOutcome,
+  RestoreOutcome,
+} from "@/crm/version-history";
 import type { SiteSpec } from "@/spec";
 import type { DraftStorage } from "./drafts";
 
-export type { SaveFailure, SaveOutcome };
+export type {
+  SaveFailure,
+  SaveOutcome,
+  CompareOutcome,
+  ListOutcome,
+  RestoreOutcome,
+};
 
 /** What the editor asks its host to save (P4.7). */
 export interface SaveRequest {
@@ -11,6 +22,22 @@ export interface SaveRequest {
   baseVersion: number;
   /** What changed, 1 to 500 characters. */
   summary: string;
+}
+
+/**
+ * What the editor needs from its host to show and restore the history (P4.8).
+ * Every function returns an outcome and never throws.
+ */
+export interface HistoryHost {
+  /** A page of the history, newest first; `before` is the lowest version already shown. */
+  list(request: { before?: number }): Promise<ListOutcome>;
+  /** One version's spec and the one before it, for the diff. */
+  compare(request: { version: number }): Promise<CompareOutcome>;
+  /** Copies `version` to a new version on top of `baseVersion` (refused if the site moved on). */
+  restore(request: {
+    version: number;
+    baseVersion: number;
+  }): Promise<RestoreOutcome>;
 }
 
 /**
@@ -27,4 +54,6 @@ export interface SaveHost {
   save(request: SaveRequest): Promise<SaveOutcome>;
   /** Where drafts are kept; `null` keeps none. */
   drafts: DraftStorage | null;
+  /** The history (P4.8); absent when this host cannot read it. */
+  history?: HistoryHost;
 }

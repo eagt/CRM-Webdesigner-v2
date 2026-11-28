@@ -43,6 +43,7 @@ import { SectionLibrary } from "./SectionLibrary";
 import { SectionList } from "./SectionList";
 import { SectionPanel } from "./SectionPanel";
 import { TokenPanel } from "./TokenPanel";
+import { VersionHistoryPanel, type RestoreResult } from "./VersionHistoryPanel";
 import { VariantPicker } from "./VariantPicker";
 import { pageEntries, sectionEntries } from "./outline";
 import {
@@ -305,7 +306,7 @@ export function EditorShell({
         return result.ok || result.reason === "unchanged";
       },
     }),
-    [spec, mediaHost],
+    [spec, mediaHost, setDraft],
   );
 
   const setVisible = (sectionId: string, visible: boolean) => {
@@ -448,6 +449,52 @@ export function EditorShell({
     setResult({ at: snapshot, status: failure });
   };
 
+  /**
+   * Restores an old version from the history panel (P4.8): the host writes it
+   * as a NEW version on top of the one this editor is on, and the editor then
+   * adopts that new version as its baseline (spec, version, saved state).
+   * With unsaved changes the undo history is kept and the restored version is
+   * one more step on it, so "Undo last change" brings the unsaved work back;
+   * with none, the history starts again from the restored version. A draft
+   * is never a version, so nothing unsaved is written by a restore.
+   */
+  const restoreFromHistory = async (target: number): Promise<RestoreResult> => {
+    const H = UI.history;
+    const host = saveHost?.history;
+    if (!host || version === null)
+      return { ok: false, message: H.restoreFailed };
+    const outcome = await host
+      .restore({ version: target, baseVersion: version })
+      .catch(() => null);
+    if (!outcome) return { ok: false, message: H.restoreFailed };
+    if (!outcome.ok) {
+      const message =
+        outcome.reason === "conflict"
+          ? H.restoreConflict(outcome.currentVersion)
+          : outcome.reason === "signed-out"
+            ? H.restoreSignedOut
+            : outcome.reason === "not-found"
+              ? H.restoreNotFound
+              : H.restoreFailed;
+      return { ok: false, message };
+    }
+    const keepWork = dirty;
+    setHistory((current) =>
+      keepWork
+        ? commit(breakRun(current), outcome.spec)
+        : createHistory(outcome.spec),
+    );
+    setSaved(outcome.spec);
+    setVersion(outcome.version);
+    setSummary("");
+    setSummaryProblem(null);
+    setResult(null);
+    // `kept` stays as it is: it is what tells this editor's own autosaved draft
+    // from a draft found on reload, so resetting it would offer the editor its
+    // own draft back. The effect above clears the draft now that it is clean.
+    return { ok: true, version: outcome.version, kept: keepWork };
+  };
+
   const restoreDraft = () => {
     if (!found) return;
     // One step on the history, so restoring can be undone.
@@ -556,6 +603,14 @@ export function EditorShell({
         />
 
         <TokenPanel spec={spec} onSpec={setDraft} announce={setAnnouncement} />
+
+        <VersionHistoryPanel
+          host={saveHost?.history ?? null}
+          currentVersion={version}
+          hasUnsaved={dirty}
+          onRestore={restoreFromHistory}
+          announce={setAnnouncement}
+        />
       </div>
 
       <section aria-labelledby={previewId} className={styles.preview}>

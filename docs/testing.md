@@ -372,3 +372,12 @@ The Claude mock already imports the `ClaudeClient` types from `src/ai/client.ts`
 - **Component with axe:** `tests/editor/save-model.test.tsx` (buttons and `aria-disabled`, focus kept, announcements, shortcuts and native undo in fields, device untouched, save outcomes with a fake host, autosave with fake timers, found drafts: restore, discard, stale, invalid). The draft read cannot be tested through server rendering in jsdom (nested renderer), so the "first render must not clear a waiting draft" rule is a unit test and the e2e.
 - **Integration (`pnpm db:start`):** `tests/integration/save-version.test.ts` (version 2 with summary and author, stale base refused with nothing written, a race, invalid spec, another site's spec, another organisation). Drafts have no table, so no RLS tests.
 - **e2e (`e2e-editor`):** undo, redo, shortcuts, a draft kept across reload and restored, summary required, version 2 in the database, a stale save refused, the fixture unable to save. **Screenshots:** `save-unsaved`, `save-undone`.
+
+### Version history (P4.8)
+
+- `tests/editor/version-history.test.tsx`: the panel with a fake `HistoryHost` (unavailable on the fixture, lazy read, list, paging, diff in words, confirm and cancel, restore adopts the new version, unsaved work kept and brought back by Undo, refusals, axe in four states). The panel has no `role="status"`, so `getByRole("status")` stays the shell's live region.
+- `tests/editor/diff-words.test.ts`: pure, from real transforms on a fixture.
+- `tests/crm/version-history.test.ts`: request validation and signed-out actions (database untouched).
+- `tests/integration/version-history.test.ts`: paging with `before`, the diff pair, restore (new row, history untouched), the stale-`baseVersion` refusal, another organisation.
+- e2e (`e2e-editor`): list, diff, unsaved work + restore + Undo, database count, stale restore refused. Screenshots: only the fixture's "unavailable" state (`editor-history-unavailable`); stored states have real dates and cannot be pixel-stable.
+

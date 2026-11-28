@@ -148,20 +148,34 @@ export async function getVersion(
  */
 export async function listVersions(
   db: Db,
-  input: { organisationId: string; siteId: string; limit?: number },
+  input: {
+    organisationId: string;
+    siteId: string;
+    limit?: number;
+    /** Only versions below this number (the paging cursor). */
+    before?: number;
+  },
 ): Promise<SiteVersionSummary[]> {
   const { organisationId, siteId } = input;
   const limit = Math.min(
     checkVersionNumber(input.limit ?? DEFAULT_VERSION_LIST_LIMIT, "The limit"),
     MAX_VERSION_LIST_LIMIT,
   );
+  const before =
+    input.before === undefined
+      ? undefined
+      : checkVersionNumber(input.before, "The paging cursor");
   if (isNotUuid(siteId) || isNotUuid(organisationId)) throw notFound(siteId);
 
-  const { data, error } = await db
+  let query = db
     .from("sites")
     .select(`id, site_versions(${SUMMARY_COLUMNS})`)
     .eq("id", siteId)
-    .eq("organisation_id", organisationId)
+    .eq("organisation_id", organisationId);
+  if (before !== undefined) {
+    query = query.lt("site_versions.version", before);
+  }
+  const { data, error } = await query
     .order("version", { referencedTable: "site_versions", ascending: false })
     .limit(limit, { referencedTable: "site_versions" })
     .maybeSingle();
@@ -376,6 +390,13 @@ export async function restoreVersion(
     version: number;
     authorId: string;
     changeSummary?: string;
+    /**
+     * The version the caller was looking at as current (P4.8). When given and
+     * the site has moved on, the restore is refused with `conflict` and
+     * nothing is written, like `saveSite`. Without it the copy lands on top of
+     * whatever is newest.
+     */
+    baseVersion?: number;
   },
 ): Promise<SiteVersion> {
   const { organisationId, siteId, authorId } = input;
@@ -391,6 +412,16 @@ export async function restoreVersion(
 
   const current = await latestVersionNumber(db, organisationId, siteId);
   if (current === null) throw notFound(siteId, " or has no versions");
+  if (input.baseVersion !== undefined) {
+    const base = checkVersionNumber(input.baseVersion, "The base version");
+    if (current !== base) {
+      throw new SiteRepositoryError(
+        "conflict",
+        `Site ${siteId} is at version ${current}, not ${base}: someone else saved first. Reload and try again.`,
+        { baseVersion: base, currentVersion: current },
+      );
+    }
+  }
 
   const next = current + 1;
   const spec = parseForWrite(
