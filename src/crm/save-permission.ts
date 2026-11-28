@@ -110,7 +110,11 @@ function siteWide(spec: SiteSpec): string {
     schemaVersion: spec.schemaVersion,
     meta,
     source: spec.source,
-    pages: spec.pages.map(({ sections: _sections, ...details }) => details),
+    pages: spec.pages.map((page) => {
+      const details: Record<string, unknown> = { ...page };
+      delete details.sections;
+      return details;
+    }),
     galleries: spec.galleries,
     blog: spec.blog,
     navigation: spec.navigation,

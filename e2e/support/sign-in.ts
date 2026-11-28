@@ -9,7 +9,8 @@ import { E2E_EMAIL, E2E_PASSWORD } from "./e2e-stack";
 export const ANONYMOUS = { cookies: [], origins: [] };
 
 /**
- * Sign in as the seeded administrator (`seedTestOrganisation`) through the real
+ * Sign in as the seeded administrator (`seedTestOrganisation`), or as the person
+ * whose address and password are given, through the real
  * sign-in page and keep the session in a file, so a spec signs in once and
  * every page and context it opens starts signed in
  * (`test.use({ storageState })`, or `newContext({ storageState })`).
@@ -22,6 +23,8 @@ export async function signInOnce(
   browser: Browser,
   baseURL: string,
   file: string,
+  email: string = E2E_EMAIL,
+  password: string = E2E_PASSWORD,
 ): Promise<string> {
   const context = await browser.newContext({
     baseURL,
@@ -29,8 +32,8 @@ export async function signInOnce(
   });
   const page = await context.newPage();
   await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(E2E_EMAIL);
-  await page.getByLabel("Password").fill(E2E_PASSWORD);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/account$/);
   await context.storageState({ path: file });
