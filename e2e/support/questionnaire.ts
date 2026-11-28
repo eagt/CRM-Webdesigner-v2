@@ -7,7 +7,8 @@ import { expect, type Page } from "@playwright/test";
  * (`tests/fixtures/questionnaire/bakery.json`).
  */
 
-export const QUESTIONNAIRE_PATH = "/questionnaire";
+/** The form without the signed-in frame (a `/dev` preview, P5.1), for the tests of the form itself. */
+export const QUESTIONNAIRE_PATH = "/dev/questionnaire";
 
 /** Cut off every request to another host; return the addresses that were tried. */
 export async function blockOtherHosts(page: Page): Promise<string[]> {
@@ -22,10 +23,13 @@ export async function blockOtherHosts(page: Page): Promise<string[]> {
   return attempts;
 }
 
-export async function openQuestionnaire(page: Page): Promise<string[]> {
+export async function openQuestionnaire(
+  page: Page,
+  path: string = QUESTIONNAIRE_PATH,
+): Promise<string[]> {
   const attempts = await blockOtherHosts(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(QUESTIONNAIRE_PATH);
+  await page.goto(path);
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(
     "Your business",
   );

@@ -40,14 +40,10 @@ describe(".env.example", () => {
     expect(example).toMatch(/^# ENABLE_DEV_PREVIEWS=true$/m);
   });
 
-  it("leaves the /questionnaire page off by default (P3.8a)", () => {
-    expect(vars.has("ENABLE_QUESTIONNAIRE")).toBe(false);
-    expect(example).toMatch(/^# ENABLE_QUESTIONNAIRE=true$/m);
-  });
-
-  it("leaves the end-to-end test actor off by default (P3.9)", () => {
-    expect(vars.has("ENABLE_E2E_ACTOR")).toBe(false);
-    expect(example).toMatch(/^# ENABLE_E2E_ACTOR=true$/m);
+  it("holds no switch that opens the app without sign-in (P5.1)", () => {
+    // The questionnaire switch (P3.8a) and the end-to-end test actor (P3.9)
+    // were removed when sign-in landed; neither may come back as a setting.
+    expect(example).not.toMatch(/ENABLE_QUESTIONNAIRE|ENABLE_E2E_ACTOR/);
   });
 
   it("holds no key or token values (secrets are never committed)", () => {

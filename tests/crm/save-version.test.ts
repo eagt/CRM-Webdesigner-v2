@@ -1,8 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { GenerationActor } from "@/crm/generation/actor";
 import { saveVersionFor } from "@/crm/save-version";
 import { saveVersionAction } from "@/crm/save-version-action";
 import { validSpec } from "../spec/helpers";
+
+// Nobody is signed in (P5.1): the session has no person. `next/headers` and
+// `connection()` only work inside a request, so the session module is the fake.
+vi.mock("@/crm/auth/session", () => ({
+  getSignedInUser: async () => null,
+  createSessionClient: async () => null,
+}));
 
 // P4.7: the request is checked before anything touches the database, and with
 // nobody signed in the action refuses. The database half is in
@@ -67,7 +74,7 @@ describe("saveVersionFor: the request", () => {
 });
 
 describe("saveVersionAction", () => {
-  it("is signed-out when there is no actor (the default everywhere but the end-to-end test)", async () => {
+  it("is signed-out when nobody is signed in", async () => {
     expect(await saveVersionAction(good)).toEqual({
       ok: false,
       reason: "signed-out",

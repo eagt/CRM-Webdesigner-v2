@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { GenerationActor } from "@/crm/generation/actor";
 import {
   compareVersionFor,
@@ -10,6 +10,13 @@ import {
   listHistoryAction,
   restoreVersionAction,
 } from "@/crm/version-history-actions";
+
+// Nobody is signed in (P5.1): the session has no person. `next/headers` and
+// `connection()` only work inside a request, so the session module is the fake.
+vi.mock("@/crm/auth/session", () => ({
+  getSignedInUser: async () => null,
+  createSessionClient: async () => null,
+}));
 
 // P4.8: requests are checked before anything touches the database, and with
 // nobody signed in the actions refuse. The database half is in

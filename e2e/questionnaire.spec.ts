@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { next, openQuestionnaire, STEP_FILLERS } from "./support/questionnaire";
+import {
+  next,
+  openQuestionnaire,
+  QUESTIONNAIRE_PATH,
+  STEP_FILLERS,
+} from "./support/questionnaire";
 
 /**
  * P3.1: the questionnaire in a real browser, with nothing from other hosts
@@ -68,7 +73,7 @@ test.describe("questionnaire flow", () => {
     await page.getByRole("button", { name: "Write my site" }).click();
     // The real server action answers; until auth exists (P5) nobody is signed in.
     const heading = page.getByRole("heading", { level: 2 });
-    await expect(heading).toHaveText("Sign-in is not set up yet");
+    await expect(heading).toHaveText("You are not signed in");
     await expect(heading).toBeFocused();
     await expect(page.getByText(/nothing was saved/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
@@ -241,7 +246,7 @@ test.describe("accessibility in the browser", () => {
       page.getByRole("alert").filter({ hasText: "to fix" }),
     ).toBeVisible();
     await checkPage(page, "business with errors");
-    await page.goto("/questionnaire");
+    await page.goto(QUESTIONNAIRE_PATH);
     await walkSteps(page, 5);
     await page.getByLabel(/^Brand colour/).fill("#ffeb3b");
     await page.getByLabel(/^Modern/).check();

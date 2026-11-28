@@ -105,7 +105,7 @@ describe("the proxy in front of /dev/*", () => {
   const passes = (response: Response) =>
     response.headers.get("x-middleware-next") === "1";
 
-  it("answers a 404 to every /dev address while the flag is off", () => {
+  it("answers a 404 to every /dev address while the flag is off", async () => {
     off();
     for (const path of [
       "/dev/generation/done",
@@ -114,14 +114,14 @@ describe("the proxy in front of /dev/*", () => {
       "/dev/site/valid-studio/about",
       "/dev",
     ]) {
-      const response = run(path);
+      const response = await run(path);
       expect(response.status, path).toBe(404);
       expect(rewritten(response), path).toBeTruthy();
       expect(passes(response), path).toBe(false);
     }
   });
 
-  it("lets real previews through while the flag is on", () => {
+  it("lets real previews through while the flag is on", async () => {
     on();
     for (const path of [
       "/dev/generation/done",
@@ -129,13 +129,13 @@ describe("the proxy in front of /dev/*", () => {
       "/dev/site/valid-studio",
       "/dev/site/valid-studio/about",
     ]) {
-      const response = run(path);
+      const response = await run(path);
       expect(passes(response), path).toBe(true);
       expect(response.status, path).toBe(200);
     }
   });
 
-  it("answers a 404 to a generation state that does not exist, even with the flag on", () => {
+  it("answers a 404 to a generation state that does not exist, even with the flag on", async () => {
     on();
     for (const path of [
       "/dev/generation/constructor",
@@ -144,7 +144,7 @@ describe("the proxy in front of /dev/*", () => {
       "/dev/generation/nope",
       "/dev/generation/%E0%A4%A", // malformed percent-encoding
     ]) {
-      const response = run(path);
+      const response = await run(path);
       expect(response.status, path).toBe(404);
       expect(passes(response), path).toBe(false);
     }

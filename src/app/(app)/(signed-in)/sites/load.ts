@@ -1,0 +1,71 @@
+import { notFound } from "next/navigation";
+import { resolveGenerationActor } from "@/crm/generation/actor";
+import { uploadLimitBytes } from "@/crm/media/limits";
+import { orgStorageUsage } from "@/crm/media/uploads";
+import { getOrganisationSettings } from "@/crm/organisation-settings-repository";
+import { getQuestionnaireAnswers } from "@/crm/questionnaire-repository";
+import { getSite } from "@/crm/site-repository";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * What the signed-in site screens read (P4.1, P4.7, P4.11; real addresses since
+ * P5.1). Everything is read for the SIGNED-IN PERSON's own organisation (the
+ * actor, `src/crm/generation/actor.ts`), so a site id from another
+ * organisation, or one that does not exist, is a 404 and shows nothing. The
+ * proxy and `SignedInShell` already keep out anyone who is not signed in; a
+ * missing actor here is a 404 as the last line.
+ */
+async function actorOrNotFound() {
+  const actor = await resolveGenerationActor();
+  if (!actor) notFound();
+  return actor;
+}
+
+/** The current spec and version of a stored site, for the editor. */
+export async function loadStoredSite(siteId: string) {
+  const actor = await actorOrNotFound();
+  if (!UUID.test(siteId)) notFound();
+  try {
+    const site = await getSite(actor.db, {
+      organisationId: actor.organisationId,
+      siteId,
+    });
+    return { spec: site.current.spec, version: site.current.version };
+  } catch {
+    notFound();
+  }
+}
+
+/** The actor's upload limit and what its organisation has stored, for the picker (P4.4). */
+export async function loadMediaLimits() {
+  const actor = await actorOrNotFound();
+  const settings = await getOrganisationSettings(
+    actor.db,
+    actor.organisationId,
+  ).catch(() => null);
+  const usedBytes = await orgStorageUsage(actor.db, actor.organisationId).catch(
+    () => null,
+  );
+  return {
+    maxUploadBytes: uploadLimitBytes(settings?.limits.maxUploadMb),
+    usedBytes,
+  };
+}
+
+/**
+ * The stored answers of a site for the edit-answers screen (P4.11).
+ * `answers` is `null` for a site with none (a URL or legacy site).
+ */
+export async function loadStoredAnswers(siteId: string) {
+  const actor = await actorOrNotFound();
+  if (!UUID.test(siteId)) notFound();
+  try {
+    return await getQuestionnaireAnswers(actor.db, {
+      organisationId: actor.organisationId,
+      siteId,
+    });
+  } catch {
+    notFound();
+  }
+}

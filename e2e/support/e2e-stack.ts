@@ -6,15 +6,17 @@ import { join } from "node:path";
 import { Client } from "pg";
 
 /**
- * What the questionnaire-to-preview test (P3.9) needs around the app, all on
- * this machine:
+ * What the end-to-end tests that write sites (P3.9, P4.1, P4.11, P4.12) need
+ * around the app, all on this machine:
  *
  * - `localStack()`: the address and keys of this project's local Supabase
  *   stack, from `supabase status -o env` (nothing is stored). Refuses anything
  *   that is not a loopback address.
- * - `seedTestOrganisation` / `removeTestOrganisation`: the organisation,
- *   project and author the test actor uses (`src/crm/generation/e2e-actor.ts`),
- *   and the organisation's AI settings pointing at the fake service below.
+ * - `seedTestOrganisation` / `removeTestOrganisation`: an organisation, its
+ *   project, an administrator who can sign in (a real Auth account made through
+ *   the Auth admin API, with a membership), and the organisation's AI settings
+ *   pointing at the fake service below. The specs sign in as that person
+ *   (`./sign-in.ts`); there is no test-only way past sign-in.
  *   Removal is the same test-only door as `tests/helpers/site-fixtures.ts`:
  *   `site_versions` rows cannot be deleted, so the table owner switches the
  *   immutability trigger off inside one transaction that removes only what
@@ -26,19 +28,20 @@ import { Client } from "pg";
 
 import { createClient } from "@supabase/supabase-js";
 
-// One source for the ids: the app's test actor.
-import {
-  E2E_AUTHOR_ID,
-  E2E_ORGANISATION_ID,
-  E2E_PROJECT_ID,
-} from "../../src/crm/generation/e2e-actor";
-
-export { E2E_AUTHOR_ID, E2E_ORGANISATION_ID };
+/** Fixed ids and credentials of what the seeding creates. Valid v4 UUIDs. */
+export const E2E_ORGANISATION_ID = "00000000-0000-4000-8000-0000000e2e01";
+export const E2E_PROJECT_ID = "00000000-0000-4000-8000-0000000e2e02";
+/** The administrator's `auth.users` id: the author of every version the specs write. */
+export const E2E_AUTHOR_ID = "00000000-0000-4000-8000-0000000e2e03";
+/** `.invalid` never resolves, so no mail could ever reach it. */
+export const E2E_EMAIL = "e2e-admin@e2e.invalid";
+export const E2E_PASSWORD = "e2e-local-password-1";
 
 export interface LocalStack {
   apiUrl: string;
   dbUrl: string;
   secretKey: string;
+  publishableKey: string;
 }
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost"]);
@@ -64,8 +67,16 @@ function readStack(): LocalStack | null {
     apiUrl: env.API_URL,
     dbUrl: env.DB_URL,
     secretKey: env.SECRET_KEY ?? env.SERVICE_ROLE_KEY,
+    publishableKey: env.PUBLISHABLE_KEY ?? env.ANON_KEY,
   };
-  if (!stack.apiUrl || !stack.dbUrl || !stack.secretKey) return null;
+  if (
+    !stack.apiUrl ||
+    !stack.dbUrl ||
+    !stack.secretKey ||
+    !stack.publishableKey
+  ) {
+    return null;
+  }
   for (const url of [stack.apiUrl, stack.dbUrl]) {
     // Never seed, or point a server at, anything but this machine.
     if (!LOOPBACK.has(new URL(url).hostname)) return null;
@@ -111,7 +122,7 @@ async function withPg<T>(
 }
 
 /** Removes everything the test created (and anything a crashed run left). */
-/** Remove the files the test actor's organisation uploaded (P4.4). */
+/** Remove the files the test organisation uploaded (P4.4). */
 async function removeTestMedia(stack: LocalStack) {
   const bucket = createClient(stack.apiUrl, stack.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -155,13 +166,26 @@ export async function removeTestOrganisation(stack: LocalStack) {
       await db.query("delete from public.sites where organisation_id = $1", [
         E2E_ORGANISATION_ID,
       ]);
+      // Everyone who joined this organisation (the administrator, and anyone a
+      // spec invited), then their accounts.
+      const people = await db.query<{ user_id: string }>(
+        "select user_id from public.memberships where organisation_id = $1",
+        [E2E_ORGANISATION_ID],
+      );
+      await db.query(
+        "delete from public.memberships where organisation_id = $1",
+        [E2E_ORGANISATION_ID],
+      );
       await db.query("delete from public.projects where id = $1", [
         E2E_PROJECT_ID,
       ]);
       await db.query("delete from public.organisations where id = $1", [
         E2E_ORGANISATION_ID,
       ]);
-      await db.query("delete from auth.users where id = $1", [E2E_AUTHOR_ID]);
+      const ids = [...people.rows.map((row) => row.user_id), E2E_AUTHOR_ID];
+      await db.query("delete from auth.users where id = any($1::uuid[])", [
+        ids,
+      ]);
       await db.query(
         "alter table public.site_versions enable trigger site_versions_immutable_row",
       );
@@ -173,14 +197,29 @@ export async function removeTestOrganisation(stack: LocalStack) {
   });
 }
 
-/** A clean organisation, project and author, and AI settings that use the fake service. */
+/**
+ * A clean organisation and project, an administrator who can sign in, and AI
+ * settings that use the fake service.
+ */
 export async function seedTestOrganisation(
   stack: LocalStack,
   ai: { baseUrl: string; model: string },
 ) {
   await removeTestOrganisation(stack);
+  // A real account, made the way the app makes one (the Auth admin API), with
+  // a fixed id so the specs can say who the author of a version is.
+  const { error } = await createClient(stack.apiUrl, stack.secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }).auth.admin.createUser({
+    // `id` is accepted by the Auth server but missing from the typings.
+    ...({ id: E2E_AUTHOR_ID } as object),
+    email: E2E_EMAIL,
+    password: E2E_PASSWORD,
+    email_confirm: true,
+  });
+  if (error)
+    throw new Error(`Could not create the test account: ${error.message}`);
   await withPg(stack, async (db) => {
-    await db.query("insert into auth.users (id) values ($1)", [E2E_AUTHOR_ID]);
     await db.query(
       "insert into public.organisations (id, name) values ($1, 'E2E organisation')",
       [E2E_ORGANISATION_ID],
@@ -188,6 +227,10 @@ export async function seedTestOrganisation(
     await db.query(
       "insert into public.projects (id, organisation_id, name) values ($1, $2, 'E2E project')",
       [E2E_PROJECT_ID, E2E_ORGANISATION_ID],
+    );
+    await db.query(
+      "insert into public.memberships (organisation_id, user_id, role) values ($1, $2, 'admin')",
+      [E2E_ORGANISATION_ID, E2E_AUTHOR_ID],
     );
     // A service on this machine needs no key (so no encryption secret).
     await db.query(

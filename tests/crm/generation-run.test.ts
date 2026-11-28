@@ -18,6 +18,13 @@ import { siteSpecSchema } from "@/spec";
 import { validSpec } from "../spec/helpers";
 import { fakeSupabase } from "../helpers/fake-supabase";
 
+// Nobody is signed in (P5.1): the session has no person. `next/headers` and
+// `connection()` only work inside a request, so the session module is the fake.
+vi.mock("@/crm/auth/session", () => ({
+  getSignedInUser: async () => null,
+  createSessionClient: async () => null,
+}));
+
 const spec = () => siteSpecSchema.parse(validSpec());
 
 // P3.6: the checks that run BEFORE the database or the AI is touched, and how
@@ -219,7 +226,7 @@ describe("runGeneration: the AI limits are checked before anything is created, c
 });
 
 describe("the server action and the auth seam", () => {
-  it("answers 'not signed in' to everyone until auth exists (P5), without a key and without a database", async () => {
+  it("answers 'not signed in' when nobody is signed in, without a key and without a database", async () => {
     expect(await resolveGenerationActor()).toBeNull();
     expect(
       await generateSiteAction({ kind: "create", answers: bakery() }),

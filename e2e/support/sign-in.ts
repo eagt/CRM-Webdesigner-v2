@@ -1,0 +1,39 @@
+import { expect, type Browser } from "@playwright/test";
+import { E2E_EMAIL, E2E_PASSWORD } from "./e2e-stack";
+
+/**
+ * An empty session. Playwright gives `browser.newContext()` the `use` options
+ * of the file, `storageState` included, so a context that must be a visitor
+ * (not signed in) says so with this.
+ */
+export const ANONYMOUS = { cookies: [], origins: [] };
+
+/**
+ * Sign in as the seeded administrator (`seedTestOrganisation`) through the real
+ * sign-in page and keep the session in a file, so a spec signs in once and
+ * every page and context it opens starts signed in
+ * (`test.use({ storageState })`, or `newContext({ storageState })`).
+ *
+ * Why once: Supabase limits sign-ins (30 per five minutes here), and a spec
+ * opens the editor dozens of times. The seeding wipes the person and their
+ * session with `removeTestOrganisation`, so call this after seeding.
+ */
+export async function signInOnce(
+  browser: Browser,
+  baseURL: string,
+  file: string,
+): Promise<string> {
+  const context = await browser.newContext({
+    baseURL,
+    storageState: ANONYMOUS,
+  });
+  const page = await context.newPage();
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(E2E_EMAIL);
+  await page.getByLabel("Password").fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await context.storageState({ path: file });
+  await context.close();
+  return file;
+}

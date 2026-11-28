@@ -52,6 +52,12 @@ vi.mock("@/ai", async (importOriginal) => ({
   createLlmClient: spies.createLlmClient,
 }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: spies.createClient }));
+// Nobody is signed in: the session has no person (P5.1). `next/headers` is
+// not available outside a request, so the session module is the fake.
+vi.mock("@/crm/auth/session", () => ({
+  getSignedInUser: vi.fn(async () => null),
+  createSessionClient: vi.fn(async () => null),
+}));
 // The real actor, wrapped only so the test can see it was asked.
 vi.mock("@/crm/generation/actor", async (importOriginal) => {
   const actual =
@@ -90,7 +96,7 @@ function expectNothingTouched(fetchSpy: ReturnType<typeof vi.spyOn>) {
 }
 
 describe("generateSiteAction with nobody signed in (P3.8)", () => {
-  it("resolves no actor today: the seam answers null for everyone", async () => {
+  it("resolves no actor for a request with no signed-in person", async () => {
     expect(await resolveGenerationActor()).toBeNull();
   });
 

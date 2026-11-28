@@ -8,12 +8,14 @@ import type { Database } from "../src/types/database.types";
 import {
   E2E_AUTHOR_ID,
   E2E_ORGANISATION_ID,
+  E2E_PROJECT_ID,
   readSites,
   removeTestOrganisation,
   requireLocalStack,
   seedTestOrganisation,
   type LocalStack,
 } from "./support/e2e-stack";
+import { ANONYMOUS, signInOnce } from "./support/sign-in";
 import { blockOtherHosts } from "./support/questionnaire";
 
 /**
@@ -24,12 +26,16 @@ import { blockOtherHosts } from "./support/questionnaire";
  *
  * No AI is called: the screen offers to write again but the test never asks
  * (the organisation's AI settings point at a port nothing listens on, and the
- * test checks that the stored text is unchanged). Shares the test actor's
- * organisation, so `playwright.config.ts` runs it after the other actor specs.
+ * test checks that the stored text is unchanged). Shares its organisation
+ * with the other specs that write sites, so `playwright.config.ts` runs it after them.
  */
 
-const SERVER = "http://localhost:3102";
-const PROJECT = "00000000-0000-4000-8000-0000000e2e02";
+const SERVER = "http://localhost:3100";
+const PROJECT = E2E_PROJECT_ID;
+const STATE = "test-results/e2e-state-answers.json";
+
+// Every page starts signed in as the seeded administrator (P5.1).
+test.use({ storageState: STATE });
 
 test.describe.configure({ mode: "serial" });
 
@@ -37,12 +43,13 @@ let stack: LocalStack;
 let siteId: string;
 let urlSiteId: string;
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ browser }) => {
   stack = requireLocalStack();
   await seedTestOrganisation(stack, {
     baseUrl: "http://127.0.0.1:9/v1",
     model: "unused",
   });
+  await signInOnce(browser, SERVER, STATE);
   const db = createClient<Database>(stack.apiUrl, stack.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -83,7 +90,7 @@ test.afterAll(async () => {
   if (stack) await removeTestOrganisation(stack);
 });
 
-const url = (id: string) => `${SERVER}/dev/editor/stored/${id}/answers`;
+const url = (id: string) => `${SERVER}/sites/${id}/answers`;
 
 async function toReview(page: import("@playwright/test").Page) {
   for (let i = 0; i < 6; i++) {
@@ -169,11 +176,18 @@ test("a stale save is refused in words and writes nothing", async ({
   );
 });
 
-test("the address is a real 404 where the test actor is off", async ({
-  request,
+test("a visitor who is not signed in is sent to sign-in", async ({
+  browser,
 }) => {
-  const off = await request.get(
-    `http://localhost:3100${new URL(url(siteId)).pathname}`,
-  );
-  expect(off.status()).toBe(404);
+  const context = await browser.newContext({
+    baseURL: SERVER,
+    storageState: ANONYMOUS,
+  });
+  const page = await context.newPage();
+  await page.goto(`/sites/${siteId}/answers`);
+  const location = new URL(page.url());
+  expect(location.pathname).toBe("/sign-in");
+  expect(location.searchParams.get("next")).toBe(`/sites/${siteId}/answers`);
+  await expect(page.getByLabel("Business name")).toHaveCount(0);
+  await context.close();
 });

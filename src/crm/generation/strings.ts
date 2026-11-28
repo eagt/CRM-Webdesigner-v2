@@ -78,8 +78,8 @@ export const sectionLabel = (type: SectionType): string =>
 /** What went wrong and what to do, for each reason a request can fail. */
 export const FAILURE: Record<FailureCode, { title: string; body: string }> = {
   not_signed_in: {
-    title: "Sign-in is not set up yet",
-    body: "Writing a site needs a signed-in person and a project, and sign-in is not built yet. Your answers are still on this page: nothing was sent and nothing was saved.",
+    title: "You are not signed in",
+    body: "Writing a site needs a signed-in person whose organisation has a project. Sign in (in another tab, so your answers stay here) and try again. Your answers are still on this page: nothing was sent and nothing was saved.",
   },
   ai_not_set_up: {
     title: "AI is not set up",

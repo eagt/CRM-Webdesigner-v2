@@ -261,11 +261,11 @@ describe("failed", () => {
     expect(button("Edit answers")).toBeTruthy();
   });
 
-  it("says sign-in is not set up yet and that nothing was saved", async () => {
+  it("says the person is not signed in and that nothing was saved", async () => {
     const { answer } = setup();
     fireEvent.click(button("Write my site"));
     await answer({ ok: false, code: "not_signed_in" });
-    expect(heading().textContent).toBe("Sign-in is not set up yet");
+    expect(heading().textContent).toBe("You are not signed in");
     expect(screen.getByText(/nothing was saved/)).toBeTruthy();
   });
 

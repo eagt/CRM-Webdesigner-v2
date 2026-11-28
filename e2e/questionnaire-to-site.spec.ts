@@ -16,50 +16,50 @@ import {
   type FakeAi,
   type LocalStack,
 } from "./support/e2e-stack";
+import { signInOnce } from "./support/sign-in";
 
 /**
- * P3.9: the whole questionnaire path in a real browser, against the real
- * server action, the real local database and the real AI code:
+ * P3.9 (signed in since P5.1): the whole questionnaire path in a real browser,
+ * against the real server action, the real local database and the real AI code:
  *
- *   fill in the questionnaire -> "Write my site" -> version 1 (the answers) and
- *   version 2 (the AI's text) saved -> the saved site rendered as a page.
+ *   sign in -> fill in the questionnaire -> "Write my site" -> version 1 (the
+ *   answers) and version 2 (the AI's text) saved -> the saved site, drawn by
+ *   the editor's preview.
  *
  * What is real and what is not:
- * - The app is the production build, on a third server (port 3102) that has
- *   the end-to-end test actor switched on (`src/crm/generation/e2e-actor.ts`:
- *   its own flag, never on Vercel, a database on this machine only). The
- *   other two servers (3100, 3101) do not have it, so the real app still
- *   answers "Sign-in is not set up yet" there (checked below and in
- *   questionnaire.spec.ts).
+ * - The app is the production build on port 3100, and the person signs in
+ *   through the real sign-in page as a seeded administrator
+ *   (`./support/e2e-stack.ts`). There is no test-only way past sign-in.
  * - The database is this project's local Supabase stack. The spec creates an
- *   organisation, project and author with fixed ids and removes them after.
+ *   organisation, project and administrator with fixed ids and removes them
+ *   after.
  * - No real AI is called: the organisation's AI settings point at a fake
  *   OpenAI-compatible service on 127.0.0.1 (started here) that answers with
  *   the recorded fixture `tests/fixtures/claude/site-content-bakery.json`.
  *   The app's own provider code, retry, repair and usage log all run. The
- *   browser has every other host cut off, and ANTHROPIC_API_KEY is cleared
- *   on that server.
+ *   browser has every other host cut off, and ANTHROPIC_API_KEY is cleared on
+ *   the server (`playwright.config.ts`).
  *
  * One test walks the steps in order (they depend on each other); the file runs
  * in one worker (`serial`) because the steps share one organisation.
  */
 
-const TEST_ACTOR_SERVER = "http://localhost:3102";
-const PREVIEWS_ON_ACTOR_OFF = "http://localhost:3100";
-const PREVIEWS_OFF = "http://localhost:3101";
+const SERVER = "http://localhost:3100";
+const STATE = "test-results/e2e-state-questionnaire.json";
 
 test.describe.configure({ mode: "serial" });
 
 let stack: LocalStack;
 let fakeAi: FakeAi;
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ browser }) => {
   stack = requireLocalStack();
   fakeAi = await startFakeAi("site-content-bakery");
   await seedTestOrganisation(stack, {
     baseUrl: fakeAi.baseUrl,
     model: "e2e-recorded",
   });
+  await signInOnce(browser, SERVER, STATE);
 });
 
 test.afterAll(async () => {
@@ -88,11 +88,14 @@ async function axeViolations(page: Page) {
 test("a person completes the questionnaire and sees the saved, versioned site rendered", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ baseURL: TEST_ACTOR_SERVER });
+  const context = await browser.newContext({
+    baseURL: SERVER,
+    storageState: STATE,
+  });
   const page = await context.newPage();
 
   // --- 1. The questionnaire, and "Write my site" -----------------------------
-  const attempts = await openQuestionnaire(page);
+  const attempts = await openQuestionnaire(page, "/questionnaire");
   for (const step of STEP_FILLERS) {
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(
       step.heading,
@@ -175,100 +178,95 @@ test("a person completes the questionnaire and sees the saved, versioned site re
   // Filling in, writing and saving reached no other host (not even the AI's).
   expect(attempts).toEqual([]);
 
-  // --- 3. The saved site, rendered -------------------------------------------
-  await page.goto(`/dev/stored/${siteId}`);
-  await expect(page.locator("html")).toHaveAttribute("lang", "en-GB");
-  await expect(page).toHaveTitle(/Fennel & Flour Bakery/);
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
-    "content",
-    "noindex, nofollow",
-  );
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+  // --- 3. The saved site, drawn by the editor's preview ----------------------
+  await page.goto(`/sites/${siteId}/editor`);
+  const preview = page.frameLocator('iframe[title^="Preview of the"]');
+  await expect(preview.locator("html")).toHaveAttribute("lang", "en-GB");
+  await expect(preview.getByRole("heading", { level: 1 })).toHaveText(
     "Bread worth getting up early for",
   );
   await expect(
-    page.getByText("Sourdough, pastries and celebration cakes, baked before"),
+    preview.getByText(
+      "Sourdough, pastries and celebration cakes, baked before",
+    ),
   ).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-  await expect(page.getByRole("main")).toBeVisible();
-  await expect(page.getByRole("contentinfo")).toBeVisible();
+  await expect(preview.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await expect(preview.getByRole("main")).toBeVisible();
+  await expect(preview.getByRole("contentinfo")).toBeVisible();
   // The design from the questionnaire reached the page: the brand colour is a
-  // token of the saved spec, so the page's stylesheet carries it.
+  // token of the saved spec, so the preview's stylesheet carries it.
   expect(
-    await page.evaluate(() =>
-      [...document.querySelectorAll("style")]
+    await preview.locator("html").evaluate((html) =>
+      [...html.ownerDocument.querySelectorAll("style")]
         .map((style) => style.textContent ?? "")
         .join(" ")
         .toLowerCase(),
     ),
   ).toContain("#b45309");
+  // The editor lists the pages the person asked for.
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await expect(pages.getByRole("button", { name: /^About/ })).toBeVisible();
+  await expect(pages.getByRole("button", { name: /^Services/ })).toBeVisible();
+  await expect(pages.getByRole("button", { name: /^Contact/ })).toBeVisible();
+  expect(await axeViolations(page), "axe on the editor").toEqual([]);
 
-  // The other pages the person asked for are there and say what the AI wrote.
-  const nav = page.getByRole("navigation", { name: "Main" });
-  await nav.getByRole("link", { name: "About" }).click();
-  await expect(page).toHaveURL(new RegExp(`/dev/stored/${siteId}/about$`));
-  await expect(page.getByText("A family bakery").first()).toBeVisible();
-  await nav.getByRole("link", { name: "Services" }).click();
-  await expect(page.getByText("Celebration cakes").first()).toBeVisible();
-  await expect(page.getByText("What we bake")).toBeVisible();
-
-  // The rendered site meets WCAG 2.2 AA (axe, with contrast), on each page.
-  for (const path of ["", "/about", "/services", "/contact"]) {
-    await page.goto(`/dev/stored/${siteId}${path}`);
-    await expect(page.getByRole("main")).toBeVisible();
-    expect(await axeViolations(page), `axe on /dev/stored/<id>${path}`).toEqual(
-      [],
-    );
-  }
-
-  // A site or page that is not there shows the 404 page and none of the site.
-  // (The status is not asserted: the page streams, and a streaming page that
-  // calls notFound() has already sent 200, the P3.8 lesson. The proxy gives a
-  // real 404 only for the switched-off cases below.)
+  // A site that is not there (or is another organisation's) shows the 404 page
+  // and none of the editor. The page streams, so the status is 200 (the P3.8
+  // lesson); the body is what counts.
   for (const path of [
-    `${siteId}/nope`,
+    `${siteId}x`,
     "00000000-0000-4000-8000-0000000000ff",
     "not-a-uuid",
   ]) {
-    await page.goto(`/dev/stored/${path}`);
+    await page.goto(`/sites/${path}/editor`);
     await expect(page.getByText("could not be found"), path).toBeVisible();
-    await expect(page.getByRole("main"), path).toHaveCount(0);
+    await expect(page.locator("iframe"), path).toHaveCount(0);
   }
 
-  // The rendered site links the font stylesheet of its font pairing, as an
-  // exported page does (it is cut off here). Nothing else leaves this machine.
+  // Only the fonts of the site's own pairing are asked for, and nothing else
+  // leaves this machine.
   expect([...new Set(attempts.map((url) => new URL(url).hostname))]).toEqual([
     "fonts.googleapis.com",
   ]);
   await context.close();
-
-  // --- 4. The stored site is not shown where the test actor is off ------------
-  // Port 3100 has the previews on but no test actor: the page cannot read the
-  // site, so it shows the 404 page and none of the site (the status is 200
-  // there, as above). Port 3101 has the previews off: the proxy's real 404.
-  for (const [base, status] of [
-    [PREVIEWS_ON_ACTOR_OFF, 200],
-    [PREVIEWS_OFF, 404],
-  ] as const) {
-    const other = await browser.newContext({ baseURL: base });
-    const otherPage = await other.newPage();
-    await blockOtherHosts(otherPage);
-    const response = await otherPage.goto(`/dev/stored/${siteId}`);
-    expect(response?.status(), base).toBe(status);
-    await expect(otherPage.getByText("could not be found"), base).toBeVisible();
-    await expect(otherPage.getByRole("main"), base).toHaveCount(0);
-    await other.close();
-  }
 });
 
-test.describe("the test actor is off without its flag", () => {
-  test("the real app (port 3100) still refuses to write: nobody is signed in", async ({
+test.describe("nobody who is not signed in can reach or write anything", () => {
+  test("the questionnaire and the editor send a visitor to sign-in, and nothing is written", async ({
     browser,
   }) => {
     const sitesBefore = (await readSites(stack)).length;
-    const context = await browser.newContext({
-      baseURL: PREVIEWS_ON_ACTOR_OFF,
-    });
+    const context = await browser.newContext({ baseURL: SERVER });
+    const page = await context.newPage();
+    const attempts = await blockOtherHosts(page);
+    const [{ siteId }] = await readSites(stack);
+    for (const path of [
+      "/questionnaire",
+      `/sites/${siteId}/editor`,
+      `/sites/${siteId}/answers`,
+      "/invite",
+      "/account",
+    ]) {
+      await page.goto(path);
+      const url = new URL(page.url());
+      expect(url.pathname, path).toBe("/sign-in");
+      expect(url.searchParams.get("next"), path).toBe(path);
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Sign in" }),
+        path,
+      ).toBeVisible();
+      await expect(page.locator("iframe"), path).toHaveCount(0);
+    }
+    expect((await readSites(stack)).length).toBe(sitesBefore);
+    expect(attempts).toEqual([]);
+    await context.close();
+  });
+
+  test("the form on the /dev preview cannot write either: the server says you are not signed in", async ({
+    browser,
+  }) => {
+    const sitesBefore = (await readSites(stack)).length;
+    const context = await browser.newContext({ baseURL: SERVER });
     const page = await context.newPage();
     const attempts = await openQuestionnaire(page);
     for (const step of STEP_FILLERS) {
@@ -278,7 +276,7 @@ test.describe("the test actor is off without its flag", () => {
     await page.getByRole("button", { name: "Finish questionnaire" }).click();
     await page.getByRole("button", { name: "Write my site" }).click();
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-      "Sign-in is not set up yet",
+      "You are not signed in",
     );
     // Nothing was written and the fake AI heard nothing more.
     expect((await readSites(stack)).length).toBe(sitesBefore);

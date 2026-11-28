@@ -79,13 +79,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # The /dev preview pages exist only with this flag, at build and at serve
-    # time (P3.8; docs/testing.md). /questionnaire is a 404 without its own flag
-    # (P3.8a); it is read when serving only. The end-to-end test actor
-    # (ENABLE_E2E_ACTOR, P3.9) is NOT set here: playwright.config.ts sets it on
-    # its own third server only, so no other step or test can write a site.
+    # time (P3.8; docs/testing.md). Nothing else is set here: the specs that
+    # write sites sign in through the real sign-in page (P5.1), and
+    # playwright.config.ts gives its servers the address and keys of the local
+    # stack and clears the AI key.
     env:
       ENABLE_DEV_PREVIEWS: "true"
-      ENABLE_QUESTIONNAIRE: "true"
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -94,9 +93,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The questionnaire-to-site test (P3.9) writes to a local database, so
-      # this job needs the stack too. Same trimmed container list as the
-      # integration job (nothing here needs auth, storage or realtime).
+      # The specs that sign in and write sites (P3.9, P4.1, P5.1) need a local
+      # database and the Auth server, so this job needs the stack too. Same
+      # trimmed container list as the integration job.
       - uses: supabase/setup-cli@v3
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}

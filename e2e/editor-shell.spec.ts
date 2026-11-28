@@ -7,12 +7,14 @@ import type { Database } from "../src/types/database.types";
 import {
   E2E_AUTHOR_ID,
   E2E_ORGANISATION_ID,
+  E2E_PROJECT_ID,
   readSites,
   removeTestOrganisation,
   requireLocalStack,
   seedTestOrganisation,
   type LocalStack,
 } from "./support/e2e-stack";
+import { ANONYMOUS, signInOnce } from "./support/sign-in";
 import { blockOtherHosts } from "./support/questionnaire";
 
 /**
@@ -20,26 +22,28 @@ import { blockOtherHosts } from "./support/questionnaire";
  * server, the real local database and the real renderer.
  *
  * The test saves the site itself (the studio fixture, through the repository's
- * `createSite`, as version 1), then opens `/dev/editor/stored/<site id>` on the
- * third server (port 3102), the only one with the test actor
- * (`src/crm/generation/e2e-actor.ts`). The same address is a real 404 on the
- * other two (checked below). No AI is called: the shell writes nothing and
+ * `createSite`, as version 1), signs in as the seeded administrator (P5.1) and
+ * opens `/sites/<site id>/editor`. A visitor who is not signed in is sent to
+ * sign-in (checked below). No AI is called: the shell writes nothing and
  * calls nothing, and the spec checks that it saved no version.
  *
- * It shares the test actor's organisation with `questionnaire-to-site.spec.ts`,
- * so `playwright.config.ts` runs the two one after the other.
+ * It shares its organisation with the other specs that write sites, so
+ * `playwright.config.ts` runs them one after the other.
  */
 
-const EDITOR_SERVER = "http://localhost:3102";
-const PREVIEWS_ON_ACTOR_OFF = "http://localhost:3100";
+const EDITOR_SERVER = "http://localhost:3100";
 const PREVIEWS_OFF = "http://localhost:3101";
+const STATE = "test-results/e2e-state-editor.json";
+
+// Every page and every `page` fixture starts signed in as the seeded administrator.
+test.use({ storageState: STATE });
 
 test.describe.configure({ mode: "serial" });
 
 let stack: LocalStack;
 let siteId: string;
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ browser }) => {
   stack = requireLocalStack();
   // No AI is called here; the organisation needs settings only because the
   // seeding is shared with the questionnaire spec. Nothing listens on port 9.
@@ -47,6 +51,7 @@ test.beforeAll(async () => {
     baseUrl: "http://127.0.0.1:9/v1",
     model: "unused",
   });
+  await signInOnce(browser, EDITOR_SERVER, STATE);
   const db = createClient<Database>(stack.apiUrl, stack.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -58,7 +63,7 @@ test.beforeAll(async () => {
   );
   const site = await createSite(db, {
     organisationId: E2E_ORGANISATION_ID,
-    projectId: "00000000-0000-4000-8000-0000000e2e02",
+    projectId: E2E_PROJECT_ID,
     authorId: E2E_AUTHOR_ID,
     spec,
     changeSummary: "Saved by the editor shell's end-to-end test",
@@ -95,7 +100,7 @@ const pagesNav = (page: Page) =>
 async function openEditor(page: Page) {
   const attempts = await blockOtherHosts(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(`${EDITOR_SERVER}/dev/editor/stored/${siteId}`);
+  await page.goto(`${EDITOR_SERVER}/sites/${siteId}/editor`);
   await expect(
     page.getByRole("heading", { level: 1, name: "Editing Studio North" }),
   ).toBeVisible();
@@ -287,7 +292,7 @@ test("a link in the preview selects that page without leaving the editor", async
   ).toBeFocused();
 
   // The editor's own address did not change: the link selected a page, it did not navigate.
-  expect(page.url()).toBe(`${EDITOR_SERVER}/dev/editor/stored/${siteId}`);
+  expect(page.url()).toBe(`${EDITOR_SERVER}/sites/${siteId}/editor`);
 });
 
 test("hidden sections and sections with no design yet are named, and the hidden one is still previewed", async ({
@@ -542,7 +547,7 @@ test("the edited editor and the edited site meet WCAG 2.2 AA (axe, with contrast
 
 /**
  * P4.4: the media library, in a real browser, against the real local storage.
- * The upload goes through the server action (the test actor) to a signed
+ * The upload goes through the server action (signed in) to a signed
  * address and then straight from the browser to storage.
  */
 const aboutPanel = (page: Page) =>
@@ -812,8 +817,8 @@ test("a site or an address that is not there shows the 404 page, never an editor
   await blockOtherHosts(page);
   // The page streams, so the status is 200 (the P3.8 lesson); the body is the 404 page.
   for (const path of [
-    "/dev/editor/stored/00000000-0000-4000-8000-0000000000ff",
-    "/dev/editor/stored/not-a-uuid",
+    "/sites/00000000-0000-4000-8000-0000000000ff/editor",
+    "/sites/not-a-uuid/editor",
   ]) {
     await page.goto(`${EDITOR_SERVER}${path}`);
     await expect(page.getByText("could not be found"), path).toBeVisible();
@@ -825,30 +830,30 @@ test("a site or an address that is not there shows the 404 page, never an editor
   }
 });
 
-test("the stored editor is a real 404 wherever the test actor or the previews are off", async ({
+test("a visitor who is not signed in is sent to sign-in and sees no site", async ({
   browser,
 }) => {
-  for (const base of [PREVIEWS_ON_ACTOR_OFF, PREVIEWS_OFF]) {
-    const context = await browser.newContext({ baseURL: base });
-    const page = await context.newPage();
-    await blockOtherHosts(page);
-    for (const path of [
-      `/dev/editor/stored/${siteId}`,
-      "/dev/editor/stored/off",
-    ]) {
-      const response = await page.goto(path);
-      expect(response?.status(), `${base}${path}`).toBe(404);
-      await expect(page.getByText("could not be found")).toBeVisible();
-      await expect(page.locator("iframe")).toHaveCount(0);
-    }
-    await context.close();
+  const context = await browser.newContext({
+    baseURL: EDITOR_SERVER,
+    storageState: ANONYMOUS,
+  });
+  const page = await context.newPage();
+  await blockOtherHosts(page);
+  for (const path of [`/sites/${siteId}/editor`, `/sites/${siteId}/answers`]) {
+    await page.goto(path);
+    const url = new URL(page.url());
+    expect(url.pathname, path).toBe("/sign-in");
+    expect(url.searchParams.get("next"), path).toBe(path);
+    await expect(page.locator("iframe"), path).toHaveCount(0);
+    await expect(page.getByText("Studio North"), path).toHaveCount(0);
   }
+  await context.close();
 });
 
 test("the fixed-data editor needs only the previews, and is a 404 without them", async ({
   browser,
 }) => {
-  const on = await browser.newContext({ baseURL: PREVIEWS_ON_ACTOR_OFF });
+  const on = await browser.newContext({ baseURL: EDITOR_SERVER });
   const onPage = await on.newPage();
   await blockOtherHosts(onPage);
   const ok = await onPage.goto("/dev/editor/fixture/valid-studio");
@@ -957,7 +962,7 @@ test("undo, redo, a draft kept across a reload, and a saved version with its sum
   await expect(saveStatus(page)).toHaveText("Version 2 saved.");
   await expect(save).toBeFocused();
 
-  // The database has the new version, with its summary and the actor as author.
+  // The database has the new version, with its summary and the signed-in person as author.
   const [site] = await readSites(stack);
   expect(site.versions.map((v) => v.version)).toEqual([1, 2]);
   expect(site.versions[1].changeSummary).toBe(
@@ -1274,7 +1279,7 @@ test("navigation and search: edit a link and a page's SEO, see the preview follo
 
 /** A second person: their own browser context, so their drafts and storage are their own. */
 async function secondPerson(browser: Browser) {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ storageState: STATE });
   const page = await context.newPage();
   await openEditor(page);
   return { page, close: () => context.close() };
@@ -1428,7 +1433,7 @@ test("two people edit one site: overlapping changes are blocked in words, nothin
 test("the fixed example can undo and redo but cannot save, and says so", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ baseURL: PREVIEWS_ON_ACTOR_OFF });
+  const context = await browser.newContext({ baseURL: EDITOR_SERVER });
   const page = await context.newPage();
   await blockOtherHosts(page);
   await page.goto("/dev/editor/fixture/valid-studio");

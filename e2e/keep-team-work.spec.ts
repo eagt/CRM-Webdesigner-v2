@@ -10,6 +10,7 @@ import type { Database } from "../src/types/database.types";
 import {
   E2E_AUTHOR_ID,
   E2E_ORGANISATION_ID,
+  E2E_PROJECT_ID,
   readSites,
   removeTestOrganisation,
   requireLocalStack,
@@ -18,6 +19,7 @@ import {
   type FakeAi,
   type LocalStack,
 } from "./support/e2e-stack";
+import { signInOnce } from "./support/sign-in";
 import { blockOtherHosts } from "./support/questionnaire";
 
 /**
@@ -28,24 +30,29 @@ import { blockOtherHosts } from "./support/questionnaire";
  *
  * The stored site is made the way the team makes one: written by the AI, then
  * a picture on the top banner, the about section hidden, and a services
- * section added by hand. Shares the test actor's organisation, so
- * `playwright.config.ts` runs it after the other actor specs.
+ * section added by hand. Shares its organisation with the other
+ * specs that write sites, so `playwright.config.ts` runs it after them.
  */
 
-const SERVER = "http://localhost:3102";
-const PROJECT = "00000000-0000-4000-8000-0000000e2e02";
+const SERVER = "http://localhost:3100";
+const PROJECT = E2E_PROJECT_ID;
+const STATE = "test-results/e2e-state-keepwork.json";
+
+// Every page starts signed in as the seeded administrator (P5.1).
+test.use({ storageState: STATE });
 
 let stack: LocalStack;
 let fakeAi: FakeAi;
 let siteId: string;
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ browser }) => {
   stack = requireLocalStack();
   fakeAi = await startFakeAi("site-content-bakery");
   await seedTestOrganisation(stack, {
     baseUrl: fakeAi.baseUrl,
     model: "e2e-recorded",
   });
+  await signInOnce(browser, SERVER, STATE);
   const db = createClient<Database>(stack.apiUrl, stack.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -140,7 +147,7 @@ test("edit the answers, write again: the team's work is still there", async ({
   page,
 }) => {
   await blockOtherHosts(page);
-  await page.goto(`${SERVER}/dev/editor/stored/${siteId}/answers`);
+  await page.goto(`${SERVER}/sites/${siteId}/answers`);
   await page.getByLabel("Business name").fill("Fennel & Flour, Reborn");
   for (let i = 0; i < 6; i++) {
     await page.getByRole("button", { name: /^(Next|Review answers)$/ }).click();
