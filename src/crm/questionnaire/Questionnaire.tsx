@@ -40,6 +40,8 @@ export interface QuestionnaireProps {
   onComplete: (answers: QuestionnaireAnswers) => void;
   /** Start from existing answers (a draft), instead of an empty form. */
   initialDraft?: QuestionnaireDraft;
+  /** The review step's button text (P4.11 says "Save answers" when editing a stored site). */
+  submitLabel?: string;
 }
 
 /**
@@ -53,6 +55,7 @@ export interface QuestionnaireProps {
 export function Questionnaire({
   onComplete,
   initialDraft,
+  submitLabel,
 }: QuestionnaireProps) {
   const [draft, setDraft] = useState<QuestionnaireDraft>(
     () => initialDraft ?? emptyDraft(),
@@ -256,7 +259,7 @@ export function Questionnaire({
           )}
           <button type="submit" className={styles.primaryButton}>
             {position === "review"
-              ? UI.finish
+              ? (submitLabel ?? UI.finish)
               : index === POSITIONS.length - 2
                 ? UI.review
                 : UI.next}

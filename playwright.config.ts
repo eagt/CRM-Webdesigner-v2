@@ -22,6 +22,7 @@ const stack = localStack();
 const ACTOR_SPECS = [
   /questionnaire-to-site\.spec\.ts$/, // P3.9
   /editor-shell\.spec\.ts$/, // P4.1
+  /edit-answers\.spec\.ts$/, // P4.11
 ];
 
 export default defineConfig({
@@ -57,6 +58,13 @@ export default defineConfig({
       testDir: "./e2e",
       testMatch: ACTOR_SPECS[1],
       dependencies: ["e2e-questionnaire"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "e2e-answers",
+      testDir: "./e2e",
+      testMatch: ACTOR_SPECS[2],
+      dependencies: ["e2e-editor"],
       use: { ...devices["Desktop Chrome"] },
     },
     // Screenshot tests, one project per width: `pnpm test:screenshots`.

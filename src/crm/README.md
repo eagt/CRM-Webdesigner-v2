@@ -69,7 +69,7 @@ The repository over `sites` and `site_versions`. Nothing else reads or writes th
 - `createSiteFromAnswers(db, { organisationId, projectId, authorId, answers, now? })`: validates the answers (`invalid` with `issues` inside the answers, nothing written), builds the starter spec (`starterSpec` in `@/spec`: pages with no sections yet, the default template's tokens under the brand, `design.template` its id) and calls `createSite` (summary "Created from the questionnaire").
 - `saveQuestionnaireAnswers(db, { organisationId, siteId, baseVersion, authorId, answers })`: the next version with new answers; only `source` changes. `invalid` for a site that came from a URL, `conflict` if `baseVersion` is not current (as `saveSite`).
 - `getQuestionnaireAnswers(db, { organisationId, siteId })`: `{ answers, version }`; `answers` is `null` for a URL site or legacy answers (saved before they had a shape): ask the person again.
-- The generation flow (P3.6, below) calls `createSiteFromAnswers`, behind the auth seam. `saveQuestionnaireAnswers` has no caller yet: editing the answers of a stored site needs a screen that loads them (the editor, P4, or the project screens, P5).
+- The generation flow (P3.6, below) calls `createSiteFromAnswers`, behind the auth seam. `saveQuestionnaireAnswers` is called by the edit-answers screen (P4.11, below).
 
 ## Generation flow (P3.6)
 
@@ -123,3 +123,7 @@ Which AI service an organisation uses: Claude, or any OpenAI-compatible service 
 ## Media library storage (P4.4)
 
 `src/crm/media/`: `paths.ts` (names are `org/<organisation_id>/<unique>/<stem>[-<w>w].<ext>`; the extension comes from the checked type; `orgOfPath` is the app's copy of the database rule), `limits.ts` (accepted types, the per-file limit = lower of `maxUploadMb` and 50 MB, the 1 GB warning), `uploads.ts` (server only: `prepareUploads` validates, checks the organisation's storage and returns one-use signed addresses; `orgStorageUsage`), `send.ts` (the browser's PUT), `actions.ts` (the server action, organisation from the actor seam). The migration adds the public-read `media` bucket, storage policies by path prefix (admin and team write, any member reads, a client never writes or deletes), a minimal `memberships` table (P5.2 extends it) and `has_org_role`.
+
+## Edit the answers of a stored site (P4.11)
+
+`edit-answers.ts` reads and saves a stored site's questionnaire answers (plain functions over the actor; outcomes, never throws) and `edit-answers-action.ts` are the server actions. `edit-answers/EditAnswersScreen.tsx` reuses `Questionnaire`, saves through an `AnswersHost`, then shows the generation flow so the team can write a section or the whole site again. Saving never calls the AI; the rewrite is the generation flow's own request.

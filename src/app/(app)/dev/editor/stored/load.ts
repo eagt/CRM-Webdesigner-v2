@@ -4,6 +4,7 @@ import { e2eActor } from "@/crm/generation/e2e-actor";
 import { uploadLimitBytes } from "@/crm/media/limits";
 import { orgStorageUsage } from "@/crm/media/uploads";
 import { getOrganisationSettings } from "@/crm/organisation-settings-repository";
+import { getQuestionnaireAnswers } from "@/crm/questionnaire-repository";
 import { getSite } from "@/crm/site-repository";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,4 +59,23 @@ export async function loadMediaLimits() {
     maxUploadBytes: uploadLimitBytes(settings?.limits.maxUploadMb),
     usedBytes,
   };
+}
+
+/**
+ * The stored answers of a site for the edit-answers screen (P4.11): same
+ * switches and same organisation as `loadStoredSite`. `answers` is `null` for a
+ * site with none (a URL or legacy site); a site that does not exist is a 404.
+ */
+export async function loadStoredAnswers(siteId: string) {
+  if (!devPreviewsEnabled()) notFound();
+  const actor = e2eActor();
+  if (!actor || !UUID.test(siteId)) notFound();
+  try {
+    return await getQuestionnaireAnswers(actor.db, {
+      organisationId: actor.organisationId,
+      siteId,
+    });
+  } catch {
+    notFound();
+  }
 }

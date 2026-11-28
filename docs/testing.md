@@ -395,3 +395,9 @@ The Claude mock already imports the `ClaudeClient` types from `src/ai/client.ts`
 - `tests/integration/latest-version.test.ts` (`pnpm db:start`): the host's version read, a stale save refused with nothing written, another organisation's site is `not-found`.
 - e2e (`e2e-editor`): two browser contexts on one stored site: the second is warned after the first saves; non-overlapping changes combine and save as a new version; overlapping ones are blocked in words and the stale save is refused. Note: Playwright treats `aria-disabled` as not enabled, so the test clicks the blocked button with `force: true`. These tests run after the P4.9 test and use the site's current version count, not a fixed number.
 - Screenshots: no new shot (the warning needs a stored site and real dates). The history panel's "unavailable" text is longer, so every `editor-*` baseline was regenerated.
+
+## Edit answers (P4.11)
+
+- Component (`tests/crm/edit-answers-screen.test.tsx`): the form opens with the stored answers; a site with none gets words and no form; validation errors tied to fields; save sends `baseVersion` and the answers; announcements and focus by effect; a rewrite is offered but never called until pressed, whole-site behind the confirmation; conflict keeps what was typed and loads the newest only on request; each failure in words; a throwing host; a double press; no host says "unavailable"; axe on each state. `generate` and the host are fakes: no AI.
+- Integration (`tests/integration/edit-answers.test.ts`): read, save as the next version with only `source` changed, stale save refused with nothing written, invalid answers, URL/legacy sites, another organisation `not-found`.
+- e2e (`e2e-answers`, runs after `e2e-editor`): URL site has no form; edit, save, version 2 in the database with pages unchanged; a stale save from a second tab is refused; the address is a 404 where the actor is off. Screenshots: `edit-answers-form|none|unavailable` at seven widths.

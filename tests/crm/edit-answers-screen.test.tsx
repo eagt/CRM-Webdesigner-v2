@@ -1,0 +1,258 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type {
+  ReadAnswersOutcome,
+  SaveAnswersOutcome,
+} from "@/crm/edit-answers";
+import {
+  EditAnswersScreen,
+  type AnswersHost,
+} from "@/crm/edit-answers/EditAnswersScreen";
+import { UI } from "@/crm/edit-answers/strings";
+import { UI as GEN } from "@/crm/generation/strings";
+import type { GenerationOutcome, SiteView } from "@/crm/generation/types";
+import { expectNoA11yViolations } from "../helpers/axe";
+import { bakery, edited } from "../ai/helpers";
+
+// P4.11: the edit-answers screen. The host and the generation step are fakes:
+// no server, no database and no AI here.
+
+const SITE_ID = "6f1f4c0e-2b1d-4c53-9d1e-0a1b2c3d4e5f";
+const site = (version: number): SiteView => ({
+  siteId: SITE_ID,
+  version,
+  pages: [
+    {
+      id: "page_home",
+      title: "Home",
+      sections: [{ id: "sec_home_hero", type: "hero" }],
+    },
+  ],
+});
+
+function setup(
+  options: {
+    save?: AnswersHost["save"];
+    read?: AnswersHost["read"];
+    withHost?: boolean;
+    answers?: ReturnType<typeof bakery> | null;
+  } = {},
+) {
+  const save = vi.fn<AnswersHost["save"]>(
+    options.save ??
+      (async ({ answers }) => ({ ok: true, answers, site: site(3) })),
+  );
+  const read = vi.fn<AnswersHost["read"]>(
+    options.read ?? (async () => ({ ok: true, version: 5, answers: bakery() })),
+  );
+  const generate = vi.fn(async (): Promise<GenerationOutcome> => ({
+    ok: true,
+    did: "all",
+    site: site(4),
+    warnings: [],
+    usage: { inputTokens: 1, outputTokens: 1, calls: 1 },
+  }));
+  const view = render(
+    <EditAnswersScreen
+      siteId={SITE_ID}
+      version={2}
+      answers={options.answers === undefined ? bakery() : options.answers}
+      {...(options.withHost === false ? {} : { host: { save, read } })}
+      generate={generate}
+    />,
+  );
+  return { save, read, generate, ...view };
+}
+
+const click = (name: string | RegExp) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+/** Walk the seven steps to the review and press the submit button. */
+async function submit() {
+  for (let i = 0; i < 6; i++) {
+    click(/^(Next|Review answers)$/);
+  }
+  await act(async () => click(UI.submit));
+}
+const status = () => screen.getByRole("status").textContent;
+
+describe("EditAnswersScreen", () => {
+  it("opens the stored answers in the questionnaire form", () => {
+    setup();
+    expect(
+      (screen.getByLabelText(/business name/i) as HTMLInputElement).value,
+    ).toBe(bakery().business.name);
+    expect(screen.getByText(UI.intro(2))).toBeTruthy();
+  });
+
+  it("tells a site with no answers so, with no form", async () => {
+    const { container } = setup({ answers: null });
+    expect(screen.getByRole("heading", { name: UI.none.title })).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: UI.submit })).toBeNull();
+    await expectNoA11yViolations(container);
+  });
+
+  it("shows validation errors tied to the field, and does not save", () => {
+    const { save } = setup({
+      answers: edited(bakery(), () => undefined),
+    });
+    fireEvent.change(screen.getByLabelText(/business name/i), {
+      target: { value: "" },
+    });
+    click(/^Next$/);
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toMatch(/name/i);
+    expect(alert.querySelector("a")?.getAttribute("href")).toMatch(/^#/);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("saves with the base version, announces it, moves focus, then offers a rewrite without calling the AI", async () => {
+    const { save, generate, container } = setup();
+    fireEvent.change(screen.getByLabelText(/business name/i), {
+      target: { value: "Renamed" },
+    });
+    await submit();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0]?.[0]).toMatchObject({
+      siteId: SITE_ID,
+      baseVersion: 2,
+      answers: { business: { name: "Renamed" } },
+    });
+    expect(status()).toBe(UI.saved.status(3));
+    const heading = screen.getByRole("heading", { name: UI.saved.title });
+    expect(document.activeElement).toBe(heading);
+    // Says plainly what is not kept yet, before any rewrite runs.
+    expect(screen.getByText(UI.saved.notKept)).toBeTruthy();
+    expect(screen.getByRole("button", { name: GEN.rewriteAll })).toBeTruthy();
+    expect(generate).not.toHaveBeenCalled();
+    await expectNoA11yViolations(container);
+  });
+
+  it("asks before writing the whole site again, and says what is replaced", async () => {
+    const { generate } = setup();
+    await submit();
+    click(GEN.rewriteAll);
+    expect(screen.getByText(GEN.confirmAllBody)).toBeTruthy();
+    expect(GEN.confirmAllBody).toMatch(/added by hand/);
+    expect(generate).not.toHaveBeenCalled();
+    await act(async () => click(GEN.confirmAll));
+    expect(generate).toHaveBeenCalledWith({
+      kind: "all",
+      siteId: SITE_ID,
+      baseVersion: 3,
+    });
+  });
+
+  it("writes one section again from the new answers", async () => {
+    const { generate } = setup();
+    await submit();
+    await act(async () => click(/Write again/));
+    expect(generate).toHaveBeenCalledWith({
+      kind: "section",
+      siteId: SITE_ID,
+      baseVersion: 3,
+      sectionId: "sec_home_hero",
+    });
+  });
+
+  it("says a stale save was refused, keeps what was typed, and loads the newest only when asked", async () => {
+    const { read, container } = setup({
+      save: async (): Promise<SaveAnswersOutcome> => ({
+        ok: false,
+        reason: "conflict",
+        currentVersion: 5,
+      }),
+    });
+    fireEvent.change(screen.getByLabelText(/business name/i), {
+      target: { value: "Typed" },
+    });
+    await submit();
+    expect(status()).toBe(UI.conflict.status);
+    const heading = screen.getByRole("heading", { name: UI.conflict.title });
+    expect(document.activeElement).toBe(heading);
+    expect(screen.getByText(UI.conflict.body(5))).toBeTruthy();
+    expect(read).not.toHaveBeenCalled();
+    await expectNoA11yViolations(container);
+    await act(async () => click(UI.conflict.load));
+    expect(read).toHaveBeenCalledWith({ siteId: SITE_ID });
+    expect(screen.queryByTestId("answers-notice")).toBeNull();
+    expect(
+      (screen.getByLabelText(/business name/i) as HTMLInputElement).value,
+    ).toBe(bakery().business.name);
+  });
+
+  it("says in words when the newest answers cannot be loaded", async () => {
+    setup({
+      save: async () => ({ ok: false, reason: "conflict", currentVersion: 5 }),
+      read: async (): Promise<ReadAnswersOutcome> => ({
+        ok: false,
+        reason: "failed",
+      }),
+    });
+    await submit();
+    await act(async () => click(UI.conflict.load));
+    expect(screen.getAllByText(UI.conflict.loadFailed)).toHaveLength(2);
+  });
+
+  it.each([
+    "failed",
+    "invalid",
+    "not-found",
+    "no-answers",
+    "signed-out",
+  ] as const)("says %s in words and keeps the form", async (reason) => {
+    setup({ save: async () => ({ ok: false, reason }) });
+    await submit();
+    expect(
+      screen.getByRole("heading", { name: UI.failed[reason].title }),
+    ).toBeTruthy();
+    expect(status()).toBe(UI.failed.status);
+    expect(screen.getByRole("button", { name: UI.submit })).toBeTruthy();
+  });
+
+  it("treats a host that throws as a failed save", async () => {
+    setup({
+      save: async () => {
+        throw new Error("network");
+      },
+    });
+    await submit();
+    expect(
+      screen.getByRole("heading", { name: UI.failed.failed.title }),
+    ).toBeTruthy();
+  });
+
+  it("announces saving and ignores a second press while it runs", async () => {
+    let finish: (o: SaveAnswersOutcome) => void = () => undefined;
+    const { save } = setup({
+      save: () => new Promise((resolve) => (finish = resolve)),
+    });
+    for (let i = 0; i < 6; i++) click(/^(Next|Review answers)$/);
+    await act(async () => click(UI.submit));
+    expect(status()).toBe(UI.saving);
+    await act(async () => click(UI.submit));
+    expect(save).toHaveBeenCalledTimes(1);
+    await act(async () =>
+      finish({ ok: true, answers: bakery(), site: site(3) }),
+    );
+    expect(status()).toBe(UI.saved.status(3));
+  });
+
+  it("says saving is unavailable on the fixed example, without failing", async () => {
+    const { container } = setup({ withHost: false });
+    await submit();
+    expect(
+      screen.getByRole("heading", { name: UI.unavailableTitle }),
+    ).toBeTruthy();
+    expect(status()).toBe(UI.unavailable);
+    await expectNoA11yViolations(container);
+  });
+
+  it("works with the keyboard only: the form is a real form and Enter submits a step", () => {
+    setup();
+    const form = screen.getByRole("form");
+    expect(form.tagName).toBe("FORM");
+    fireEvent.submit(form);
+    expect(screen.getByText("Step 2 of 7")).toBeTruthy();
+  });
+});

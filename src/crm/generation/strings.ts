@@ -56,7 +56,7 @@ export const UI = {
   rewriteAll: "Write the whole site again",
   confirmAllTitle: "Write the whole site again?",
   confirmAllBody:
-    "All the text the AI wrote is replaced with new text. The current version stays in the history and can be restored.",
+    "All the text the AI wrote is replaced with new text, and so is anything your team added by hand to the pages: sections you added, hidden sections and the pictures in them are not carried over yet. Design settings, the media library, forms and redirects stay. The current version stays in the history and can be restored.",
   confirmAll: "Yes, write it again",
   cancel: "Cancel",
 } as const;
