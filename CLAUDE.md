@@ -96,8 +96,9 @@ The free Actions minutes ran out (1,805 of 2,000 used by 28 Nov; they reset on 1
 3. **Screenshots.** Update the `-darwin` baselines locally, for the changed specs only. Never generate `-linux` baselines here. Add every spec that needs them to the "Linux baselines owed" list in `docs/local-work-log.md`; they are made after the push (below).
 4. **No questions.** Choose the sensible default, say why in the task's "Decisions" and in the work log, and carry on. Skip a task (and note it in the log) only if it needs the owner: an external account, anything paid, a secret, a hosted-project change or a decision only the owner can make. Then continue with the next task that does not depend on it.
 5. **Stop when** the tasks left all need the owner, a phase's "Done when" check needs CI or hosted services, or `pnpm test:all` fails twice for a reason you cannot find. Leave the work log up to date and say what is blocked.
-6. **Machine rules still apply:** one browser session at a time, do not stop other Supabase stacks, Docker must be running for integration and e2e.
-7. **No next-task prompt** at the end of a task; the work log replaces it.
+6. **Accuracy comes first, because nobody reviews the stack until the push.** A long stack of unreviewed work can build up mistakes, so every task is a small commit that has been checked, not assumed. Before committing: re-read your own diff line by line as a reviewer would; run `pnpm test:all` and read the failures instead of re-running until green; check each claim you write in the docs (file paths, names, numbers, commands) against the code; confirm every acceptance point in the task text with a test that fails without the change. Never guess an API, a version or a command: read the code or the vendor's current documentation. Never skip, loosen or delete a test to get green. If something cannot be verified locally, say so in the task's "Left" line and in the work log; do not write that it works. Before starting a task, run `pnpm test:all` on the branch you build on; if it is already red, fix that first and say so in the log.
+7. **Machine rules still apply:** one browser session at a time, do not stop other Supabase stacks, Docker must be running for integration and e2e.
+8. **No next-task prompt** at the end of a task; the work log replaces it.
 
 **After 2 December (the owner pushes; the order matters):**
 

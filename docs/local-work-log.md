@@ -6,7 +6,8 @@ See "Local-only period" in `CLAUDE.md`. Delete this file when the stack has been
 
 | Branch | Task | Based on | Last commit | State |
 | ------ | ---- | -------- | ----------- | ----- |
-| `chore/lean-ci` | P0.8 | `main` (b15d719) | 1473502 + this note | done locally, push first |
+| `chore/lean-ci` | P0.8 | `main` (b15d719) | see `git log` | done locally, push first; the stack below is built on it |
+| `p5.1a-editor-links` | P5.1a | `chore/lean-ci` | none yet | next |
 
 ## Linux baselines owed
 
