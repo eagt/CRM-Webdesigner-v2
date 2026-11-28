@@ -12,6 +12,8 @@ export type SaveStatus =
   | { kind: "saving" }
   | { kind: "saved"; version: number }
   | { kind: "conflict"; currentVersion: number | null }
+  /** A newer version exists (found early, P4.10); nothing was refused yet. */
+  | { kind: "behind"; newer: number; version: number | null }
   | { kind: "failed" }
   | { kind: "signed-out" }
   | { kind: "invalid" };
@@ -32,6 +34,8 @@ export function statusText(status: SaveStatus): string {
       return S.saved(status.version);
     case "conflict":
       return S.conflict(status.currentVersion);
+    case "behind":
+      return S.behind(status.newer, status.version);
     case "failed":
       return S.failed;
     case "signed-out":
@@ -44,6 +48,7 @@ export function statusText(status: SaveStatus): string {
 /** Is this a problem (drawn in the error colour, and with a word, never colour alone)? */
 export const statusIsProblem = (status: SaveStatus) =>
   status.kind === "conflict" ||
+  status.kind === "behind" ||
   status.kind === "failed" ||
   status.kind === "signed-out" ||
   status.kind === "invalid";

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createSite, saveSite } from "../src/crm/site-repository";
 import type { Database } from "../src/types/database.types";
 import {
@@ -1270,6 +1270,159 @@ test("navigation and search: edit a link and a page's SEO, see the preview follo
       .getByRole("region", { name: "Navigation" })
       .getByRole("textbox", { name: "Header link 2 text" }),
   ).toHaveValue("Start here");
+});
+
+/** A second person: their own browser context, so their drafts and storage are their own. */
+async function secondPerson(browser: Browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await openEditor(page);
+  return { page, close: () => context.close() };
+}
+
+/** "Window focus" in a page: what the editor listens to, without moving the real focus. */
+const focusWindow = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+const newerNotice = (page: Page) =>
+  page.getByRole("group", { name: "A newer version was saved" });
+
+async function saveHeading(page: Page, heading: string, summary: string) {
+  await sectionsRegion(page)
+    .getByRole("button", { name: /^Top banner/ })
+    .click();
+  await page
+    .getByRole("region", { name: "Edit Top banner" })
+    .getByRole("textbox", { name: "Heading (required)" })
+    .fill(heading);
+  await page.getByRole("textbox", { name: /^What changed/ }).fill(summary);
+  await saveGroup(page).getByRole("button", { name: "Save version" }).click();
+}
+
+test("two people edit one site: the second is warned, and non-overlapping changes combine into a new version", async ({
+  page,
+  browser,
+}) => {
+  await openEditor(page);
+  const other = await secondPerson(browser);
+  const b = other.page;
+  const before = (await readSites(stack))[0].versions.length;
+
+  // The second person has an unsaved change: a new section.
+  await sectionsRegion(b).getByRole("button", { name: "Add Services" }).click();
+  const countB = await sectionsRegion(b).getByRole("listitem").count();
+
+  // The first person saves a different change.
+  await saveHeading(page, "Design that works even harder", "A new heading");
+  await expect(saveStatus(page)).toHaveText(`Version ${before + 1} saved.`);
+
+  // The second person is told when their window is focused again.
+  await focusWindow(b);
+  const notice = newerNotice(b);
+  await expect(notice).toBeVisible();
+  await expect(b.getByRole("status")).toContainText(
+    `Someone else saved version ${before + 1}`,
+  );
+  await expect(notice).toContainText("Changed Top banner on “Home”: heading.");
+  await expect(notice).toContainText("can be combined");
+  expect(await axeViolations(b), "axe with the warning").toEqual([]);
+
+  // Combine: their section on top of the other person's heading. Not saved yet.
+  await notice
+    .getByRole("button", {
+      name: `Combine my changes with version ${before + 1}`,
+    })
+    .click();
+  await expect(notice).toBeHidden();
+  await expect(sectionsRegion(b).getByRole("listitem")).toHaveCount(countB);
+  await expect(
+    previewFrame(b).getByRole("heading", {
+      level: 1,
+      name: "Design that works even harder",
+    }),
+  ).toBeVisible();
+  await expect(saveStatus(b)).toHaveText("Unsaved changes.");
+  expect((await readSites(stack))[0].versions).toHaveLength(before + 1);
+
+  // Saved as a new version on top of the newest one.
+  await b
+    .getByRole("textbox", { name: /^What changed/ })
+    .fill("Added Services");
+  await saveGroup(b).getByRole("button", { name: "Save version" }).click();
+  await expect(saveStatus(b)).toHaveText(`Version ${before + 2} saved.`);
+  const [site] = await readSites(stack);
+  expect(site.versions.map((v) => v.version)).toHaveLength(before + 2);
+  const merged = site.versions[before + 1].spec as {
+    pages: { sections: { type: string; content: { heading?: string } }[] }[];
+  };
+  expect(merged.pages[0].sections[0].content.heading).toBe(
+    "Design that works even harder",
+  );
+  expect(merged.pages[0].sections.some((s) => s.type === "services")).toBe(
+    true,
+  );
+  await other.close();
+});
+
+test("two people edit one site: overlapping changes are blocked in words, nothing is merged, and a save is still refused", async ({
+  page,
+  browser,
+}) => {
+  await openEditor(page);
+  const other = await secondPerson(browser);
+  const b = other.page;
+  const before = (await readSites(stack))[0].versions.length;
+
+  await sectionsRegion(b)
+    .getByRole("button", { name: /^Top banner/ })
+    .click();
+  const heading = b
+    .getByRole("region", { name: "Edit Top banner" })
+    .getByRole("textbox", { name: "Heading (required)" });
+  await heading.fill("The second person's heading");
+
+  await saveHeading(page, "The first person's heading", "Another heading");
+  await expect(saveStatus(page)).toHaveText(`Version ${before + 1} saved.`);
+
+  await focusWindow(b);
+  const notice = newerNotice(b);
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("cannot be combined");
+  await expect(notice).toContainText(
+    "Top banner on “Home”: heading was changed by you and by someone else.",
+  );
+  const combine = notice.getByRole("button", {
+    name: `Combine my changes with version ${before + 1}`,
+  });
+  await expect(combine).toHaveAttribute("aria-disabled", "true");
+  expect(await axeViolations(b), "axe with the blocked merge").toEqual([]);
+  // Playwright treats aria-disabled as not enabled; the button is meant to be pressable.
+  await combine.click({ force: true });
+  await expect(b.getByRole("status")).toHaveText(
+    "Not combined: 1 clash. Nothing was changed.",
+  );
+  await expect(heading).toHaveValue("The second person's heading");
+
+  // Keep editing: the message is replaced by one line in the status.
+  await notice.getByRole("button", { name: "Keep editing" }).click();
+  await expect(notice).toBeHidden();
+  await expect(saveStatus(b)).toContainText(
+    `Version ${before + 1} was saved by someone else; you are on version ${before}.`,
+  );
+  await expect(
+    saveGroup(b).getByRole("button", { name: "Undo last change" }),
+  ).toBeFocused();
+
+  // The database still refuses the stale save; the choices come back.
+  await b.getByRole("textbox", { name: /^What changed/ }).fill("Mine");
+  await saveGroup(b).getByRole("button", { name: "Save version" }).click();
+  await expect(saveStatus(b)).toContainText(
+    `Not saved: someone saved version ${before + 1} first.`,
+  );
+  await expect(newerNotice(b)).toBeVisible();
+  await expect(heading).toHaveValue("The second person's heading");
+  expect((await readSites(stack))[0].versions).toHaveLength(before + 1);
+  await other.close();
 });
 
 test("the fixed example can undo and redo but cannot save, and says so", async ({

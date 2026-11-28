@@ -144,6 +144,11 @@ export interface DraftPromptProps {
   current: number;
   onRestore: () => void;
   onDiscard: () => void;
+  /** Combine a draft from an older version with the current one (P4.10); absent when this host cannot. */
+  onCombine?: () => void;
+  combining?: boolean;
+  /** Why the last combine did not happen, with the clashes in words. */
+  combineNote?: { text: string; lines: string[] } | null;
 }
 
 /** A draft kept on this device was found: restore it or discard it. Never applied by itself. */
@@ -154,6 +159,9 @@ export function DraftPrompt({
   current,
   onRestore,
   onDiscard,
+  onCombine,
+  combining = false,
+  combineNote = null,
 }: DraftPromptProps) {
   return (
     <div
@@ -165,9 +173,38 @@ export function DraftPrompt({
       <p>
         {usable
           ? UI.save.draftFound.usable(when)
-          : UI.save.draftFound.stale(when, base, current)}
+          : UI.save.draftFound.stale(
+              when,
+              base,
+              current,
+              onCombine !== undefined,
+            )}
       </p>
+      {combineNote ? (
+        <>
+          <p className={styles.errorText}>{combineNote.text}</p>
+          {combineNote.lines.length > 0 ? (
+            <ul className={styles.newerList}>
+              {combineNote.lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
       <div className={styles.saveButtons}>
+        {!usable && onCombine ? (
+          <button
+            type="button"
+            className={styles.saveButton}
+            aria-disabled={combining}
+            onClick={onCombine}
+          >
+            {combining
+              ? UI.save.draftFound.combining
+              : UI.save.draftFound.combine}
+          </button>
+        ) : null}
         {usable ? (
           <button
             type="button"

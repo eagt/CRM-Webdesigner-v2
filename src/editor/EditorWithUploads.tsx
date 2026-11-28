@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { prepareMediaUploadAction } from "@/crm/media/actions";
+import { latestVersionAction } from "@/crm/latest-version-action";
 import { saveVersionAction } from "@/crm/save-version-action";
 import {
   compareVersionAction,
@@ -61,6 +62,7 @@ export function EditorWithUploads({
             save: ({ spec, baseVersion, summary }) =>
               saveVersionAction({ siteId, baseVersion, summary, spec }),
             drafts: browserDraftStorage(),
+            latest: () => latestVersionAction({ siteId }),
             history: {
               list: ({ before }) => listHistoryAction({ siteId, before }),
               compare: ({ version }) =>

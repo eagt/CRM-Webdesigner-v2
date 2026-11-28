@@ -96,3 +96,7 @@ History is append-only: a restore writes a **new** version on top of the one the
 ## Navigation and search (P4.9)
 
 `NavigationPanel.tsx` (header and footer links), `SeoPanel.tsx` (site defaults and the selected page's overrides), `CommitField.tsx` (a text field that edits the draft as you type and keeps a refused text), `seo-transforms.ts` (the pure edits). Targets are picked from the site's pages (or a typed http(s) address); the sharing image is picked from the media library with the same `MediaField`. Lengths are advice (`SEO_ADVICE`), the schema has no limit. Words go through the shell's live region.
+
+## Concurrency guard (P4.10)
+
+`use-newer-version.ts` asks the host (`SaveHost.latest`, read-only) for the site's newest version on window focus, when the tab becomes visible and on a slow timer; `NewerVersionNotice.tsx` says what changed (`diffSpecs` + `describeDiff`) and offers Keep editing, Load, or Combine; `merge.ts` (`mergeSpecs(base, theirs, mine)`) is the pure three-way merge: it returns a spec parsed with `siteSpecSchema`, or the list of clashes in words, and never throws or mutates. A merge result is one more history step committed with `setDraft`-style history, never a second save path: only Save version writes, and the repository's `baseVersion` check still refuses a stale save. No Realtime or websocket: detection is a server action reading one row.

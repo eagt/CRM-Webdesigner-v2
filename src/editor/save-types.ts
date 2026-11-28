@@ -1,4 +1,5 @@
 import type { SaveFailure, SaveOutcome } from "@/crm/save-version";
+import type { LatestOutcome } from "@/crm/latest-version";
 import type {
   CompareOutcome,
   ListOutcome,
@@ -8,6 +9,7 @@ import type { SiteSpec } from "@/spec";
 import type { DraftStorage } from "./drafts";
 
 export type {
+  LatestOutcome,
   SaveFailure,
   SaveOutcome,
   CompareOutcome,
@@ -56,4 +58,10 @@ export interface SaveHost {
   drafts: DraftStorage | null;
   /** The history (P4.8); absent when this host cannot read it. */
   history?: HistoryHost;
+  /**
+   * The newest version number of the site (P4.10): read-only and cheap, asked
+   * on window focus and on a slow timer. Absent when this host cannot say
+   * (the fixture); the save's own version check still protects the data.
+   */
+  latest?(): Promise<LatestOutcome>;
 }

@@ -10,7 +10,11 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from "react";
-import type { MediaItem, SiteSpec } from "@/spec";
+import { diffSpecs, type MediaItem, type SiteSpec } from "@/spec";
+import { describeDiff } from "./diff-words";
+import { mergeSpecs } from "./merge";
+import { NewerVersionNotice, type NewerView } from "./NewerVersionNotice";
+import { useNewerVersion } from "./use-newer-version";
 import type { MediaEnv, MediaHost } from "./media-types";
 import { DevicePicker } from "./DevicePicker";
 import { DEFAULT_DEVICE, deviceWidth, type DeviceId } from "./devices";
@@ -152,6 +156,15 @@ export function EditorShell({
   );
   // The found draft was restored or discarded: stop offering it.
   const [answered, setAnswered] = useState(false);
+  // The newer version the person chose to keep editing past (P4.10).
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const [combiningDraft, setCombiningDraft] = useState(false);
+  const [combineNote, setCombineNote] = useState<{
+    text: string;
+    lines: string[];
+  } | null>(null);
+  // Focus goes to Undo in an effect, after the message it was on is gone.
+  const [focusUndo, setFocusUndo] = useState(0);
   const undoRef = useRef<HTMLButtonElement>(null);
   const summaryRef = useRef<HTMLInputElement>(null);
   // A different spec from the host (another site, a newer version) is a new
@@ -165,6 +178,8 @@ export function EditorShell({
     setResult(null);
     setKept(null);
     setAnswered(false);
+    setDismissed(null);
+    setCombineNote(null);
   }
   /** An edit: becomes the present. Edits with the same `key` in a row are one undo step. */
   const setDraft = useCallback((next: SiteSpec, key?: string) => {
@@ -172,6 +187,17 @@ export function EditorShell({
   }, []);
   const [chosen, setChosen] = useState<Selection>(() => initialSelection(spec));
   const [announcement, setAnnouncement] = useState("");
+  const {
+    newer,
+    theirs,
+    seen: seenNewer,
+    check: checkNewer,
+  } = useNewerVersion(saveHost, version, (found) =>
+    setAnnouncement(UI.newer.found(found)),
+  );
+  useEffect(() => {
+    if (focusUndo > 0) undoRef.current?.focus();
+  }, [focusUndo]);
   // View state, not part of the spec: it never touches the draft (P4.6).
   const [device, setDevice] = useState<DeviceId>(DEFAULT_DEVICE);
   const ids = useId();
@@ -323,6 +349,18 @@ export function EditorShell({
   const touched = canUndo(history) || canRedo(history);
   const dirty = useMemo(() => !sameContent(spec, saved), [spec, saved]);
 
+  // A newer version by someone else (P4.10): what changed and whether the
+  // person's unsaved changes combine with it.
+  const newerView = useMemo<NewerView | null>(() => {
+    if (newer === null) return null;
+    if (theirs.kind !== "ready") return { kind: theirs.kind };
+    return {
+      kind: "ready",
+      changes: describeDiff(diffSpecs(saved, theirs.spec), saved, theirs.spec),
+      merge: dirty ? mergeSpecs(saved, theirs.spec, spec) : null,
+    };
+  }, [newer, theirs, saved, spec, dirty]);
+
   // Drafts: found once when the editor opens, kept after a pause in editing.
   const drafts = saveHost?.drafts ?? null;
   const siteId = saveHost?.siteId ?? null;
@@ -368,11 +406,13 @@ export function EditorShell({
     ? { kind: "saving" }
     : result && result.at === spec
       ? result.status
-      : dirty
-        ? saveHost
-          ? { kind: "unsaved" }
-          : { kind: "unsaved-here" }
-        : { kind: "clean", version };
+      : newer !== null && dismissed === newer
+        ? { kind: "behind", newer, version }
+        : dirty
+          ? saveHost
+            ? { kind: "unsaved" }
+            : { kind: "unsaved-here" }
+          : { kind: "clean", version };
 
   const undoStep = () => {
     if (!canUndo(history)) {
@@ -449,6 +489,12 @@ export function EditorShell({
             ? { kind: "invalid" }
             : { kind: "failed" };
     setResult({ at: snapshot, status: failure });
+    if (outcome.reason === "conflict") {
+      // Show the choices again, and learn what the newer version is.
+      setDismissed(null);
+      if (outcome.currentVersion !== null) seenNewer(outcome.currentVersion);
+      else void checkNewer();
+    }
   };
 
   /**
@@ -470,6 +516,10 @@ export function EditorShell({
       .catch(() => null);
     if (!outcome) return { ok: false, message: H.restoreFailed };
     if (!outcome.ok) {
+      if (outcome.reason === "conflict") {
+        setDismissed(null);
+        if (outcome.currentVersion !== null) seenNewer(outcome.currentVersion);
+      }
       const message =
         outcome.reason === "conflict"
           ? H.restoreConflict(outcome.currentVersion)
@@ -495,6 +545,98 @@ export function EditorShell({
     // from a draft found on reload, so resetting it would offer the editor its
     // own draft back. The effect above clears the draft now that it is clean.
     return { ok: true, version: outcome.version, kept: keepWork };
+  };
+
+  /** Keep editing past the newer version: the status line keeps saying it exists. */
+  const keepEditing = () => {
+    if (newer === null) return;
+    setDismissed(newer);
+    setFocusUndo((n) => n + 1);
+  };
+
+  /** Adopts the newer version as the baseline, with this person's changes as a draft when they have any. */
+  const loadNewer = () => {
+    if (newer === null || theirs.kind !== "ready" || version === null) return;
+    if (dirty) {
+      const kept =
+        drafts !== null &&
+        siteId !== null &&
+        !found &&
+        writeDraft(drafts, { siteId, baseVersion: version, spec });
+      if (!kept) {
+        setAnnouncement(UI.newer.notLoaded);
+        return;
+      }
+    }
+    setHistory(createHistory(theirs.spec));
+    setSaved(theirs.spec);
+    setVersion(newer);
+    setSummary("");
+    setSummaryProblem(null);
+    setResult(null);
+    setKept(null);
+    // The kept draft is found like one left by a reload: from an older version, so it offers a merge.
+    setAnswered(false);
+    setCombineNote(null);
+    setAnnouncement(UI.newer.loaded(newer, dirty));
+    setFocusUndo((n) => n + 1);
+  };
+
+  /** The person's changes on top of the newer version: one more step, so Undo brings the old state back. */
+  const combineNewer = () => {
+    if (newer === null || theirs.kind !== "ready") return;
+    const merge = newerView?.kind === "ready" ? newerView.merge : null;
+    if (!merge) return;
+    if (!merge.ok) {
+      setAnnouncement(
+        merge.reason === "clash"
+          ? UI.newer.notCombined(merge.clashes.length)
+          : UI.newer.notCombinedInvalid,
+      );
+      return;
+    }
+    setHistory((current) => commit(breakRun(current), merge.spec));
+    setSaved(theirs.spec);
+    setVersion(newer);
+    setResult(null);
+    setAnnouncement(UI.newer.combined(newer));
+    setFocusUndo((n) => n + 1);
+  };
+
+  /** A draft from an older version: its starting version is read, then three-way merged with what is here now. */
+  const combineDraft = async () => {
+    const history = saveHost?.history;
+    if (!found || !history || combiningDraft) return;
+    const draft = found;
+    const D = UI.save.draftFound;
+    setCombiningDraft(true);
+    setCombineNote(null);
+    const start = await history
+      .compare({ version: draft.baseVersion })
+      .catch(() => null);
+    setCombiningDraft(false);
+    if (!start?.ok) {
+      setCombineNote({ text: D.combineFailed, lines: [] });
+      return;
+    }
+    const merge = mergeSpecs(start.spec, spec, draft.spec);
+    if (!merge.ok) {
+      setCombineNote(
+        merge.reason === "clash"
+          ? {
+              text: D.combineBlocked(merge.clashes.length),
+              lines: merge.clashes.map((clash) => clash.text),
+            }
+          : { text: D.combineInvalid, lines: [] },
+      );
+      return;
+    }
+    setDraft(merge.spec);
+    if (drafts && siteId !== null) clearDraft(drafts, siteId);
+    setAnswered(true);
+    setCombineNote(null);
+    setAnnouncement(D.combined(version ?? draft.baseVersion));
+    setFocusUndo((n) => n + 1);
   };
 
   const restoreDraft = () => {
@@ -537,6 +679,25 @@ export function EditorShell({
           current={version ?? found.baseVersion}
           onRestore={restoreDraft}
           onDiscard={discardDraft}
+          onCombine={saveHost?.history ? () => void combineDraft() : undefined}
+          combining={combiningDraft}
+          combineNote={combineNote}
+        />
+      ) : null}
+
+      {newer !== null &&
+      newerView !== null &&
+      dismissed !== newer &&
+      version !== null ? (
+        <NewerVersionNotice
+          version={version}
+          newer={newer}
+          view={newerView}
+          unsaved={dirty}
+          canKeepAsDraft={drafts !== null && siteId !== null && !found}
+          onKeep={keepEditing}
+          onLoad={loadNewer}
+          onCombine={combineNewer}
         />
       ) : null}
 

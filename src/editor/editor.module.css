@@ -166,6 +166,7 @@
   .title,
   .note,
   .saveBar,
+  .newerNotice,
   .draftPrompt {
     grid-column: 1 / -1;
   }
@@ -621,4 +622,22 @@
   padding: var(--crm-space-3);
   border: 1px solid var(--crm-color-border);
   border-radius: var(--crm-radius);
+}
+
+/* P4.10: a newer version was saved by someone else. */
+.newerNotice {
+  display: grid;
+  gap: var(--crm-space-2);
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-error);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-warning-bg);
+}
+
+.newerList {
+  display: grid;
+  gap: var(--crm-space-1);
+  margin: 0;
+  padding-left: var(--crm-space-4);
+  overflow-wrap: anywhere;
 }

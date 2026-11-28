@@ -160,14 +160,16 @@ export const UI = {
       saved: (version: number) => `Version ${version} saved.`,
       conflict: (current: number | null) =>
         current === null
-          ? "Not saved: someone saved a newer version first. Your changes are still here and nothing was overwritten. Reload to see the newer version."
-          : `Not saved: someone saved version ${current} first. Your changes are still here and nothing was overwritten. Reload to see version ${current}.`,
+          ? "Not saved: someone saved a newer version first. Your changes are still here and nothing was overwritten. Choose what to do in the message about the newer version."
+          : `Not saved: someone saved version ${current} first. Your changes are still here and nothing was overwritten. Choose what to do in the message about version ${current}.`,
       failed:
         "Not saved: the version could not be written. Your changes are still here. Try again.",
       signedOut:
         "Not saved: you are not signed in here. Your changes are still here.",
       invalid:
         "Not saved: the site was refused as invalid. Your changes are still here.",
+      behind: (newer: number, mine: number | null) =>
+        `Version ${newer} was saved by someone else${mine === null ? "" : `; you are on version ${mine}`}. Saving will be refused until you load it or combine your changes with it.`,
       unsavedHere:
         "Unsaved changes. Saving is not available here: this is a fixed example, so nothing is stored and a reload loses them.",
     },
@@ -182,19 +184,85 @@ export const UI = {
       heading: "Unsaved draft found",
       usable: (when: string) =>
         `A draft from ${when} was kept on this device. Restore it, or discard it and keep the saved version.`,
-      stale: (when: string, base: number, current: number) =>
-        `A draft from ${when} was started from version ${base}, but the site is now at version ${current}, so it cannot be applied. You can discard it.`,
+      stale: (
+        when: string,
+        base: number,
+        current: number,
+        canCombine: boolean,
+      ) =>
+        `A draft from ${when} was started from version ${base}, but the site is now at version ${current}, so it cannot be applied as it is. ${canCombine ? "You can combine it with the current version, or discard it." : "You can discard it."}`,
       restore: "Restore draft",
       discard: "Discard draft",
       restored: "Draft restored. You can undo it.",
+      combine: "Combine draft with the current version",
+      combining: "Combining…",
+      combined: (current: number) =>
+        `Draft combined with version ${current}. It is not saved yet: check the preview, then save a version. Undo last change brings back the way it was.`,
+      combineBlocked: (count: number) =>
+        count === 1
+          ? "Not combined: the draft and the current version change the same thing:"
+          : `Not combined: the draft and the current version change the same ${count} things:`,
+      combineFailed:
+        "Not combined: the version the draft started from could not be read. You can discard the draft.",
+      combineInvalid:
+        "Not combined: the two together would not make a valid site. You can discard the draft.",
       discarded: "Draft discarded.",
     },
+  },
+  // P4.10: a newer version was saved by someone else.
+  newer: {
+    heading: "A newer version was saved",
+    found: (newer: number) =>
+      `Someone else saved version ${newer} while you were editing. Choose what to do in the message about the newer version.`,
+    summary: (newer: number, mine: number) =>
+      `Someone else saved version ${newer}. You started from version ${mine}. Nothing of yours was overwritten.`,
+    loading: "Loading what changed…",
+    unreadable:
+      "What changed could not be read, so the newer version cannot be loaded or combined here. Keep editing, or reload this page to open the newer version: your changes are kept on this device as a draft.",
+    changesHeading: (newer: number) => `What changed in version ${newer}`,
+    changesNone:
+      "No changes to the content. Only the version details are different.",
+    noUnsaved:
+      "You have no unsaved changes, so loading the newer version loses nothing.",
+    canCombine: (newer: number) =>
+      `Your unsaved changes and version ${newer} change different things, so they can be combined.`,
+    blocked: (count: number, newer: number) =>
+      count === 1
+        ? `Your unsaved changes and version ${newer} change the same thing, so they cannot be combined:`
+        : `Your unsaved changes and version ${newer} change the same ${count} things, so they cannot be combined:`,
+    blockedHelp:
+      "Nothing was merged or overwritten. Keep editing and change one side, or load the newer version and keep your changes as a draft.",
+    invalid:
+      "Your unsaved changes and the newer version do not clash, but together they would not make a valid site, so they cannot be combined.",
+    keep: "Keep editing",
+    load: (newer: number) => `Load version ${newer}`,
+    loadKeep: (newer: number) =>
+      `Load version ${newer} and keep my changes as a draft`,
+    combine: (newer: number) => `Combine my changes with version ${newer}`,
+    needsStorage:
+      "Your changes cannot be kept as a draft on this device, so the newer version is not loaded.",
+    kept: (newer: number, mine: number | null) =>
+      `Still on ${mine === null ? "your version" : `version ${mine}`}. Saving will be refused until you load version ${newer} or combine your changes with it.`,
+    loaded: (newer: number, keptDraft: boolean) =>
+      keptDraft
+        ? `Version ${newer} loaded. Your changes were kept as a draft on this device: combine them with this version, or discard them.`
+        : `Version ${newer} loaded.`,
+    notLoaded:
+      "Not loaded: your changes could not be kept as a draft on this device. Nothing was changed.",
+    combined: (newer: number) =>
+      `Your changes were combined with version ${newer}. They are not saved yet: check the preview, then save a version. Undo last change brings back the way it was.`,
+    notCombined: (count: number) =>
+      count === 1
+        ? "Not combined: 1 clash. Nothing was changed."
+        : `Not combined: ${count} clashes. Nothing was changed.`,
+    notCombinedInvalid:
+      "Not combined: the two together would not make a valid site. Nothing was changed.",
   },
   // P4.8: the version history panel.
   history: {
     heading: "Version history",
     unavailable:
-      "Version history is not available here: this is a fixed example with no saved versions.",
+      "Version history is not available here: this is a fixed example with no saved versions. Checking for newer versions is not available either.",
     show: "Show version history",
     hide: "Hide version history",
     help: "Every save and every restore is one more version. Nothing is overwritten or deleted.",
