@@ -63,6 +63,10 @@ export function VersionHistoryPanel({
   const [confirming, setConfirming] = useState<number | null>(null);
   const [restoring, setRestoring] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [focusHeading, setFocusHeading] = useState(0);
+  useEffect(() => {
+    if (focusHeading > 0) headingRef.current?.focus();
+  }, [focusHeading]);
   const confirmRef = useRef<HTMLHeadingElement>(null);
   const diffRef = useRef<HTMLHeadingElement>(null);
   const root = useRef<HTMLElement>(null);
@@ -166,12 +170,13 @@ export function VersionHistoryPanel({
       setShown(null);
       announce(H.restored(version, result.version, result.kept));
       // The list is read again by the effect (the current version changed).
-      headingRef.current?.focus();
     } else {
       setProblem(result.message);
       announce(result.message);
-      headingRef.current?.focus();
     }
+    // After the confirmation is gone (an effect, so it runs once the screen has
+    // changed, not before it).
+    setFocusHeading((n) => n + 1);
   };
 
   const cancelRestore = (version: number) => {

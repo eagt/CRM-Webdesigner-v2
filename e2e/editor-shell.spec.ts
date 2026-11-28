@@ -1187,6 +1187,91 @@ test("a restore from a stale editor is refused in words and writes nothing", asy
   ]);
 });
 
+test("navigation and search: edit a link and a page's SEO, see the preview follow, save a version, and reload", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const frame = page.frameLocator('iframe[title^="Preview of the"]');
+  const versionsBefore = (await readSites(stack))[0].versions.length;
+  await expect(saveStatus(page)).toHaveText(
+    `No unsaved changes. This is version ${versionsBefore}.`,
+  );
+
+  // Navigation: rename the first header link; the preview's header follows.
+  const nav = page.getByRole("region", { name: "Navigation" });
+  const label = nav.getByRole("textbox", { name: "Header link 1 text" });
+  await label.fill("Start here");
+  await expect(label).toBeFocused();
+  await expect(
+    frame.getByRole("link", { name: "Start here" }).first(),
+  ).toBeVisible();
+  // Only pages of the site (and a web address) are offered as targets.
+  const target = nav.getByRole("combobox", { name: "Header link 1 goes to" });
+  expect(await target.locator("option").allTextContents()).toEqual([
+    "Home",
+    "Services",
+    "Contact",
+    "A web address",
+  ]);
+  // Move it down with the keyboard: focus follows the link.
+  const down = nav.getByRole("button", { name: "Move down link: Start here" });
+  await down.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText(
+    "Link Start here moved to position 2 of 3.",
+  );
+  await expect(
+    nav.getByRole("button", { name: "Move down link: Start here" }),
+  ).toBeFocused();
+
+  // Search: a page override and the site template; the preview's <title> follows.
+  const seo = page.getByRole("region", { name: "Search and sharing" });
+  await seo
+    .getByRole("textbox", { name: "Page title override" })
+    .fill("Hello search");
+  await seo.getByRole("textbox", { name: "Title template" }).fill("%s | E2E");
+  // A <title> has no rendered text: read its textContent.
+  await expect(frame.locator("head > title")).toHaveJSProperty(
+    "textContent",
+    "Hello search | E2E",
+  );
+  await expect(seo).toContainText("Search title: Hello search | E2E");
+  expect(await axeViolations(page), "axe with the new panels").toEqual([]);
+
+  // Save a version.
+  await saveGroup(page).getByRole("button", { name: "Save version" }).click();
+  await page
+    .getByRole("textbox", { name: /^What changed/ })
+    .fill("Edited navigation and search text");
+  await saveGroup(page).getByRole("button", { name: "Save version" }).click();
+  await expect(saveStatus(page)).toHaveText(
+    `Version ${versionsBefore + 1} saved.`,
+  );
+  const [site] = await readSites(stack);
+  expect(site.versions).toHaveLength(versionsBefore + 1);
+  const saved = site.versions[versionsBefore].spec as {
+    meta: { seo: { titleTemplate: string } };
+    navigation: { header: { label: string }[] };
+    pages: { seo?: { title?: string } }[];
+  };
+  expect(saved.meta.seo.titleTemplate).toBe("%s | E2E");
+  expect(saved.pages[0].seo?.title).toBe("Hello search");
+  expect(saved.navigation.header[1].label).toBe("Start here");
+
+  // A reload shows the saved version in the fields.
+  await page.reload();
+  await expect(
+    page
+      .getByRole("region", { name: "Search and sharing" })
+      .getByRole("textbox", { name: "Title template" }),
+  ).toHaveValue("%s | E2E");
+  await expect(
+    page
+      .getByRole("region", { name: "Navigation" })
+      .getByRole("textbox", { name: "Header link 2 text" }),
+  ).toHaveValue("Start here");
+});
+
 test("the fixed example can undo and redo but cannot save, and says so", async ({
   browser,
 }) => {

@@ -33,7 +33,9 @@ import {
   undo,
   type History,
 } from "./history";
+import { NavigationPanel } from "./NavigationPanel";
 import { PageList } from "./PageList";
+import { SeoPanel } from "./SeoPanel";
 import { PreviewPane } from "./PreviewPane";
 import { DraftPrompt, SavePanel, type DraftNote } from "./SavePanel";
 import type { SaveStatus } from "./save-status";
@@ -603,6 +605,20 @@ export function EditorShell({
         />
 
         <TokenPanel spec={spec} onSpec={setDraft} announce={setAnnouncement} />
+
+        <NavigationPanel
+          spec={spec}
+          onSpec={setDraft}
+          announce={setAnnouncement}
+        />
+
+        <SeoPanel
+          spec={spec}
+          pageId={page.id}
+          onSpec={setDraft}
+          announce={setAnnouncement}
+          media={mediaEnv}
+        />
 
         <VersionHistoryPanel
           host={saveHost?.history ?? null}

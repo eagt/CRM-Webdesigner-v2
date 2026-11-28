@@ -92,3 +92,7 @@ A draft is not a version. A version is written only by Save version, through `sr
 `VersionHistoryPanel.tsx` (list, "Show changes", Restore with a confirmation, paging), `diff-words.ts` (a `diffSpecs` result as plain sentences), `SaveHost.history` (`HistoryHost`: `list`, `compare`, `restore`, passed by the host; absent on the fixture, where the panel says it is unavailable). Server half: `src/crm/version-history.ts` and `version-history-actions.ts`.
 
 History is append-only: a restore writes a **new** version on top of the one the editor is on (refused with `conflict` if the site moved on). The editor then adopts it as its baseline. With unsaved changes, the undo history is kept and the restored version is one more step, so Undo brings the work back (said in the confirmation); with none, history starts again. The panel adds no `role="status"`: words go through the shell's live region.
+
+## Navigation and search (P4.9)
+
+`NavigationPanel.tsx` (header and footer links), `SeoPanel.tsx` (site defaults and the selected page's overrides), `CommitField.tsx` (a text field that edits the draft as you type and keeps a refused text), `seo-transforms.ts` (the pure edits). Targets are picked from the site's pages (or a typed http(s) address); the sharing image is picked from the media library with the same `MediaField`. Lengths are advice (`SEO_ADVICE`), the schema has no limit. Words go through the shell's live region.

@@ -360,6 +360,19 @@
   font-weight: 700;
 }
 
+/* One navigation link: its fields and buttons stacked, set apart from the next. */
+.navRow {
+  display: grid;
+  gap: var(--crm-space-2);
+  padding-block-end: var(--crm-space-3);
+  border-block-end: 1px solid var(--crm-color-divider);
+}
+
+.navRow:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
 .entry {
   display: grid;
   gap: var(--crm-space-2);

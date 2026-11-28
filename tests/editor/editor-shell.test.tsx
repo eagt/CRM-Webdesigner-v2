@@ -46,6 +46,9 @@ describe("the editor shell: what is on the screen", () => {
       "Edit text",
       // P4.5: the design panel.
       "Design",
+      // P4.9: navigation links and search/sharing details.
+      "Navigation",
+      "Search and sharing",
       // P4.8: the version history panel (says it is unavailable on the fixture).
       "Version history",
       "Preview",

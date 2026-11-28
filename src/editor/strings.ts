@@ -486,6 +486,70 @@ export const UI = {
     detailsUsedElsewhere:
       "Changes apply wherever this file is used on the site.",
   },
+  // P4.9: navigation and search/sharing details.
+  nav: {
+    heading: "Navigation",
+    help: "The links in the site's header and footer. A link goes to a page of this site or to a web address.",
+    header: "Header links",
+    footer: "Footer links",
+    none: "No links yet.",
+    labelOf: (area: string, n: number) => `${area} link ${n} text`,
+    targetOf: (area: string, n: number) => `${area} link ${n} goes to`,
+    urlOf: (area: string, n: number) => `${area} link ${n} web address`,
+    externalOption: "A web address",
+    newLabel: (area: string) => `New ${area} link text`,
+    newTarget: (area: string) => `New ${area} link goes to`,
+    newUrl: (area: string) => `New ${area} link web address`,
+    add: (area: string) => `Add link to ${area}`,
+    removeShort: "Remove",
+    remove: (label: string, area: string) =>
+      `Remove link ${label} from ${area}`,
+    up: (label: string) => `Move up link: ${label}`,
+    down: (label: string) => `Move down link: ${label}`,
+    emptyLabel: "Enter the text of the link.",
+    badUrl: "Enter a web address starting with https:// or http://.",
+    added: (label: string, area: string, n: number) =>
+      `Link ${label} added to the ${area}, position ${n}.`,
+    removed: (label: string, area: string) =>
+      `Link ${label} removed from the ${area}.`,
+    moved: (label: string, n: number, total: number) =>
+      `Link ${label} moved to position ${n} of ${total}.`,
+    retargeted: (label: string, to: string) =>
+      `Link ${label} now goes to ${to}.`,
+    relabelled: (label: string) => `Link text changed to ${label}.`,
+    notChanged: "Nothing changed.",
+    notAllowed: "That change is not possible.",
+    areaName: { header: "header", footer: "footer" },
+    areaTitle: { header: "Header", footer: "Footer" },
+  },
+  seo: {
+    heading: "Search and sharing",
+    help: "What search engines and social cards show. Pages use the site defaults unless you override them.",
+    siteGroup: "Site defaults",
+    pageGroup: (title: string) => `Page: ${title}`,
+    titleTemplate: "Title template",
+    titleTemplateHelp:
+      "Use %s where the page title goes, for example %s | Acme Bakery.",
+    description: "Description",
+    pageTitle: "Page title override",
+    pageDescription: "Page description override",
+    ogImage: "Sharing image",
+    pageOgImage: "Page sharing image",
+    noIndex: "Ask search engines not to list this page",
+    clear: "Remove this page's search overrides",
+    cleared: (title: string) =>
+      `Search overrides of ${title} removed. The site defaults apply.`,
+    nothingToClear: "This page has no overrides.",
+    templateEmpty: "Enter a title template.",
+    advice: (kind: string, length: number, max: number) =>
+      `${kind} is ${length} characters. Search results usually show about ${max}.`,
+    changed: (what: string) => `${what} changed.`,
+    removedOverride: (what: string) =>
+      `${what} removed. The site default applies.`,
+    preview: (title: string) => `Search title: ${title}`,
+    inherits: (value: string) => `Uses the site default: ${value}`,
+    noImage: "none",
+  },
 } as const;
 
 /** A variant id as a person reads it: `image-left` becomes `Image left`. */

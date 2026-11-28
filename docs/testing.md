@@ -381,3 +381,9 @@ The Claude mock already imports the `ClaudeClient` types from `src/ai/client.ts`
 - `tests/integration/version-history.test.ts`: paging with `before`, the diff pair, restore (new row, history untouched), the stale-`baseVersion` refusal, another organisation.
 - e2e (`e2e-editor`): list, diff, unsaved work + restore + Undo, database count, stale restore refused. Screenshots: only the fixture's "unavailable" state (`editor-history-unavailable`); stored states have real dates and cannot be pixel-stable.
 
+### Navigation and search (P4.9)
+
+- `tests/editor/seo-transforms.test.ts`: pure edits (add, remove, move, relabel, retarget a link; site SEO; page override set, cleared, removed). Every result parses, the input is never changed, refusals carry a reason (bad address, unknown page, image not in the library or a video).
+- `tests/editor/navigation-seo.test.tsx`: both panels as a person uses them: labelled fields, targets are the site's pages only, refused text stays in the field with the error tied to it, focus follows a moved link, `aria-disabled` ends, one undo step, advice for long text, and the preview's `<title>` equals `pageHead` of the edited spec. axe on both. No `role="status"` in the panels.
+- e2e (`e2e-editor`): edit a link and a page's SEO, preview follows, save a version, count in the database, reload. Screenshots: `editor-navigation-edited`, `editor-seo-edited` (Contact page, fixture).
+

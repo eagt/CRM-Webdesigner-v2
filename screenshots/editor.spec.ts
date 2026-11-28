@@ -451,3 +451,50 @@ test("the version history says it is unavailable on a fixed example", async ({
   ).toHaveCount(0);
   await shot(page, "history-unavailable");
 });
+
+async function openContact(page: Page) {
+  await open(page);
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+}
+
+test("the navigation panel after a link was renamed and a web address added", async ({
+  page,
+}) => {
+  await openContact(page);
+  const nav = page.getByRole("region", { name: "Navigation" });
+  await nav
+    .getByRole("textbox", { name: "Header link 1 text" })
+    .fill("Welcome");
+  await nav
+    .getByRole("combobox", { name: "New footer link goes to" })
+    .selectOption("external");
+  await nav
+    .getByRole("textbox", { name: "New footer link text" })
+    .fill("Journal");
+  await nav
+    .getByRole("textbox", { name: "New footer link web address" })
+    .fill("not an address");
+  await nav.getByRole("button", { name: "Add link to footer" }).click();
+  await expect(nav.getByRole("alert")).toBeVisible();
+  await nav.scrollIntoViewIfNeeded();
+  await shot(page, "navigation-edited");
+});
+
+test("the search panel with a page override, a long description and a refused template", async ({
+  page,
+}) => {
+  await openContact(page);
+  const seo = page.getByRole("region", { name: "Search and sharing" });
+  await seo
+    .getByRole("textbox", { name: "Page title override" })
+    .fill("Talk to the studio");
+  await seo
+    .getByRole("textbox", { name: "Page description override" })
+    .fill("A long description. ".repeat(12));
+  await seo.getByRole("textbox", { name: "Title template" }).fill("");
+  await expect(seo.getByText("Enter a title template.")).toBeVisible();
+  await seo.scrollIntoViewIfNeeded();
+  await shot(page, "seo-edited");
+});
