@@ -282,22 +282,37 @@ No test makes an AI call: the unit and integration tests use `createMockClaude` 
 
 ## Continuous integration (P0.5)
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`. Three jobs run in parallel on `ubuntu-24.04`:
+`.github/workflows/ci.yml` runs on pull requests, on pushes to `main`, and by hand. Two jobs run on `ubuntu-24.04`, one after the other:
 
 | Job | Runs |
 | --- | --- |
-| Static checks and unit tests | typecheck, lint, format check, unit and component tests (axe included) |
-| Integration tests (Supabase) | `supabase start` in the runner (Supabase CLI pinned to the version used locally), then `pnpm test:integration` (RLS included) |
-| Build, e2e and screenshots | `supabase start` (same trimmed container list as the integration job; the P3.9 test writes to it), `pnpm build` once, then one Playwright run for e2e and all seven screenshot widths against that build (`PLAYWRIGHT_SKIP_BUILD`) |
+| Static checks and unit tests | typecheck, lint, format check, unit and component tests (axe included). Always runs (except on draft pull requests). |
+| Integration, e2e and screenshots (`stack`) | Starts only if the static job is green. One checkout, one install and one `supabase start` (Supabase CLI pinned to the version used locally), then in order: `pnpm test:integration` (RLS included), `pnpm build` once, e2e (`--project="e2e*"`) and the seven screenshot widths (`--project="screenshot-*"`) against that build (`PLAYWRIGHT_SKIP_BUILD`). Not run on pushes to `main`. |
 
-**A red run does not block the merge button.** GitHub branch protection needs a paid plan on a private repo, so it is not used. The rule in `CLAUDE.md` applies: check that all three jobs are green before every squash-merge (`gh pr checks <number>`).
+Each part of the `stack` job runs only when the pull request's files can affect it (step "Decide what to run", which diffs `HEAD^1..HEAD` of the merge commit). Anything not on a skip list runs it, and a manual run does everything:
+
+| Part | Skipped when every changed file is in |
+| --- | --- |
+| Integration | docs and `*.md`, `.githooks/`, `tools/`, `e2e/`, `screenshots/`, `src/sections/`, `src/renderer/` |
+| e2e | docs and `*.md`, `.githooks/`, `tools/`, `tests/`, `screenshots/` |
+| Screenshots | docs and `*.md`, `.githooks/`, `tools/`, `tests/`, `e2e/`, `supabase/`, `src/ai/`, `src/crm/`, `src/export/` |
+
+A change to a workflow, `package.json`, the lockfile or any config file is on no skip list, so it runs everything. If you add a folder whose change should not trigger a part, add it to the matching skip list in `ci.yml` and to this table.
+
+**Draft pull requests run nothing.** Push work as a draft; mark it "ready for review" for the real run. A push to `main` (the squash-merge) runs only the static job, because the same tree already passed in full on the pull request.
+
+**Full run on demand** (phase end, or any doubt): `gh workflow run ci.yml --ref <branch>`.
+
+**A red run does not block the merge button.** GitHub branch protection needs a paid plan on a private repo, so it is not used. The rule in `CLAUDE.md` applies: check that every job that ran is green before every squash-merge (`gh pr checks <number>`). A part that was skipped counts as green.
 
 ### Staying inside the free plan
 
 For a private repo on the GitHub Free plan the included Actions usage is $12 a month, which is about 2,000 minutes on a standard Linux 2-core runner at $0.006 a minute (the page gives the dollar figure and the rate; the minute count is that division). Artifact storage is 500 MB, shared with Packages. Cache storage is 10 GB per repository, and entries unused for 7 days are removed.
 
 - Ubuntu runners only (macOS and Windows runners cost more per minute and are not used).
-- Newer pushes cancel older runs of the same branch (`concurrency`).
+- Newer pushes cancel older runs of the same branch (`concurrency`), but a cancelled run still bills the minutes it used: push once when the local checks pass.
+- Drafts run nothing; pushes to `main` run only the static job; the browser and database parts run only when the change can affect them (see above). A full run is about 20 billed minutes, a docs-only run about 3.
+- Integration and e2e share one job, one install and one Supabase start (the start alone is about 100 seconds).
 - pnpm store and Playwright browsers are cached. Only Chromium is installed.
 - Artifacts (failure reports, baseline uploads) are kept for 2 days, so they free their share of the 500 MB quickly. Download baselines the same day you generate them.
 - The integration job leaves out Supabase containers no test uses (`supabase start -x ...`). If a task needs one (for example realtime), remove it from the list in `ci.yml`.
@@ -312,9 +327,9 @@ What the docs do not say: whether jobs stop or are charged once the included amo
 
 ### Linux screenshot baselines
 
-CI compares screenshots against `-linux` baselines that must be produced on the CI runner image. The workflow `.github/workflows/linux-screenshot-baselines.yml` builds the app, runs the screenshot projects with `--update-snapshots`, and uploads the `*-linux.png` files as an artifact. It commits nothing.
+CI compares screenshots against `-linux` baselines that must be produced on the CI runner image. The workflow `.github/workflows/linux-screenshot-baselines.yml` builds the app, runs the screenshot projects with `--update-snapshots` (all of them, about 8 billed minutes, or one spec with `-f spec=screenshots/<file>.spec.ts`), and uploads the `*-linux.png` files as an artifact. It commits nothing.
 
-1. Run it: `gh workflow run linux-screenshot-baselines.yml --ref <branch>` (or the Actions tab, Run workflow). A workflow can only be started this way once it exists on `main`.
+1. Run it: `gh workflow run linux-screenshot-baselines.yml --ref <branch>` (add `-f spec=screenshots/<file>.spec.ts` to regenerate one spec only; or the Actions tab, Run workflow). A workflow can only be started this way once it exists on `main`.
 2. Download the artifact: `gh run download <run-id> -n linux-screenshot-baselines -D <empty-dir>`.
 3. Copy the files into `screenshots/*-snapshots/`, look at every image, and commit them in the pull request that needs them.
 4. Repeat after every intended visual change (new section variant, new template). The `-darwin` baselines are updated locally with `pnpm test:screenshots:update`.
