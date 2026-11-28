@@ -416,8 +416,8 @@ describe("email_address domain", () => {
   });
 });
 
-describe("what is deliberately not granted yet", () => {
-  it("has RLS on and no policy at all", async () => {
+describe("what a person's own session may do with the settings (P5.3)", () => {
+  it("has RLS on and one policy: an admin of the organisation may read", async () => {
     expect(await withPg(tablesWithoutRls)).toEqual([]);
     const { rows } = await withPg((db) =>
       db.query(
@@ -426,22 +426,22 @@ describe("what is deliberately not granted yet", () => {
            (select count(*)::int from pg_policies where schemaname = 'public' and tablename = 'organisation_settings') as policies`,
       ),
     );
-    expect(rows).toEqual([{ rls: true, policies: 0 }]);
+    expect(rows).toEqual([{ rls: true, policies: 1 }]);
   });
 
-  it.each(["anon", "authenticated"])(
-    "%s has no privilege on the table",
-    async (role) => {
-      const { rows } = await withPg((db) =>
-        db.query<{ p: string; allowed: boolean }>(
-          `select p, has_table_privilege($1, 'public.organisation_settings', p) as allowed
+  it.each([
+    ["anon", []],
+    ["authenticated", ["SELECT"]],
+  ])("%s may use only %j on the table", async (role, expected) => {
+    const { rows } = await withPg((db) =>
+      db.query<{ p: string; allowed: boolean }>(
+        `select p, has_table_privilege($1, 'public.organisation_settings', p) as allowed
            from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) as p`,
-          [role],
-        ),
-      );
-      expect(rows.filter((r) => r.allowed)).toEqual([]);
-    },
-  );
+        [role],
+      ),
+    );
+    expect(rows.filter((r) => r.allowed).map((r) => r.p)).toEqual(expected);
+  });
 
   it.each(["anon", "authenticated"])(
     "%s is refused by RLS alone, even if it were granted every privilege",
@@ -496,11 +496,12 @@ describe("what is deliberately not granted yet", () => {
     beforeAll(setupRlsFixture);
     afterAll(teardownRlsFixture);
 
-    it("is refused, including an admin of an organisation", async () => {
+    it("shows nothing and changes nothing to a person with no membership (the fixture's people have none in the real tables)", async () => {
       for (const persona of ["admin", "team", "client", "outsider"] as const) {
         const db = await signInAs(persona);
         const read = await db.from(TABLE).select("organisation_id");
-        expect(read.error?.code, `${persona} read`).toBe("42501");
+        expect(read.error, `${persona} read`).toBeNull();
+        expect(read.data, `${persona} read`).toEqual([]);
         const write = await db.from(TABLE).insert({});
         expect(write.error?.code, `${persona} write`).toBe("42501");
         const upd = await db

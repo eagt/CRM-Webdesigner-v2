@@ -63,7 +63,7 @@ afterAll(() => fixtures.cleanup());
 const TABLES = ["project_assignments", "capability_grants", "section_grants"];
 
 describe("the tables and their grants", () => {
-  it("have row level security on and no policy", async () => {
+  it("have row level security on and only the admin policies of P5.3", async () => {
     await withPg(async (pg) => {
       const rls = await pg.query(
         `select relname, relrowsecurity from pg_class
@@ -72,32 +72,51 @@ describe("the tables and their grants", () => {
       );
       expect(rls.rows).toHaveLength(3);
       expect(rls.rows.every((r) => r.relrowsecurity)).toBe(true);
+      // select for the person and the admin; insert and delete for the admin.
       const policies = await pg.query(
-        "select 1 from pg_policies where schemaname = 'public' and tablename = any($1)",
+        "select tablename, cmd from pg_policies where schemaname = 'public' and tablename = any($1) order by 1, 2",
         [TABLES],
       );
-      expect(policies.rows).toHaveLength(0);
+      expect(policies.rows.map((r) => `${r.tablename} ${r.cmd}`)).toEqual([
+        "capability_grants DELETE",
+        "capability_grants INSERT",
+        "capability_grants SELECT",
+        "project_assignments DELETE",
+        "project_assignments INSERT",
+        "project_assignments SELECT",
+        "section_grants DELETE",
+        "section_grants INSERT",
+        "section_grants SELECT",
+      ]);
     });
   });
 
-  it("give anon and authenticated nothing, and service_role read and write with delete", async () => {
+  it("give anon nothing, authenticated select, insert and delete (no update), service_role everything", async () => {
     await withPg(async (pg) => {
+      const expected: Record<string, Record<string, boolean>> = {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: {
+          select: true,
+          insert: true,
+          update: false,
+          delete: true,
+        },
+        service_role: {
+          select: true,
+          insert: true,
+          update: true,
+          delete: true,
+        },
+      };
       for (const table of TABLES) {
-        for (const role of ["anon", "authenticated"]) {
-          for (const privilege of ["select", "insert", "update", "delete"]) {
+        for (const [role, privileges] of Object.entries(expected)) {
+          for (const [privilege, want] of Object.entries(privileges)) {
             const r = await pg.query(
               "select has_table_privilege($1, $2, $3) as ok",
               [role, `public.${table}`, privilege],
             );
-            expect(r.rows[0].ok, `${role} ${privilege} ${table}`).toBe(false);
+            expect(r.rows[0].ok, `${role} ${privilege} ${table}`).toBe(want);
           }
-        }
-        for (const privilege of ["select", "insert", "update", "delete"]) {
-          const r = await pg.query(
-            "select has_table_privilege('service_role', $1, $2) as ok",
-            [`public.${table}`, privilege],
-          );
-          expect(r.rows[0].ok, `service_role ${privilege} ${table}`).toBe(true);
         }
       }
     });

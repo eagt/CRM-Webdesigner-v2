@@ -85,7 +85,7 @@ describe("keepalive()", () => {
     expect(acl.map((r) => r.grantee).sort()).toEqual(["anon", "postgres"]);
   });
 
-  it("reads and writes nothing: it grants anon no privilege on the five tables", async () => {
+  it("reads and writes nothing: it grants anon no privilege on the five tables (authenticated's are P5.3's, tested in rls-policies.test.ts)", async () => {
     const { rows } = await withPg((db) =>
       db.query<{ tbl: string; priv: string; role: string }>(
         `
@@ -93,7 +93,7 @@ describe("keepalive()", () => {
         from unnest($1::text[]) as t,
              unnest(array['select', 'insert', 'update', 'delete', 'truncate',
                           'references', 'trigger']) as p,
-             unnest(array['anon', 'authenticated']) as r
+             unnest(array['anon']) as r
         where has_table_privilege(r, 'public.' || t, p)
         `,
         [FIVE_TABLES],
