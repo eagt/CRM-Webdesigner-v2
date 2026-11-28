@@ -94,10 +94,29 @@ Tests are part of every task, not a separate phase. A task is done only when:
    - **Screenshot tests** (Playwright) at 320, 360, 390, 430, 768, 1024 and 1280px for every section variant and template.
    - End-to-end tests (Playwright) for each user flow when a phase completes it (questionnaire → site, edit → version, review, export, publish).
 2. **Bugs get a test.** Every bug fix comes with a test that fails before the fix and passes after it.
-3. **The full suite passes locally** (typecheck, lint, all tests), not just the new tests.
+3. **The scoped local checks pass** (see "Scoped test runs" below). The full suite runs in CI and must be green before merge.
 4. **CI is green** on the commit or PR.
 5. **AI calls are not hit in tests.** Use recorded fixtures or mocks for the Claude API and the scraper, so tests are repeatable and free.
 6. **Tests are never deleted or skipped to make the suite pass.** If a test is wrong, fix it and explain why in the commit message.
+
+## Scoped test runs (saves time and tokens, never weakens the gate)
+
+CI runs the **full suite on every PR** and is the final gate. Local runs are scoped to the change.
+
+**While working and before each commit, always run:** `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, plus the tests for what changed:
+
+- Unit/component: `pnpm exec vitest run --project unit --project component --changed origin/main`. This covers new and edited files across the whole branch (committed or not) and the tests that import them. Always also run the new test files for the task by path, so new tests are never skipped.
+- Integration: only if the diff touches `supabase/`, `src/crm`, `src/spec` persistence or RLS. Then run the affected integration files.
+- Screenshots and e2e: only if the diff touches `src/sections`, `src/renderer`, `src/editor`, design tokens, global CSS or `src/app` UI. Run just the affected specs (`pnpm exec playwright test <file>`), not the whole set.
+- Never run screenshots or e2e for docs, schema-only, AI-prompt or pure-logic changes.
+
+**Run the full `pnpm test:all` locally when the diff touches shared code:** `src/spec` schemas or types, design tokens, shared layout or global CSS, `package.json`/lockfile, config files (ESLint, Vitest, Playwright, tsconfig, Next), `supabase/migrations`, or CI workflows. Also run it before closing the last task of a phase.
+
+**Merge gate (unchanged):** squash-merge only when CI is fully green. A scoped local run never replaces CI. If CI fails on something the scoped run skipped, fix it, and add that path to the full-suite list above.
+
+**Token hygiene:** run tests with quiet output (for example `--reporter=dot` or `2>&1 | tail -40`), read only failures, and don't re-run a passing suite unless code changed. Never re-run screenshot suites to "double check" unchanged UI. Update baselines only for files the task changed.
+
+**Phase end:** before tagging a phase, run the full suite on `main`, including e2e for the phase's user flows.
 
 ## Commands
 
@@ -112,7 +131,7 @@ test:           pnpm test           (Vitest unit + component tests, with axe; wa
 integration:    pnpm test:integration   (needs `pnpm db:start`; resets this project's local database first)
 e2e:            pnpm test:e2e       (Playwright; builds and serves the app on port 3100)
 screenshots:    pnpm test:screenshots   (Playwright at 320/360/390/430/768/1024/1280px; update baselines: pnpm test:screenshots:update)
-full suite:     pnpm test:all       (typecheck, lint, format check, all tests; run before every commit)
+full suite:     pnpm test:all       (typecheck, lint, format check, all tests; slow. See "Scoped test runs" for when to run it locally)
 db:start:       pnpm db:start       (local Supabase in Docker; needs Docker running)
 db:stop:        pnpm db:stop
 db:status:      pnpm db:status      (prints the local URLs and keys for .env.local)
