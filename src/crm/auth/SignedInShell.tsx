@@ -28,9 +28,12 @@ export async function SignedInShell({ children }: { children: ReactNode }) {
           <Link href="/account" className={styles.link}>
             Account
           </Link>
-          <Link href="/questionnaire" className={styles.link}>
-            New site
-          </Link>
+          {/* A client sends answers from their own project (P5.9); writing a site is the team's (P5.10). */}
+          {membership?.role === "client" ? null : (
+            <Link href="/questionnaire" className={styles.link}>
+              New site
+            </Link>
+          )}
           {membership?.role === "admin" ? (
             <>
               <Link href="/admin" className={styles.link}>

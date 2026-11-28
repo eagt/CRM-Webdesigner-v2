@@ -305,19 +305,50 @@ describe("createInvite (real Auth server)", () => {
 
 describe("actorFor (real database)", () => {
   it("is the person's organisation and its oldest project, with the person as author", async () => {
-    const actor = await actorFor(serviceDb(), teamMember);
+    const boss = await makeUser("boss");
+    await withPg((db) =>
+      db.query(
+        "insert into public.memberships (organisation_id, user_id, role) values ($1, $2, 'admin')",
+        [ORG_A, boss.id],
+      ),
+    );
+    const actor = await actorFor(serviceDb(), boss);
     expect(actor).toMatchObject({
       organisationId: ORG_A,
       projectId: PROJECT_A,
-      authorId: teamMember.id,
+      authorId: boss.id,
     });
+  });
+
+  it("a team member's project is one they are assigned to, and with none there is no actor (P5.10)", async () => {
+    // `teamMember` is on no project: nothing to write into.
+    expect(await actorFor(serviceDb(), teamMember)).toBeNull();
+    await withPg((db) =>
+      db.query(
+        "insert into public.project_assignments (organisation_id, project_id, user_id) values ($1, $2, $3)",
+        [ORG_A, PROJECT_A, teamMember.id],
+      ),
+    );
+    try {
+      expect(await actorFor(serviceDb(), teamMember)).toMatchObject({
+        organisationId: ORG_A,
+        projectId: PROJECT_A,
+        authorId: teamMember.id,
+      });
+    } finally {
+      await withPg((db) =>
+        db.query("delete from public.project_assignments where user_id = $1", [
+          teamMember.id,
+        ]),
+      );
+    }
   });
 
   it("never gives another organisation's project", async () => {
     const outsider = await makeUser("outsider");
     await withPg((db) =>
       db.query(
-        "insert into public.memberships (organisation_id, user_id, role) values ($1, $2, 'team')",
+        "insert into public.memberships (organisation_id, user_id, role) values ($1, $2, 'admin')",
         [ORG_B, outsider.id],
       ),
     );

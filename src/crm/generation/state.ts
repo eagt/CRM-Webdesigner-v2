@@ -92,6 +92,8 @@ export function flowReducer(state: FlowState, action: FlowAction): FlowState {
 /** Failures where asking the same thing again can work (the AI may answer next time, the key may be set by then). */
 const RETRYABLE: Record<FailureCode, boolean> = {
   not_signed_in: true,
+  // Asking again as the same person is refused again.
+  not_allowed: false,
   ai_not_set_up: true,
   invalid_request: false,
   not_found: false,

@@ -25,6 +25,14 @@ vi.mock("@/crm/auth/session", () => ({
   createSessionClient: async () => null,
 }));
 
+// Who may start writing (P5.10) is checked against the database; these tests
+// use a fake one, so the answer is the test's to give. The real check is
+// tested against the real database in tests/integration/generation.test.ts.
+const permission = vi.hoisted(() => ({ may: vi.fn(async () => true) }));
+vi.mock("@/crm/generation/permission", () => ({
+  mayStartWriting: permission.may,
+}));
+
 const spec = () => siteSpecSchema.parse(validSpec());
 
 // P3.6: the checks that run BEFORE the database or the AI is touched, and how
@@ -50,7 +58,33 @@ const actor = {
 };
 const SITE_ID = "6f1f4c0e-2b1d-4c53-9d1e-0a1b2c3d4e5f";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  permission.may.mockReset();
+  permission.may.mockImplementation(async () => true);
+});
+
+describe("runGeneration: who may write (P5.10)", () => {
+  it("refuses a first write by someone who may not start writing, before any limit, answer or AI call", async () => {
+    permission.may.mockImplementation(async () => false);
+    const claude = createMockClaude([]);
+    const out = await runGeneration(
+      { actor, ai: { client: claude } },
+      { kind: "create", answers: bakery() },
+    );
+    expect(out).toEqual({ ok: false, code: "not_allowed" });
+    expect(claude.calls).toHaveLength(0);
+    // Asked about this person, on this organisation's project. (The argument
+    // list is read by index: comparing the database stand-in would use it.)
+    const calls = permission.may.mock.calls as unknown as [unknown, unknown][];
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toEqual({
+      organisationId: actor.organisationId,
+      projectId: actor.projectId,
+      userId: actor.authorId,
+    });
+  });
+});
 
 describe("runGeneration: refused before anything is spent", () => {
   it("says the request is invalid for anything that is not one of the three requests", async () => {
