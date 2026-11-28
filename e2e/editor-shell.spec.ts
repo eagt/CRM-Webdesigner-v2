@@ -1452,3 +1452,102 @@ test("the fixed example can undo and redo but cannot save, and says so", async (
   await expect(saveStatus(page)).toHaveText("No changes.");
   await context.close();
 });
+
+// P5.1a: the links in the editor. The skip link stays the first Tab stop.
+
+const siteLinks = (page: Page) =>
+  page.getByRole("navigation", { name: "Site and account" });
+
+test("the links come right after the skip link in the Tab order", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Skip to the preview" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    siteLinks(page).getByRole("link", { name: "Edit answers" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    siteLinks(page).getByRole("link", { name: "Account" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    siteLinks(page).getByRole("button", { name: "Sign out" }),
+  ).toBeFocused();
+  expect(await axeViolations(page), "axe with the links").toEqual([]);
+});
+
+test("the links reach the answers screen and the account", async ({ page }) => {
+  await openEditor(page);
+  await siteLinks(page).getByRole("link", { name: "Edit answers" }).click();
+  await expect(page).toHaveURL(`${EDITOR_SERVER}/sites/${siteId}/answers`);
+  await expect(
+    page.getByRole("heading", {
+      name: "This site has no questionnaire answers",
+    }),
+  ).toBeVisible();
+  await openEditor(page);
+  await siteLinks(page).getByRole("link", { name: "Account" }).click();
+  await expect(page).toHaveURL(`${EDITOR_SERVER}/account`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Your account" }),
+  ).toBeVisible();
+});
+
+test("leaving with an unsaved change keeps it as a draft, and the editor offers it back", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
+  await expect(
+    siteLinks(page).getByText(/kept as a draft on this device/),
+  ).toBeVisible();
+  // Straight away, before the autosave pause has passed.
+  await siteLinks(page).getByRole("link", { name: "Edit answers" }).click();
+  await expect(page).toHaveURL(`${EDITOR_SERVER}/sites/${siteId}/answers`);
+  await page.goBack();
+  await expect(
+    page.getByRole("group", { name: "Unsaved draft found" }),
+  ).toBeVisible();
+});
+
+test("Sign out works from the editor, and the editor is closed afterwards", async ({
+  browser,
+}) => {
+  const file = "test-results/e2e-state-editor-signout.json";
+  await signInOnce(browser, EDITOR_SERVER, file);
+  const context = await browser.newContext({
+    baseURL: EDITOR_SERVER,
+    storageState: file,
+  });
+  const page = await context.newPage();
+  await blockOtherHosts(page);
+  await page.goto(`/sites/${siteId}/editor`);
+  await siteLinks(page).getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await page.goto(`/sites/${siteId}/editor`);
+  const url = new URL(page.url());
+  expect(url.pathname).toBe("/sign-in");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await context.close();
+});
+
+test("the fixed example has no links to a session", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: EDITOR_SERVER,
+    storageState: ANONYMOUS,
+  });
+  const page = await context.newPage();
+  await blockOtherHosts(page);
+  await page.goto("/dev/editor/fixture/valid-studio");
+  await expect(
+    page.getByRole("heading", { level: 1, name: /^Editing/ }),
+  ).toBeVisible();
+  await expect(siteLinks(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+  await context.close();
+});

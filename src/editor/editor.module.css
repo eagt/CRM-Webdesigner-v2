@@ -641,3 +641,37 @@
   padding-left: var(--crm-space-4);
   overflow-wrap: anywhere;
 }
+
+/* Links to the answers, the account and Sign out (P5.1a). After the skip link in the tab order. */
+.siteLinks {
+  display: grid;
+  gap: var(--crm-space-2);
+}
+
+.siteLinkList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.siteLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--crm-target);
+  padding: var(--crm-space-1) var(--crm-space-3);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+  color: var(--crm-color-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.siteLinkNote {
+  margin: 0;
+  color: var(--crm-color-muted);
+}

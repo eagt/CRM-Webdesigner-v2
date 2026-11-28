@@ -48,6 +48,8 @@ import type { LibraryType } from "./section-starter";
 import { SectionLibrary } from "./SectionLibrary";
 import { SectionList } from "./SectionList";
 import { SectionPanel } from "./SectionPanel";
+import { SiteLinks, type LeaveProblem } from "./SiteLinks";
+import type { SiteLinksHost } from "./SiteLinks";
 import { TokenPanel } from "./TokenPanel";
 import { VersionHistoryPanel, type RestoreResult } from "./VersionHistoryPanel";
 import { VariantPicker } from "./VariantPicker";
@@ -91,6 +93,11 @@ export interface EditorShellProps {
    * saving is unavailable and says so.
    */
   saveHost?: SaveHost | null;
+  /**
+   * Links to the answers screen and the account, and Sign out (P5.1a), or
+   * `null`/absent where there is no session (the fixture): nothing shows.
+   */
+  siteLinks?: SiteLinksHost | null;
 }
 
 /** How long the draft waits after the last change before it is kept (ms). */
@@ -128,6 +135,7 @@ export function EditorShell({
   sectionCss,
   mediaHost = null,
   saveHost = null,
+  siteLinks = null,
 }: EditorShellProps) {
   // The draft is the history's present: the spec with the team's edits, in
   // memory (P4.2). Undo and redo move along the history (P4.7); a draft is
@@ -398,6 +406,15 @@ export function EditorShell({
     }, AUTOSAVE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [drafts, siteId, version, found, dirty, touched, spec]);
+
+  const [leaveProblem, setLeaveProblem] = useState<LeaveProblem>(null);
+  /** Writes the draft now (before leaving), not after the autosave pause. */
+  const keepDraftNow = () => {
+    if (!drafts || siteId === null || version === null) return false;
+    const ok = writeDraft(drafts, { siteId, baseVersion: version, spec });
+    if (ok) setKept({ spec, ok });
+    return ok;
+  };
 
   const draftNote: DraftNote =
     dirty && kept?.spec === spec ? (kept.ok ? "kept" : "not-kept") : "none";
@@ -670,6 +687,16 @@ export function EditorShell({
         {UI.skipToPreview}
       </a>
       <h1 className={styles.title}>{UI.title(spec.meta.name)}</h1>
+
+      {siteLinks ? (
+        <SiteLinks
+          host={siteLinks}
+          unsaved={dirty}
+          keepDraft={keepDraftNow}
+          problem={leaveProblem}
+          onProblem={setLeaveProblem}
+        />
+      ) : null}
 
       {found ? (
         <DraftPrompt
