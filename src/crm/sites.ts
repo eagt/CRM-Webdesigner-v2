@@ -37,6 +37,11 @@ export interface Site {
 }
 
 export type SiteErrorCode =
+  /**
+   * The database refused the write because of who made it: a client's version
+   * that removes content (P5.4). Nothing was written.
+   */
+  | "not_allowed"
   /** The site, version, project or author does not exist in this organisation. */
   | "not_found"
   /**
@@ -311,6 +316,12 @@ export function fromDbError(
         { cause: error },
       );
     }
+    case "23001":
+      return new SiteRepositoryError(
+        "not_allowed",
+        `${what} failed: this person is not allowed to remove content.`,
+        { cause: error },
+      );
     case "23514":
       return new SiteRepositoryError(
         "invalid",

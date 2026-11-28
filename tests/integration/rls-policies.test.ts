@@ -304,20 +304,31 @@ describe("what a person can write", () => {
     }
   });
 
-  it("nobody deletes anything with their own session", async () => {
-    for (const table of [
-      "organisations",
-      "projects",
-      "sites",
-      "site_versions",
-      "memberships",
-    ]) {
-      const r = await dbs.admin
-        .from(table)
-        .delete()
-        .not("created_at", "is", null);
-      expect(r.error?.code, table).toBe("42501");
+  it("nobody deletes content with their own session, a client least of all", async () => {
+    for (const key of ["admin", "team", "client"] as Key[]) {
+      // A column every row has, for the filter a delete needs.
+      for (const [table, column] of [
+        ["organisations", "id"],
+        ["projects", "id"],
+        ["sites", "id"],
+        ["site_versions", "id"],
+        ["memberships", "user_id"],
+        ["organisation_settings", "organisation_id"],
+        ["ai_usage", "id"],
+      ]) {
+        const r = await dbs[key].from(table).delete().not(column, "is", null);
+        // No DELETE privilege at all: refused, not just hidden.
+        expect(r.error?.code, `${key} ${table}`).toBe("42501");
+      }
     }
+    // Everything is still there.
+    const { rows } = await withPg((pg) =>
+      pg.query(
+        "select (select count(*) from public.sites where id = any($1::uuid[]))::int as n",
+        [[siteA1, siteA2, siteB]],
+      ),
+    );
+    expect(rows[0].n).toBe(3);
   });
 
   it("only an admin manages assignments, and not across organisations", async () => {
@@ -396,7 +407,8 @@ describe("what a person can write", () => {
     const clientDelete = await dbs.admin
       .from("capability_grants")
       .insert(cap(ids.client, "delete"));
-    expect(clientDelete.error?.code).toBe("42501");
+    // The trigger (P5.4) answers before the policy does; either way it is refused.
+    expect(clientDelete.error?.code).toBe("23001");
     // The team member sees their own grants, the client sees none of theirs.
     const own = await dbs.team.from("capability_grants").select("capability");
     expect(sorted((own.data ?? []).map((r) => r.capability))).toEqual([
