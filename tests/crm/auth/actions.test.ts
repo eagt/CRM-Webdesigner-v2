@@ -30,7 +30,10 @@ vi.mock("@/crm/auth/session", () => ({
 vi.mock("@/crm/auth/service-client", () => ({
   createServiceClient: mocks.createServiceClient,
 }));
-vi.mock("@/crm/auth/invite", () => ({ createInvite: mocks.createInvite }));
+vi.mock("@/crm/auth/invite", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/crm/auth/invite")>()),
+  createInvite: mocks.createInvite,
+}));
 
 const form = (values: Record<string, string>) => {
   const data = new FormData();
@@ -144,6 +147,26 @@ describe("setPasswordAction", () => {
     expect(mocks.updateUser).toHaveBeenCalledWith({ password: good });
   });
 
+  // P5.9: an invited client goes on to their project's questionnaire, and only there.
+  it("goes on to the questionnaire a client's invitation carried", async () => {
+    const next = "/projects/11111111-1111-4111-8111-111111111111/questionnaire";
+    await expect(
+      setPasswordAction(START, form({ password: good, confirm: good, next })),
+    ).rejects.toThrow(`REDIRECT ${next}`);
+  });
+
+  it.each([
+    "/admin",
+    "https://evil.example/x",
+    "//evil.example",
+    "/projects/11111111-1111-4111-8111-111111111111/editor",
+    "/projects/x/questionnaire",
+  ])("ignores any other `next` (%s) and goes to the account", async (next) => {
+    await expect(
+      setPasswordAction(START, form({ password: good, confirm: good, next })),
+    ).rejects.toThrow("REDIRECT /account?password=saved");
+  });
+
   it.each([
     ["too short", { password: "short", confirm: "short" }, /at least 10/],
     [
@@ -191,13 +214,20 @@ describe("inviteAction", () => {
     mocks.createInvite.mockResolvedValue({ ok: true });
     const state = await inviteAction(
       { outcome: null },
-      form({ email: "n@x.test", role: "client", organisationId: "evil" }),
+      form({
+        email: "n@x.test",
+        role: "client",
+        projectId: "p-1",
+        organisationId: "evil",
+      }),
     );
     expect(state).toEqual({ outcome: { ok: true } });
+    // The project is a choice on the form (checked by `createInvite` against
+    // the administrator's own organisation); the organisation is not.
     expect(mocks.createInvite).toHaveBeenCalledExactlyOnceWith(
       db,
       { id: "u1", email: "a@x.test" },
-      { email: "n@x.test", role: "client" },
+      { email: "n@x.test", role: "client", projectId: "p-1" },
     );
   });
 

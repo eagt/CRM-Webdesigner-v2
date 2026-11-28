@@ -135,6 +135,8 @@ The stopgaps of P3.8a and P3.9 (`ENABLE_QUESTIONNAIRE`, `ENABLE_E2E_ACTOR`, a th
 
 - **`tests/integration/permissions-table.test.ts` (P5.8):** the brief's permissions table row by row and role by role, each row naming its layer (POSTGRES or SERVER), rows with no feature yet as `it.todo`, and the cross-organisation sweep (every table, writes, saves, history, files). Add a row here when a row is added to the brief's table, and turn a `todo` into a test when its task lands.
 
+- **Client questionnaire (P5.9):** `tests/integration/client-questionnaire.test.ts` (answers saved as version 1 by the client with nothing in `ai_usage`; `already_done`; archived sites do not count; not on the project, another organisation's project, invalid input; an invitation that carries a project: assignment, `next`, reissue, nothing left behind on refusal), `tests/crm/client-questionnaire.test.tsx` (the client's form states, the one path an invitation may carry, no AI module in the client path), `tests/crm/auth/actions.test.ts` and `tests/app/proxy-auth.test.ts`, and the whole journey in `e2e/admin.spec.ts` (invite, link, password, questionnaire, send, version 1, no usage, reopening, another project refused).
+
 ## RLS baseline (P0.4)
 
 Migration `20261125233647_rls_baseline.sql` adds an event trigger that enables RLS on every table created in `public` (`CREATE TABLE`, `CREATE TABLE AS`, `SELECT INTO`, partitioned tables). With RLS on and no policy, `anon` and `authenticated` get nothing, so a table is only reachable once a migration adds an explicit policy. Migrations should still write `alter table ... enable row level security` themselves, so the intent shows in review.

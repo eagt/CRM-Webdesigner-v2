@@ -9,10 +9,13 @@ const INITIAL: FormState = { error: null };
 
 /** Choose a password: the last step of accepting an invitation, and "change password" later. */
 export function SetPasswordForm({
+  next,
   action = setPasswordAction,
   minLength = MIN_PASSWORD_LENGTH,
   maxLength = MAX_PASSWORD_LENGTH,
 }: {
+  /** Where an invited client goes next (their project's questionnaire), if anywhere. */
+  next?: string;
   action?: (previous: FormState, data: FormData) => Promise<FormState>;
   minLength?: number;
   maxLength?: number;
@@ -20,6 +23,7 @@ export function SetPasswordForm({
   const [state, run, pending] = useActionState(action, INITIAL);
   return (
     <form action={run} className={styles.form} noValidate>
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       {state.error ? (
         <p role="alert" className={styles.error}>
           {state.error}

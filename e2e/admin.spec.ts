@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createSite } from "../src/crm/site-repository";
 import type { Database } from "../src/types/database.types";
 import {
+  readUsage,
   E2E_AUTHOR_ID,
   E2E_ORGANISATION_ID,
   E2E_PROJECT_ID,
@@ -14,7 +15,7 @@ import {
   type LocalStack,
 } from "./support/e2e-stack";
 import { ANONYMOUS, signInOnce } from "./support/sign-in";
-import { blockOtherHosts } from "./support/questionnaire";
+import { STEP_FILLERS, blockOtherHosts, next } from "./support/questionnaire";
 
 /**
  * P5.6: the admin screens in a real browser, against the real server and the
@@ -470,6 +471,116 @@ test("a team member sees no admin link, and the admin screens say only an admini
     );
     await expect(page.getByRole("button", { name: /^Save/ })).toHaveCount(0);
   }
+  await context.close();
+});
+
+// P5.9: the agency invites a client to a project, the client opens the link,
+// chooses a password, lands on that project's questionnaire and sends the
+// answers: version 1, authored by the client, and no AI is called.
+test("an administrator invites a client to a project; the client answers and the answers arrive as version 1, with no AI call", async ({
+  page,
+  browser,
+}) => {
+  const email = "e2e-invited-client@e2e.invalid";
+  const password = "e2e-invited-password-1";
+  // A fresh project with no site, so the questionnaire is still to do.
+  const created = await service
+    .from("projects")
+    .insert({ organisation_id: E2E_ORGANISATION_ID, name: "Client project" })
+    .select("id")
+    .single();
+  const projectId = created.data!.id;
+
+  await page.goto("/invite");
+  await page.getByLabel("Email of the person to invite").fill(email);
+  await page.getByLabel("Role").selectOption("client");
+  await page
+    .getByLabel(/^Project whose questionnaire they open/)
+    .selectOption({ label: "Client project" });
+  expect(await axeViolations(page), "axe on the invite form").toEqual([]);
+  await page.getByRole("button", { name: "Make invitation link" }).click();
+  const link = await page.getByLabel("Invitation link").inputValue();
+  expect(new URL(link).searchParams.get("next")).toBe(
+    `/projects/${projectId}/questionnaire`,
+  );
+
+  // The client: not signed in, opens the link.
+  const context = await browser.newContext({
+    baseURL: SERVER,
+    storageState: ANONYMOUS,
+  });
+  const client = await context.newPage();
+  await blockOtherHosts(client);
+  await client.emulateMedia({ reducedMotion: "reduce" });
+  await client.goto(link);
+  await expect(
+    client.getByRole("heading", { level: 1, name: "Choose a password" }),
+  ).toBeVisible();
+  await client.getByLabel("New password").fill(password);
+  await client.getByLabel("Type it again").fill(password);
+  await client.getByRole("button", { name: /^Save/ }).click();
+  await expect(client).toHaveURL(
+    `${SERVER}/projects/${projectId}/questionnaire`,
+  );
+  await expect(
+    client.getByRole("heading", {
+      level: 1,
+      name: "Tell us about your business",
+    }),
+  ).toBeVisible();
+
+  for (const step of STEP_FILLERS) {
+    await expect(client.getByRole("heading", { level: 2 })).toHaveText(
+      step.heading,
+    );
+    await step.fill(client);
+    await next(client);
+  }
+  await expect(client.getByRole("heading", { level: 2 })).toHaveText("Review");
+  await client.getByRole("button", { name: "Finish questionnaire" }).click();
+  await expect(
+    client.getByRole("heading", { level: 2, name: "Send your answers" }),
+  ).toBeVisible();
+  expect(await axeViolations(client), "axe on the send step").toEqual([]);
+  await client.getByRole("button", { name: "Send my answers" }).click();
+  await expect(
+    client.getByRole("heading", { level: 2, name: "Thank you" }),
+  ).toBeVisible();
+
+  // Version 1, by the client, from the questionnaire; nothing was written by an AI.
+  const sites = await service
+    .from("sites")
+    .select("id, site_versions(version, author_id, change_summary)")
+    .eq("project_id", projectId);
+  expect(sites.data).toHaveLength(1);
+  const versions = sites.data![0].site_versions as {
+    version: number;
+    author_id: string;
+    change_summary: string;
+  }[];
+  expect(versions).toHaveLength(1);
+  expect(versions[0]).toMatchObject({
+    version: 1,
+    change_summary: "Created from the questionnaire",
+  });
+  const account = (
+    await service.auth.admin.listUsers({ perPage: 200 })
+  ).data.users.find((u) => u.email === email);
+  expect(versions[0].author_id).toBe(account!.id);
+  expect(await readUsage(stack)).toEqual([]);
+
+  // Opened again, the page says it was done and shows no form; the client can reach it from the account.
+  await client.goto(`/projects/${projectId}/questionnaire`);
+  await expect(client.getByText("already sent")).toBeVisible();
+  await client.goto("/account");
+  await expect(
+    client.getByRole("link", { name: "Open the questionnaire" }),
+  ).toHaveAttribute("href", `/projects/${projectId}/questionnaire`);
+  // The client cannot open another project's questionnaire.
+  await client.goto(`/projects/${E2E_PROJECT_ID}/questionnaire`);
+  await expect(client.locator("p[role='alert']")).toContainText(
+    "not available to you",
+  );
   await context.close();
 });
 

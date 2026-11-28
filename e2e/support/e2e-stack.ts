@@ -187,9 +187,11 @@ export async function removeTestOrganisation(stack: LocalStack) {
         "delete from public.memberships where organisation_id = $1",
         [E2E_ORGANISATION_ID],
       );
-      await db.query("delete from public.projects where id = $1", [
-        E2E_PROJECT_ID,
-      ]);
+      // The seeded project, and any a spec made (P5.9).
+      await db.query(
+        "delete from public.projects where id = $1 or organisation_id = $2",
+        [E2E_PROJECT_ID, E2E_ORGANISATION_ID],
+      );
       await db.query("delete from public.organisations where id = $1", [
         E2E_ORGANISATION_ID,
       ]);
