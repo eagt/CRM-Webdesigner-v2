@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  FULL_RIGHTS,
   canRestore,
   denialsFor,
+  editorRights,
+  mayEditSection,
   type Denial,
   type SaveRights,
 } from "@/crm/save-permission";
@@ -262,5 +265,103 @@ describe("restoring", () => {
         sectionLimit: null,
       }),
     ).toBe(false);
+  });
+});
+
+// P5.7: the editor's flags are derived from the same rights, and must agree
+// with what the server would refuse. For every combination of rights, a
+// change of each kind is tried against `denialsFor`; the flag the editor uses
+// to open or close the matching control must say the same.
+describe("the editor's rights agree with the server's", () => {
+  const roles: SaveRights["role"][] = ["admin", "team", "client"];
+  const capabilitySets: Capability[][] = [
+    [],
+    ["design_tokens"],
+    ["add_reorder"],
+    ["delete"],
+    ["restore"],
+    ["design_tokens", "add_reorder", "delete", "publish", "restore"],
+  ];
+  const limits: (string[] | null)[] = [null, [], ["sec_home_hero"], ["other"]];
+  const combos: SaveRights[] = [];
+  for (const role of roles) {
+    for (const assigned of [true, false]) {
+      for (const capabilities of capabilitySets) {
+        for (const sectionLimit of limits) {
+          combos.push({ role, assigned, capabilities, sectionLimit });
+        }
+      }
+    }
+  }
+
+  const heroId = base.pages[0].sections[0].id;
+  const changes: Record<string, (s: SiteSpec) => void> = {
+    design: (s) => void (s.design.template = "changed"),
+    addReorder: (s) => void s.pages[0].sections.reverse(),
+    delete: (s) => void s.navigation.header.pop(),
+    siteWide: (s) => void (s.pages[0].title = "A new title"),
+    section: (s) => heading(s, 0, 0, "A new heading"),
+  };
+
+  function heading(spec: SiteSpec, page: number, index: number, text: string) {
+    (
+      spec.pages[page].sections[index].content as Record<string, unknown>
+    ).heading = text;
+  }
+
+  it("matches the server for every kind of change and every combination", () => {
+    for (const rights of combos) {
+      const ui = editorRights(rights);
+      const server = (kind: string) => {
+        const after = copy();
+        changes[kind](after);
+        return denialsFor(rights, base, after).length === 0;
+      };
+      const label = JSON.stringify(rights);
+      // A control that is open must be allowed by the server; a closed one refused.
+      expect(server("design"), `design ${label}`).toBe(ui.design);
+      expect(server("addReorder"), `addReorder ${label}`).toBe(ui.addReorder);
+      // Removing a navigation link is a deletion AND site-wide content.
+      expect(server("delete"), `delete ${label}`).toBe(
+        ui.delete && ui.siteWide,
+      );
+      expect(server("siteWide"), `siteWide ${label}`).toBe(ui.siteWide);
+      expect(server("section"), `section ${label}`).toBe(
+        mayEditSection(ui, heroId),
+      );
+      expect(canRestore(rights), `restore ${label}`).toBe(ui.restore);
+    }
+  });
+
+  it("an administrator and an open host are the same: everything", () => {
+    expect(
+      editorRights({
+        role: "admin",
+        assigned: false,
+        capabilities: [],
+        sectionLimit: null,
+      }),
+    ).toBe(FULL_RIGHTS);
+    expect(mayEditSection(FULL_RIGHTS, "anything")).toBe(true);
+  });
+
+  it("says why a client or a stranger can only look", () => {
+    expect(
+      editorRights({
+        role: "client",
+        assigned: true,
+        capabilities: [],
+        sectionLimit: null,
+      }).readOnly,
+    ).toBe("client");
+    expect(
+      editorRights({
+        role: "team",
+        assigned: false,
+        capabilities: [],
+        sectionLimit: null,
+      }).readOnly,
+    ).toBe("unassigned");
+    expect(editorRights(team()).readOnly).toBeNull();
   });
 });

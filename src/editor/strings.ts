@@ -101,6 +101,25 @@ const NOT_ALLOWED_PART: Record<string, string> = {
 export const UI = {
   title: (siteName: string) => `Editing ${siteName}`,
   skipToPreview: "Skip to the preview",
+  // P5.7: what a person may not do, said in words next to what is closed.
+  rights: {
+    readOnlyClient:
+      "You can look at this site but not change it: clients cannot edit it yet.",
+    readOnlyUnassigned:
+      "You can look at this site but not change it: you are not assigned to its project. Ask an administrator.",
+    design:
+      "You may not change the design. Ask an administrator for the right.",
+    addReorder:
+      "You may not add or reorder sections. Ask an administrator for the right.",
+    section:
+      "You may change only some sections of this site, and this is not one of them.",
+    siteWide:
+      "You may change only some sections, so page titles, search and navigation are closed to you.",
+    removeLinks:
+      "You may not remove links. Ask an administrator for the right.",
+    noRestore:
+      "You can look at earlier versions but not restore them. Ask an administrator for the right.",
+  },
   // P5.1a: where the editor leads, when the host gives links.
   site: {
     nav: "Site and account",

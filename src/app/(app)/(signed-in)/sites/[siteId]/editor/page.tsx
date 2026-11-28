@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { signOutAction } from "@/crm/auth/actions";
 import { EditorWithUploads } from "@/editor/EditorWithUploads";
 import { readSectionCss } from "@/renderer/section-css";
-import { loadMediaLimits, loadStoredSite } from "../../load";
+import { loadEditorRights, loadMediaLimits, loadStoredSite } from "../../load";
 
 /**
  * The editor shell on a stored site: `/sites/<site id>/editor` (P4.1; a real,
@@ -29,11 +29,13 @@ async function StoredEditor({
   const { siteId } = await params;
   const { spec, version } = await loadStoredSite(siteId);
   const limits = await loadMediaLimits();
+  const rights = await loadEditorRights(siteId);
   return (
     <EditorWithUploads
       spec={spec}
       sectionCss={readSectionCss()}
       site={{ siteId, version }}
+      rights={rights}
       siteLinks={{
         answersHref: `/sites/${encodeURIComponent(siteId)}/answers`,
         accountHref: "/account",

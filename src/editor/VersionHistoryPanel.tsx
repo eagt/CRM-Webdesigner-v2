@@ -20,6 +20,8 @@ export interface VersionHistoryPanelProps {
   /** Restores `version` on top of the current one; the shell adopts the result. */
   onRestore: (version: number) => Promise<RestoreResult>;
   announce: (message: string) => void;
+  /** May this person restore (P5.7)? When not, there is no Restore button and the panel says so. */
+  canRestore?: boolean;
 }
 
 export type RestoreResult =
@@ -51,6 +53,7 @@ export function VersionHistoryPanel({
   currentVersion,
   hasUnsaved,
   onRestore,
+  canRestore = true,
   announce,
 }: VersionHistoryPanelProps) {
   const ids = useId();
@@ -237,6 +240,9 @@ export function VersionHistoryPanel({
                 {problem}
               </p>
             ) : null}
+            {canRestore ? null : (
+              <p className={styles.help}>{UI.rights.noRestore}</p>
+            )}
             <ol aria-label={H.listLabel} className={styles.versionList}>
               {entries.map((entry) => (
                 <li key={entry.version} className={styles.versionRow}>
@@ -254,7 +260,7 @@ export function VersionHistoryPanel({
                     >
                       {H.showChanges(entry.version)}
                     </button>
-                    {entry.version !== currentVersion ? (
+                    {canRestore && entry.version !== currentVersion ? (
                       <button
                         type="button"
                         className={styles.saveButton}

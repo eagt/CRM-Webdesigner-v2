@@ -3,6 +3,11 @@ import { resolveGenerationActor } from "@/crm/generation/actor";
 import { uploadLimitBytes } from "@/crm/media/limits";
 import { orgStorageUsage } from "@/crm/media/uploads";
 import { getOrganisationSettings } from "@/crm/organisation-settings-repository";
+import {
+  editorRights,
+  loadSaveRights,
+  type EditorRights,
+} from "@/crm/save-permission";
 import { getQuestionnaireAnswers } from "@/crm/questionnaire-repository";
 import { getSite } from "@/crm/site-repository";
 
@@ -35,6 +40,28 @@ export async function loadStoredSite(siteId: string) {
   } catch {
     notFound();
   }
+}
+
+/**
+ * What the signed-in person may try in the editor (P5.7), from the same rights
+ * the server checks a save against. A person with no standing here (not a
+ * member, or the site is not found) can look but not change: the site itself
+ * is a 404 for them already.
+ */
+export async function loadEditorRights(siteId: string): Promise<EditorRights> {
+  const actor = await actorOrNotFound();
+  const loaded = await loadSaveRights(actor.db, {
+    organisationId: actor.organisationId,
+    siteId,
+    userId: actor.authorId,
+  }).catch(() => null);
+  if (loaded?.kind === "ok") return editorRights(loaded.rights);
+  return editorRights({
+    role: "team",
+    assigned: false,
+    capabilities: [],
+    sectionLimit: null,
+  });
 }
 
 /** The actor's upload limit and what its organisation has stored, for the picker (P4.4). */

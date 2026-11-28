@@ -14,6 +14,11 @@ export interface SectionListProps {
   onMove: (sectionId: string, step: -1 | 1) => void;
   /** A section was dropped on another one (drag and drop). */
   onDrop: (draggedId: string, targetId: string) => void;
+  /**
+   * May this person reorder (P5.7)? When not, the Move buttons are disabled
+   * and rows cannot be dragged; choosing a section still works.
+   */
+  canReorder?: boolean;
 }
 
 /** What a person is told a section is: its type, and its heading when it has one. */
@@ -40,6 +45,7 @@ export function SectionList({
   canMove,
   onMove,
   onDrop,
+  canReorder = true,
 }: SectionListProps) {
   const root = useRef<HTMLOListElement>(null);
   const refocus = useRef<{ id: string; step: -1 | 1 } | null>(null);
@@ -62,7 +68,7 @@ export function SectionList({
   }
 
   const move = (id: string, step: -1 | 1) => {
-    if (!canMove(id, step)) return;
+    if (!canReorder || !canMove(id, step)) return;
     refocus.current = { id, step };
     onMove(id, step);
   };
@@ -85,7 +91,7 @@ export function SectionList({
             <li
               key={section.id}
               className={classes}
-              draggable
+              draggable={canReorder}
               onDragStart={(event) => {
                 setDragged(section.id);
                 event.dataTransfer.effectAllowed = "move";
@@ -93,14 +99,14 @@ export function SectionList({
                 event.dataTransfer.setData("text/plain", section.id);
               }}
               onDragOver={(event) => {
-                if (dragged === null) return;
+                if (!canReorder || dragged === null) return;
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "move";
                 if (over !== section.id) setOver(section.id);
               }}
               onDrop={(event) => {
                 event.preventDefault();
-                if (dragged !== null && dragged !== section.id) {
+                if (canReorder && dragged !== null && dragged !== section.id) {
                   onDrop(dragged, section.id);
                 }
                 setDragged(null);
@@ -137,6 +143,7 @@ export function SectionList({
                       type="button"
                       className={styles.move}
                       data-move={`${section.id}:${step}`}
+                      disabled={!canReorder}
                       aria-disabled={enabled ? undefined : "true"}
                       aria-label={
                         step === -1

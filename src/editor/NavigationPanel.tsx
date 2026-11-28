@@ -21,6 +21,8 @@ const T = UI.nav;
 const EXTERNAL = "external";
 
 export interface NavigationPanelProps {
+  /** May this person remove links (P5.7)? When not, the Remove buttons are disabled. */
+  canRemove?: boolean;
   spec: SiteSpec;
   onSpec: (spec: SiteSpec, key?: string) => void;
   announce: (message: string) => void;
@@ -28,6 +30,7 @@ export interface NavigationPanelProps {
 
 /** The header and footer links (P4.9). Targets are picked from the site's pages or typed as a web address. */
 export function NavigationPanel({
+  canRemove = true,
   spec,
   onSpec,
   announce,
@@ -46,8 +49,12 @@ export function NavigationPanel({
           spec={spec}
           onSpec={onSpec}
           announce={announce}
+          canRemove={canRemove}
         />
       ))}
+      {canRemove ? null : (
+        <p className={styles.help}>{UI.rights.removeLinks}</p>
+      )}
     </section>
   );
 }
@@ -98,6 +105,7 @@ function LinkGroup({
   spec,
   onSpec,
   announce,
+  canRemove = true,
 }: NavigationPanelProps & { area: NavArea }) {
   const base = useId();
   const links = spec.navigation[area];
@@ -260,6 +268,7 @@ function LinkGroup({
                 type="button"
                 className={styles.move}
                 aria-label={T.remove(link.label, areaName)}
+                disabled={!canRemove}
                 onClick={() =>
                   take(
                     removeNavLink(spec, area, index),
