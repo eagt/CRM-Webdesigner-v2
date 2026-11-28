@@ -152,6 +152,48 @@ export type Database = {
           },
         ]
       }
+      capability_grants: {
+        Row: {
+          capability: string
+          created_at: string
+          granted_by: string | null
+          organisation_id: string
+          project_id: string
+          user_id: string
+        }
+        Insert: {
+          capability: string
+          created_at?: string
+          granted_by?: string | null
+          organisation_id: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          capability?: string
+          created_at?: string
+          granted_by?: string | null
+          organisation_id?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "capability_grants_assignment_fkey"
+            columns: ["project_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "project_assignments"
+            referencedColumns: ["project_id", "user_id"]
+          },
+          {
+            foreignKeyName: "capability_grants_organisation_fkey"
+            columns: ["project_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organisation_id"]
+          },
+        ]
+      }
       memberships: {
         Row: {
           created_at: string
@@ -240,6 +282,45 @@ export type Database = {
         }
         Relationships: []
       }
+      project_assignments: {
+        Row: {
+          assigned_by: string | null
+          created_at: string
+          organisation_id: string
+          project_id: string
+          user_id: string
+        }
+        Insert: {
+          assigned_by?: string | null
+          created_at?: string
+          organisation_id: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          assigned_by?: string | null
+          created_at?: string
+          organisation_id?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_assignments_member_fkey"
+            columns: ["organisation_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["organisation_id", "user_id"]
+          },
+          {
+            foreignKeyName: "project_assignments_project_same_organisation_fkey"
+            columns: ["project_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organisation_id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           created_at: string
@@ -266,6 +347,58 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "organisations"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      section_grants: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          organisation_id: string
+          project_id: string
+          section_id: string
+          site_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          organisation_id: string
+          project_id: string
+          section_id: string
+          site_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          organisation_id?: string
+          project_id?: string
+          section_id?: string
+          site_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "section_grants_assignment_fkey"
+            columns: ["project_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "project_assignments"
+            referencedColumns: ["project_id", "user_id"]
+          },
+          {
+            foreignKeyName: "section_grants_organisation_fkey"
+            columns: ["project_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organisation_id"]
+          },
+          {
+            foreignKeyName: "section_grants_site_fkey"
+            columns: ["site_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "project_id"]
           },
         ]
       }
