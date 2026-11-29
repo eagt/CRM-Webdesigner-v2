@@ -20,7 +20,7 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Local only in the repo. A hosted Supabase project now exists on the free plan but is not linked or migrated yet; see `docs/deployment.md`.
 - [x] **P0.4** **(pulled forward)** RLS baseline: every table created from now on has RLS enabled with deny-by-default. A migration test fails if any table lacks RLS.
 - [x] **P0.5** CI on GitHub Actions: typecheck, lint, unit, integration (with Supabase), accessibility, screenshot and e2e tests, and build on every PR and push to `main`. A failing check blocks merging.
-  - The repo is private, so GitHub branch protection is unavailable on the free plan. Do not set it up; the failing check blocks merging by discipline (see `CLAUDE.md`). CI minutes are limited to 2,000 a month on the free plan, so keep jobs lean.
+  - While the repo is private, GitHub branch protection is unavailable on the free plan; the failing check blocks merging by discipline. Once the repo is public (see `CLAUDE.md`, "Repository and GitHub"), check whether a ruleset for `main` is available and ask the owner before enabling it. CI minutes are limited to 2,000 a month on the free plan, so keep jobs lean.
   - Screenshot baselines are committed per platform (`-darwin` and `-linux`). The `-linux` ones are generated on the CI runner with the baseline workflow; see `docs/testing.md`.
 - [x] **P0.6** Vercel project linked with preview deploys per PR.
 - [x] **P0.7** Folder conventions: `src/spec` (schema), `src/sections` (components), `src/renderer`, `src/editor`, `src/crm`, `src/ai`, `src/export`.
@@ -29,7 +29,7 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - The rule matches the `@/` alias and `../` paths by text. If a check for other import forms is needed, `eslint-plugin-import` (`import/no-restricted-paths`) is already installed through `eslint-config-next`.
   - P2.6 (no hard-coded design values in sections) is a separate lint rule, done in `tools/design-lint/`.
 - [ ] **P0.8** Lean CI (added 2026-11-28 after 90% of the monthly Actions minutes went in three days). Drafts run nothing, a push to `main` runs only the static job, the `stack` job (integration, build, e2e, screenshots) shares one Supabase start and runs each part only when the changed files can affect it, and the screenshot-baselines workflow can target one spec. See `docs/testing.md`, "Continuous integration".
-  - Left: not ticked until the first real pull request runs on GitHub (after the minutes reset on 2026-12-01) and the skip lists are seen to behave. Check one docs-only, one tests-only and one `src/sections` pull request.
+  - Left: not ticked until the first real pull request runs on GitHub (in the public `CRM-Webdesigner-v2`, where CI is free; no pull requests while it is private) and the skip lists are seen to behave. Check one docs-only, one tests-only and one `src/sections` pull request.
 
 **Done when:** a blank app deploys to a Vercel preview from a PR with green CI.
 

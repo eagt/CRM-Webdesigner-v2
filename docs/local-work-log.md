@@ -1,6 +1,6 @@
-# Local work log (until 2 December 2026)
+# Local work log (move to the new repo, 2026-11-29)
 
-See "Local-only period" in `CLAUDE.md`. Delete this file when the stack has been pushed and merged.
+The local-only period ended on 2026-11-29 (rule replaced by "Repository and GitHub" in `CLAUDE.md`). Delete this file when the stack has been pushed and merged.
 
 ## Stack (oldest first)
 
@@ -58,3 +58,10 @@ What the owner must know:
 - Do not make the repository public until the old history is gone from GitHub.
 - A backup bundle of the OLD history (with the real email) is in the session scratchpad, `pre-rewrite.bundle`. Delete it when no longer needed.
 - Local git email for this repo is now the noreply address.
+
+## Move to `CRM-Webdesigner-v2` (2026-11-29)
+
+- `origin` now points at `git@github.com:eagt/CRM-Webdesigner-v2.git` (private, was empty). The old repo is an archive: never push to it.
+- Order: push all branches and the five `phase-*` tags except `main` (no CI runs); verify a fresh clone (gitleaks, grep for the old email and project ref, file trees against local branches); the owner makes the repo public, enables "Require approval for all external contributors" and re-enters the secrets `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`; then `main` is pushed once with `--no-verify`.
+- **One-off bypass of `.githooks/pre-push`:** the first push of `main` to the new repo, with `--no-verify`, authorised by the owner. Not to be repeated. Status: not yet done.
+- Then: `chore/lean-ci` as the first pull request, the stack as draft pull requests in order (mark ready, run the Linux baseline workflow for the owed specs, copy only those files, wait for green, squash-merge, `git rebase --onto main <old base> <branch>`).
