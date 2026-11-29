@@ -1,0 +1,116 @@
+/* The client portal (P6.1). Only the CRM tokens (globals.css), no raw values. */
+
+.heading {
+  margin: var(--crm-space-5) 0 var(--crm-space-2);
+  font-size: var(--crm-text-large);
+}
+
+.readOnly {
+  margin: 0 0 var(--crm-space-3);
+  color: var(--crm-color-muted);
+}
+
+.oldNotice {
+  margin: 0 0 var(--crm-space-3);
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 2px solid var(--crm-color-warning);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-warning-bg);
+  color: var(--crm-color-warning);
+}
+
+.projectList {
+  display: grid;
+  gap: var(--crm-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.projectItem {
+  display: flex;
+  align-items: center;
+  min-height: var(--crm-target);
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 1px solid var(--crm-color-divider);
+  border-radius: var(--crm-radius);
+}
+
+.previewBlock {
+  display: grid;
+  gap: var(--crm-space-2);
+}
+
+.pageLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-1) var(--crm-space-4);
+  margin: 0 0 var(--crm-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.pageLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--crm-target);
+}
+
+.pageLinks a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.link {
+  color: var(--crm-color-primary);
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  height: var(--crm-preview-height);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+}
+
+@media (min-width: 64rem) {
+  .frame {
+    height: var(--crm-preview-height-wide);
+  }
+}
+
+.history {
+  display: grid;
+  gap: var(--crm-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historyItem {
+  display: grid;
+  gap: var(--crm-space-1);
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 1px solid var(--crm-color-divider);
+  border-radius: var(--crm-radius);
+  overflow-wrap: anywhere;
+}
+
+.historyItem time {
+  color: var(--crm-color-muted);
+  font-size: var(--crm-text-small);
+}
+
+.historyItem a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--crm-target);
+}
+
+.link:focus-visible,
+.pageLinks a:focus-visible,
+.historyItem a:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}

@@ -62,7 +62,10 @@ async function Details({
           <ul>
             {projects.map((project) => (
               <li key={project.id}>
-                {project.name}:{" "}
+                <Link href={`/projects/${project.id}`} className={styles.link}>
+                  {project.name}
+                </Link>
+                {": "}
                 <Link
                   href={`/projects/${project.id}/questionnaire`}
                   className={styles.link}

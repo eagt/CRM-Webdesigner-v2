@@ -1,0 +1,177 @@
+import Link from "next/link";
+import authStyles from "../auth/auth.module.css";
+import styles from "./portal.module.css";
+import { projectHref } from "./links";
+import type { ProjectViewOutcome } from "./projects";
+import { SitePreview } from "./SitePreview";
+import { PORTAL } from "./strings";
+
+export interface ProjectScreenProps {
+  outcome: ProjectViewOutcome;
+  /** The page asked for in the address (`""`: the home page). */
+  page: string;
+  sectionCss: readonly string[];
+  /** Whether the viewer can open the questionnaire (a project with no site yet). */
+  questionnaireHref?: string;
+  /** More screens for the project (comments, notes, review ...) go here. */
+  children?: React.ReactNode;
+}
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
+function when(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "" : `${dateFormat.format(date)} UTC`;
+}
+
+/** One project: the site's preview and its version history, read only (P6.1). */
+export function ProjectScreen({
+  outcome,
+  page,
+  sectionCss,
+  questionnaireHref,
+  children,
+}: ProjectScreenProps) {
+  if (!outcome.ok) {
+    return (
+      <p role="alert" className={authStyles.error}>
+        {outcome.code === "not_found" ? PORTAL.notFound : PORTAL.failed}
+      </p>
+    );
+  }
+  const { project, site, sites } = outcome;
+  if (!site) {
+    return (
+      <>
+        <p className={authStyles.intro}>{PORTAL.noSite}</p>
+        {questionnaireHref ? (
+          <Link href={questionnaireHref} className={authStyles.link}>
+            {PORTAL.noSiteQuestionnaire}
+          </Link>
+        ) : null}
+      </>
+    );
+  }
+  const choice = (extra: { version?: number; page?: string }) => ({
+    site: sites.length > 1 ? site.id : undefined,
+    version:
+      extra.version ??
+      (site.shownVersion === site.latestVersion
+        ? undefined
+        : site.shownVersion),
+    page: extra.page,
+  });
+  const pages = site.spec.pages.map((p) => ({
+    slug: p.slug,
+    title: p.title,
+    href: projectHref(project.id, choice({ page: p.slug || undefined })),
+  }));
+  const isOld = site.shownVersion !== site.latestVersion;
+  return (
+    <>
+      <p className={styles.readOnly}>{PORTAL.readOnly}</p>
+      {outcome.versionMissing ? (
+        <p role="status" className={authStyles.hint}>
+          {PORTAL.versionMissing}
+        </p>
+      ) : null}
+      {sites.length > 1 ? (
+        <nav aria-label={PORTAL.siteChoice}>
+          <ul className={styles.pageLinks}>
+            {sites.map((s, index) => (
+              <li key={s.id}>
+                <Link
+                  href={projectHref(project.id, { site: s.id })}
+                  className={authStyles.link}
+                  aria-current={s.id === site.id ? "page" : undefined}
+                >
+                  {PORTAL.siteLabel(index + 1)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+      {isOld ? (
+        <p role="status" className={styles.oldNotice}>
+          {PORTAL.viewingOld(site.shownVersion, site.latestVersion)}{" "}
+          <Link
+            href={projectHref(project.id, {
+              site: sites.length > 1 ? site.id : undefined,
+              page: page || undefined,
+            })}
+            className={authStyles.link}
+          >
+            {PORTAL.backToLatest}
+          </Link>
+        </p>
+      ) : null}
+      <section aria-labelledby="portal-site">
+        <h2 id="portal-site" className={styles.heading}>
+          {PORTAL.previewHeading}
+        </h2>
+        <SitePreview
+          spec={site.spec}
+          slug={page}
+          pages={pages}
+          sectionCss={sectionCss}
+        />
+      </section>
+      {children}
+      <section aria-labelledby="portal-history">
+        <h2 id="portal-history" className={styles.heading}>
+          {PORTAL.historyHeading}
+        </h2>
+        <p className={authStyles.hint}>{PORTAL.historyIntro}</p>
+        <nav aria-label={PORTAL.historyNav}>
+          <ol className={styles.history}>
+            {site.history.map((entry) => {
+              const shown = entry.version === site.shownVersion;
+              return (
+                <li key={entry.version} className={styles.historyItem}>
+                  <strong>
+                    {PORTAL.versionLabel(entry.version)}
+                    {entry.version === site.latestVersion
+                      ? ` (${PORTAL.latest})`
+                      : ""}
+                  </strong>
+                  <span>{entry.summary || PORTAL.noSummary}</span>
+                  <time dateTime={entry.createdAt}>
+                    {when(entry.createdAt)}
+                  </time>
+                  {shown ? (
+                    <span>{PORTAL.showing}</span>
+                  ) : (
+                    <Link
+                      href={projectHref(project.id, {
+                        site: sites.length > 1 ? site.id : undefined,
+                        version:
+                          entry.version === site.latestVersion
+                            ? undefined
+                            : entry.version,
+                        page: page || undefined,
+                      })}
+                      className={authStyles.link}
+                      aria-label={PORTAL.viewVersion(entry.version)}
+                    >
+                      {PORTAL.viewVersion(entry.version)}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+        {site.historyTruncated ? (
+          <p className={authStyles.hint}>
+            {PORTAL.historyTruncated(site.history.length)}
+          </p>
+        ) : null}
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,271 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ProjectList } from "@/crm/portal/ProjectList";
+import { ProjectScreen } from "@/crm/portal/ProjectScreen";
+import {
+  portalSlugOfHref,
+  renderPortalDocument,
+} from "@/crm/portal/preview-document";
+import { projectHref } from "@/crm/portal/links";
+import type { ProjectViewOutcome } from "@/crm/portal/projects";
+import { fixtureSpec } from "../renderer/helpers";
+import { expectNoA11yViolations } from "../helpers/axe";
+
+// P6.1: the client portal screens. The data rules are in
+// `tests/integration/portal.test.ts`.
+
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+
+const PROJECT = "11111111-1111-4111-8111-111111111111";
+const SITE = "22222222-2222-4222-8222-222222222222";
+const studio = fixtureSpec("valid-studio");
+
+function view(
+  overrides: Partial<Extract<ProjectViewOutcome, { ok: true }>> = {},
+  site: Partial<
+    NonNullable<Extract<ProjectViewOutcome, { ok: true }>["site"]>
+  > = {},
+): ProjectViewOutcome {
+  return {
+    ok: true,
+    project: { id: PROJECT, name: "Bakery" },
+    sites: [{ id: SITE }],
+    versionMissing: false,
+    site: {
+      id: SITE,
+      latestVersion: 3,
+      shownVersion: 3,
+      spec: studio,
+      history: [
+        { version: 3, summary: "Third", createdAt: "2026-11-29T10:00:00Z" },
+        { version: 2, summary: "", createdAt: "2026-11-28T10:00:00Z" },
+        { version: 1, summary: "First", createdAt: "2026-11-27T10:00:00Z" },
+      ],
+      historyTruncated: false,
+      ...site,
+    },
+    ...overrides,
+  };
+}
+
+beforeEach(() => replace.mockClear());
+
+describe("ProjectList", () => {
+  it("lists the projects as links to their screens, accessibly", async () => {
+    const { container } = render(
+      <ProjectList
+        outcome={{
+          ok: true,
+          projects: [
+            { id: PROJECT, name: "Bakery" },
+            { id: SITE, name: "Florist" },
+          ],
+        }}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Open Bakery" });
+    expect(link.getAttribute("href")).toBe(`/projects/${PROJECT}`);
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    await expectNoA11yViolations(container);
+  });
+
+  it("says plainly when there are none, and when the read failed", async () => {
+    const { container, rerender } = render(
+      <ProjectList outcome={{ ok: true, projects: [] }} />,
+    );
+    expect(screen.getByText(/no projects yet/i)).toBeTruthy();
+    await expectNoA11yViolations(container);
+    rerender(<ProjectList outcome={{ ok: false, code: "failed" }} />);
+    expect(screen.getByRole("alert").textContent).toMatch(/could not be read/);
+  });
+});
+
+describe("ProjectScreen", () => {
+  it("shows the preview frame, the page links and the history, read only", async () => {
+    const { container } = render(
+      <ProjectScreen outcome={view()} page="" sectionCss={[]} />,
+    );
+    const frame = screen.getByTitle(/Preview of the page/) as HTMLIFrameElement;
+    expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
+    expect(frame.getAttribute("srcdoc")).toContain("<!DOCTYPE html>");
+    expect(screen.getByText(/Read only/)).toBeTruthy();
+    const pages = within(
+      screen.getByRole("navigation", { name: "Pages of the site" }),
+    );
+    expect(pages.getAllByRole("link")).toHaveLength(studio.pages.length);
+    const history = within(
+      screen.getByRole("navigation", { name: "Versions of the site" }),
+    );
+    expect(history.getAllByRole("listitem")).toHaveLength(3);
+    expect(history.getByText("Version 3 (latest)")).toBeTruthy();
+    expect(history.getByText("No description")).toBeTruthy();
+    // No control that writes anything.
+    expect(screen.queryByRole("button")).toBeNull();
+    await expectNoA11yViolations(container, { iframes: false });
+  });
+
+  it("links each version, keeping the page, and the shown one has no link", () => {
+    render(<ProjectScreen outcome={view()} page="services" sectionCss={[]} />);
+    const one = screen.getByRole("link", { name: "Look at version 1" });
+    expect(one.getAttribute("href")).toBe(
+      `/projects/${PROJECT}?version=1&page=services`,
+    );
+    expect(
+      screen.queryByRole("link", { name: "Look at version 3" }),
+    ).toBeNull();
+    expect(screen.getByText("Showing")).toBeTruthy();
+  });
+
+  it("says when an older version is shown, and links back to the latest", async () => {
+    const { container } = render(
+      <ProjectScreen
+        outcome={view({}, { shownVersion: 1 })}
+        page=""
+        sectionCss={[]}
+      />,
+    );
+    const note = screen.getByRole("status");
+    expect(note.textContent).toContain("looking at version 1");
+    expect(
+      within(note)
+        .getByRole("link", { name: "Back to the latest version" })
+        .getAttribute("href"),
+    ).toBe(`/projects/${PROJECT}`);
+    await expectNoA11yViolations(container, { iframes: false });
+  });
+
+  it("tells the person when the asked-for version did not exist", () => {
+    render(
+      <ProjectScreen
+        outcome={view({ versionMissing: true })}
+        page=""
+        sectionCss={[]}
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toMatch(/does not exist/);
+  });
+
+  it("a project with no site yet says so and offers the questionnaire", async () => {
+    const { container } = render(
+      <ProjectScreen
+        outcome={{ ...view(), site: null, sites: [] } as ProjectViewOutcome}
+        page=""
+        sectionCss={[]}
+        questionnaireHref={`/projects/${PROJECT}/questionnaire`}
+      />,
+    );
+    expect(screen.getByText(/no site to look at yet/)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Fill in the questionnaire" }),
+    ).toBeTruthy();
+    await expectNoA11yViolations(container);
+  });
+
+  it("a refusal and a failure are alerts, and the refusal does not say whether the project exists", () => {
+    const { rerender } = render(
+      <ProjectScreen
+        outcome={{ ok: false, code: "not_found" }}
+        page=""
+        sectionCss={[]}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /not available to you/,
+    );
+    rerender(
+      <ProjectScreen
+        outcome={{ ok: false, code: "failed" }}
+        page=""
+        sectionCss={[]}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toMatch(/could not be read/);
+  });
+
+  it("offers a choice between several sites", () => {
+    render(
+      <ProjectScreen
+        outcome={view({ sites: [{ id: SITE }, { id: PROJECT }] })}
+        page=""
+        sectionCss={[]}
+      />,
+    );
+    const nav = screen.getByRole("navigation", {
+      name: "Sites in this project",
+    });
+    expect(within(nav).getAllByRole("link")).toHaveLength(2);
+    expect(
+      screen
+        .getByRole("link", { name: "Look at version 1" })
+        .getAttribute("href"),
+    ).toContain(`site=${SITE}`);
+  });
+
+  it("follows a link to another page of the site inside the frame, and ignores any other link", async () => {
+    render(<ProjectScreen outcome={view()} page="" sectionCss={[]} />);
+    const frame = screen.getByTitle(/Preview of the page/) as HTMLIFrameElement;
+    const doc = frame.contentDocument;
+    if (!doc) throw new Error("no frame document");
+    doc.open();
+    doc.write(
+      `<!DOCTYPE html><body><a id="in" href="/preview/services">in</a><a id="out" href="https://example.com/">out</a></body>`,
+    );
+    doc.close();
+    await act(async () => {
+      fireEvent.load(frame);
+    });
+    const click = (id: string) => {
+      const event = new doc.defaultView!.MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+      });
+      doc.getElementById(id)!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(click("out")).toBe(true); // nothing leaves the preview
+    expect(replace).not.toHaveBeenCalled();
+    expect(click("in")).toBe(true);
+    expect(replace).toHaveBeenCalledWith(`/projects/${PROJECT}?page=services`, {
+      scroll: false,
+    });
+  });
+});
+
+describe("preview document", () => {
+  it("leaves out a hidden section, which the team's editor shows", () => {
+    const home = studio.pages[0];
+    const hidden = home.sections.find((s) => s.type !== "footer");
+    if (!hidden) throw new Error("fixture has no section");
+    const edited = structuredClone(studio);
+    const target = edited.pages[0].sections.find((s) => s.id === hidden.id)!;
+    target.visible = false;
+    const before = renderPortalDocument(studio, "", []).plan;
+    const after = renderPortalDocument(edited, "", []).plan;
+    const ids = (p: typeof before) =>
+      [...p.main, ...p.footers].map((s) => s.id);
+    expect(ids(before)).toContain(hidden.id);
+    expect(ids(after)).not.toContain(hidden.id);
+  });
+
+  it("falls back to the home page for a slug the spec does not have", () => {
+    expect(renderPortalDocument(studio, "no-such-page", []).slug).toBe("");
+    expect(renderPortalDocument(studio, "services", []).slug).toBe("services");
+  });
+
+  it("reads page links only under the preview base", () => {
+    expect(portalSlugOfHref("/preview")).toBe("");
+    expect(portalSlugOfHref("/preview/about/")).toBe("about");
+    expect(portalSlugOfHref("/preview/a/b?x=1#y")).toBe("a/b");
+    expect(portalSlugOfHref("/other")).toBeNull();
+    expect(portalSlugOfHref("//evil.example/preview/x")).toBeNull();
+    expect(portalSlugOfHref(null)).toBeNull();
+  });
+
+  it("builds project addresses that keep only what was chosen", () => {
+    expect(projectHref(PROJECT)).toBe(`/projects/${PROJECT}`);
+    expect(projectHref(PROJECT, { version: 2, page: "a b" })).toBe(
+      `/projects/${PROJECT}?version=2&page=a+b`,
+    );
+  });
+});

@@ -150,3 +150,12 @@ Which AI service an organisation uses: Claude, or any OpenAI-compatible service 
 - Only the sign-in form is covered: it is the one anonymous Auth form. Accepting an invitation, setting a password and inviting happen with a session or through the server's own key, and there is no sign-up, magic link or password reset.
 - Order on the hosted project: set `TURNSTILE_SITE_KEY` and deploy first, then switch the CAPTCHA setting on. With the setting on and no widget, every sign-in is refused.
 - Not verified here: a real sign-in against Supabase with CAPTCHA on (the local stack has none; the previews and screenshots run without a site key, so nothing reaches Cloudflare). Checked by hand on the hosted project after the owner turns it on.
+
+## Client portal (P6.1)
+
+`src/crm/portal/`. What a person sees of a project, read only: `/projects` (the list) and `/projects/<id>` (the site and its versions).
+
+- `viewer.ts`: `resolveViewer()` is the signed-in person with their organisation and role, from `memberships`. It needs no project (unlike the generation actor).
+- `projects.ts`: `listViewableProjects`, `mayViewProject` (a live project of the viewer's own organisation, and an administrator or assigned) and `loadProjectView` (outcomes, never throws). A project the person may not see is `not_found`. **Later tasks that act on a project (comments, notes, review) must call `mayViewProject` first**, so every Phase 6 write has one definition of "may see".
+- `preview-document.tsx`, `PortalPreview.tsx`, `SitePreview.tsx`: the page drawn by the real renderer in a frame with `sandbox="allow-same-origin"`; hidden sections are left out (the editor's preview shows them, this one does not). The section CSS is read on the server (`readSectionCss`) and passed down.
+- `ProjectList.tsx`, `ProjectScreen.tsx`: presentational; `ProjectScreen` takes `children` for the screens later tasks add. `strings.ts` holds every word. Dev preview: `/dev/portal/<state>` (`preview-states.ts`).
