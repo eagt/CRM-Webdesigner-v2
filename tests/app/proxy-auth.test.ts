@@ -17,6 +17,9 @@ const PROTECTED = [
   "/sites/11111111-1111-4111-8111-111111111111/editor",
   "/sites/x/answers",
   "/invite",
+  "/admin",
+  "/admin/people/33333333-3333-4333-8333-333333333333",
+  "/admin/ai",
   "/account",
   "/auth/set-password",
 ];

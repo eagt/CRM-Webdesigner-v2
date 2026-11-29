@@ -163,6 +163,17 @@ export async function removeTestOrganisation(stack: LocalStack) {
         "delete from public.site_versions where organisation_id = $1",
         [E2E_ORGANISATION_ID],
       );
+      // Access rows (P5.2) hang on sites, projects and memberships.
+      for (const table of [
+        "section_grants",
+        "capability_grants",
+        "project_assignments",
+      ]) {
+        await db.query(
+          `delete from public.${table} where organisation_id = $1`,
+          [E2E_ORGANISATION_ID],
+        );
+      }
       await db.query("delete from public.sites where organisation_id = $1", [
         E2E_ORGANISATION_ID,
       ]);

@@ -1,0 +1,81 @@
+/* The admin screens (P5.6). Only the CRM tokens (globals.css), no raw values. */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 var(--crm-space-4);
+}
+
+.table th,
+.table td {
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border-bottom: 1px solid var(--crm-color-divider);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-1) var(--crm-space-4);
+  margin: 0 0 var(--crm-space-4);
+}
+
+.group {
+  display: grid;
+  gap: var(--crm-space-3);
+  margin: 0 0 var(--crm-space-5);
+  padding: var(--crm-space-3);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+}
+
+.group legend {
+  padding-inline: var(--crm-space-2);
+  font-weight: 700;
+}
+
+.subgroup {
+  display: grid;
+  gap: var(--crm-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.subgroup legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--crm-space-2);
+  min-height: var(--crm-target);
+}
+
+.check input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: var(--crm-space-1);
+}
+
+.check input:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+.notice {
+  margin: 0;
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 2px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-subtle);
+}
+
+.issues {
+  margin: 0;
+  padding-inline-start: var(--crm-space-4);
+}
