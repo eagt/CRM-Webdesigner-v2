@@ -63,5 +63,5 @@ What the owner must know:
 
 - `origin` now points at `git@github.com:eagt/CRM-Webdesigner-v2.git` (private, was empty). The old repo is an archive: never push to it.
 - Order: push all branches and the five `phase-*` tags except `main` (no CI runs); verify a fresh clone (gitleaks, grep for the old email and project ref, file trees against local branches); the owner makes the repo public, enables "Require approval for all external contributors" and re-enters the secrets `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`; then `main` is pushed once with `--no-verify`.
-- **One-off bypass of `.githooks/pre-push`:** the first push of `main` to the new repo, with `--no-verify`, authorised by the owner. Not to be repeated. Status: not yet done.
+- **One-off bypass of `.githooks/pre-push`:** the first push of `main` to the new repo, with `--no-verify`, authorised by the owner. Not to be repeated. Status: done 2026-11-29 (`main` pushed once with `--no-verify`, set as default branch; repo public).
 - Then: `chore/lean-ci` as the first pull request, the stack as draft pull requests in order (mark ready, run the Linux baseline workflow for the owed specs, copy only those files, wait for green, squash-merge, `git rebase --onto main <old base> <branch>`).
