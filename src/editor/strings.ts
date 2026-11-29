@@ -91,6 +91,17 @@ export const OPTION_LABEL: Record<string, string> = {
 export const UI = {
   title: (siteName: string) => `Editing ${siteName}`,
   skipToPreview: "Skip to the preview",
+  // P5.1a: where the editor leads, when the host gives links.
+  site: {
+    nav: "Site and account",
+    answers: "Edit answers",
+    account: "Account",
+    signOut: "Sign out",
+    keptOnLeave:
+      "Unsaved changes are kept as a draft on this device when you leave. They are offered again when you open this site.",
+    notKept:
+      "The draft could not be kept on this device, so you stay here. Save a version first, then leave.",
+  },
   pagesHeading: "Pages",
   pagesNav: "Pages of this site",
   noPages: "This site has no pages.",

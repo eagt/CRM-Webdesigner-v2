@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { signOutAction } from "@/crm/auth/actions";
 import { EditorWithUploads } from "@/editor/EditorWithUploads";
 import { readSectionCss } from "@/renderer/section-css";
 import { loadMediaLimits, loadStoredSite } from "../../load";
@@ -33,6 +34,11 @@ async function StoredEditor({
       spec={spec}
       sectionCss={readSectionCss()}
       site={{ siteId, version }}
+      siteLinks={{
+        answersHref: `/sites/${encodeURIComponent(siteId)}/answers`,
+        accountHref: "/account",
+        signOut: signOutAction,
+      }}
       {...limits}
     />
   );
