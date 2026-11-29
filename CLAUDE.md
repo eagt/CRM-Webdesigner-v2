@@ -70,7 +70,7 @@ The task list is `docs/tasks.md`. It follows the brief's build order.
 - Never tick a task whose tests are missing or failing. If a task is only partly done, leave it unticked and add a short note under it saying what's left.
 - If work turns up a new task, add it to the right phase in `docs/tasks.md` instead of doing it silently.
 - When every task in a phase is ticked, check the phase's "Done when" line before starting the next phase.
-- **Next-task prompt:** after a task's squash-merge, once CI on `main` is confirmed green, end the reply with a ready-to-paste prompt (in one code block) for the next unticked task in `docs/tasks.md`. Build it from the files, not from memory, and use the same structure as the previous prompt: files to read first; the task and a suggested branch name; context (what was just merged, with PR number and commit, and decisions later tasks must keep); scope boundaries (which later tasks own what); tests; and the machine rules (one browser session at a time, don't stop other Supabase stacks, `pnpm test:all` before committing, ask before merging, tags pushed by the owner, stop after the task). If the task is the last in its phase, say so and name the "Done when" check and tag. The prompt itself ends with this same instruction, so the chain continues.
+- **Next-task prompt:** only when stopping before a phase is finished (see "Working through a phase on my own"). Then end the reply with a ready-to-paste prompt (one code block) for the next unticked task, built from the files and not from memory: files to read first; the task and a suggested branch name; context (what was just merged, with PR number and commit, and decisions later tasks must keep); scope boundaries; tests; the machine rules. At the end of a phase the final report carries the prompt for the next phase's first task instead.
 
 ## Branching and pull requests
 
@@ -91,6 +91,22 @@ The repo is `eagt/CRM-Webdesigner-v2` (the old `CRM-Webdesigner` is a private ar
 - **While the repo is public:** standard runners are free, so pull requests and CI run as normal. Never change the repo's visibility; that is the owner's.
 - **Standing authorisation (owner, 2026-11-29):** without asking each time, push branches and tags (phase tags once the phase's "Done when" check passes on `main`), open pull requests, squash-merge them after green CI and delete their branches, and push migrations to the hosted Supabase project with the Supabase CLI (it is logged in and linked on this machine; check `supabase migration list --linked`, apply with `supabase db push`, regenerate types and keep local and remote in step). Stop and ask only for what only the owner can do: a new external account or project, anything that costs money, secrets and keys, changing the repo's visibility, and settings in a vendor dashboard that no tool here can reach.
 - The history was rewritten before the move (author email is the GitHub noreply address). Keep it so: no real email, secret or hosted project ref in any commit.
+
+## Working through a phase on my own
+
+When asked to run a phase, do all its tasks in order in one session, without stopping between them, and **start each task fresh**: re-read this file, the task's entry in `docs/tasks.md`, the READMEs of the folders it touches and `docs/local-work-log.md`; branch from an up-to-date `main`; run `pnpm test:all` on `main` first (red: fix that first and say so in the log). Nothing is carried in memory between tasks except what is written in the repo.
+
+Each task: branch, build with tests, scoped local checks, pull request, green CI, squash-merge, delete the branch, confirm CI on `main`, tick the task in the same pull request. Then the next task.
+
+**When blocked, take the best professional route, never a fake one:**
+
+- Choose the sensible default, say why under the task's "Decisions", and carry on. Do not ask.
+- If only the owner can unblock it (a new account or project, money, a secret or key, a visibility change, a vendor-dashboard setting no tool here reaches): build everything that needs none of that, behind a seam (an interface plus a free local adapter, mocks in tests), tick only what is verified, write a "Left (owner)" line on the task, add it to a "Waiting for the owner" list in `docs/local-work-log.md`, and continue with the next task that does not depend on it. Never write that something works that was not run.
+- Migrations: write them additive and backward compatible (the running site must keep working before and after). Test locally (`pnpm db:reset`, integration tests, RLS for every role). Before merging code that needs the new schema, apply it to the hosted project (`supabase migration list --linked`, `supabase db push`, check the list again), because merging to `main` deploys on Vercel. Regenerate the types (`pnpm db:types`).
+- Never skip, loosen or delete a test to get green. Read failures instead of re-running.
+- A task that adds a new dependency, service or setting: check the vendor's current official documentation that it is free for this project first (see "Cost rule").
+
+**Stop only when:** the phase's tasks are all done or all remaining ones wait for the owner; `pnpm test:all` or CI fails twice on a cause that cannot be found; or something would cost money, expose a secret or change visibility. Then: run the phase's "Done when" check and the full suite on `main`, push the phase tag if it passes, and report in this order: what was merged (PR numbers), what the owner must do (a short numbered list, only real actions), what is verified and what is not, and the prompt for the next phase.
 
 ## Testing (required for every task)
 
