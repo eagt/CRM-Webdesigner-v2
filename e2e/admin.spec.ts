@@ -299,6 +299,155 @@ test("the AI service: another service without a key, a key the server cannot sto
   expect(gone.data).toEqual([]);
 });
 
+test("what the administrator allowed shows in the editor, and the allowed save is accepted", async ({
+  browser,
+}) => {
+  // Limit the team member to the site's first section, with no extra rights.
+  const first = await service
+    .from("site_versions")
+    .select("spec")
+    .eq("site_id", siteId)
+    .order("version", { ascending: false })
+    .limit(1)
+    .single();
+  const spec = first.data?.spec as { pages: { sections: { id: string }[] }[] };
+  const sectionId = spec.pages[0].sections[0].id;
+  await service
+    .from("memberships")
+    .update({ role: "team" })
+    .eq("user_id", teamId);
+  await service.from("capability_grants").delete().eq("user_id", teamId);
+  await service.from("section_grants").delete().eq("user_id", teamId);
+  await service.from("project_assignments").delete().eq("user_id", teamId);
+  await service.from("project_assignments").insert({
+    organisation_id: E2E_ORGANISATION_ID,
+    project_id: E2E_PROJECT_ID,
+    user_id: teamId,
+  });
+  await service.from("section_grants").insert({
+    organisation_id: E2E_ORGANISATION_ID,
+    project_id: E2E_PROJECT_ID,
+    site_id: siteId,
+    user_id: teamId,
+    section_id: sectionId,
+  });
+  await signInOnce(browser, SERVER, TEAM_STATE, TEAM_EMAIL, TEAM_PASSWORD);
+  const context = await browser.newContext({
+    baseURL: SERVER,
+    storageState: TEAM_STATE,
+  });
+  const page = await context.newPage();
+  await blockOtherHosts(page);
+  await page.goto(`/sites/${siteId}/editor`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Editing",
+  );
+  const sections = page.getByRole("region", { name: /^Sections on/ });
+  // Closed: reordering, adding, the design, and what is site-wide.
+  await expect(
+    sections.getByRole("button", { name: "Add About" }),
+  ).toBeDisabled();
+  await expect(
+    sections.getByRole("button", { name: /^Move down:/ }).first(),
+  ).toBeDisabled();
+  await expect(page.getByText("You may not change the design.")).toBeVisible();
+  await expect(
+    page
+      .getByText(/page titles, search and navigation are closed to you/)
+      .first(),
+  ).toBeVisible();
+  // Open: the section they were given.
+  await sections
+    .getByRole("button", { name: /^Top banner/ })
+    .first()
+    .click();
+  const heading = page.getByRole("textbox", { name: "Heading (required)" });
+  await expect(heading).toBeEnabled();
+  expect(await axeViolations(page), "axe on a limited editor").toEqual([]);
+  // Closed: another section, with the reason.
+  await page
+    .getByRole("navigation", { name: "Pages" })
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  await sections
+    .getByRole("button", { name: /^Contact/ })
+    .first()
+    .click();
+  await expect(page.getByText(/this is not one of them/)).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: /^Heading/ }).first(),
+  ).toBeDisabled();
+  // The allowed change is saved by the server.
+  await page
+    .getByRole("navigation", { name: "Pages" })
+    .getByRole("button", { name: /^Home/ })
+    .click();
+  await sections
+    .getByRole("button", { name: /^Top banner/ })
+    .first()
+    .click();
+  await heading.fill("Changed by the team member");
+  await page.getByRole("textbox", { name: /^What changed/ }).fill("Heading");
+  await page
+    .getByRole("group", { name: "Save and undo" })
+    .getByRole("button", { name: "Save version" })
+    .click();
+  await expect(page.getByText(/Version 2 saved\./)).toBeVisible();
+  await context.close();
+});
+
+test("a client can look at the editor and change nothing", async ({
+  browser,
+}) => {
+  const email = "e2e-client@e2e.invalid";
+  const password = "e2e-client-password-1";
+  const made = await service.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+  if (made.error) throw made.error;
+  const id = made.data.user.id;
+  await service.from("memberships").insert({
+    organisation_id: E2E_ORGANISATION_ID,
+    user_id: id,
+    role: "client",
+  });
+  await service.from("project_assignments").insert({
+    organisation_id: E2E_ORGANISATION_ID,
+    project_id: E2E_PROJECT_ID,
+    user_id: id,
+  });
+  const file = "test-results/e2e-state-admin-client.json";
+  await signInOnce(browser, SERVER, file, email, password);
+  const context = await browser.newContext({
+    baseURL: SERVER,
+    storageState: file,
+  });
+  const page = await context.newPage();
+  await blockOtherHosts(page);
+  await page.goto(`/sites/${siteId}/editor`);
+  await expect(page.getByRole("note")).toContainText(
+    "clients cannot edit it yet",
+  );
+  // Looking is allowed: choose a section, and its fields are there but closed.
+  await page
+    .getByRole("region", { name: /^Sections on/ })
+    .getByRole("button", { name: /^Top banner/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: "Heading (required)" }),
+  ).toBeDisabled();
+  await expect(
+    page
+      .getByRole("group", { name: "Save and undo" })
+      .getByRole("button", { name: "Save version" }),
+  ).toHaveAttribute("aria-disabled", "true");
+  expect(await axeViolations(page), "axe on a client's editor").toEqual([]);
+  await context.close();
+});
+
 test("a team member sees no admin link, and the admin screens say only an administrator can use them", async ({
   browser,
 }) => {

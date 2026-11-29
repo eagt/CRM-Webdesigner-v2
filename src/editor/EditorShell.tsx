@@ -41,6 +41,12 @@ import { NavigationPanel } from "./NavigationPanel";
 import { PageList } from "./PageList";
 import { SeoPanel } from "./SeoPanel";
 import { PreviewPane } from "./PreviewPane";
+import {
+  FULL_RIGHTS,
+  mayEditSection,
+  type EditorRights,
+} from "@/crm/save-permission";
+import { Gate } from "./Gate";
 import { DraftPrompt, SavePanel, type DraftNote } from "./SavePanel";
 import type { SaveStatus } from "./save-status";
 import type { SaveHost } from "./save-types";
@@ -98,6 +104,13 @@ export interface EditorShellProps {
    * `null`/absent where there is no session (the fixture): nothing shows.
    */
   siteLinks?: SiteLinksHost | null;
+  /**
+   * What this person may try (P5.7), from the same rights the server checks a
+   * save against. Absent: everything is open (an administrator, and the fixed
+   * example). A closed part is disabled and says why; the server refuses the
+   * same changes whatever is sent.
+   */
+  rights?: EditorRights;
 }
 
 /** How long the draft waits after the last change before it is kept (ms). */
@@ -136,6 +149,7 @@ export function EditorShell({
   mediaHost = null,
   saveHost = null,
   siteLinks = null,
+  rights = FULL_RIGHTS,
 }: EditorShellProps) {
   // The draft is the history's present: the spec with the team's edits, in
   // memory (P4.2). Undo and redo move along the history (P4.7); a draft is
@@ -685,6 +699,11 @@ export function EditorShell({
     );
   }
 
+  // The selected section is open for editing only if this person may change it (P5.7).
+  const sectionOpen =
+    selectedSection === null || mayEditSection(rights, selectedSection.id);
+  const sectionReason = rights.readOnly ? undefined : UI.rights.section;
+
   return (
     <main className={styles.shell} onKeyDown={onShortcut}>
       <a className={styles.skip} href={`#${previewId}`}>
@@ -732,6 +751,14 @@ export function EditorShell({
         />
       ) : null}
 
+      {rights.readOnly ? (
+        <p role="note" className={styles.gateReason}>
+          {rights.readOnly === "client"
+            ? UI.rights.readOnlyClient
+            : UI.rights.readOnlyUnassigned}
+        </p>
+      ) : null}
+
       <SavePanel
         status={status}
         draftNote={draftNote}
@@ -739,7 +766,7 @@ export function EditorShell({
         canRedo={canRedo(history)}
         onUndo={undoStep}
         onRedo={redoStep}
-        canSave={saveHost !== null && dirty}
+        canSave={saveHost !== null && dirty && !rights.readOnly}
         summary={summary}
         onSummary={(value) => {
           setSummary(value);
@@ -774,43 +801,74 @@ export function EditorShell({
             canMove={(id, step) => canMoveBy(spec, page.id, id, step)}
             onMove={moveBy}
             onDrop={dropOn}
+            canReorder={rights.addReorder}
           />
-          <VariantPicker
-            section={selectedEntry}
-            variant={selectedVariant}
-            onChange={setVariant}
-          />
-          <SectionLibrary
-            canAdd={(type) => canAdd(spec, page.id, type)}
-            onAdd={add}
-          />
+          {/* The section panel below says why; one note is enough. */}
+          <Gate open={sectionOpen}>
+            <VariantPicker
+              section={selectedEntry}
+              variant={selectedVariant}
+              onChange={setVariant}
+            />
+          </Gate>
+          <Gate
+            open={rights.addReorder}
+            reason={rights.readOnly ? undefined : UI.rights.addReorder}
+          >
+            <SectionLibrary
+              canAdd={(type) => canAdd(spec, page.id, type)}
+              onAdd={add}
+            />
+          </Gate>
         </section>
 
-        <SectionPanel
-          section={selectedSection}
-          entry={selectedEntry}
-          context={formContext}
-          onContent={editContent}
-          media={mediaEnv}
-          onVisible={setVisible}
-          announce={setAnnouncement}
-        />
+        <Gate open={sectionOpen} reason={sectionReason}>
+          <SectionPanel
+            section={selectedSection}
+            entry={selectedEntry}
+            context={formContext}
+            onContent={editContent}
+            media={mediaEnv}
+            onVisible={setVisible}
+            announce={setAnnouncement}
+          />
+        </Gate>
 
-        <TokenPanel spec={spec} onSpec={setDraft} announce={setAnnouncement} />
+        <Gate
+          open={rights.design}
+          reason={rights.readOnly ? undefined : UI.rights.design}
+        >
+          <TokenPanel
+            spec={spec}
+            onSpec={setDraft}
+            announce={setAnnouncement}
+          />
+        </Gate>
 
-        <NavigationPanel
-          spec={spec}
-          onSpec={setDraft}
-          announce={setAnnouncement}
-        />
+        <Gate
+          open={rights.siteWide}
+          reason={rights.readOnly ? undefined : UI.rights.siteWide}
+        >
+          <NavigationPanel
+            spec={spec}
+            onSpec={setDraft}
+            announce={setAnnouncement}
+            canRemove={rights.delete}
+          />
+        </Gate>
 
-        <SeoPanel
-          spec={spec}
-          pageId={page.id}
-          onSpec={setDraft}
-          announce={setAnnouncement}
-          media={mediaEnv}
-        />
+        <Gate
+          open={rights.siteWide}
+          reason={rights.readOnly ? undefined : UI.rights.siteWide}
+        >
+          <SeoPanel
+            spec={spec}
+            pageId={page.id}
+            onSpec={setDraft}
+            announce={setAnnouncement}
+            media={mediaEnv}
+          />
+        </Gate>
 
         <VersionHistoryPanel
           host={saveHost?.history ?? null}
@@ -818,6 +876,7 @@ export function EditorShell({
           hasUnsaved={dirty}
           onRestore={restoreFromHistory}
           announce={setAnnouncement}
+          canRestore={rights.restore}
         />
       </div>
 

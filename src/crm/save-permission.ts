@@ -285,3 +285,76 @@ export async function loadSaveRights(
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// What the editor shows (P5.7)
+// ---------------------------------------------------------------------------
+
+/**
+ * What the editor lets a person try, derived from the SAME rights the server
+ * checks a save against (`SaveRights`), so the screen and the wall cannot
+ * drift apart: `tests/crm/save-permission.test.ts` asks `denialsFor` about a
+ * change of each kind for every combination of rights and requires the flag
+ * here to agree. Hiding or disabling a control is a courtesy (the person
+ * learns before saving); the server's check is what holds.
+ */
+export interface EditorRights {
+  /** Why nothing at all may be changed, or `null`. */
+  readOnly: "client" | "unassigned" | null;
+  /** The design (colours, fonts, spacing). */
+  design: boolean;
+  /** Add sections, reorder sections and pages. */
+  addReorder: boolean;
+  /** Remove navigation links (the editor has no other removal yet). */
+  delete: boolean;
+  /** Restore an earlier version. */
+  restore: boolean;
+  /** Page titles and search, navigation, and other content that belongs to no one section. */
+  siteWide: boolean;
+  /** The sections that may be changed, or `null` for every section. */
+  sections: readonly string[] | null;
+}
+
+/** An administrator, and a host with no session (the fixed example): everything is open. */
+export const FULL_RIGHTS: EditorRights = {
+  readOnly: null,
+  design: true,
+  addReorder: true,
+  delete: true,
+  restore: true,
+  siteWide: true,
+  sections: null,
+};
+
+export function editorRights(rights: SaveRights): EditorRights {
+  if (rights.role === "admin") return FULL_RIGHTS;
+  const closed = {
+    design: false,
+    addReorder: false,
+    delete: false,
+    restore: false,
+    siteWide: false,
+    sections: [] as readonly string[],
+  };
+  if (rights.role === "client") return { ...closed, readOnly: "client" };
+  if (!rights.assigned) return { ...closed, readOnly: "unassigned" };
+  const has = (c: Capability) => rights.capabilities.includes(c);
+  return {
+    readOnly: null,
+    design: has("design_tokens"),
+    addReorder: has("add_reorder"),
+    delete: has("delete"),
+    restore: has("restore"),
+    siteWide: rights.sectionLimit === null,
+    sections: rights.sectionLimit,
+  };
+}
+
+/** May this section's content be changed? */
+export function mayEditSection(
+  rights: EditorRights,
+  sectionId: string,
+): boolean {
+  if (rights.readOnly) return false;
+  return rights.sections === null || rights.sections.includes(sectionId);
+}

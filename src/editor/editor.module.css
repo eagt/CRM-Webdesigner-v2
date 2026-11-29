@@ -675,3 +675,22 @@
   margin: 0;
   color: var(--crm-color-muted);
 }
+
+/* A part of the editor closed to this person (P5.7): see Gate.tsx. */
+.gate {
+  display: grid;
+  gap: var(--crm-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.gateReason {
+  margin: 0;
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-subtle);
+  color: var(--crm-color-text);
+}
