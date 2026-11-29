@@ -1,19 +1,33 @@
-# CI for every pull request and every push to main (P0.5).
+# CI for pull requests, pushes to main, and manual full runs (P0.5, slimmed down
+# in chore/lean-ci).
 #
 # Free-plan budget (private repo): about 2,000 Linux minutes a month, 500 MB of
-# artifacts, 10 GB of cache. So: Ubuntu runners only, three parallel jobs, pnpm
-# and Playwright browsers cached, the app built once, artifacts only on failure.
-# Sources are listed in docs/testing.md.
+# artifacts, 10 GB of cache. Every job is billed in whole minutes, and the
+# Playwright run alone is about 9. So the expensive work only runs when the
+# change can affect it:
+#
+#   * Draft pull requests run nothing. Push as draft while working, mark the
+#     pull request "ready for review" for the real run.
+#   * A push to main (the squash-merge of a green pull request) runs only the
+#     cheap static job. The full suite already passed on the pull request.
+#   * The "stack" job (Supabase, build, Playwright) starts only after the static
+#     job is green, and each part of it runs only when the changed files can
+#     affect it (see "Decide what to run"). Anything not clearly safe to skip
+#     runs, and a change to a workflow file runs everything.
+#   * Phase end or any doubt: run everything with
+#     `gh workflow run ci.yml --ref <branch>`.
 #
 # GitHub branch protection is not available on a private repo on the free plan,
 # so a red run does not block the merge button. The rule in CLAUDE.md does:
-# never squash-merge until all three jobs are green.
+# never squash-merge until the jobs that ran are green.
 name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  workflow_dispatch:
 
 # A newer push to the same branch cancels the older run, so minutes are not
 # spent on commits that are already out of date.
@@ -32,6 +46,7 @@ jobs:
   # Typecheck, lint, format check, unit and component tests (axe included).
   static:
     name: Static checks and unit tests
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -47,37 +62,15 @@ jobs:
       - run: pnpm format:check
       - run: pnpm test
 
-  # Integration and RLS tests against a local Supabase stack in the runner.
-  integration:
-    name: Integration tests (Supabase)
+  # Integration and RLS tests, build, e2e and screenshots, sharing one checkout,
+  # one install and one local Supabase stack. Starts only if static is green, so
+  # a lint error does not cost the 10 minutes of the browser tests.
+  stack:
+    name: Integration, e2e and screenshots
+    needs: static
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - uses: supabase/setup-cli@v3
-        with:
-          version: ${{ env.SUPABASE_CLI_VERSION }}
-      - run: pnpm install --frozen-lockfile
-      # Skip containers no test uses, to save pull and start-up time. Add one
-      # back here when a task needs it (for example realtime).
-      - name: Start local Supabase
-        run: supabase start -x studio,mailpit,imgproxy,edge-runtime,postgres-meta,logflare,vector,supavisor,realtime
-      # The global setup resets the database (migrations, then seed.sql).
-      - run: pnpm test:integration
-      - name: Supabase logs on failure
-        if: failure()
-        run: docker ps -a && for c in $(docker ps -aq); do echo "=== $c"; docker logs --tail 50 "$c" 2>&1; done
-
-  # Build once, then run e2e and all seven screenshot widths against that build.
-  e2e:
-    name: Build, e2e and screenshots
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     # The /dev preview pages exist only with this flag, at build and at serve
     # time (P3.8; docs/testing.md). Nothing else is set here: the specs that
     # write sites sign in through the real sign-in page (P5.1), and
@@ -87,22 +80,77 @@ jobs:
       ENABLE_DEV_PREVIEWS: "true"
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The pull request is checked out as a merge commit; its first parent
+          # is the base, so `HEAD^1..HEAD` is exactly the pull request's files.
+          fetch-depth: 2
+
+      - name: Decide what to run
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # Files that cannot affect a given part. Anything else runs it.
+          docs='^(docs/|.*\.md$|\.githooks/|tools/|\.gitignore$|LICENSE)'
+          skip_integration="${docs}|^(e2e/|screenshots/|src/(sections|renderer)/)"
+          skip_e2e="${docs}|^(tests/|screenshots/)"
+          skip_shots="${docs}|^(tests/|e2e/|supabase/|src/(ai|crm|export)/)"
+
+          if [ "${EVENT}" = "pull_request" ]; then
+            files="$(git diff --name-only HEAD^1 HEAD)"
+          else
+            files="*"  # manual run: everything
+          fi
+          echo "Changed files:"; echo "${files}"
+
+          # True when some changed file is not in the skip list.
+          outside() { printf '%s\n' "${files}" | grep -v -E "$1" | grep -q .; }
+          flag() { if outside "$2"; then echo "$1=true"; else echo "$1=false"; fi; }
+
+          {
+            flag integration "${skip_integration}"
+            flag e2e "${skip_e2e}"
+            flag shots "${skip_shots}"
+          } | tee -a "${GITHUB_OUTPUT}"
+
+      - name: Nothing in this pull request needs the stack
+        if: steps.plan.outputs.integration != 'true' && steps.plan.outputs.e2e != 'true' && steps.plan.outputs.shots != 'true'
+        run: echo "Only files that cannot affect integration, e2e or screenshots changed."
+
       - uses: pnpm/action-setup@v6
+        if: steps.plan.outputs.integration == 'true' || steps.plan.outputs.e2e == 'true' || steps.plan.outputs.shots == 'true'
       - uses: actions/setup-node@v7
+        if: steps.plan.outputs.integration == 'true' || steps.plan.outputs.e2e == 'true' || steps.plan.outputs.shots == 'true'
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The specs that sign in and write sites (P3.9, P4.1, P5.1) need a local
-      # database and the Auth server, so this job needs the stack too. Same
-      # trimmed container list as the integration job.
+        if: steps.plan.outputs.integration == 'true' || steps.plan.outputs.e2e == 'true' || steps.plan.outputs.shots == 'true'
+
+      # The database and the Auth server are needed by the integration tests and
+      # by the e2e specs that sign in and write sites (P3.9, P4.1, P5.1). The
+      # screenshots do not use them. Containers no test uses are left out, to
+      # save pull and start-up time. Add one back when a task needs it (for
+      # example realtime).
       - uses: supabase/setup-cli@v3
+        if: steps.plan.outputs.integration == 'true' || steps.plan.outputs.e2e == 'true'
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Start local Supabase
+        if: steps.plan.outputs.integration == 'true' || steps.plan.outputs.e2e == 'true'
         run: supabase start -x studio,mailpit,imgproxy,edge-runtime,postgres-meta,logflare,vector,supavisor,realtime
-      - run: pnpm build
+
+      # The global setup resets the database (migrations, then seed.sql).
+      - name: Integration tests
+        if: steps.plan.outputs.integration == 'true'
+        run: pnpm test:integration
+
+      # Build once; e2e and the screenshots serve this build.
+      - name: Build
+        if: steps.plan.outputs.e2e == 'true' || steps.plan.outputs.shots == 'true'
+        run: pnpm build
       - name: Cache Playwright browsers
+        if: steps.plan.outputs.e2e == 'true' || steps.plan.outputs.shots == 'true'
         id: playwright-cache
         uses: actions/cache@v6
         with:
@@ -111,17 +159,23 @@ jobs:
       # The browser download is skipped on a cache hit; system libraries are
       # installed every time because they live outside the cache.
       - name: Install Chromium
+        if: (steps.plan.outputs.e2e == 'true' || steps.plan.outputs.shots == 'true') && steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
       - name: Install Chromium system libraries
+        if: (steps.plan.outputs.e2e == 'true' || steps.plan.outputs.shots == 'true') && steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-      # One Playwright run covers e2e and the screenshot projects.
-      # PLAYWRIGHT_SKIP_BUILD makes it serve the build from the step above.
-      - name: Run Playwright
-        run: pnpm exec playwright test
+      # PLAYWRIGHT_SKIP_BUILD makes Playwright serve the build from the step above.
+      - name: End-to-end tests
+        if: steps.plan.outputs.e2e == 'true'
+        run: pnpm exec playwright test --project="e2e*"
         env:
           PLAYWRIGHT_SKIP_BUILD: "1"
+      - name: Screenshot tests (seven widths)
+        if: steps.plan.outputs.shots == 'true'
+        run: pnpm exec playwright test --project="screenshot-*"
+        env:
+          PLAYWRIGHT_SKIP_BUILD: "1"
+
       - name: Supabase logs on failure
         if: failure()
         run: docker ps -a && for c in $(docker ps -aq); do echo "=== $c"; docker logs --tail 50 "$c" 2>&1; done

@@ -83,6 +83,29 @@ The task list is `docs/tasks.md`. It follows the brief's build order.
 - **Branch protection:** the repo is private (decided 2026-11-25). GitHub branch protection and rulesets on private repos need a paid plan, so they are not used. The rules above (no direct commits to `main`, merge only when CI is green) are followed by discipline instead. Never push to `main` directly, and check the CI result before every squash-merge. A free local guard backs this up: `.githooks/pre-push` rejects any push to `main`. Enable it once per clone with `git config core.hooksPath .githooks`. It replaces the global hooks folder for this repo, so `.githooks/post-merge` calls the global `post-merge` hook. Do not use `--no-verify` to get past it.
 - **Vercel:** the Hobby plan is for non-commercial use. The owner accepts this for now and will upgrade if the project is commercialised. Don't raise it again.
 
+## Local-only period (until 2 December 2026)
+
+The free Actions minutes ran out (1,805 of 2,000 used by 28 Nov; they reset on 1 Dec). Until **2 December 2026** nothing goes to GitHub. This section overrides the branching, merging and next-task rules below for that period, and only for it. Delete it when the period ends (task P0.8).
+
+**Do not:** push anything (branches or tags), open or merge a pull request, run or wait for CI, or run any workflow. Tags and pushes are the owner's anyway.
+
+**Do, for every task, in order, without stopping between tasks:**
+
+1. **Stacked branches.** Nothing merges to `main` in this period, so task N+1 needs task N's code. Branch each task from the previous task's branch (the first from the tip of the stack, or `main` if the stack is empty). Name: task ID plus a short description, as usual. Keep `main` untouched. Record the order in `docs/local-work-log.md` (branch, task, base branch, last commit).
+2. **Same quality gate, local only.** Tests for every task as in "Testing", scoped runs while working, and the **full `pnpm test:all` before each commit** (CI cannot catch anything now). Small commits, task ID in the message, checkbox ticked in the same branch. A tick means "green locally"; note in the task's "Left" line that CI has not run.
+3. **Screenshots.** Update the `-darwin` baselines locally, for the changed specs only. Never generate `-linux` baselines here. Add every spec that needs them to the "Linux baselines owed" list in `docs/local-work-log.md`; they are made after the push (below).
+4. **No questions.** Choose the sensible default, say why in the task's "Decisions" and in the work log, and carry on. Skip a task (and note it in the log) only if it needs the owner: an external account, anything paid, a secret, a hosted-project change or a decision only the owner can make. Then continue with the next task that does not depend on it.
+5. **Stop when** the tasks left all need the owner, a phase's "Done when" check needs CI or hosted services, or `pnpm test:all` fails twice for a reason you cannot find. Leave the work log up to date and say what is blocked.
+6. **Accuracy comes first, because nobody reviews the stack until the push.** A long stack of unreviewed work can build up mistakes, so every task is a small commit that has been checked, not assumed. Before committing: re-read your own diff line by line as a reviewer would; run `pnpm test:all` and read the failures instead of re-running until green; check each claim you write in the docs (file paths, names, numbers, commands) against the code; confirm every acceptance point in the task text with a test that fails without the change. Never guess an API, a version or a command: read the code or the vendor's current documentation. Never skip, loosen or delete a test to get green. If something cannot be verified locally, say so in the task's "Left" line and in the work log; do not write that it works. Before starting a task, run `pnpm test:all` on the branch you build on; if it is already red, fix that first and say so in the log.
+7. **Machine rules still apply:** one browser session at a time, do not stop other Supabase stacks, Docker must be running for integration and e2e.
+8. **No next-task prompt** at the end of a task; the work log replaces it.
+
+**After 2 December (the owner pushes; the order matters):**
+
+1. Push `chore/lean-ci` (P0.8) and open it as the first pull request. Its CI run is the first test of the lean workflow.
+2. Push the task branches in stack order, each as a **draft** pull request (drafts run nothing). For each, in order: mark ready, run the Linux baseline workflow with `-f spec=<file>` for each spec owed in the log, copy only those files, push, wait for green, squash-merge, then rebase the next branch onto `main` (`git rebase --onto main <old base> <branch>`).
+3. Tag a phase only after its pull requests are merged and its "Done when" check passes on `main`.
+
 ## Testing (required for every task)
 
 Tests are part of every task, not a separate phase. A task is done only when:

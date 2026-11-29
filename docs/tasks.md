@@ -28,6 +28,8 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - `editor` and `crm` have no import limits yet. Revisit when P4 and P5 show what they actually need.
   - The rule matches the `@/` alias and `../` paths by text. If a check for other import forms is needed, `eslint-plugin-import` (`import/no-restricted-paths`) is already installed through `eslint-config-next`.
   - P2.6 (no hard-coded design values in sections) is a separate lint rule, done in `tools/design-lint/`.
+- [ ] **P0.8** Lean CI (added 2026-11-28 after 90% of the monthly Actions minutes went in three days). Drafts run nothing, a push to `main` runs only the static job, the `stack` job (integration, build, e2e, screenshots) shares one Supabase start and runs each part only when the changed files can affect it, and the screenshot-baselines workflow can target one spec. See `docs/testing.md`, "Continuous integration".
+  - Left: not ticked until the first real pull request runs on GitHub (after the minutes reset on 2026-12-01) and the skip lists are seen to behave. Check one docs-only, one tests-only and one `src/sections` pull request.
 
 **Done when:** a blank app deploys to a Vercel preview from a PR with green CI.
 

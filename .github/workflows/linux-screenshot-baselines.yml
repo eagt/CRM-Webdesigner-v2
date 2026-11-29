@@ -5,13 +5,19 @@
 # rendering will differ and every screenshot test will fail.
 #
 # Run it with `gh workflow run linux-screenshot-baselines.yml --ref <branch>`
-# (or from the Actions tab), download the artifact, review the images, then
+# (or from the Actions tab; add `-f spec=screenshots/<file>.spec.ts` to run one
+# spec only, which is much cheaper), download the artifact, review the images, then
 # commit them. Re-run it after every intended visual change; the macOS
 # baselines (`-darwin`) are updated locally as before.
 name: Linux screenshot baselines
 
 on:
   workflow_dispatch:
+    inputs:
+      spec:
+        description: "Only this spec file, e.g. screenshots/editor.spec.ts (empty: all, about 8 minutes)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -36,8 +42,11 @@ jobs:
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: Generate baselines
-        run: pnpm exec playwright test --project="screenshot-*" --update-snapshots
+        # SPEC is passed through the environment, never pasted into the script.
+        # Unquoted on purpose: empty means no file filter.
+        run: pnpm exec playwright test $SPEC --project="screenshot-*" --update-snapshots
         env:
+          SPEC: ${{ inputs.spec }}
           PLAYWRIGHT_SKIP_BUILD: "1"
       - name: Upload baselines
         uses: actions/upload-artifact@v7
