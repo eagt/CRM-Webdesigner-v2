@@ -378,6 +378,64 @@ test.describe("comments (P6.2)", () => {
   });
 });
 
+test.describe("project notes (P6.3)", () => {
+  test("a client and a team member leave notes that both read; a note cannot be changed or removed", async ({
+    browser,
+  }) => {
+    const client = await asPerson(browser, CLIENT_STATE);
+    await client.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await client.page.getByLabel("Your note").fill("We close on Mondays");
+    await client.page.getByRole("button", { name: "Add note" }).click();
+    await expect(client.page.getByText("Your note is added.")).toBeVisible();
+    await expect(
+      client.page
+        .getByRole("listitem")
+        .filter({ hasText: "We close on Mondays" }),
+    ).toBeVisible();
+    expect(await axeViolations(client.page), "axe with notes").toEqual([]);
+    await client.context.close();
+
+    const team = await asPerson(browser, TEAM_STATE);
+    await team.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    const mine = team.page
+      .getByRole("listitem")
+      .filter({ hasText: "We close on Mondays" });
+    await expect(mine.getByText("Client", { exact: true })).toBeVisible();
+    await team.page
+      .getByLabel("Your note")
+      .fill("Thanks, added to the contact page");
+    await team.page.getByRole("button", { name: "Add note" }).click();
+    await expect(team.page.getByText("Your note is added.")).toBeVisible();
+    await expect(
+      team.page
+        .getByRole("listitem")
+        .filter({ hasText: "Thanks, added to the contact page" }),
+    ).toBeVisible();
+    await team.context.close();
+
+    const rows = await service
+      .from("project_notes")
+      .select("id, body")
+      .eq("project_id", E2E_PROJECT_ID);
+    expect(rows.data).toHaveLength(2);
+    const id = rows.data![0].id;
+    expect(
+      (await service.from("project_notes").delete().eq("id", id)).error?.code,
+    ).toBe("42501");
+    expect(
+      (await service.from("project_notes").update({ body: "x" }).eq("id", id))
+        .error?.code,
+    ).toBe("42501");
+  });
+
+  test("a client with no project sees no notes form", async ({ browser }) => {
+    const other = await asPerson(browser, OTHER_STATE);
+    await other.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await expect(other.page.getByLabel("Your note")).toHaveCount(0);
+    await other.context.close();
+  });
+});
+
 test("a visitor who is not signed in is sent to sign-in", async ({
   browser,
 }) => {

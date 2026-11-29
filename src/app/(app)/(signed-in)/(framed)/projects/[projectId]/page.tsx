@@ -6,10 +6,12 @@ import { loadProjectView } from "@/crm/portal/projects";
 import { PORTAL } from "@/crm/portal/strings";
 import {
   addCommentAction,
+  addNoteAction,
   replyToCommentAction,
   setCommentResolvedAction,
 } from "@/crm/review/actions";
 import { listCommentThreads } from "@/crm/review/comments";
+import { listNotes } from "@/crm/review/notes";
 import { resolveViewer } from "@/crm/portal/viewer";
 import { readSectionCss } from "@/renderer/section-css";
 
@@ -65,12 +67,22 @@ async function Body({
           siteId: outcome.site.id,
         })
       : null;
+  const notes = outcome.ok ? await listNotes(viewer, { projectId }) : null;
   return (
     <>
       <h1 className={authStyles.title}>
         {outcome.ok ? outcome.project.name : PORTAL.listTitle}
       </h1>
       <ProjectScreen
+        notes={
+          notes?.ok
+            ? {
+                notes: notes.notes,
+                viewerId: viewer.userId,
+                add: addNoteAction,
+              }
+            : undefined
+        }
         review={
           threads?.ok
             ? {

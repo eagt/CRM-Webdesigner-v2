@@ -321,6 +321,48 @@ export type Database = {
           },
         ]
       }
+      project_notes: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          organisation_id: string
+          project_id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          organisation_id: string
+          project_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          organisation_id?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_notes_author_member_fkey"
+            columns: ["organisation_id", "author_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["organisation_id", "user_id"]
+          },
+          {
+            foreignKeyName: "project_notes_project_same_organisation_fkey"
+            columns: ["project_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organisation_id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           archived_at: string | null

@@ -160,6 +160,16 @@ export async function removeTestOrganisation(stack: LocalStack) {
       await db.query(
         "alter table public.review_comments enable trigger review_comments_resolve_only",
       );
+      await db.query(
+        "alter table public.project_notes disable trigger project_notes_immutable_row",
+      );
+      await db.query(
+        "delete from public.project_notes where organisation_id = $1",
+        [E2E_ORGANISATION_ID],
+      );
+      await db.query(
+        "alter table public.project_notes enable trigger project_notes_immutable_row",
+      );
       await db.query("delete from public.ai_usage where organisation_id = $1", [
         E2E_ORGANISATION_ID,
       ]);
