@@ -6,6 +6,8 @@ import type { ProjectViewOutcome } from "./projects";
 import { SiteReview } from "../review/SiteReview";
 import type { ReviewActions } from "../review/CommentsPanel";
 import type { CommentThread } from "../review/comments";
+import { NotesPanel } from "../review/NotesPanel";
+import type { AddNoteOutcome, ProjectNote } from "../review/notes";
 import { SitePreview } from "./SitePreview";
 import { PORTAL } from "./strings";
 
@@ -22,7 +24,13 @@ export interface ProjectScreenProps {
     viewerId: string;
     actions: ReviewActions;
   };
-  /** More screens for the project (notes, review states, the feed) go here. */
+  /** The project's notes (P6.3). Shown with or without a site. */
+  notes?: {
+    notes: ProjectNote[];
+    viewerId: string;
+    add: (request: unknown) => Promise<AddNoteOutcome>;
+  };
+  /** More screens for the project (review states, the feed) go here. */
   children?: React.ReactNode;
 }
 
@@ -44,6 +52,7 @@ export function ProjectScreen({
   sectionCss,
   questionnaireHref,
   review,
+  notes,
   children,
 }: ProjectScreenProps) {
   if (!outcome.ok) {
@@ -54,6 +63,14 @@ export function ProjectScreen({
     );
   }
   const { project, site, sites } = outcome;
+  const notesBlock = notes ? (
+    <NotesPanel
+      projectId={project.id}
+      notes={notes.notes}
+      viewerId={notes.viewerId}
+      add={notes.add}
+    />
+  ) : null;
   if (!site) {
     return (
       <>
@@ -63,6 +80,8 @@ export function ProjectScreen({
             {PORTAL.noSiteQuestionnaire}
           </Link>
         ) : null}
+        {notesBlock}
+        {children}
       </>
     );
   }
@@ -146,6 +165,7 @@ export function ProjectScreen({
           />
         )}
       </section>
+      {notesBlock}
       {children}
       <section aria-labelledby="portal-history">
         <h2 id="portal-history" className={styles.heading}>

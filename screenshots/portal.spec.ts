@@ -112,3 +112,13 @@ test("comments: the threads, a pinned comment being written, and a refusal", asy
   await expect(page.locator("main p[role='alert']")).toBeVisible();
   await shotPanel(page, "review-failed");
 });
+
+test("project notes, and a refusal", async ({ page }) => {
+  await open(page, "notes");
+  await shot(page, "notes");
+  await open(page, "notes-failed");
+  await page.getByLabel("Your note").fill("This will not go through.");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.locator("main p[role='alert']")).toBeVisible();
+  await shot(page, "notes-failed");
+});

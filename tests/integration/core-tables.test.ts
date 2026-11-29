@@ -181,8 +181,9 @@ describe("table shape", () => {
     // access tables (P5.2): three on assignments (project, member, assigner),
     // three on capability grants (assignment, project, grantor) and four on
     // section grants (assignment, site, project, grantor); and review_comments
-    // (P6.2): project, site, version, author membership, parent, author, resolver.
-    expect(rows).toHaveLength(33);
+    // (P6.2): project, site, version, author membership, parent, author, resolver;
+    // and project_notes (P6.3): project, author membership, author.
+    expect(rows).toHaveLength(36);
     expect(rows.filter((r) => r.confdeltype !== "r")).toEqual([]);
   });
 

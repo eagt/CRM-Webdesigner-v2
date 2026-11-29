@@ -37,6 +37,21 @@ export const REVIEW = {
     not_found: "This project or site is no longer available to you.",
     failed: "That did not work. Try again.",
   } satisfies Record<CommentFailure, string>,
+  notes: {
+    heading: "Project notes",
+    intro:
+      "Notes about the project as a whole. Everyone on the project reads them, and a note cannot be changed afterwards.",
+    label: "Your note",
+    send: "Add note",
+    sending: "Adding…",
+    added: "Your note is added.",
+    none: "No notes yet.",
+    failure: {
+      invalid: "That note could not be added. Check it and try again.",
+      not_found: "This project is no longer available to you.",
+      failed: "That did not work. Try again.",
+    },
+  },
 } as const;
 
 export const ROLE_LABEL: Record<Role, string> = {

@@ -11,6 +11,7 @@ import {
   type PortalPreviewState,
 } from "@/crm/portal/preview-states";
 import { PORTAL } from "@/crm/portal/strings";
+import { NotesPreview } from "@/crm/review/NotesPreview";
 import { ReviewPreview } from "@/crm/review/ReviewPreview";
 import { readSectionCss } from "@/renderer/section-css";
 
@@ -94,6 +95,14 @@ export default async function PortalPreviewPage({
                 : [],
           }}
         />
+      </main>
+    );
+  }
+  if (state === "notes" || state === "notes-failed") {
+    return (
+      <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+        <h1 className={authStyles.title}>Fennel &amp; Flour Bakery</h1>
+        <NotesPreview failing={state === "notes-failed"} />
       </main>
     );
   }

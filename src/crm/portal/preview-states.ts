@@ -8,5 +8,7 @@ export const PORTAL_PREVIEW_STATES = [
   "project-refused",
   "review",
   "review-failed",
+  "notes",
+  "notes-failed",
 ] as const;
 export type PortalPreviewState = (typeof PORTAL_PREVIEW_STATES)[number];
