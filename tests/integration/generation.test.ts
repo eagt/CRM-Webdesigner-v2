@@ -42,6 +42,8 @@ let otherProject: string;
 beforeAll(async () => {
   project = await fixtures.project();
   author = await fixtures.author();
+  // Only an administrator or an assigned team member may start writing (P5.10).
+  await fixtures.member(AGENCY_ID, author, "admin");
   otherOrg = await fixtures.organisation();
   otherProject = await fixtures.project(otherOrg);
 });
@@ -719,6 +721,7 @@ async function limitedOrg(limits: Record<string, number> = {}) {
   const org = await fixtures.organisation();
   await fixtures.limits(org, limits);
   const projectId = await fixtures.project(org);
+  await fixtures.member(org, author, "admin");
   return {
     org,
     projectId,

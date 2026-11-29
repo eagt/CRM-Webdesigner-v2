@@ -81,6 +81,10 @@ export const FAILURE: Record<FailureCode, { title: string; body: string }> = {
     title: "You are not signed in",
     body: "Writing a site needs a signed-in person whose organisation has a project. Sign in (in another tab, so your answers stay here) and try again. Your answers are still on this page: nothing was sent and nothing was saved.",
   },
+  not_allowed: {
+    title: "You may not write this site",
+    body: "Writing a site with the AI is for the team and administrators on this project. Nothing was sent and nothing was saved. Ask an administrator.",
+  },
   ai_not_set_up: {
     title: "AI is not set up",
     body: "The AI service has no key yet, so nothing was written. Ask the owner to set it up. Your answers are still on this page.",

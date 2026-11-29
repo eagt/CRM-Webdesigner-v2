@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import type { GenerationActor } from "../generation/actor";
+import { listAssignedProjects } from "../access";
+import { listProjects } from "../archive";
 import { findDefaultProject, findMembership } from "./membership";
 import { createServiceClient } from "./service-client";
 import { getSignedInUser, type SignedInUser } from "./session";
@@ -18,7 +20,12 @@ export async function actorFor(
   try {
     const membership = await findMembership(db, user.id);
     if (!membership) return null;
-    const projectId = await findDefaultProject(db, membership.organisationId);
+    // A team member writes into the oldest live project they are on (P5.10);
+    // an administrator or a client into the organisation's oldest live project.
+    const projectId =
+      membership.role === "team"
+        ? await oldestAssignedProject(db, membership.organisationId, user.id)
+        : await findDefaultProject(db, membership.organisationId);
     if (!projectId) return null;
     return {
       db,
@@ -29,6 +36,18 @@ export async function actorFor(
   } catch {
     return null;
   }
+}
+
+async function oldestAssignedProject(
+  db: SupabaseClient<Database>,
+  organisationId: string,
+  userId: string,
+): Promise<string | null> {
+  const assigned = new Set(
+    await listAssignedProjects(db, { organisationId, userId }),
+  );
+  const live = await listProjects(db, { organisationId });
+  return live.find((project) => assigned.has(project.id))?.id ?? null;
 }
 
 /** Who is asking right now: the session's person, or `null`. */

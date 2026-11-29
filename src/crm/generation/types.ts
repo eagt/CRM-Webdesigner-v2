@@ -65,6 +65,8 @@ export interface SiteView {
 export const FAILURE_CODES = [
   /** Nobody is signed in (or has no project). Until auth exists (P5), always. */
   "not_signed_in",
+  /** The person may not start AI writing here: a client, or a team member not on the project (P5.10). */
+  "not_allowed",
   /** `ANTHROPIC_API_KEY` is not set. */
   "ai_not_set_up",
   "invalid_request",

@@ -20,6 +20,7 @@ import type { AiRequestKind, LimitReason } from "../ai-limits";
 import { finishAiCall, NO_USAGE, reserveAiCall } from "../ai-usage-repository";
 import { getOrganisationSettings } from "../organisation-settings-repository";
 import { createSiteFromAnswers } from "../questionnaire-repository";
+import { mayStartWriting } from "./permission";
 import { getSite, saveSite } from "../site-repository";
 import { SiteRepositoryError } from "../sites";
 import type { GenerationActor } from "./actor";
@@ -140,6 +141,16 @@ async function run(
   const { db, organisationId, authorId } = actor;
 
   if (request.kind === "create") {
+    // Who may write comes first: before a limit is read, before the answers are saved.
+    if (
+      !(await mayStartWriting(db, {
+        organisationId,
+        projectId: actor.projectId,
+        userId: authorId,
+      }))
+    ) {
+      return { ok: false, code: "not_allowed" };
+    }
     // The limit is checked before the answers are saved, so a person over a
     // limit saves nothing and keeps the answers on the page.
     return metered(
@@ -177,6 +188,16 @@ async function run(
     organisationId,
     siteId: request.siteId,
   });
+  if (
+    !(await mayStartWriting(db, {
+      organisationId,
+      projectId,
+      userId: authorId,
+    }))
+  ) {
+    // Nothing of the site is shown to someone who may not write it (no `site` in the outcome).
+    return { ok: false, code: "not_allowed" };
+  }
   context.site = siteView(request.siteId, current.version, current.spec);
   if (current.version !== request.baseVersion) {
     // Before any billed call: the person looks at the newer version first.

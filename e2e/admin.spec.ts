@@ -573,6 +573,8 @@ test("an administrator invites a client to a project; the client answers and the
   await client.goto(`/projects/${projectId}/questionnaire`);
   await expect(client.getByText("already sent")).toBeVisible();
   await client.goto("/account");
+  // A client has no "New site" link: writing a site is the team's (P5.10).
+  await expect(client.getByRole("link", { name: "New site" })).toHaveCount(0);
   await expect(
     client.getByRole("link", { name: "Open the questionnaire" }),
   ).toHaveAttribute("href", `/projects/${projectId}/questionnaire`);

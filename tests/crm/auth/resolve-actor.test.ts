@@ -13,9 +13,35 @@ const ok = (data: unknown): FakeResponse => ({ data, error: null });
 const fail: FakeResponse = { data: null, error: { code: "XX", message: "x" } };
 
 describe("actorFor", () => {
-  it("is the person's organisation and its project, with the person as author", async () => {
+  it("a team member's project is the oldest live one they are assigned to (P5.10)", async () => {
+    const other = "44444444-4444-4444-8444-444444444444";
     const t = fakeSupabase({
       memberships: [ok([{ organisation_id: ORG, role: "team" }])],
+      project_assignments: [ok([{ project_id: PROJECT, created_at: "x" }])],
+      projects: [
+        ok([
+          { id: other, name: "Not mine", created_at: "a", archived_at: null },
+          { id: PROJECT, name: "Mine", created_at: "b", archived_at: null },
+        ]),
+      ],
+    });
+    expect(await actorFor(t.db, USER)).toMatchObject({ projectId: PROJECT });
+  });
+
+  it("a team member assigned to nothing has no actor, so nothing can be written", async () => {
+    const t = fakeSupabase({
+      memberships: [ok([{ organisation_id: ORG, role: "team" }])],
+      project_assignments: [ok([])],
+      projects: [
+        ok([{ id: PROJECT, name: "P", created_at: "a", archived_at: null }]),
+      ],
+    });
+    expect(await actorFor(t.db, USER)).toBeNull();
+  });
+
+  it("is the person's organisation and its project, with the person as author", async () => {
+    const t = fakeSupabase({
+      memberships: [ok([{ organisation_id: ORG, role: "admin" }])],
       projects: [ok([{ id: PROJECT }])],
     });
     expect(await actorFor(t.db, USER)).toEqual({

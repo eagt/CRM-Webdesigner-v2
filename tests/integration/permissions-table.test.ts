@@ -5,6 +5,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { assignToProject, setCapabilities } from "@/crm/access";
 import type { GenerationActor } from "@/crm/generation/actor";
+import { submitClientAnswers } from "@/crm/client-questionnaire";
+import { runGeneration } from "@/crm/generation/run";
 import { saveVersionFor } from "@/crm/save-version";
 import { createSite, getSite } from "@/crm/site-repository";
 import {
@@ -13,6 +15,7 @@ import {
   restoreVersionFor,
 } from "@/crm/version-history";
 import type { SiteSpec } from "@/spec";
+import { createMockClaude } from "../mocks/claude";
 import { SiteFixtures } from "../helpers/site-fixtures";
 import {
   serviceClient,
@@ -232,9 +235,7 @@ describe("View project and preview (POSTGRES)", () => {
   });
 });
 
-describe("Complete the questionnaire, Start AI writing, Comment, Approve, Export (not built yet)", () => {
-  it.todo("Complete the questionnaire: client (own, when invited) - P5.9");
-  it.todo("Start AI writing: admin and assigned team only; client no - P5.10");
+describe("Comment, Approve, Export (not built yet)", () => {
   it.todo(
     "Comment and leave notes: all roles - Phase 6 (the review tables bring their own policies)",
   );
@@ -242,6 +243,73 @@ describe("Complete the questionnaire, Start AI writing, Comment, Approve, Export
   it.todo(
     "Export site and content: admin yes, team no, client on plan exit - Phase 8",
   );
+});
+
+describe("Complete the questionnaire (SERVER)", () => {
+  it("admin, assigned team and the invited client may send answers for their project; a stranger and another organisation may not", async () => {
+    const answers: unknown = JSON.parse(
+      readFileSync(
+        join(process.cwd(), "tests/fixtures/questionnaire/bakery.json"),
+        "utf8",
+      ),
+    );
+    // A fresh project for each person (a project takes one submission).
+    const sends = await probe(async (who) => {
+      const own = await fixtures.project(orgA);
+      if (who === "team" || who === "trusted" || who === "client") {
+        await assignToProject(db, {
+          organisationId: orgA,
+          projectId: own,
+          userId: ids[who],
+        });
+      }
+      const out = await submitClientAnswers(
+        {
+          db,
+          organisationId: who === "outsider" ? orgB : orgA,
+          authorId: ids[who],
+        },
+        { projectId: own, answers },
+      );
+      return out.ok;
+    });
+    expectAll("questionnaire", sends, {
+      admin: yes,
+      team: yes,
+      trusted: yes,
+      client: yes,
+      stranger: no,
+      outsider: no,
+    });
+  });
+});
+
+describe("Start AI writing (SERVER)", () => {
+  it("admin and assigned team yes; a client never; a stranger and another organisation no", async () => {
+    // Allowed means "past the permission check": the mock AI has nothing to
+    // say, so a permitted request ends in some other outcome, never `not_allowed`.
+    const may = await probe(async (who) => {
+      const now = (await getSite(db, { organisationId: orgA, siteId })).current;
+      const out = await runGeneration(
+        {
+          actor: actor(who),
+          ai: { client: createMockClaude([]) },
+          sleep: async () => {},
+        },
+        { kind: "all", siteId, baseVersion: now.version },
+      );
+      // Another organisation's person does not even find the site (`not_found`).
+      return out.ok || (out.code !== "not_allowed" && out.code !== "not_found");
+    });
+    expectAll("ai writing", may, {
+      admin: yes,
+      team: yes,
+      trusted: yes,
+      client: no,
+      stranger: no,
+      outsider: no,
+    });
+  });
 });
 
 describe("Edit content (SERVER, and POSTGRES for a client)", () => {
