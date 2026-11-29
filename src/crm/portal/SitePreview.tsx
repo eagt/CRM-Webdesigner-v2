@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { SiteSpec } from "@/spec";
 import { PortalPreview } from "./PortalPreview";
 import { renderPortalDocument } from "./preview-document";
+import type { Pin } from "./preview-dom";
 import { PORTAL } from "./strings";
 import styles from "./portal.module.css";
 
@@ -21,11 +22,21 @@ export function SitePreview({
   slug,
   pages,
   sectionCss,
+  selectedSectionId,
+  onSelectSection,
+  pins,
 }: {
   spec: SiteSpec;
   slug: string;
   pages: PreviewPage[];
   sectionCss: readonly string[];
+  /** Review only (P6.2): choosing a section by clicking it, and the markers. */
+  selectedSectionId?: string | null;
+  onSelectSection?: (
+    sectionId: string,
+    point: { x: number; y: number },
+  ) => void;
+  pins?: readonly Pin[];
 }) {
   const router = useRouter();
   const shown = renderPortalDocument(spec, slug, sectionCss).slug;
@@ -54,6 +65,9 @@ export function SitePreview({
         slug={shown}
         pageTitle={current?.title || PORTAL.homePage}
         sectionCss={sectionCss}
+        selectedSectionId={selectedSectionId}
+        onSelectSection={onSelectSection}
+        pins={pins}
         onOpenPage={(target) => {
           const page = pages.find((p) => p.slug === target);
           if (page) router.replace(page.href, { scroll: false });

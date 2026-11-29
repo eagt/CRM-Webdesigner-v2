@@ -6,5 +6,7 @@ export const PORTAL_PREVIEW_STATES = [
   "project-old-version",
   "project-no-site",
   "project-refused",
+  "review",
+  "review-failed",
 ] as const;
 export type PortalPreviewState = (typeof PORTAL_PREVIEW_STATES)[number];

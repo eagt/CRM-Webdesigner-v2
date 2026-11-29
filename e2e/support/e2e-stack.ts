@@ -148,6 +148,18 @@ export async function removeTestOrganisation(stack: LocalStack) {
       await db.query(
         "alter table public.site_versions disable trigger site_versions_immutable_row",
       );
+      // Review comments (P6.2) cannot be deleted by anyone; the trigger is off
+      // inside this transaction only.
+      await db.query(
+        "alter table public.review_comments disable trigger review_comments_resolve_only",
+      );
+      await db.query(
+        "delete from public.review_comments where organisation_id = $1",
+        [E2E_ORGANISATION_ID],
+      );
+      await db.query(
+        "alter table public.review_comments enable trigger review_comments_resolve_only",
+      );
       await db.query("delete from public.ai_usage where organisation_id = $1", [
         E2E_ORGANISATION_ID,
       ]);

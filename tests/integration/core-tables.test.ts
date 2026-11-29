@@ -180,8 +180,9 @@ describe("table shape", () => {
     // person who changed it; memberships (P4.4): organisation and user; the
     // access tables (P5.2): three on assignments (project, member, assigner),
     // three on capability grants (assignment, project, grantor) and four on
-    // section grants (assignment, site, project, grantor).
-    expect(rows).toHaveLength(26);
+    // section grants (assignment, site, project, grantor); and review_comments
+    // (P6.2): project, site, version, author membership, parent, author, resolver.
+    expect(rows).toHaveLength(33);
     expect(rows.filter((r) => r.confdeltype !== "r")).toEqual([]);
   });
 
@@ -372,11 +373,15 @@ describe("site_versions", () => {
       await inRolledBackTx(async (db) => {
         const ids = await seedTree(db);
         await insertVersion(db, ids, 1);
-        expect((await failure(db, "truncate public.site_versions")).code).toBe(
-          "23001",
+        // Refused either by the immutability trigger (23001) or, once another
+        // table refers to the table (review_comments, P6.2), by Postgres itself
+        // before any trigger runs (0A000). Either way nothing is truncated.
+        const refused = ["23001", "0A000"];
+        expect(refused).toContain(
+          (await failure(db, "truncate public.site_versions")).code,
         );
-        expect((await failure(db, "truncate public.sites cascade")).code).toBe(
-          "23001",
+        expect(refused).toContain(
+          (await failure(db, "truncate public.sites cascade")).code,
         );
       });
     });

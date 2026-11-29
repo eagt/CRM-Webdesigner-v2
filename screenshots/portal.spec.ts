@@ -15,8 +15,38 @@ async function open(page: Page, state: string) {
   return attempts;
 }
 
+/** Wait until every image in the preview frame has loaded or failed (they are blocked here), so the shot is of a settled page. */
+async function settled(page: Page) {
+  await page
+    .frameLocator("iframe")
+    .locator("body")
+    .evaluate(async (body) => {
+      await Promise.all(
+        [...body.querySelectorAll("img")].map((img) =>
+          img.complete
+            ? null
+            : new Promise((done) => {
+                img.onload = img.onerror = done;
+              }),
+        ),
+      );
+    });
+}
+
 const shot = (page: Page, name: string) =>
   expect(page).toHaveScreenshot(`portal-${name}.png`, { fullPage: true });
+
+/**
+ * The review shots are of the comments panel. The site inside the frame is
+ * covered by the section and template shots, and its text anti-aliasing varies
+ * by a few pixels between runs at 360px, so the frame is masked here (the pin
+ * is checked in the DOM instead).
+ */
+const shotPanel = (page: Page, name: string) =>
+  expect(page).toHaveScreenshot(`portal-${name}.png`, {
+    fullPage: true,
+    mask: [page.locator("iframe")],
+  });
 
 test("the list of projects, and an empty one", async ({ page }) => {
   const attempts = await open(page, "list");
@@ -29,6 +59,7 @@ test("the list of projects, and an empty one", async ({ page }) => {
 test("a project: the preview, the pages and the versions", async ({ page }) => {
   const attempts = await open(page, "project");
   await expect(page.frameLocator("iframe").locator("main")).toBeVisible();
+  await settled(page);
   await shot(page, "project");
   // The fixture site names its own images and icon (`*.example`), and the
   // site's page asks for its fonts; nothing of the CRM's own goes elsewhere.
@@ -45,9 +76,39 @@ test("an older version, a project with no site, and a refusal", async ({
 }) => {
   await open(page, "project-old-version");
   await expect(page.frameLocator("iframe").locator("main")).toBeVisible();
+  await settled(page);
   await shot(page, "project-old-version");
   await open(page, "project-no-site");
   await shot(page, "project-no-site");
   await open(page, "project-refused");
   await shot(page, "project-refused");
+});
+
+test("comments: the threads, a pinned comment being written, and a refusal", async ({
+  page,
+}) => {
+  await open(page, "review");
+  const frame = page.frameLocator("iframe");
+  await expect(frame.locator("main")).toBeVisible();
+  await expect(frame.locator("[data-portal-pin='1']")).toBeAttached();
+  await settled(page);
+  await shotPanel(page, "review");
+  // A click on the page chooses a section and a point, as a person would.
+  await frame
+    .locator("main > *")
+    .nth(1)
+    .click({ position: { x: 4, y: 4 } });
+  await page
+    .getByLabel("Your comment", { exact: true })
+    .fill("Could this part have a photo?");
+  await expect(page.getByText(/Pinned to a point/)).toBeVisible();
+  await settled(page);
+  await shotPanel(page, "review-writing");
+  await open(page, "review-failed");
+  await page
+    .getByLabel("Your comment", { exact: true })
+    .fill("This will not go through.");
+  await page.getByRole("button", { name: "Send comment" }).click();
+  await expect(page.locator("main p[role='alert']")).toBeVisible();
+  await shotPanel(page, "review-failed");
 });

@@ -1,0 +1,45 @@
+"use server";
+
+import { resolveViewer } from "../portal/viewer";
+import {
+  addComment,
+  replyToComment,
+  setCommentResolved,
+  type AddOutcome,
+  type ResolveOutcome,
+} from "./comments";
+
+/**
+ * The server actions behind the comment form (P6.2). A server action is found
+ * by its id, not by the page it is shown on, so each one asks who is calling
+ * and refuses without a signed-in person before it reads or writes anything.
+ * The organisation and the author come from the session, never the request;
+ * `comments.ts` checks the project.
+ */
+
+const SIGNED_OUT: { ok: false; code: "not_found" } = {
+  ok: false,
+  code: "not_found",
+};
+
+export async function addCommentAction(request: unknown): Promise<AddOutcome> {
+  const viewer = await resolveViewer();
+  if (!viewer) return SIGNED_OUT;
+  return addComment(viewer, request);
+}
+
+export async function replyToCommentAction(
+  request: unknown,
+): Promise<AddOutcome> {
+  const viewer = await resolveViewer();
+  if (!viewer) return SIGNED_OUT;
+  return replyToComment(viewer, request);
+}
+
+export async function setCommentResolvedAction(
+  request: unknown,
+): Promise<ResolveOutcome> {
+  const viewer = await resolveViewer();
+  if (!viewer) return SIGNED_OUT;
+  return setCommentResolved(viewer, request);
+}

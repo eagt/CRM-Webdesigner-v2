@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { expect, test, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
 import { createSite, saveSite } from "../src/crm/site-repository";
 import type { Database } from "../src/types/database.types";
 import {
@@ -31,6 +37,9 @@ const CLIENT_STATE = "test-results/e2e-state-review-client.json";
 const OTHER_EMAIL = "e2e-review-other@e2e.invalid";
 const OTHER_PASSWORD = "e2e-other-password-1";
 const OTHER_STATE = "test-results/e2e-state-review-other.json";
+const TEAM_EMAIL = "e2e-review-team@e2e.invalid";
+const TEAM_PASSWORD = "e2e-team-password-1";
+const TEAM_STATE = "test-results/e2e-state-review-team.json";
 
 test.describe.configure({ mode: "serial" });
 
@@ -109,6 +118,7 @@ test.beforeAll(async ({ browser }) => {
   secondProjectId = second.data.id;
   await makeMember(CLIENT_EMAIL, CLIENT_PASSWORD, "client", E2E_PROJECT_ID);
   await makeMember(OTHER_EMAIL, OTHER_PASSWORD, "client", null);
+  await makeMember(TEAM_EMAIL, TEAM_PASSWORD, "team", E2E_PROJECT_ID);
   await signInOnce(
     browser,
     SERVER,
@@ -117,6 +127,7 @@ test.beforeAll(async ({ browser }) => {
     CLIENT_PASSWORD,
   );
   await signInOnce(browser, SERVER, OTHER_STATE, OTHER_EMAIL, OTHER_PASSWORD);
+  await signInOnce(browser, SERVER, TEAM_STATE, TEAM_EMAIL, TEAM_PASSWORD);
 });
 
 test.afterAll(async () => {
@@ -233,6 +244,137 @@ test.describe("a client with no project (P6.1)", () => {
       "not available to you",
     );
     await expect(page.locator("iframe")).toHaveCount(0);
+  });
+});
+
+async function asPerson(
+  browser: Browser,
+  state: string,
+): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext({
+    baseURL: SERVER,
+    storageState: state,
+  });
+  const page = await context.newPage();
+  await blockOtherHosts(page);
+  return { context, page };
+}
+
+test.describe("comments (P6.2)", () => {
+  test("a client comments on a section and on the whole site, pins a point, and the team answers", async ({
+    browser,
+  }) => {
+    const client = await asPerson(browser, CLIENT_STATE);
+    const page = client.page;
+    await page.goto(`/projects/${E2E_PROJECT_ID}`);
+
+    // 1. A section chosen in the form.
+    const about = page.getByLabel("What is your comment about?");
+    const hero = about.locator("option", { hasText: "Top banner" }).first();
+    await about.selectOption({ label: (await hero.textContent()) ?? "" });
+    await page
+      .getByLabel("Your comment", { exact: true })
+      .fill("The banner heading is too small");
+    await page.getByRole("button", { name: "Send comment" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Your comment is sent." }),
+    ).toBeVisible();
+    const openList = page.getByRole("heading", { name: "Open comments" });
+    await expect(openList).toBeVisible();
+    await expect(
+      page.getByText("The banner heading is too small"),
+    ).toBeVisible();
+
+    // 2. A click on the page chooses a section and a point; the pin shows in the frame.
+    const frame = page.frameLocator("iframe");
+    await frame
+      .locator("main > *")
+      .nth(1)
+      .click({ position: { x: 3, y: 3 } });
+    await expect(page.getByText(/Pinned to a point/)).toBeVisible();
+    await page
+      .getByLabel("Your comment", { exact: true })
+      .fill("This part needs a photo");
+    await page.getByRole("button", { name: "Send comment" }).click();
+    await expect(page.getByText("This part needs a photo")).toBeVisible();
+    await expect(frame.locator("[data-portal-pin='1']")).toBeAttached();
+    await expect(page.getByText(/Pin 1:/)).toBeVisible();
+
+    // 3. The whole site.
+    await about.selectOption("");
+    await page
+      .getByLabel("Your comment", { exact: true })
+      .fill("Overall: lovely");
+    await page.getByRole("button", { name: "Send comment" }).click();
+    await expect(page.getByText("Overall: lovely")).toBeVisible();
+    expect(await axeViolations(page), "axe with comments").toEqual([]);
+
+    // Stored as the client, on the version looked at, with the point to four places.
+    const rows = await service
+      .from("review_comments")
+      .select(
+        "author_id, version, section_id, page_slug, point_x, point_y, body",
+      )
+      .eq("site_id", siteId)
+      .order("created_at");
+    expect(rows.data).toHaveLength(3);
+    expect(rows.data?.map((r) => r.version)).toEqual([2, 2, 2]);
+    expect(rows.data?.[0].section_id).not.toBeNull();
+    expect(rows.data?.[1].point_x).not.toBeNull();
+    expect(rows.data?.[2].section_id).toBeNull();
+    expect(new Set(rows.data?.map((r) => r.author_id)).size).toBe(1);
+    await client.context.close();
+
+    // The team member on the project reads them as "Client", replies and resolves.
+    const team = await asPerson(browser, TEAM_STATE);
+    await team.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    const first = team.page
+      .getByRole("listitem")
+      .filter({ hasText: "The banner heading is too small" });
+    await expect(first.getByText("Client", { exact: true })).toBeVisible();
+    await first.getByText("Reply", { exact: true }).click();
+    await first
+      .getByLabel("Your reply", { exact: true })
+      .fill("Made it bigger");
+    await first.getByRole("button", { name: "Send reply" }).click();
+    await expect(first.getByText("Made it bigger")).toBeVisible();
+    await expect(first.getByText("Team member (you)")).toBeVisible();
+    await first.getByRole("button", { name: "Resolve" }).click();
+    await expect(team.page.getByText("Resolved comments (1)")).toBeVisible();
+    await team.context.close();
+
+    // The client sees the answer, and the resolved thread in its own block.
+    const again = await asPerson(browser, CLIENT_STATE);
+    await again.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await again.page.getByText("Resolved comments (1)").click();
+    await expect(again.page.getByText("Made it bigger")).toBeVisible();
+    await expect(again.page.getByText("Resolved by Team member")).toBeVisible();
+    await again.context.close();
+  });
+
+  test("a client's comment cannot be deleted, not even by the server's own key", async () => {
+    const { data } = await service
+      .from("review_comments")
+      .select("id")
+      .eq("site_id", siteId)
+      .limit(1);
+    const removal = await service
+      .from("review_comments")
+      .delete()
+      .eq("id", data![0].id);
+    expect(removal.error?.code).toBe("42501");
+  });
+
+  test("a client with no project is not offered the comment form", async ({
+    browser,
+  }) => {
+    // The screen is a refusal for them (the actions refuse too: tests/crm/review-actions.test.ts).
+    const other = await asPerson(browser, OTHER_STATE);
+    await other.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await expect(
+      other.page.getByLabel("Your comment", { exact: true }),
+    ).toHaveCount(0);
+    await other.context.close();
   });
 });
 
