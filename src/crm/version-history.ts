@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { SiteSpec } from "@/spec";
 import type { GenerationActor } from "./generation/actor";
+import { canRestore, loadSaveRights } from "./save-permission";
 import { getVersion, listVersions, restoreVersion } from "./site-repository";
 import { SiteRepositoryError, type SiteVersionSummary } from "./sites";
 
@@ -20,6 +21,7 @@ export const HISTORY_PAGE_SIZE = 20;
 export type HistoryFailure =
   | { ok: false; reason: "invalid" }
   | { ok: false; reason: "not-found" }
+  | { ok: false; reason: "not-allowed" }
   | { ok: false; reason: "signed-out" }
   | { ok: false; reason: "conflict"; currentVersion: number | null }
   | { ok: false; reason: "failed" };
@@ -84,6 +86,25 @@ function failure(error: unknown): HistoryFailure {
   return { ok: false, reason: "failed" };
 }
 
+/**
+ * May this person see the site's history (P5.5)? An administrator, or a team
+ * member or client assigned to its project. A site that is not found is left to
+ * the read, which says `not-found`.
+ */
+async function mayView(
+  actor: GenerationActor,
+  siteId: string,
+): Promise<boolean> {
+  const loaded = await loadSaveRights(actor.db, {
+    organisationId: actor.organisationId,
+    siteId,
+    userId: actor.authorId,
+  });
+  if (loaded.kind === "no-site") return true;
+  if (loaded.kind === "no-member") return false;
+  return loaded.rights.role === "admin" || loaded.rights.assigned;
+}
+
 /** A page of the history, newest first; `before` is the lowest version already shown. */
 export async function listHistoryFor(
   actor: GenerationActor,
@@ -92,6 +113,9 @@ export async function listHistoryFor(
   const parsed = listSchema.safeParse(request);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   try {
+    if (!(await mayView(actor, parsed.data.siteId))) {
+      return { ok: false, reason: "not-allowed" };
+    }
     // One more than a page, to know whether there is another page.
     const rows = await listVersions(actor.db, {
       organisationId: actor.organisationId,
@@ -124,6 +148,9 @@ export async function compareVersionFor(
       version: n,
     });
   try {
+    if (!(await mayView(actor, siteId))) {
+      return { ok: false, reason: "not-allowed" };
+    }
     const [current, previous] = await Promise.all([
       at(version),
       version > 1 ? at(version - 1) : Promise.resolve(null),
@@ -153,6 +180,19 @@ export async function restoreVersionFor(
   const parsed = restoreSchema.safeParse(request);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   try {
+    // Restoring is its own right (P5.5): an administrator, or a team member on
+    // the project who was given it.
+    const loaded = await loadSaveRights(actor.db, {
+      organisationId: actor.organisationId,
+      siteId: parsed.data.siteId,
+      userId: actor.authorId,
+    });
+    if (
+      loaded.kind === "no-member" ||
+      (loaded.kind === "ok" && !canRestore(loaded.rights))
+    ) {
+      return { ok: false, reason: "not-allowed" };
+    }
     const saved = await restoreVersion(actor.db, {
       organisationId: actor.organisationId,
       siteId: parsed.data.siteId,

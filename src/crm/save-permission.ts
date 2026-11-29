@@ -1,0 +1,283 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SiteSpec } from "@/spec";
+import type { Database } from "@/types/database.types";
+import { getProjectAccess, type Capability } from "./access";
+import type { Role } from "./auth/membership";
+
+/**
+ * What a person may change in one save (P5.5), decided on the server from the
+ * difference between the stored current version and the spec they send. The
+ * editor hides what a person may not do (P5.7), but a hidden button is not a
+ * wall: this is the wall, and it runs for every save and restore whatever
+ * client sent it.
+ *
+ * Pure: the person's rights come in as data (`SaveRights`, read by
+ * `loadSaveRights`), so the whole table of the brief is tested without a
+ * database. The rules, from the brief's permissions table:
+ *
+ * | The save changes                                  | It needs                           |
+ * | ------------------------------------------------- | ---------------------------------- |
+ * | anything, by an administrator                     | nothing                            |
+ * | anything, by a client                             | not possible (see below)           |
+ * | anything, by a team member not on the project     | not possible                       |
+ * | the content of a section                          | that section, if limited           |
+ * | add a section or page, reorder sections or pages  | `add_reorder`                      |
+ * | remove a section, page, media item, gallery, post, form or navigation link | `delete` (and the section, if limited) |
+ * | the design (`design.*`)                           | `design_tokens`                    |
+ * | `meta.status` (publish, unpublish)                | `publish`                          |
+ * | add or edit a media item                          | nothing more (it is content)       |
+ * | everything site-wide (page titles and SEO, navigation, forms, galleries, blog, redirects, source, the other `meta`) | no section limit |
+ *
+ * "If limited": a team member with section grants on this site may change only
+ * the listed sections; with none they may change every section.
+ *
+ * Clients: the brief lets a client edit text only, as an opt-in that goes to a
+ * pending state for approval. That state does not exist yet, so a client's
+ * save is refused outright (a client still views, comments and completes the
+ * questionnaire). The database also refuses a client removing content (P5.4).
+ *
+ * `restore` is its own right: `canRestore`.
+ */
+
+export interface SaveRights {
+  role: Role;
+  /** Assigned to the site's project (admins need none). */
+  assigned: boolean;
+  capabilities: readonly Capability[];
+  /** The sections this person is limited to on this site, or `null` for no limit. */
+  sectionLimit: readonly string[] | null;
+}
+
+/** Why a change was refused. One per rule, so the editor can say which. */
+export type Denial =
+  | "client"
+  | "unassigned"
+  | "design"
+  | "publish"
+  | "add_reorder"
+  | "delete"
+  | "section"
+  | "site_wide";
+
+const REVISION_FIELDS = ["version", "updatedAt", "updatedBy"] as const;
+
+/** A stable text for a JSON value: object keys sorted, so key order never counts as a change. */
+function canonical(value: unknown): string {
+  if (value === undefined) return "undefined";
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+}
+
+interface Located {
+  pageId: string;
+  json: string;
+}
+
+function sectionsOf(spec: SiteSpec): Map<string, Located> {
+  const map = new Map<string, Located>();
+  for (const page of spec.pages) {
+    for (const section of page.sections) {
+      map.set(section.id, { pageId: page.id, json: canonical(section) });
+    }
+  }
+  return map;
+}
+
+/** The ids of `ids` that are also in `keep`, in order. */
+const common = (ids: readonly string[], keep: ReadonlySet<string>) =>
+  ids.filter((id) => keep.has(id));
+
+const sameSequence = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, i) => id === b[i]);
+
+/** The whole spec as text, without the fields the repository stamps on every save. */
+function wholeSpec(spec: SiteSpec): string {
+  const meta: Record<string, unknown> = { ...spec.meta };
+  for (const key of REVISION_FIELDS) delete meta[key];
+  return canonical({ ...spec, meta });
+}
+
+/** Everything outside what has its own rule: compared as a whole, "site-wide". */
+function siteWide(spec: SiteSpec): string {
+  const meta: Record<string, unknown> = { ...spec.meta };
+  for (const key of REVISION_FIELDS) delete meta[key];
+  delete meta.status;
+  return canonical({
+    schemaVersion: spec.schemaVersion,
+    meta,
+    source: spec.source,
+    pages: spec.pages.map(({ sections: _sections, ...details }) => details),
+    galleries: spec.galleries,
+    blog: spec.blog,
+    navigation: spec.navigation,
+    forms: spec.forms,
+    redirects: spec.redirects,
+  });
+}
+
+/** Everything a person without `delete` must not be able to drop, as 'kind:id'; navigation by count. */
+function keptItems(spec: SiteSpec): {
+  ids: Set<string>;
+  nav: [number, number];
+} {
+  const ids = new Set<string>();
+  for (const p of spec.pages) ids.add(`page:${p.id}`);
+  for (const m of spec.mediaLibrary) ids.add(`media:${m.id}`);
+  for (const g of spec.galleries) ids.add(`gallery:${g.id}`);
+  for (const b of spec.blog.posts) ids.add(`post:${b.id}`);
+  for (const f of spec.forms) ids.add(`form:${f.id}`);
+  return {
+    ids,
+    nav: [spec.navigation.header.length, spec.navigation.footer.length],
+  };
+}
+
+/** What `rights` may not change in going from `before` to `after`. Empty when the save is allowed. */
+export function denialsFor(
+  rights: SaveRights,
+  before: SiteSpec,
+  after: SiteSpec,
+): Denial[] {
+  if (rights.role === "admin") return [];
+  const nothingChanged = wholeSpec(before) === wholeSpec(after);
+  if (rights.role === "client") return nothingChanged ? [] : ["client"];
+  if (!rights.assigned) return ["unassigned"];
+  if (nothingChanged) return [];
+
+  const has = (c: Capability) => rights.capabilities.includes(c);
+  const limit = rights.sectionLimit;
+  const inLimit = (id: string) => limit === null || limit.includes(id);
+  const denied = new Set<Denial>();
+
+  // Sections.
+  const was = sectionsOf(before);
+  const now = sectionsOf(after);
+  for (const [id, located] of was) {
+    const next = now.get(id);
+    if (!next) {
+      if (!has("delete")) denied.add("delete");
+      if (!inLimit(id)) denied.add("section");
+    } else if (next.json !== located.json && !inLimit(id)) {
+      denied.add("section");
+    }
+  }
+  for (const id of now.keys()) {
+    if (!was.has(id) && !has("add_reorder")) denied.add("add_reorder");
+  }
+  // Reordering: a section on another page, or the order of the sections both
+  // versions have on a page, or the order of the pages.
+  for (const [id, located] of was) {
+    const next = now.get(id);
+    if (next && next.pageId !== located.pageId && !has("add_reorder")) {
+      denied.add("add_reorder");
+    }
+  }
+  const beforePages = before.pages.map((p) => p.id);
+  const afterPages = after.pages.map((p) => p.id);
+  const pagesBefore = new Set(beforePages);
+  const pagesAfter = new Set(afterPages);
+  if (
+    !sameSequence(
+      common(beforePages, pagesAfter),
+      common(afterPages, pagesBefore),
+    ) ||
+    afterPages.some((id) => !pagesBefore.has(id))
+  ) {
+    if (!has("add_reorder")) denied.add("add_reorder");
+  }
+  for (const page of after.pages) {
+    const old = before.pages.find((p) => p.id === page.id);
+    if (!old) continue;
+    const oldIds = old.sections.map((s) => s.id);
+    const newIds = page.sections.map((s) => s.id);
+    if (
+      !sameSequence(
+        common(oldIds, new Set(newIds)),
+        common(newIds, new Set(oldIds)),
+      ) &&
+      !has("add_reorder")
+    ) {
+      denied.add("add_reorder");
+    }
+  }
+
+  // Removing anything else.
+  const kept = keptItems(before);
+  const stays = keptItems(after);
+  const removedItem = [...kept.ids].some((k) => !stays.ids.has(k));
+  const removedLink = stays.nav[0] < kept.nav[0] || stays.nav[1] < kept.nav[1];
+  if ((removedItem || removedLink) && !has("delete")) denied.add("delete");
+
+  // The design, and publishing.
+  if (
+    canonical(before.design) !== canonical(after.design) &&
+    !has("design_tokens")
+  ) {
+    denied.add("design");
+  }
+  if (before.meta.status !== after.meta.status && !has("publish")) {
+    denied.add("publish");
+  }
+
+  // Site-wide content needs an unlimited person (media items are content for all).
+  if (siteWide(before) !== siteWide(after) && limit !== null) {
+    denied.add("site_wide");
+  }
+  return [...denied];
+}
+
+/** May this person restore an old version? An administrator, or a team member on the project with the right. */
+export function canRestore(rights: SaveRights): boolean {
+  if (rights.role === "admin") return true;
+  return (
+    rights.role === "team" &&
+    rights.assigned &&
+    rights.capabilities.includes("restore")
+  );
+}
+
+/** What `loadSaveRights` found. */
+export type LoadedRights =
+  | { kind: "ok"; rights: SaveRights }
+  /** The site is not in this organisation (or not at all). */
+  | { kind: "no-site" }
+  /** The person is not a member of the organisation. */
+  | { kind: "no-member" };
+
+/**
+ * The person's rights on a site: their role, whether they are on its project,
+ * their capabilities there and their section limit on this site. Server code
+ * with a `service_role` client; the organisation comes from the actor.
+ */
+export async function loadSaveRights(
+  db: SupabaseClient<Database>,
+  input: { organisationId: string; siteId: string; userId: string },
+): Promise<LoadedRights> {
+  const site = await db
+    .from("sites")
+    .select("project_id")
+    .eq("id", input.siteId)
+    .eq("organisation_id", input.organisationId)
+    .maybeSingle();
+  if (site.error) throw new Error(`site read failed: ${site.error.code}`);
+  if (!site.data) return { kind: "no-site" };
+  const access = await getProjectAccess(db, {
+    organisationId: input.organisationId,
+    projectId: site.data.project_id,
+    userId: input.userId,
+  });
+  if (!access) return { kind: "no-member" };
+  return {
+    kind: "ok",
+    rights: {
+      role: access.role,
+      assigned: access.assigned,
+      capabilities: access.capabilities,
+      sectionLimit: access.sectionGrants[input.siteId] ?? null,
+    },
+  };
+}
