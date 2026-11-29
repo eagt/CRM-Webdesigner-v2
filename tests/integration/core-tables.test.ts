@@ -116,6 +116,7 @@ describe("table shape", () => {
 
   it("projects", async () => {
     expect(await columns("projects")).toEqual({
+      archived_at: "timestamp with time zone",
       created_at: "timestamp with time zone not null",
       id: "uuid not null",
       name: "text not null",
@@ -125,6 +126,7 @@ describe("table shape", () => {
 
   it("sites", async () => {
     expect(await columns("sites")).toEqual({
+      archived_at: "timestamp with time zone",
       created_at: "timestamp with time zone not null",
       id: "uuid not null",
       organisation_id: "uuid not null",
