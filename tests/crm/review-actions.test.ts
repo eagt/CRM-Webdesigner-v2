@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   replyToComment: vi.fn(),
   setCommentResolved: vi.fn(),
   addNote: vi.fn(),
+  requestReview: vi.fn(),
+  decideReview: vi.fn(),
 }));
 
 vi.mock("@/crm/portal/viewer", () => ({ resolveViewer: mocks.resolveViewer }));
@@ -20,10 +22,16 @@ vi.mock("@/crm/review/comments", () => ({
 }));
 
 vi.mock("@/crm/review/notes", () => ({ addNote: mocks.addNote }));
+vi.mock("@/crm/review/review-state", () => ({
+  requestReview: mocks.requestReview,
+  decideReview: mocks.decideReview,
+}));
 
 import {
   addCommentAction,
   addNoteAction,
+  decideReviewAction,
+  requestReviewAction,
   replyToCommentAction,
   setCommentResolvedAction,
 } from "@/crm/review/actions";
@@ -38,6 +46,8 @@ describe("the comment actions", () => {
       replyToCommentAction,
       setCommentResolvedAction,
       addNoteAction,
+      requestReviewAction,
+      decideReviewAction,
     ]) {
       expect(await action({ anything: true })).toEqual({
         ok: false,
@@ -48,6 +58,8 @@ describe("the comment actions", () => {
     expect(mocks.replyToComment).not.toHaveBeenCalled();
     expect(mocks.setCommentResolved).not.toHaveBeenCalled();
     expect(mocks.addNote).not.toHaveBeenCalled();
+    expect(mocks.requestReview).not.toHaveBeenCalled();
+    expect(mocks.decideReview).not.toHaveBeenCalled();
   });
 
   it("hand the signed-in person and the request to the function, and nothing else", async () => {
@@ -57,11 +69,17 @@ describe("the comment actions", () => {
     mocks.replyToComment.mockResolvedValue({ ok: true, id: "b" });
     mocks.setCommentResolved.mockResolvedValue({ ok: true });
     mocks.addNote.mockResolvedValue({ ok: true, id: "c" });
+    mocks.requestReview.mockResolvedValue({ ok: true, id: "d" });
+    mocks.decideReview.mockResolvedValue({ ok: true, id: "e" });
     const request = { projectId: "p", organisationId: "FORGED" };
     expect(await addCommentAction(request)).toEqual({ ok: true, id: "a" });
     expect(await replyToCommentAction(request)).toEqual({ ok: true, id: "b" });
     expect(await setCommentResolvedAction(request)).toEqual({ ok: true });
     expect(await addNoteAction(request)).toEqual({ ok: true, id: "c" });
+    expect(await requestReviewAction(request)).toEqual({ ok: true, id: "d" });
+    expect(await decideReviewAction(request)).toEqual({ ok: true, id: "e" });
+    expect(mocks.requestReview).toHaveBeenCalledWith(viewer, request);
+    expect(mocks.decideReview).toHaveBeenCalledWith(viewer, request);
     expect(mocks.addNote).toHaveBeenCalledWith(viewer, request);
     expect(mocks.addComment).toHaveBeenCalledWith(viewer, request);
     expect(mocks.replyToComment).toHaveBeenCalledWith(viewer, request);

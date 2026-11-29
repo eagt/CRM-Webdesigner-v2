@@ -101,3 +101,28 @@
   outline: var(--crm-focus-width) solid var(--crm-color-primary);
   outline-offset: 2px;
 }
+
+.stateLine {
+  margin: 0;
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 2px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-subtle);
+}
+
+.stateLine[data-state="approved"] {
+  border-color: var(--crm-color-success);
+  background: var(--crm-color-success-bg);
+  color: var(--crm-color-success);
+}
+
+.stateLine[data-state="changes_requested"] {
+  border-color: var(--crm-color-warning);
+  background: var(--crm-color-warning-bg);
+  color: var(--crm-color-warning);
+}
+
+.decide {
+  display: grid;
+  gap: var(--crm-space-3);
+}

@@ -122,3 +122,22 @@ test("project notes, and a refusal", async ({ page }) => {
   await expect(page.locator("main p[role='alert']")).toBeVisible();
   await shot(page, "notes-failed");
 });
+
+test("review states: none, none for a client, requested, approved, changes, and a refusal", async ({
+  page,
+}) => {
+  for (const state of [
+    "state-none",
+    "state-none-client",
+    "state-requested",
+    "state-approved",
+    "state-changes",
+  ]) {
+    await open(page, state);
+    await shot(page, state);
+  }
+  await open(page, "state-requested-failed");
+  await page.getByRole("button", { name: "Approve this version" }).click();
+  await expect(page.locator("main p[role='alert']")).toBeVisible();
+  await shot(page, "state-requested-failed");
+});

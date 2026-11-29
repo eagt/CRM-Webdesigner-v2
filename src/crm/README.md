@@ -171,3 +171,7 @@ Which AI service an organisation uses: Claude, or any OpenAI-compatible service 
 ## Project notes (P6.3)
 
 Table `project_notes` (migration `20261130100000_project_notes.sql`): a note about the project as a whole, readable by everyone who may see it and written by them as themselves. Append-only (no privilege, trigger `project_notes_immutable_*` for every writer). `src/crm/review/notes.ts` (`addNote`, `listNotes`), `NotesPanel.tsx`; dev preview `/dev/portal/notes`. Test cleanup disables the trigger inside one transaction, like comments.
+
+## Review states (P6.4)
+
+Table `review_events` (migration `20261130110000_review_events.sql`): one row per step (`requested`, `approved`, `changes_requested`) per site version; a version's state is its latest step (`seq`). The rules live in the trigger `review_events_check_insert`, which raises `review:stale`, `review:role` or `review:state`, and `src/crm/review/review-state.ts` maps those words to codes. Only the latest version can be reviewed; only admin/team ask; an answer needs an open request; changes need a note; the site row is locked while a step is written. Append-only; test cleanup disables `review_events_immutable_row` inside one transaction.

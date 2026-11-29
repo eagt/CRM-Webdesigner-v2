@@ -485,6 +485,74 @@ export type Database = {
           },
         ]
       }
+      review_events: {
+        Row: {
+          actor_id: string
+          created_at: string
+          id: string
+          kind: string
+          note: string | null
+          organisation_id: string
+          project_id: string
+          seq: number
+          site_id: string
+          version: number
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          note?: string | null
+          organisation_id: string
+          project_id: string
+          seq?: never
+          site_id: string
+          version: number
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          note?: string | null
+          organisation_id?: string
+          project_id?: string
+          seq?: never
+          site_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_events_actor_member_fkey"
+            columns: ["organisation_id", "actor_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["organisation_id", "user_id"]
+          },
+          {
+            foreignKeyName: "review_events_project_same_organisation_fkey"
+            columns: ["project_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organisation_id"]
+          },
+          {
+            foreignKeyName: "review_events_site_same_project_fkey"
+            columns: ["site_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "review_events_version_fkey"
+            columns: ["site_id", "version"]
+            isOneToOne: false
+            referencedRelation: "site_versions"
+            referencedColumns: ["site_id", "version"]
+          },
+        ]
+      }
       section_grants: {
         Row: {
           created_at: string

@@ -436,6 +436,108 @@ test.describe("project notes (P6.3)", () => {
   });
 });
 
+test.describe("review states (P6.4)", () => {
+  test("the team asks, the client asks for changes, the team asks again, the client approves; each step is recorded", async ({
+    browser,
+  }) => {
+    // The client cannot ask, and is told the team will.
+    const first = await asPerson(browser, CLIENT_STATE);
+    await first.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await expect(first.page.getByText(/team will ask you/)).toBeVisible();
+    await expect(
+      first.page.getByRole("button", { name: "Ask for a review" }),
+    ).toHaveCount(0);
+    await first.context.close();
+
+    const team = await asPerson(browser, TEAM_STATE);
+    await team.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await team.page
+      .getByLabel("Note for the reviewer (optional)")
+      .fill("Please check the opening hours");
+    await team.page.getByRole("button", { name: "Ask for a review" }).click();
+    await expect(
+      team.page.getByText("Version 2 is waiting for your review."),
+    ).toBeVisible();
+    await team.context.close();
+
+    const client = await asPerson(browser, CLIENT_STATE);
+    await client.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await expect(
+      client.page.getByText("Version 2 is waiting for your review."),
+    ).toBeVisible();
+    expect(await axeViolations(client.page), "axe: review asked").toEqual([]);
+    await client.page
+      .getByLabel("What needs to change?")
+      .fill("The phone number is wrong");
+    await client.page.getByRole("button", { name: "Ask for changes" }).click();
+    await expect(
+      client.page.getByText(/Changes were asked for on version 2/),
+    ).toBeVisible();
+    await client.context.close();
+
+    const again = await asPerson(browser, TEAM_STATE);
+    await again.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await expect(
+      again.page.getByText("The phone number is wrong"),
+    ).toBeVisible();
+    await again.page.getByRole("button", { name: "Ask for a review" }).click();
+    await expect(
+      again.page.getByText("Version 2 is waiting for your review."),
+    ).toBeVisible();
+    await again.context.close();
+
+    const done = await asPerson(browser, CLIENT_STATE);
+    await done.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await done.page
+      .getByRole("button", { name: "Approve this version" })
+      .click();
+    await expect(done.page.getByText("Version 2 is approved.")).toBeVisible();
+    await expect(
+      done.page.getByRole("button", { name: "Approve this version" }),
+    ).toHaveCount(0);
+    expect(await axeViolations(done.page), "axe: approved").toEqual([]);
+    await done.context.close();
+
+    const rows = await service
+      .from("review_events")
+      .select("kind, version, note")
+      .eq("site_id", siteId)
+      .order("seq");
+    expect(rows.data?.map((r) => r.kind)).toEqual([
+      "requested",
+      "changes_requested",
+      "requested",
+      "approved",
+    ]);
+    expect(new Set(rows.data?.map((r) => r.version))).toEqual(new Set([2]));
+    expect(rows.data?.[1].note).toBe("The phone number is wrong");
+  });
+
+  test("the server refuses a second answer and a review of an old version", async () => {
+    const author = (
+      await service.from("review_events").select("actor_id").limit(1)
+    ).data![0].actor_id;
+    const approve = await service.from("review_events").insert({
+      organisation_id: E2E_ORGANISATION_ID,
+      project_id: E2E_PROJECT_ID,
+      site_id: siteId,
+      version: 2,
+      kind: "approved",
+      actor_id: author,
+    });
+    expect(approve.error?.message).toMatch(/review:state/);
+    const old = await service.from("review_events").insert({
+      organisation_id: E2E_ORGANISATION_ID,
+      project_id: E2E_PROJECT_ID,
+      site_id: siteId,
+      version: 1,
+      kind: "requested",
+      actor_id: author,
+    });
+    expect(old.error?.message).toMatch(/review:stale/);
+  });
+});
+
 test("a visitor who is not signed in is sent to sign-in", async ({
   browser,
 }) => {

@@ -182,8 +182,9 @@ describe("table shape", () => {
     // three on capability grants (assignment, project, grantor) and four on
     // section grants (assignment, site, project, grantor); and review_comments
     // (P6.2): project, site, version, author membership, parent, author, resolver;
-    // and project_notes (P6.3): project, author membership, author.
-    expect(rows).toHaveLength(36);
+    // project_notes (P6.3): project, author membership, author; and
+    // review_events (P6.4): project, site, version, actor membership, actor.
+    expect(rows).toHaveLength(41);
     expect(rows.filter((r) => r.confdeltype !== "r")).toEqual([]);
   });
 
