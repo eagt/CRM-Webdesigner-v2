@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { signInAction, type FormState } from "./actions";
 import styles from "./auth.module.css";
+import { TurnstileField } from "./TurnstileField";
 
 const INITIAL: FormState = { error: null };
 
@@ -10,11 +11,14 @@ const INITIAL: FormState = { error: null };
 export function SignInForm({
   next,
   notice,
+  captchaSiteKey,
   action = signInAction,
 }: {
   next: string;
   /** Something to tell the person before they type, e.g. an invitation that has expired. */
   notice?: string;
+  /** The Turnstile site key (P5.11). Without one the form shows no check. */
+  captchaSiteKey?: string | null;
   action?: (previous: FormState, data: FormData) => Promise<FormState>;
 }) {
   const [state, run, pending] = useActionState(action, INITIAL);
@@ -58,6 +62,9 @@ export function SignInForm({
           className={styles.control}
         />
       </div>
+      {captchaSiteKey ? (
+        <TurnstileField siteKey={captchaSiteKey} resetSignal={state} />
+      ) : null}
       <button type="submit" disabled={pending} className={styles.primaryButton}>
         {pending ? "Signing in…" : "Sign in"}
       </button>

@@ -2,6 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./password-rules";
+import { turnstileSiteKey } from "./env";
+import { CHECK_FAILED, CHECK_NOT_DONE } from "./turnstile-messages";
 import { createInvite, QUESTIONNAIRE_NEXT, type InviteOutcome } from "./invite";
 import { safeNext } from "./safe-next";
 import { createServiceClient } from "./service-client";
@@ -37,13 +39,26 @@ export async function signInAction(
   if (!client) {
     return { error: "Sign-in is not set up on this server.", email };
   }
-  const { error } = await client.auth.signInWithPassword({ email, password });
+  // P5.11: with a Turnstile site key set, the form must bring a token. Supabase
+  // Auth verifies it (its CAPTCHA setting holds the secret key), so a missing one
+  // is refused here without a call, and a bad one comes back as `captcha_failed`.
+  const captchaToken = text(data, "captchaToken");
+  if (turnstileSiteKey() && !captchaToken) {
+    return { error: CHECK_NOT_DONE, email };
+  }
+  const { error } = await client.auth.signInWithPassword({
+    email,
+    password,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
+  });
   if (error) {
     return {
       error:
-        error.status === 429
-          ? "Too many attempts. Wait a few minutes and try again."
-          : "The email or the password is not right.",
+        error.code === "captcha_failed"
+          ? CHECK_FAILED
+          : error.status === 429
+            ? "Too many attempts. Wait a few minutes and try again."
+            : "The email or the password is not right.",
       email,
     };
   }

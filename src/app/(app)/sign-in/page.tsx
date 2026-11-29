@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthPage, SIGN_IN_INTRO } from "@/crm/auth/AuthPage";
 import { SignInForm } from "@/crm/auth/SignInForm";
+import { turnstileSiteKey } from "@/crm/auth/env";
 import { safeNext } from "@/crm/auth/safe-next";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ async function SignIn({
   const error = one(query.error);
   return (
     <SignInForm
+      captchaSiteKey={turnstileSiteKey()}
       next={safeNext(one(query.next))}
       notice={error !== undefined ? NOTICES[error] : undefined}
     />

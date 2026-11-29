@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   inviteAction,
   setPasswordAction,
   signInAction,
   signOutAction,
 } from "@/crm/auth/actions";
+import { CHECK_FAILED, CHECK_NOT_DONE } from "@/crm/auth/turnstile-messages";
 
 // P5.1: the sign-in, sign-out, set-password and invite actions, with the
 // session and the Auth server replaced by fakes.
@@ -55,6 +56,61 @@ beforeEach(() => {
   mocks.signInWithPassword.mockResolvedValue({ error: null });
   mocks.signOut.mockResolvedValue({ error: null });
   mocks.updateUser.mockResolvedValue({ error: null });
+});
+
+describe("signInAction with Turnstile (P5.11)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("hands the token to Supabase Auth, which verifies it", async () => {
+    vi.stubEnv("TURNSTILE_SITE_KEY", "site-key");
+    await expect(
+      signInAction(
+        START,
+        form({ email: "a@x.test", password: "pw", captchaToken: "tok-1" }),
+      ),
+    ).rejects.toThrow("REDIRECT /account");
+    expect(mocks.signInWithPassword).toHaveBeenCalledWith({
+      email: "a@x.test",
+      password: "pw",
+      options: { captchaToken: "tok-1" },
+    });
+  });
+
+  it("refuses without a call when a site key is set and no token came", async () => {
+    vi.stubEnv("TURNSTILE_SITE_KEY", "site-key");
+    const result = await signInAction(
+      START,
+      form({ email: "a@x.test", password: "pw" }),
+    );
+    expect(result).toEqual({
+      error: CHECK_NOT_DONE,
+      email: "a@x.test",
+    });
+    expect(mocks.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("says the check did not pass when Supabase Auth refuses the token", async () => {
+    vi.stubEnv("TURNSTILE_SITE_KEY", "site-key");
+    mocks.signInWithPassword.mockResolvedValue({
+      error: { status: 400, code: "captcha_failed" },
+    });
+    const result = await signInAction(
+      START,
+      form({ email: "a@x.test", password: "pw", captchaToken: "bad" }),
+    );
+    expect(result).toEqual({ error: CHECK_FAILED, email: "a@x.test" });
+  });
+
+  it("sends no options and asks for no token when no site key is set", async () => {
+    vi.stubEnv("TURNSTILE_SITE_KEY", "");
+    await expect(
+      signInAction(START, form({ email: "a@x.test", password: "pw" })),
+    ).rejects.toThrow("REDIRECT /account");
+    expect(mocks.signInWithPassword).toHaveBeenCalledWith({
+      email: "a@x.test",
+      password: "pw",
+    });
+  });
 });
 
 describe("signInAction", () => {
