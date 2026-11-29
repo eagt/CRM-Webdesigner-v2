@@ -71,3 +71,5 @@ What the owner must know:
 - Marking a draft pull request ready right after pushing to it can leave the CI run skipped (the event still saw a draft). Close and reopen the pull request to start a real run. Seen on #9.
 - The repo secrets are named `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; `supabase-keepalive.yml` reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Until the owner adds those two, the keep-alive runs fail.
 - P0.8 stays unticked until a docs-only, a tests-only and a `src/sections` pull request show the skip lists behave.
+- Vercel was still connected to the old repository (its production builds were the old commits). The owner connected the project to `eagt/CRM-Webdesigner-v2` on 2026-11-29. A redeploy of an old build does not pick up new code: a new commit on `main` is needed.
+- P5.11 is merged (#14). The Turnstile check is off until `TURNSTILE_SITE_KEY` is set on Vercel; Supabase's CAPTCHA setting must be switched on only after a deployment of the new code shows the check on the sign-in page.
