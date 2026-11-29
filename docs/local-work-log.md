@@ -41,7 +41,7 @@ None. `editor-links` (P5.1a, workflow run 46266475193) and `editor-rights` (P5.7
 
 ## Skipped or blocked tasks
 
-- **P5.11 (spam protection on sign-in):** needs the owner. Turnstile needs a Cloudflare account (the task says to ask first), and Supabase Auth's captcha is a setting of the hosted project and of `supabase/config.toml`'s secret, which is a hosted-project change. Nothing was built and Supabase's captcha documentation was not read: do both once the owner agrees to the account. The sign-in form already has Supabase's own rate limit meanwhile (P5.1).
+- **P5.11 (spam protection on sign-in):** done and live on the hosted project (see the task in `docs/tasks.md`).
 - **Stopped here:** Phase 5's "Done when" (every row of the permissions table enforced in Postgres and covered by a test) is checked by CI and needs the migrations on the hosted project before the tag (see the note in P5.8: two layers, Postgres and the server's diff check). Phase 6 depends on a green Phase 5 on `main`, so it was not started.
 
 ## Known flakes (not caused by a task)
