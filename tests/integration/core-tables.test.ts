@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Client } from "pg";
-import { setupRlsFixture, signInAs, teardownRlsFixture } from "../helpers/rls";
+import {
+  ORG_IDS,
+  setupRlsFixture,
+  signInAs,
+  teardownRlsFixture,
+} from "../helpers/rls";
 import { tablesWithoutRls } from "../helpers/rls-audit";
 import { anonClient, serviceClient, withPg } from "../helpers/supabase";
 import { failure, inRolledBackTx } from "../helpers/transaction";
@@ -489,10 +494,23 @@ describe("deleting parents cannot remove version history", () => {
   });
 });
 
-describe("anon and authenticated can read and write nothing", () => {
-  it.each(["anon", "authenticated"])(
-    "%s has no privilege on any of the four tables",
-    async (role) => {
+describe("what anon and authenticated can do with the four tables", () => {
+  // anon: nothing. authenticated (P5.3): read all four, make a project; the
+  // policies decide which rows, `rls-policies.test.ts` proves them.
+  it.each([
+    ["anon", {}],
+    [
+      "authenticated",
+      {
+        organisations: ["SELECT"],
+        projects: ["INSERT", "SELECT"],
+        sites: ["SELECT"],
+        site_versions: ["SELECT"],
+      },
+    ],
+  ])(
+    "%s has only the table privileges %j",
+    async (role, expected: Record<string, string[]>) => {
       const { rows } = await withPg((db) =>
         db.query<{ t: string; p: string; allowed: boolean }>(
           `select t, p, has_table_privilege($1, 'public.' || t, p) as allowed
@@ -501,7 +519,12 @@ describe("anon and authenticated can read and write nothing", () => {
           [role, [...TABLES]],
         ),
       );
-      expect(rows.filter((r) => r.allowed)).toEqual([]);
+      const allowed: Record<string, string[]> = {};
+      for (const r of rows.filter((r) => r.allowed)) {
+        (allowed[r.t] ??= []).push(r.p);
+      }
+      for (const list of Object.values(allowed)) list.sort();
+      expect(allowed).toEqual(expected);
     },
   );
 
@@ -548,12 +571,21 @@ describe("anon and authenticated can read and write nothing", () => {
     beforeAll(setupRlsFixture);
     afterAll(teardownRlsFixture);
 
-    it("is refused on every table, including admin of an organisation", async () => {
+    it("sees nothing and writes nothing without a membership in the real tables, an admin of the fixture organisation included", async () => {
       for (const persona of ["admin", "client", "outsider"] as const) {
         const db = await signInAs(persona);
         for (const table of TABLES) {
           const read = await db.from(table).select("id");
-          expect(read.error?.code, `${persona} read ${table}`).toBe("42501");
+          expect(read.error, `${persona} read ${table}`).toBeNull();
+          expect(read.data, `${persona} read ${table}`).toEqual([]);
+        }
+        // Not a member of the organisation: the policy refuses a new project.
+        const project = await db
+          .from("projects")
+          .insert({ organisation_id: ORG_IDS.A, name: "x" });
+        expect(project.error?.code, `${persona} project`).toBe("42501");
+        // No privilege at all to write these.
+        for (const table of ["organisations", "sites", "site_versions"]) {
           const write = await db.from(table).insert({});
           expect(write.error?.code, `${persona} write ${table}`).toBe("42501");
         }

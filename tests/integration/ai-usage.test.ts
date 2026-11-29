@@ -144,7 +144,7 @@ describe("table shape", () => {
     expect(rows.map((r) => r.column_name)).toEqual(["kind"]);
   });
 
-  it("has row-level security on and no policies", async () => {
+  it("has row-level security on and one policy (admin read, P5.3)", async () => {
     const { rows } = await withPg((pg) =>
       pg.query<{ relrowsecurity: boolean; policies: string }>(
         `select c.relrowsecurity,
@@ -152,7 +152,7 @@ describe("table shape", () => {
          from pg_class c where c.oid = 'public.ai_usage'::regclass`,
       ),
     );
-    expect(rows[0]).toEqual({ relrowsecurity: true, policies: "0" });
+    expect(rows[0]).toEqual({ relrowsecurity: true, policies: "1" });
   });
 });
 
@@ -167,11 +167,13 @@ describe("grants", () => {
       )
     ).rows[0]!.ok;
 
-  it("gives anon and authenticated nothing (policies are P5.3)", async () => {
-    for (const role of ["anon", "authenticated"]) {
-      for (const what of ["select", "insert", "update", "delete", "truncate"]) {
-        expect(await privilege(role, what), `${role} ${what}`).toBe(false);
-      }
+  it("gives anon nothing and authenticated read only (an admin's, by policy: P5.3)", async () => {
+    for (const what of ["select", "insert", "update", "delete", "truncate"]) {
+      expect(await privilege("anon", what), `anon ${what}`).toBe(false);
+      expect(
+        await privilege("authenticated", what),
+        `authenticated ${what}`,
+      ).toBe(what === "select");
     }
   });
 
