@@ -24,3 +24,13 @@ export function supabaseEnv(env: Env = process.env): SupabaseEnv | null {
 export function secretKey(env: Env = process.env): string | null {
   return env.SUPABASE_SECRET_KEY || null;
 }
+
+/**
+ * The Cloudflare Turnstile site key (public by design), or `null` when none is
+ * set: then the sign-in form shows no check and sends no token (P5.11). It is
+ * read when the code runs and handed to the form as a prop. The secret key is
+ * never here: it lives only in the Supabase Auth settings, which verify the token.
+ */
+export function turnstileSiteKey(env: Env = process.env): string | null {
+  return env.TURNSTILE_SITE_KEY || null;
+}
