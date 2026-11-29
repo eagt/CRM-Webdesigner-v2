@@ -67,7 +67,7 @@ What the owner must know:
 
 ## After the move (2026-11-29)
 
-- The new repository is public. `main` is the default branch. Rulesets are available in public repositories on GitHub Free (https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets, read 2026-11-29). None is enabled yet; one for `main` (require the CI checks, block force-pushes) is proposed to the owner. Rulesets stop applying if the repository goes back to private on the Free plan.
+- The new repository is public. `main` is the default branch. Rulesets are available in public repositories on GitHub Free (https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets, read 2026-11-29). The ruleset `main` (id 28345468) was created on 2026-11-29: pull request only (squash), both CI jobs required, no force-push, no deletion, no bypass. Rulesets stop applying if the repository goes back to private on the Free plan.
 - Marking a draft pull request ready right after pushing to it can leave the CI run skipped (the event still saw a draft). Close and reopen the pull request to start a real run. Seen on #9.
 - The repo secrets are named `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; `supabase-keepalive.yml` reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Until the owner adds those two, the keep-alive runs fail.
 - P0.8 stays unticked until a docs-only, a tests-only and a `src/sections` pull request show the skip lists behave.
