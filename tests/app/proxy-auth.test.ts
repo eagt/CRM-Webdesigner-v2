@@ -18,6 +18,8 @@ const PROTECTED = [
   "/sites/x/answers",
   "/invite",
   "/admin",
+  "/projects",
+  "/projects/11111111-1111-4111-8111-111111111111",
   "/projects/11111111-1111-4111-8111-111111111111/questionnaire",
   "/admin/people/33333333-3333-4333-8333-333333333333",
   "/admin/ai",

@@ -1,0 +1,81 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import authStyles from "@/crm/auth/auth.module.css";
+import { ProjectScreen } from "@/crm/portal/ProjectScreen";
+import { loadProjectView } from "@/crm/portal/projects";
+import { PORTAL } from "@/crm/portal/strings";
+import { resolveViewer } from "@/crm/portal/viewer";
+import { readSectionCss } from "@/renderer/section-css";
+
+/**
+ * One project, for a person who may look at it (P6.1): `/projects/<id>`, with
+ * `?page=<slug>`, `?version=<n>` and `?site=<id>` to choose what is shown.
+ * Read only. A project the person may not see answers exactly like one that
+ * does not exist. Kept out of search engines.
+ */
+export const metadata: Metadata = {
+  title: "Project | Webdesigner CRM",
+  robots: { index: false, follow: false },
+};
+
+export function generateStaticParams() {
+  return [{ projectId: "off" }];
+}
+
+const first = (value: string | string[] | undefined): string | undefined =>
+  Array.isArray(value) ? value[0] : value;
+
+function wholeNumber(value: string | undefined): number | undefined {
+  if (value === undefined || !/^[1-9][0-9]{0,8}$/.test(value)) return undefined;
+  return Number(value);
+}
+
+async function Body({
+  params,
+  searchParams,
+}: Pick<PageProps<"/projects/[projectId]">, "params" | "searchParams">) {
+  const { projectId } = await params;
+  const query = await searchParams;
+  const viewer = await resolveViewer();
+  if (!viewer) {
+    return (
+      <>
+        <h1 className={authStyles.title}>{PORTAL.listTitle}</h1>
+        <p role="alert" className={authStyles.error}>
+          {PORTAL.notFound}
+        </p>
+      </>
+    );
+  }
+  const outcome = await loadProjectView(viewer, {
+    projectId,
+    siteId: first(query.site),
+    version: wholeNumber(first(query.version)),
+  });
+  return (
+    <>
+      <h1 className={authStyles.title}>
+        {outcome.ok ? outcome.project.name : PORTAL.listTitle}
+      </h1>
+      <ProjectScreen
+        outcome={outcome}
+        page={first(query.page) ?? ""}
+        sectionCss={readSectionCss()}
+        questionnaireHref={`/projects/${encodeURIComponent(projectId)}/questionnaire`}
+      />
+    </>
+  );
+}
+
+export default function ProjectPage({
+  params,
+  searchParams,
+}: PageProps<"/projects/[projectId]">) {
+  return (
+    <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+      <Suspense fallback={<p role="status">Loading…</p>}>
+        <Body params={params} searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}

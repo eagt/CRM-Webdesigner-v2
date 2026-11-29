@@ -1,0 +1,113 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { devPreviewsEnabled } from "@/app/dev-previews";
+import { loadFixture } from "@/app/(site)/dev/site/fixtures";
+import authStyles from "@/crm/auth/auth.module.css";
+import { ProjectList } from "@/crm/portal/ProjectList";
+import { ProjectScreen } from "@/crm/portal/ProjectScreen";
+import type { ProjectViewOutcome } from "@/crm/portal/projects";
+import {
+  PORTAL_PREVIEW_STATES,
+  type PortalPreviewState,
+} from "@/crm/portal/preview-states";
+import { PORTAL } from "@/crm/portal/strings";
+import { readSectionCss } from "@/renderer/section-css";
+
+/**
+ * The client portal screens with fixed data: `/dev/portal/<state>` (P6.1). A
+ * development aid for the screenshot tests: nothing is read from a database
+ * and no session is needed. It exists only when `ENABLE_DEV_PREVIEWS=true`;
+ * otherwise every address here is a 404 and nothing is prerendered.
+ */
+export const metadata: Metadata = {
+  title: "Portal preview | Webdesigner CRM",
+  robots: { index: false, follow: false },
+};
+
+const PROJECT = "11111111-1111-4111-8111-111111111111";
+const SITE = "22222222-2222-4222-8222-222222222222";
+
+const isState = (value: string): value is PortalPreviewState =>
+  (PORTAL_PREVIEW_STATES as readonly string[]).includes(value);
+
+export function generateStaticParams() {
+  if (!devPreviewsEnabled()) return [{ state: "off" }];
+  return PORTAL_PREVIEW_STATES.map((state) => ({ state }));
+}
+
+function outcomeFor(state: PortalPreviewState): ProjectViewOutcome {
+  const spec = loadFixture("valid-studio");
+  if (!spec) throw new Error("The valid-studio fixture is missing");
+  const base = {
+    ok: true as const,
+    project: { id: PROJECT, name: "Fennel & Flour Bakery" },
+    sites: [{ id: SITE }],
+    versionMissing: false,
+  };
+  if (state === "project-no-site") return { ...base, sites: [], site: null };
+  if (state === "project-refused") return { ok: false, code: "not_found" };
+  return {
+    ...base,
+    site: {
+      id: SITE,
+      latestVersion: 3,
+      shownVersion: state === "project-old-version" ? 1 : 3,
+      spec,
+      history: [
+        {
+          version: 3,
+          summary: "Changed the opening hours",
+          createdAt: "2026-11-29T10:30:00Z",
+        },
+        { version: 2, summary: "", createdAt: "2026-11-28T15:00:00Z" },
+        {
+          version: 1,
+          summary: "Created from the questionnaire",
+          createdAt: "2026-11-27T09:00:00Z",
+        },
+      ],
+      historyTruncated: false,
+    },
+  };
+}
+
+export default async function PortalPreviewPage({
+  params,
+}: PageProps<"/dev/portal/[state]">) {
+  const { state } = await params;
+  if (!devPreviewsEnabled() || !isState(state)) notFound();
+  if (state === "list" || state === "list-empty") {
+    return (
+      <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+        <h1 className={authStyles.title}>{PORTAL.listTitle}</h1>
+        <p className={authStyles.intro}>{PORTAL.listIntro}</p>
+        <ProjectList
+          outcome={{
+            ok: true,
+            projects:
+              state === "list"
+                ? [
+                    { id: PROJECT, name: "Fennel & Flour Bakery" },
+                    { id: SITE, name: "Hollis Florist" },
+                  ]
+                : [],
+          }}
+        />
+      </main>
+    );
+  }
+  const outcome = outcomeFor(state);
+  return (
+    <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+      <h1 className={authStyles.title}>
+        {outcome.ok ? outcome.project.name : PORTAL.listTitle}
+      </h1>
+      <ProjectScreen
+        outcome={outcome}
+        page=""
+        sectionCss={readSectionCss()}
+        questionnaireHref={`/projects/${PROJECT}/questionnaire`}
+      />
+    </main>
+  );
+}

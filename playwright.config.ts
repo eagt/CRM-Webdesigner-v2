@@ -23,6 +23,7 @@ const ORG_SPECS = [
   /keep-team-work\.spec\.ts$/, // P4.12
   /auth\.spec\.ts$/, // P5.1
   /admin\.spec\.ts$/, // P5.6
+  /review\.spec\.ts$/, // P6.1 to P6.6
 ];
 
 export default defineConfig({
@@ -86,6 +87,13 @@ export default defineConfig({
       testDir: "./e2e",
       testMatch: ORG_SPECS[5],
       dependencies: ["e2e-auth"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "e2e-review",
+      testDir: "./e2e",
+      testMatch: ORG_SPECS[6],
+      dependencies: ["e2e-admin"],
       use: { ...devices["Desktop Chrome"] },
     },
     // Screenshot tests, one project per width: `pnpm test:screenshots`.

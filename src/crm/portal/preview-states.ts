@@ -1,0 +1,10 @@
+/** The states `/dev/portal/<state>` can show (P6.1): fixed data for the screenshot tests. */
+export const PORTAL_PREVIEW_STATES = [
+  "list",
+  "list-empty",
+  "project",
+  "project-old-version",
+  "project-no-site",
+  "project-refused",
+] as const;
+export type PortalPreviewState = (typeof PORTAL_PREVIEW_STATES)[number];
