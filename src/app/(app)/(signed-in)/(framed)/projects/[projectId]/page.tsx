@@ -4,6 +4,12 @@ import authStyles from "@/crm/auth/auth.module.css";
 import { ProjectScreen } from "@/crm/portal/ProjectScreen";
 import { loadProjectView } from "@/crm/portal/projects";
 import { PORTAL } from "@/crm/portal/strings";
+import {
+  addCommentAction,
+  replyToCommentAction,
+  setCommentResolvedAction,
+} from "@/crm/review/actions";
+import { listCommentThreads } from "@/crm/review/comments";
 import { resolveViewer } from "@/crm/portal/viewer";
 import { readSectionCss } from "@/renderer/section-css";
 
@@ -52,12 +58,32 @@ async function Body({
     siteId: first(query.site),
     version: wholeNumber(first(query.version)),
   });
+  const threads =
+    outcome.ok && outcome.site
+      ? await listCommentThreads(viewer, {
+          projectId,
+          siteId: outcome.site.id,
+        })
+      : null;
   return (
     <>
       <h1 className={authStyles.title}>
         {outcome.ok ? outcome.project.name : PORTAL.listTitle}
       </h1>
       <ProjectScreen
+        review={
+          threads?.ok
+            ? {
+                threads: threads.threads,
+                viewerId: viewer.userId,
+                actions: {
+                  add: addCommentAction,
+                  reply: replyToCommentAction,
+                  resolve: setCommentResolvedAction,
+                },
+              }
+            : undefined
+        }
         outcome={outcome}
         page={first(query.page) ?? ""}
         sectionCss={readSectionCss()}

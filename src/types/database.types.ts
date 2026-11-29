@@ -353,6 +353,96 @@ export type Database = {
           },
         ]
       }
+      review_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          organisation_id: string
+          page_slug: string | null
+          parent_id: string | null
+          point_x: number | null
+          point_y: number | null
+          project_id: string
+          resolved_at: string | null
+          resolved_by: string | null
+          section_id: string | null
+          site_id: string
+          version: number
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          organisation_id: string
+          page_slug?: string | null
+          parent_id?: string | null
+          point_x?: number | null
+          point_y?: number | null
+          project_id: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          section_id?: string | null
+          site_id: string
+          version: number
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          organisation_id?: string
+          page_slug?: string | null
+          parent_id?: string | null
+          point_x?: number | null
+          point_y?: number | null
+          project_id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          section_id?: string | null
+          site_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_comments_author_member_fkey"
+            columns: ["organisation_id", "author_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["organisation_id", "user_id"]
+          },
+          {
+            foreignKeyName: "review_comments_parent_same_site_fkey"
+            columns: ["parent_id", "site_id"]
+            isOneToOne: false
+            referencedRelation: "review_comments"
+            referencedColumns: ["id", "site_id"]
+          },
+          {
+            foreignKeyName: "review_comments_project_same_organisation_fkey"
+            columns: ["project_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organisation_id"]
+          },
+          {
+            foreignKeyName: "review_comments_site_same_project_fkey"
+            columns: ["site_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "review_comments_version_fkey"
+            columns: ["site_id", "version"]
+            isOneToOne: false
+            referencedRelation: "site_versions"
+            referencedColumns: ["site_id", "version"]
+          },
+        ]
+      }
       section_grants: {
         Row: {
           created_at: string

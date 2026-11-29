@@ -159,3 +159,11 @@ Which AI service an organisation uses: Claude, or any OpenAI-compatible service 
 - `projects.ts`: `listViewableProjects`, `mayViewProject` (a live project of the viewer's own organisation, and an administrator or assigned) and `loadProjectView` (outcomes, never throws). A project the person may not see is `not_found`. **Later tasks that act on a project (comments, notes, review) must call `mayViewProject` first**, so every Phase 6 write has one definition of "may see".
 - `preview-document.tsx`, `PortalPreview.tsx`, `SitePreview.tsx`: the page drawn by the real renderer in a frame with `sandbox="allow-same-origin"`; hidden sections are left out (the editor's preview shows them, this one does not). The section CSS is read on the server (`readSectionCss`) and passed down.
 - `ProjectList.tsx`, `ProjectScreen.tsx`: presentational; `ProjectScreen` takes `children` for the screens later tasks add. `strings.ts` holds every word. Dev preview: `/dev/portal/<state>` (`preview-states.ts`).
+
+## Review comments (P6.2)
+
+`src/crm/review/`. Comments on a site, from everyone who may see its project.
+
+- Table `review_comments` (migration `20261130090000_review_comments.sql`). A comment names its site, the **version** looked at (foreign key), optionally a section id (inside the JSON, so checked by `addComment` against that version's spec, never a key), the page (taken from the spec) and a point (0 to 1 of the section). A reply has only a body and a root parent. **Append-only:** no DELETE privilege for anyone, a trigger refuses delete, truncate and any change but the two resolve columns even for `service_role` and the owner. Test cleanup disables that trigger inside one transaction (`site-fixtures.ts`, `e2e-stack.ts`).
+- `comments.ts`: `addComment`, `replyToComment`, `setCommentResolved`, `listCommentThreads` over a `Viewer`; each starts with `mayViewProject`. `actions.ts`: the server actions (each refuses without a signed-in person).
+- `CommentsPanel.tsx` / `SiteReview.tsx`: the form and threads, sharing the chosen section with the preview (`PortalPreview` draws the outline and the numbered pins). Dev preview: `/dev/portal/review`.

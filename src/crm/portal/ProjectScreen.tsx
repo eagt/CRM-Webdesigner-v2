@@ -3,6 +3,9 @@ import authStyles from "../auth/auth.module.css";
 import styles from "./portal.module.css";
 import { projectHref } from "./links";
 import type { ProjectViewOutcome } from "./projects";
+import { SiteReview } from "../review/SiteReview";
+import type { ReviewActions } from "../review/CommentsPanel";
+import type { CommentThread } from "../review/comments";
 import { SitePreview } from "./SitePreview";
 import { PORTAL } from "./strings";
 
@@ -13,7 +16,13 @@ export interface ProjectScreenProps {
   sectionCss: readonly string[];
   /** Whether the viewer can open the questionnaire (a project with no site yet). */
   questionnaireHref?: string;
-  /** More screens for the project (comments, notes, review ...) go here. */
+  /** With this, the preview takes comments (P6.2); without, it only shows. */
+  review?: {
+    threads: CommentThread[];
+    viewerId: string;
+    actions: ReviewActions;
+  };
+  /** More screens for the project (notes, review states, the feed) go here. */
   children?: React.ReactNode;
 }
 
@@ -34,6 +43,7 @@ export function ProjectScreen({
   page,
   sectionCss,
   questionnaireHref,
+  review,
   children,
 }: ProjectScreenProps) {
   if (!outcome.ok) {
@@ -114,12 +124,27 @@ export function ProjectScreen({
         <h2 id="portal-site" className={styles.heading}>
           {PORTAL.previewHeading}
         </h2>
-        <SitePreview
-          spec={site.spec}
-          slug={page}
-          pages={pages}
-          sectionCss={sectionCss}
-        />
+        {review ? (
+          <SiteReview
+            projectId={project.id}
+            siteId={site.id}
+            spec={site.spec}
+            slug={page}
+            pages={pages}
+            sectionCss={sectionCss}
+            shownVersion={site.shownVersion}
+            threads={review.threads}
+            viewerId={review.viewerId}
+            actions={review.actions}
+          />
+        ) : (
+          <SitePreview
+            spec={site.spec}
+            slug={page}
+            pages={pages}
+            sectionCss={sectionCss}
+          />
+        )}
       </section>
       {children}
       <section aria-labelledby="portal-history">

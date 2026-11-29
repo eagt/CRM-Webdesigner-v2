@@ -1,0 +1,103 @@
+/* Review comments (P6.2). Only the CRM tokens (globals.css), no raw values. */
+
+.panel {
+  display: grid;
+  gap: var(--crm-space-3);
+}
+
+.heading {
+  margin: var(--crm-space-5) 0 0;
+  font-size: var(--crm-text-large);
+}
+
+.subheading {
+  margin: var(--crm-space-3) 0 0;
+  font-size: var(--crm-text-base);
+}
+
+.pinNote {
+  margin: 0;
+  color: var(--crm-color-muted);
+}
+
+.textButton {
+  min-height: var(--crm-target);
+  padding: 0 var(--crm-space-2);
+  border: 0;
+  background: none;
+  color: var(--crm-color-primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.textButton:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+.threads {
+  display: grid;
+  gap: var(--crm-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread {
+  display: grid;
+  gap: var(--crm-space-2);
+  padding: var(--crm-space-3);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  overflow-wrap: anywhere;
+}
+
+.thread[data-resolved] {
+  background: var(--crm-color-subtle);
+}
+
+.meta,
+.place,
+.body {
+  margin: 0;
+}
+
+.meta,
+.place {
+  color: var(--crm-color-muted);
+  font-size: var(--crm-text-small);
+}
+
+.body {
+  white-space: pre-wrap;
+}
+
+.replies {
+  display: grid;
+  gap: var(--crm-space-2);
+  margin: 0;
+  padding: 0 0 0 var(--crm-space-3);
+  border-inline-start: 3px solid var(--crm-color-divider);
+  list-style: none;
+}
+
+.threadActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2);
+}
+
+.resolvedBlock summary,
+.thread summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--crm-target);
+  cursor: pointer;
+}
+
+.resolvedBlock summary:focus-visible,
+.thread summary:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
