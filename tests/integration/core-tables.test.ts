@@ -170,8 +170,11 @@ describe("table shape", () => {
     // organisation_settings -> organisations link (P1.5a), and the five of
     // ai_usage (P3.7): organisation, author, and its project, its site and
     // that site's project; ai_provider_settings (P3.7a): organisation and the
-    // person who changed it; memberships (P4.4): organisation and user.
-    expect(rows).toHaveLength(16);
+    // person who changed it; memberships (P4.4): organisation and user; the
+    // access tables (P5.2): three on assignments (project, member, assigner),
+    // three on capability grants (assignment, project, grantor) and four on
+    // section grants (assignment, site, project, grantor).
+    expect(rows).toHaveLength(26);
     expect(rows.filter((r) => r.confdeltype !== "r")).toEqual([]);
   });
 

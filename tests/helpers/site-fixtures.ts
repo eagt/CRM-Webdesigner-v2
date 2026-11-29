@@ -63,6 +63,20 @@ export class SiteFixtures {
     this.settings.push(organisationId);
   }
 
+  /** A person's membership in an organisation of this test, removed by `cleanup()`. */
+  async member(
+    organisationId: string,
+    userId: string,
+    role: "admin" | "team" | "client",
+  ): Promise<void> {
+    await withPg((db) =>
+      db.query(
+        "insert into public.memberships (organisation_id, user_id, role) values ($1, $2, $3)",
+        [organisationId, userId, role],
+      ),
+    );
+  }
+
   /** A new project, in organisation #1 unless another organisation is given. */
   async project(organisationId: string = AGENCY_ID): Promise<string> {
     const id = randomUUID();
@@ -142,6 +156,21 @@ export class SiteFixtures {
         await db.query(
           "delete from public.ai_usage where project_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
           [this.projects, this.orgs],
+        );
+        // Access rows (P5.2) refer to projects, sites and memberships.
+        for (const table of [
+          "section_grants",
+          "capability_grants",
+          "project_assignments",
+        ]) {
+          await db.query(
+            `delete from public.${table} where project_id = any($1::uuid[]) or organisation_id = any($2::uuid[])`,
+            [this.projects, this.orgs],
+          );
+        }
+        await db.query(
+          "delete from public.memberships where organisation_id = any($1::uuid[]) or user_id = any($2::uuid[])",
+          [this.orgs, this.users],
         );
         await db.query(
           "delete from public.ai_provider_settings where organisation_id = any($1::uuid[])",
