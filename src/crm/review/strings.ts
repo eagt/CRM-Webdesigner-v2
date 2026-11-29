@@ -1,5 +1,6 @@
 import type { Role } from "../auth/membership";
 import type { CommentFailure } from "./comments";
+import type { ReviewFailure, ReviewKind } from "./review-state";
 
 /** Every word the review screens show (P6.2), in one place. */
 export const REVIEW = {
@@ -51,6 +52,43 @@ export const REVIEW = {
       not_found: "This project is no longer available to you.",
       failed: "That did not work. Try again.",
     },
+  },
+  states: {
+    heading: "Review",
+    none: (v: number) => `No review has been asked for on version ${v}.`,
+    requested: (v: number) => `Version ${v} is waiting for your review.`,
+    approved: (v: number) => `Version ${v} is approved.`,
+    changes: (v: number) =>
+      `Changes were asked for on version ${v}. The team will make a new version.`,
+    wait: "The team will ask you for a review when the site is ready.",
+    notLatest: (shown: number, latest: number) =>
+      `You are looking at version ${shown}. A review always belongs to the latest version, ${latest}.`,
+    askLabel: "Note for the reviewer (optional)",
+    ask: "Ask for a review",
+    approve: "Approve this version",
+    changesLabel: "What needs to change?",
+    changesHint: "Required. The team reads this first.",
+    changes_button: "Ask for changes",
+    sending: "Sending…",
+    done: "Done.",
+    history: "Review steps",
+    noSteps: "No steps yet.",
+    kind: {
+      requested: "Review asked for",
+      approved: "Approved",
+      changes_requested: "Changes asked for",
+    } satisfies Record<ReviewKind, string>,
+    onVersion: (v: number) => `version ${v}`,
+    failure: {
+      invalid: "That could not be sent. Check it and try again.",
+      not_found: "This project is no longer available to you.",
+      not_allowed: "Only the team can ask for a review.",
+      stale:
+        "The site has a newer version now, so this review is out of date. Reload the page.",
+      wrong_state:
+        "Someone else already did this, or it is not the right moment. Reload the page.",
+      failed: "That did not work. Try again.",
+    } satisfies Record<ReviewFailure, string>,
   },
 } as const;
 

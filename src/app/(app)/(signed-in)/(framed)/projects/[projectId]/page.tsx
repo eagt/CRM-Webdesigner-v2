@@ -6,12 +6,15 @@ import { loadProjectView } from "@/crm/portal/projects";
 import { PORTAL } from "@/crm/portal/strings";
 import {
   addCommentAction,
+  decideReviewAction,
+  requestReviewAction,
   addNoteAction,
   replyToCommentAction,
   setCommentResolvedAction,
 } from "@/crm/review/actions";
 import { listCommentThreads } from "@/crm/review/comments";
 import { listNotes } from "@/crm/review/notes";
+import { getReviewStatus } from "@/crm/review/review-state";
 import { resolveViewer } from "@/crm/portal/viewer";
 import { readSectionCss } from "@/renderer/section-css";
 
@@ -67,6 +70,14 @@ async function Body({
           siteId: outcome.site.id,
         })
       : null;
+  const reviewStatus =
+    outcome.ok && outcome.site
+      ? await getReviewStatus(viewer, {
+          projectId,
+          siteId: outcome.site.id,
+          latestVersion: outcome.site.latestVersion,
+        })
+      : null;
   const notes = outcome.ok ? await listNotes(viewer, { projectId }) : null;
   return (
     <>
@@ -74,6 +85,19 @@ async function Body({
         {outcome.ok ? outcome.project.name : PORTAL.listTitle}
       </h1>
       <ProjectScreen
+        reviewState={
+          reviewStatus?.ok
+            ? {
+                status: reviewStatus.status,
+                canRequest: viewer.role !== "client",
+                viewerId: viewer.userId,
+                actions: {
+                  request: requestReviewAction,
+                  decide: decideReviewAction,
+                },
+              }
+            : undefined
+        }
         notes={
           notes?.ok
             ? {

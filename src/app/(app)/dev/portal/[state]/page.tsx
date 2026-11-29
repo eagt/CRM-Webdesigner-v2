@@ -12,6 +12,7 @@ import {
 } from "@/crm/portal/preview-states";
 import { PORTAL } from "@/crm/portal/strings";
 import { NotesPreview } from "@/crm/review/NotesPreview";
+import { ReviewStatePreview } from "@/crm/review/ReviewStatePreview";
 import { ReviewPreview } from "@/crm/review/ReviewPreview";
 import { readSectionCss } from "@/renderer/section-css";
 
@@ -94,6 +95,26 @@ export default async function PortalPreviewPage({
                   ]
                 : [],
           }}
+        />
+      </main>
+    );
+  }
+  if (state.startsWith("state-")) {
+    const kind = {
+      "state-none": "none",
+      "state-none-client": "none",
+      "state-requested": "requested",
+      "state-requested-failed": "requested",
+      "state-approved": "approved",
+      "state-changes": "changes_requested",
+    } as const;
+    return (
+      <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+        <h1 className={authStyles.title}>Fennel &amp; Flour Bakery</h1>
+        <ReviewStatePreview
+          state={kind[state as keyof typeof kind]}
+          canRequest={state !== "state-none-client"}
+          failing={state === "state-requested-failed"}
         />
       </main>
     );

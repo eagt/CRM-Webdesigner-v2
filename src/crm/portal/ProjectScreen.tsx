@@ -6,6 +6,11 @@ import type { ProjectViewOutcome } from "./projects";
 import { SiteReview } from "../review/SiteReview";
 import type { ReviewActions } from "../review/CommentsPanel";
 import type { CommentThread } from "../review/comments";
+import {
+  ReviewStatusPanel,
+  type ReviewStateActions,
+} from "../review/ReviewStatusPanel";
+import type { ReviewStatus } from "../review/review-state";
 import { NotesPanel } from "../review/NotesPanel";
 import type { AddNoteOutcome, ProjectNote } from "../review/notes";
 import { SitePreview } from "./SitePreview";
@@ -23,6 +28,13 @@ export interface ProjectScreenProps {
     threads: CommentThread[];
     viewerId: string;
     actions: ReviewActions;
+  };
+  /** Where the review of the latest version stands (P6.4). */
+  reviewState?: {
+    status: ReviewStatus;
+    canRequest: boolean;
+    viewerId: string;
+    actions: ReviewStateActions;
   };
   /** The project's notes (P6.3). Shown with or without a site. */
   notes?: {
@@ -52,6 +64,7 @@ export function ProjectScreen({
   sectionCss,
   questionnaireHref,
   review,
+  reviewState,
   notes,
   children,
 }: ProjectScreenProps) {
@@ -138,6 +151,17 @@ export function ProjectScreen({
             {PORTAL.backToLatest}
           </Link>
         </p>
+      ) : null}
+      {reviewState ? (
+        <ReviewStatusPanel
+          projectId={project.id}
+          siteId={site.id}
+          status={reviewState.status}
+          shownVersion={site.shownVersion}
+          canRequest={reviewState.canRequest}
+          viewerId={reviewState.viewerId}
+          actions={reviewState.actions}
+        />
       ) : null}
       <section aria-labelledby="portal-site">
         <h2 id="portal-site" className={styles.heading}>
