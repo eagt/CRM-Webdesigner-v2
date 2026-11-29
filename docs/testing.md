@@ -133,6 +133,8 @@ The stopgaps of P3.8a and P3.9 (`ENABLE_QUESTIONNAIRE`, `ENABLE_E2E_ACTOR`, a th
 
 - **UI gating (P5.7):** `tests/crm/save-permission.test.ts` also proves the editor's flags agree with the server's refusals for every combination of rights; `tests/editor/rights.test.tsx` (open editor adds nothing; each closed part with its reason, axe on closed states, a limited member opens and closes with the selected section, a client can only look); `e2e/admin.spec.ts` (a limited team member's editor in a browser, with the allowed save accepted by the server, and a client's); `screenshots/editor-rights.spec.ts` (limited on and off their section, client, seven widths).
 
+- **`tests/integration/permissions-table.test.ts` (P5.8):** the brief's permissions table row by row and role by role, each row naming its layer (POSTGRES or SERVER), rows with no feature yet as `it.todo`, and the cross-organisation sweep (every table, writes, saves, history, files). Add a row here when a row is added to the brief's table, and turn a `todo` into a test when its task lands.
+
 ## RLS baseline (P0.4)
 
 Migration `20261125233647_rls_baseline.sql` adds an event trigger that enables RLS on every table created in `public` (`CREATE TABLE`, `CREATE TABLE AS`, `SELECT INTO`, partitioned tables). With RLS on and no policy, `anon` and `authenticated` get nothing, so a table is only reachable once a migration adds an explicit policy. Migrations should still write `alter table ... enable row level security` themselves, so the intent shows in review.
