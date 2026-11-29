@@ -65,6 +65,7 @@ export const config = {
     "/sites/:path*",
     "/invite/:path*",
     "/admin/:path*",
+    "/projects/:path*",
     "/account/:path*",
     "/auth/set-password/:path*",
   ],

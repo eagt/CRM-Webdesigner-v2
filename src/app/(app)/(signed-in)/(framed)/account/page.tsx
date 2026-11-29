@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import styles from "@/crm/auth/auth.module.css";
+import { listAssignedProjects } from "@/crm/access";
+import { listProjects } from "@/crm/archive";
 import { findMembership } from "@/crm/auth/membership";
 import { createServiceClient } from "@/crm/auth/service-client";
 import { getSignedInUser } from "@/crm/auth/session";
@@ -25,6 +27,18 @@ async function Details({
   const db = createServiceClient();
   const membership =
     user && db ? await findMembership(db, user.id).catch(() => null) : null;
+  // A client opens their questionnaire from here (P5.9).
+  let projects: { id: string; name: string }[] = [];
+  if (user && db && membership?.role === "client") {
+    const assigned: string[] = await listAssignedProjects(db, {
+      organisationId: membership.organisationId,
+      userId: user.id,
+    }).catch(() => []);
+    const live = await listProjects(db, {
+      organisationId: membership.organisationId,
+    }).catch(() => []);
+    projects = live.filter((p) => assigned.includes(p.id));
+  }
   return (
     <>
       {password === "saved" ? (
@@ -42,6 +56,24 @@ async function Details({
             : "No organisation yet. Ask an administrator to invite you."}
         </dd>
       </dl>
+      {projects.length > 0 ? (
+        <section aria-labelledby="your-projects">
+          <h2 id="your-projects">Your projects</h2>
+          <ul>
+            {projects.map((project) => (
+              <li key={project.id}>
+                {project.name}:{" "}
+                <Link
+                  href={`/projects/${project.id}/questionnaire`}
+                  className={styles.link}
+                >
+                  Open the questionnaire
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <Link href="/auth/set-password" className={styles.link}>
         Change your password
       </Link>

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/types/database.types";
+import { assignToProject } from "../access";
 import { findMembership, type Role } from "./membership";
 import type { SignedInUser } from "./session";
 
@@ -8,7 +9,23 @@ import type { SignedInUser } from "./session";
 export const inviteRequestSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
   role: z.enum(["admin", "team", "client"]),
+  /**
+   * For a client (P5.9): the project to put them on, whose questionnaire the
+   * link opens once they have chosen a password. An empty string is "none"
+   * (a form with the choice left alone).
+   */
+  projectId: z
+    .union([z.uuid(), z.literal("")])
+    .optional()
+    .transform((v) => (v ? v : undefined)),
 });
+
+/** Where a client lands after accepting: the questionnaire of one project (P5.9). */
+export const questionnairePath = (projectId: string) =>
+  `/projects/${projectId}/questionnaire`;
+
+/** The only `next` the invitation flow carries: that questionnaire path, for a project id. */
+export const QUESTIONNAIRE_NEXT = /^\/projects\/[0-9a-f-]{36}\/questionnaire$/i;
 
 export type InviteFailure =
   "not_signed_in" | "not_allowed" | "invalid" | "exists" | "failed";
@@ -54,8 +71,9 @@ export async function createInvite(
   if (!inviter) return { ok: false, code: "not_signed_in" };
   const parsed = inviteRequestSchema.safeParse(request);
   if (!parsed.success) return { ok: false, code: "invalid" };
-  const { email } = parsed.data;
+  const { email, projectId } = parsed.data;
   let { role } = parsed.data;
+  if (projectId && role !== "client") return { ok: false, code: "invalid" };
 
   let organisationId: string;
   try {
@@ -105,10 +123,38 @@ export async function createInvite(
     role = existing.role;
   }
 
+  if (projectId) {
+    // The project must be this organisation's own, and live. The person is put
+    // on it so the questionnaire page is theirs (and only theirs) to open.
+    try {
+      const { data: project, error: projectError } = await db
+        .from("projects")
+        .select("id")
+        .eq("id", projectId)
+        .eq("organisation_id", organisationId)
+        .is("archived_at", null)
+        .maybeSingle();
+      if (projectError || !project) {
+        await undoInvite(db, data.user.id, reissued);
+        return { ok: false, code: "invalid" };
+      }
+      await assignToProject(db, {
+        organisationId,
+        projectId,
+        userId: data.user.id,
+        assignedBy: inviter.id,
+      });
+    } catch {
+      await undoInvite(db, data.user.id, reissued);
+      return { ok: false, code: "failed" };
+    }
+  }
+
   const query = new URLSearchParams({
     token_hash: data.properties.hashed_token,
     type: "invite",
   });
+  if (projectId) query.set("next", questionnairePath(projectId));
   return {
     ok: true,
     email,
@@ -116,4 +162,19 @@ export async function createInvite(
     path: `${ACCEPT_PATH}?${query.toString()}`,
     ...(reissued ? { reissued } : {}),
   };
+}
+
+/**
+ * A failed project step must not leave a half-made invitation: a new account
+ * and membership made a moment ago are removed again, so the invite can be
+ * repeated. A reissued invitation is left as it was (the person already existed).
+ */
+async function undoInvite(
+  db: SupabaseClient<Database>,
+  userId: string,
+  reissued: boolean,
+): Promise<void> {
+  if (reissued) return;
+  await db.from("memberships").delete().eq("user_id", userId);
+  await db.auth.admin.deleteUser(userId).catch(() => undefined);
 }

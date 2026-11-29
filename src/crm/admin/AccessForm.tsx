@@ -2,6 +2,7 @@
 
 import { useActionState, useId } from "react";
 import { savePersonAccessAction } from "./actions";
+import { CopyLink } from "./CopyLink";
 import type { ProjectAccessView } from "./admin";
 import { IDLE, type AdminFormState } from "./form-state";
 import styles from "../auth/auth.module.css";
@@ -123,10 +124,18 @@ export function AccessForm({
             ))}
           </>
         ) : (
-          <p className={styles.hint}>
-            A client can see their project and leave feedback. They cannot
-            change the site.
-          </p>
+          <>
+            <p className={styles.hint}>
+              A client can see their project and leave feedback. They cannot
+              change the site.
+            </p>
+            {project.assigned ? (
+              <CopyLink
+                label="Link to this project's questionnaire"
+                path={`/projects/${project.projectId}/questionnaire`}
+              />
+            ) : null}
+          </>
         )}
       </fieldset>
       {state.status === "error" ? (

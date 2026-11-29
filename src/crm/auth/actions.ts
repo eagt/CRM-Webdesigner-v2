@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./password-rules";
-import { createInvite, type InviteOutcome } from "./invite";
+import { createInvite, QUESTIONNAIRE_NEXT, type InviteOutcome } from "./invite";
 import { safeNext } from "./safe-next";
 import { createServiceClient } from "./service-client";
 import { createSessionClient, getSignedInUser } from "./session";
@@ -94,7 +94,9 @@ export async function setPasswordAction(
             : "The password could not be saved. Try again.",
     };
   }
-  redirect("/account?password=saved");
+  // A client who came from an invitation to a project goes on to its questionnaire.
+  const next = text(data, "next");
+  redirect(QUESTIONNAIRE_NEXT.test(next) ? next : "/account?password=saved");
 }
 
 /** What the invitation form shows. */
@@ -114,6 +116,7 @@ export async function inviteAction(
     outcome: await createInvite(db, user, {
       email: text(data, "email"),
       role: text(data, "role"),
+      projectId: text(data, "projectId"),
     }),
   };
 }
