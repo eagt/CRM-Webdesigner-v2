@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { signInAction, type FormState } from "./actions";
 import styles from "./auth.module.css";
+import { PasswordInput } from "./PasswordInput";
 import { TurnstileField } from "./TurnstileField";
 
 const INITIAL: FormState = { error: null };
@@ -53,13 +54,11 @@ export function SignInForm({
         <label htmlFor="sign-in-password" className={styles.label}>
           Password
         </label>
-        <input
+        <PasswordInput
           id="sign-in-password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
-          className={styles.control}
         />
       </div>
       {captchaSiteKey ? (

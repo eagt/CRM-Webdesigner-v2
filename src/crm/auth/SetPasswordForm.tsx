@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { setPasswordAction, type FormState } from "./actions";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./password-rules";
 import styles from "./auth.module.css";
+import { PasswordInput } from "./PasswordInput";
 
 const INITIAL: FormState = { error: null };
 
@@ -36,29 +37,25 @@ export function SetPasswordForm({
         <p id="new-password-hint" className={styles.hint}>
           {minLength} to {maxLength} characters. A few random words work well.
         </p>
-        <input
+        <PasswordInput
           id="new-password"
           name="password"
-          type="password"
           autoComplete="new-password"
           aria-describedby="new-password-hint"
           required
           minLength={minLength}
           maxLength={maxLength}
-          className={styles.control}
         />
       </div>
       <div className={styles.field}>
         <label htmlFor="confirm-password" className={styles.label}>
           Type it again
         </label>
-        <input
+        <PasswordInput
           id="confirm-password"
           name="confirm"
-          type="password"
           autoComplete="new-password"
           required
-          className={styles.control}
         />
       </div>
       <button type="submit" disabled={pending} className={styles.primaryButton}>

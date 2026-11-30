@@ -516,7 +516,7 @@ test("an administrator invites a client to a project; the client answers and the
   await expect(
     client.getByRole("heading", { level: 1, name: "Choose a password" }),
   ).toBeVisible();
-  await client.getByLabel("New password").fill(password);
+  await client.getByLabel("New password", { exact: true }).fill(password);
   await client.getByLabel("Type it again").fill(password);
   await client.getByRole("button", { name: /^Save/ }).click();
   await expect(client).toHaveURL(

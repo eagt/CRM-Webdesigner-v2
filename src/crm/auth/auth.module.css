@@ -173,3 +173,31 @@
   font: inherit;
   font-size: var(--crm-text-small);
 }
+
+/* Password field with a show/hide button */
+.passwordWrap {
+  position: relative;
+}
+
+.passwordControl {
+  padding-inline-end: calc(var(--crm-target) + var(--crm-space-2));
+}
+
+.eyeButton {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--crm-target);
+  border: 0;
+  background: transparent;
+  color: var(--crm-color-text);
+  cursor: pointer;
+}
+
+.eyeButton:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: -2px;
+}
