@@ -76,7 +76,32 @@ export function Questionnaire({
     if (summaryToken > 0) summaryRef.current?.focus();
   }, [summaryToken]);
 
+  // One history entry per step reached going forward, so the browser's Back
+  // button walks back through the steps one at a time. The answers live in
+  // `draft`, which is not touched by a move, so they are kept.
+  useEffect(() => {
+    window.history.replaceState({ ...window.history.state, qStep: 0 }, "");
+    function onPop(event: PopStateEvent) {
+      const step = (event.state as { qStep?: unknown } | null)?.qStep;
+      if (typeof step !== "number") return;
+      moved.current = true;
+      setErrors({});
+      setIndex(Math.min(Math.max(step, 0), POSITIONS.length - 1));
+    }
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   function go(next: number) {
+    if (next === index) return;
+    if (next > index) {
+      window.history.pushState({ ...window.history.state, qStep: next }, "");
+    } else {
+      // Backwards: also step back through the history entries, so the
+      // browser's Back and Forward stay in line with the screen. The popstate
+      // that follows sets the same step again, which changes nothing.
+      window.history.go(next - index);
+    }
     moved.current = true;
     setErrors({});
     setIndex(next);
@@ -176,20 +201,32 @@ export function Questionnaire({
               data-state={i < index ? "done" : i === index ? "current" : "todo"}
               aria-current={i === index ? "step" : undefined}
             >
-              <span className={styles.progressNumber} aria-hidden="true">
-                {i + 1}
-              </span>
-              <span className={styles.progressLabel}>
-                {STEP_LABELS[item]}
-                {i < index ? (
-                  <>
-                    {" "}
+              {i < index ? (
+                <button
+                  type="button"
+                  className={styles.progressLink}
+                  onClick={() => go(i)}
+                >
+                  <span className={styles.progressNumber} aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <span className={styles.progressLabel}>
+                    {STEP_LABELS[item]}{" "}
                     <span className={styles.visuallyHidden}>
                       ({UI.stepDone})
                     </span>
-                  </>
-                ) : null}
-              </span>
+                  </span>
+                </button>
+              ) : (
+                <>
+                  <span className={styles.progressNumber} aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <span className={styles.progressLabel}>
+                    {STEP_LABELS[item]}
+                  </span>
+                </>
+              )}
             </li>
           ))}
         </ol>

@@ -508,3 +508,39 @@ describe("Questionnaire: accessibility (axe)", () => {
     await expectNoA11yViolations(container, { page: true });
   });
 });
+
+describe("Questionnaire: going back", () => {
+  it("the browser's Back button returns to the previous step, as many times as needed, keeping the answers", async () => {
+    setup(true);
+    next();
+    next();
+    next();
+    expect(heading().textContent).toBe("Tone of voice");
+    for (const name of ["Audience", "Services", "Your business"]) {
+      await act(async () => {
+        window.history.back();
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      expect(heading().textContent).toBe(name);
+    }
+    expect(
+      (screen.getByLabelText(/business name/i) as HTMLInputElement).value,
+    ).toBe(full().business.name);
+  });
+
+  it("a finished step in the progress list takes the person back to it, with the answers kept", async () => {
+    setup(true);
+    next();
+    next();
+    next();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Your business/ }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(heading().textContent).toBe("Your business");
+    expect(
+      (screen.getByLabelText(/business name/i) as HTMLInputElement).value,
+    ).toBe(full().business.name);
+    expect(screen.queryByRole("button", { name: /Brand style/ })).toBeNull();
+  });
+});
