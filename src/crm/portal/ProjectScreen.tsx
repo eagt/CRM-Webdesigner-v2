@@ -13,6 +13,8 @@ import {
 import type { ReviewStatus } from "../review/review-state";
 import { NotesPanel } from "../review/NotesPanel";
 import type { AddNoteOutcome, ProjectNote } from "../review/notes";
+import { FeedPanel } from "../review/FeedPanel";
+import type { FeedItem } from "../review/feed";
 import { SitePreview } from "./SitePreview";
 import { PORTAL } from "./strings";
 
@@ -42,6 +44,8 @@ export interface ProjectScreenProps {
     viewerId: string;
     add: (request: unknown) => Promise<AddNoteOutcome>;
   };
+  /** What happened on the project (P6.6). Shown with or without a site. */
+  feed?: { items: FeedItem[]; viewerId: string };
   /** More screens for the project (review states, the feed) go here. */
   children?: React.ReactNode;
 }
@@ -66,6 +70,7 @@ export function ProjectScreen({
   review,
   reviewState,
   notes,
+  feed,
   children,
 }: ProjectScreenProps) {
   if (!outcome.ok) {
@@ -84,6 +89,9 @@ export function ProjectScreen({
       add={notes.add}
     />
   ) : null;
+  const feedBlock = feed ? (
+    <FeedPanel items={feed.items} viewerId={feed.viewerId} />
+  ) : null;
   if (!site) {
     return (
       <>
@@ -94,6 +102,7 @@ export function ProjectScreen({
           </Link>
         ) : null}
         {notesBlock}
+        {feedBlock}
         {children}
       </>
     );
@@ -190,6 +199,7 @@ export function ProjectScreen({
         )}
       </section>
       {notesBlock}
+      {feedBlock}
       {children}
       <section aria-labelledby="portal-history">
         <h2 id="portal-history" className={styles.heading}>
