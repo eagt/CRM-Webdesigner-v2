@@ -171,7 +171,9 @@ function describeTestEmail(outcome: TestEmailOutcome): AdminFormState {
   }
   const queue = `Queued emails: ${countWord(outcome.drained.sent, "sent")}, ${countWord(outcome.drained.retry, "to retry")}, ${countWord(outcome.drained.failed, "failed")}.`;
   if (outcome.status === "failed") {
-    return failed(`The test email could not be sent. ${queue}`);
+    return failed(
+      `The test email could not be sent${outcome.detail ? ` (${outcome.detail})` : ""}. ${queue}`,
+    );
   }
   return saved(`The test email was sent to your address. ${queue}`);
 }

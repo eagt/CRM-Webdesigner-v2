@@ -13,7 +13,7 @@ export type TestEmailOutcome =
   | { status: "no_sender" }
   | { status: "no_address" }
   | { status: "sent"; drained: DrainResult }
-  | { status: "failed"; drained: DrainResult };
+  | { status: "failed"; drained: DrainResult; detail?: string };
 
 const NONE: DrainResult = { sent: 0, retry: 0, failed: 0 };
 
@@ -49,7 +49,13 @@ export async function sendTestEmail(
       ...rendered,
     });
     const drained = await drainOutbox(db, config.sender).catch(() => NONE);
-    return { status: result.ok ? "sent" : "failed", drained };
+    if (result.ok) return { status: "sent", drained };
+    // Adapters give only a code and a status ("SMTP EAUTH 535"); anything
+    // else is dropped rather than shown.
+    const detail = /^SMTP [A-Za-z0-9 ]{1,40}$/.test(result.error)
+      ? result.error
+      : undefined;
+    return { status: "failed", drained, detail };
   } catch {
     return { status: "failed", drained: NONE };
   }
