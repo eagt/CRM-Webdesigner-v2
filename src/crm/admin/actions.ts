@@ -9,6 +9,7 @@ import {
   savePersonAccess,
   saveProvider,
 } from "./admin";
+import { sendTestEmail, type TestEmailOutcome } from "../email/test-email";
 import { resolveAdminContext } from "./context";
 import { NOT_ADMIN, type AdminFormState } from "./form-state";
 
@@ -147,4 +148,48 @@ export async function clearProviderAction(): Promise<AdminFormState> {
   }
   revalidatePath("/admin", "layout");
   return saved("The server's own Claude key is used again.");
+}
+
+const countWord = (n: number, word: string) => `${n} ${word}`;
+
+function describeTestEmail(outcome: TestEmailOutcome): AdminFormState {
+  if (outcome.status === "off") {
+    return failed("Email is switched off. Set EMAIL_PROVIDER to turn it on.");
+  }
+  if (outcome.status === "invalid") {
+    return failed(
+      "The email settings are not valid. Check EMAIL_PROVIDER, SMTP_HOST and SMTP_PORT.",
+    );
+  }
+  if (outcome.status === "no_sender") {
+    return failed(
+      "The organisation has no sender address. Set one in the organisation settings.",
+    );
+  }
+  if (outcome.status === "no_address") {
+    return failed("Your account has no email address to send the test to.");
+  }
+  const queue = `Queued emails: ${countWord(outcome.drained.sent, "sent")}, ${countWord(outcome.drained.retry, "to retry")}, ${countWord(outcome.drained.failed, "failed")}.`;
+  if (outcome.status === "failed") {
+    return failed(`The test email could not be sent. ${queue}`);
+  }
+  return saved(`The test email was sent to your address. ${queue}`);
+}
+
+/** Send a test email to the signed-in administrator's own address (P6.5b). */
+export async function sendTestEmailAction(
+  _previous: AdminFormState,
+  _data: FormData,
+): Promise<AdminFormState> {
+  const ctx = await resolveAdminContext();
+  if (!ctx) return failed(NOT_ADMIN);
+  let address: string | null = null;
+  try {
+    const { data } = await ctx.db.auth.admin.getUserById(ctx.adminId);
+    address = data.user?.email ?? null;
+  } catch {
+    address = null;
+  }
+  const outcome = await sendTestEmail(ctx.db, ctx.organisationId, address);
+  return describeTestEmail(outcome);
 }

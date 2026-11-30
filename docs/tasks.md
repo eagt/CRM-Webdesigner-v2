@@ -434,10 +434,12 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Decisions: **(1) Templates are plain escaped string building**, not React Email or MJML: no new dependency, and `react-dom/server` is not safe to import in server code of the app router. **(2) The outbox stores the rendered message but not the address**: the address is read from Auth when sending, so an erased person has none and the row closes as `failed`. No foreign keys, so a row never blocks erasure or deletion. **(3) "The other side" is told**, never the actor. **(4) A fourth email, `changes_requested`**, was added: a client asking for changes must reach the team (phase "Done when"). **(5) No sender address in the organisation's settings means nothing is sent**; `EMAIL_FROM` from P6.5b's list is not read here. **(6) Retries run when the next notification drains the queue**, not on a timer (see the known limit in `src/crm/README.md`).
   - Left (owner): none. Left for P6.5b: hosted env vars, a "send test email" action, a timer to drain retries, the Mailtrap check. The migration is applied to the hosted project before merging.
 - [ ] **P6.5b** Live email test on the Vercel deployment.
-  - Document the required env vars (`EMAIL_PROVIDER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`) in `.env.example` and the README.
+  - Document the required env vars (`EMAIL_PROVIDER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `APP_URL`). There is no `EMAIL_FROM`: the sender comes from `organisation_settings` (`email_sender_name`, `email_sender_address`) in `.env.example` and the README.
   - Add an admin-only "send test email" action, or a documented script, that sends through the configured adapter.
   - Verify on the Vercel preview or production deployment using a Mailtrap testing inbox.
-  - STOP and ask the owner for credentials and env var setup before this task starts.
+  - STOP and ask the owner for credentials and env var setup before this task starts. (Done: Mailtrap set up by the owner.)
+  - Built: admin-only "Send test email" button on `/admin` (`sendTestEmailAction`, `src/crm/email/test-email.ts`, a separate test template, not an outbox kind); it also drains the outbox once and reports the counts. Deployment notes in `docs/deployment.md`. Unit and component tests in `tests/crm/test-email.test.tsx`.
+  - **Left (owner):** press the button on production and confirm the mail arrives (inbox and Mailtrap logs). Not ticked until then.
 - [ ] **P6.6** In-app notifications/activity feed per project.
 
 **Done when:** a client can comment on sections and approve or request changes, the team is notified in-app and by email (via the local adapter, and via Mailtrap on Vercel), and the provider can be changed by env var and one adapter file.
