@@ -59,7 +59,7 @@ const alertOf = (page: Page) => page.locator("p[role='alert']");
 
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
@@ -80,7 +80,7 @@ test("the sign-in page is accessible, and a wrong password says so without sayin
   await expect(page).toHaveURL(/\/sign-in$/);
   // What was typed is kept (never the password).
   await expect(page.getByLabel("Email")).toHaveValue(E2E_EMAIL);
-  await expect(page.getByLabel("Password")).toHaveValue("");
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
 
   // An address with no account gets the same words.
   await signIn(page, "nobody@e2e.invalid", "not the password at all");
@@ -189,17 +189,17 @@ test("an administrator invites a client; the client accepts, chooses a password 
   expect(await axeViolations(client)).toEqual([]);
 
   // A short password and two that differ are refused, with what to do.
-  await client.getByLabel("New password").fill("short");
+  await client.getByLabel("New password", { exact: true }).fill("short");
   await client.getByLabel("Type it again").fill("short");
   await client.getByRole("button", { name: "Save password" }).click();
   await expect(alertOf(client)).toHaveText("Use at least 10 characters.");
-  await client.getByLabel("New password").fill(NEW_PASSWORD);
+  await client.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
   await client.getByLabel("Type it again").fill(`${NEW_PASSWORD}x`);
   await client.getByRole("button", { name: "Save password" }).click();
   await expect(alertOf(client)).toHaveText(
     "The two passwords are not the same.",
   );
-  await client.getByLabel("New password").fill(NEW_PASSWORD);
+  await client.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
   await client.getByLabel("Type it again").fill(NEW_PASSWORD);
   await client.getByRole("button", { name: "Save password" }).click();
   await expect(client).toHaveURL(/\/account\?password=saved$/);
