@@ -555,6 +555,12 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Step 2 (only if step 1 finds a problem): make the content width a design token (an additive optional key in the spec, default as today, so old specs stay valid and no export changes), shown in the token panel with a few steps, never a free number. Backgrounds stay full width.
   - Tests if step 2 is built: unit tests for the token (schema, default, old spec unchanged, CSS output), component and axe tests as for the other tokens, and screenshots at the existing widths only. Do not add a width to `SCREENSHOT_WIDTHS` for this: it adds a Playwright project to every screenshot spec. If a wide shot is wanted, add a single wide project for the section specs only, and say why.
   - Done when: step 1 is written down here; and, if a problem was found, the token exists, is covered by the tests above, and the wide look is fine.
+- [ ] **X.7** Create a project from the CRM, and a clear message when there is none. (Added 2026-11-30 after the live questionnaire ended with "You are not signed in".)
+  - Why: nothing in the app creates a project (`src/crm/README.md`: "no createProject yet"), and `actorFor` returns null when the organisation has no live project, so `FAILURE` shows the "not signed in" text to a signed-in person. The hosted database had no project until one was inserted by query (see `docs/deployment.md`). Local tests pass because their seed inserts one.
+  - Create and archive: an administrator can create a project (name, optional client or team assignment) and archive it from a screen under the signed-in routes, with the data access in `src/crm`. No SQL query needed.
+  - Messages: "New site" and the questionnaire tell a signed-in admin with no project to create one (a link to the screen). The generation error gets its own failure code and text for "no project yet" in `src/crm/generation/strings.ts` (`FAILURE`) and `actorFor`; the not-signed-in case stays as it is. Team members and clients with no project get a text that says to ask an administrator.
+  - Tests: integration (RLS for every role plus cross-organisation: a team member and a client cannot create or archive); unit for the failure-code mapping; component with axe for the screen; e2e for "admin with no project creates one, then the questionnaire writes a site"; and a test for the misleading message that fails before the fix and passes after it.
+  - Done when: a fresh organisation with no project can create one and write a first site without a query.
 
 ---
 
