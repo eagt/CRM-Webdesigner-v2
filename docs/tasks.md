@@ -440,6 +440,11 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - STOP and ask the owner for credentials and env var setup before this task starts. (Done: Mailtrap set up by the owner.)
   - Built: admin-only "Send test email" button on `/admin` (`sendTestEmailAction`, `src/crm/email/test-email.ts`, a separate test template, not an outbox kind); it also drains the outbox once and reports the counts. Deployment notes in `docs/deployment.md`. Unit and component tests in `tests/crm/test-email.test.tsx`.
   - **Verified live (2026-11-30):** on production the owner pressed the button and the test email arrived in their Gmail inbox from `Solart <notifications@solartltd.uk>` via Mailtrap Live Sending. The Mailtrap log was not checked. Two fixes came out of it: a show/hide password button (#25) and the SMTP code in the failure message (#26). The first failure was `EAUTH 535` (wrong SMTP login); fixed in Vercel env vars. The hosted project had no users, so the first admin was created in the dashboard and given an `admin` membership by query. Retries still run only on the next notification or button press; a timer is not built.
+- [ ] **P6.5c** Timer to drain the email outbox, so a failed email is retried without waiting for the next notification.
+  - A protected route (secret in an env var, constant-time compare, no other auth) that calls `drainOutbox` with `senderFromEnv`. Called by a free scheduler.
+  - **Check first, from the vendor's current official docs, that the scheduler is free for this project and what its minimum interval is** (candidates: Vercel Cron on Hobby, a scheduled GitHub Actions workflow like `supabase-keepalive.yml`). Name the limits and link the source (see "Cost rule"). Adding the secret to Vercel and GitHub is the owner's step.
+  - Tests: the route refuses a missing or wrong secret, drains once with a valid one, never returns a secret or a raw error. No real network.
+  - Update "Known limit" in `src/crm/README.md` and the retry note in `docs/deployment.md`.
 - [ ] **P6.6** In-app notifications/activity feed per project.
 
 **Done when:** a client can comment on sections and approve or request changes, the team is notified in-app and by email (via the local adapter, and via Mailtrap on Vercel), and the provider can be changed by env var and one adapter file.
