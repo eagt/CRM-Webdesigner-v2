@@ -46,7 +46,9 @@ None. `editor-links` (P5.1a, workflow run 46266475193) and `editor-rights` (P5.7
 
 ## Known flakes (not caused by a task)
 
-None open. The editor "first page" and editor-rights shots flaked because Chrome drew a loading spinner on the fixture's hero video at random moments (cause and fix: P6.7 in `docs/tasks.md`). The video is now masked in those two `shot` helpers.
+None open. The editor shots (`editor`, `editor-rights`, `editor-links`) flaked for four separate reasons, each hiding the next (full account: P6.7 in `docs/tasks.md`): Chrome's spinner on the fixture's hero video (hidden in `settled()`); on macOS, in about 1 load in 20, the system font's optical-size instance came out slightly different (optical sizing is switched off in `settled()`); at 1024 and 1280 px a capture of an idle page scrolled the preview frame by 171 px (`settled()` keeps the page rendering); and the draft note in `editor-links` appearing after the autosave pause (the tests now wait for it). They all live once in `screenshots/preview-frame.ts` (`settled`).
+
+**What could still bite:** the macOS font effect and the idle-capture scroll are Chrome behaviour, not ours, and can in principle reach any other screenshot spec that shows fluid text in system fonts or a preview frame (`sections`, `portal`). None of those has flaked yet. If one does, try `settled()` from `preview-frame.ts` there before looking elsewhere. A screenshot test that fails on `main` or in CI for the first time: read the diff images before regenerating anything (the first attempt at P6.7 regenerated five baselines from a scrolled frame, which only made things worse).
 
 ## History rewrite before the repo goes public (2026-11-29)
 

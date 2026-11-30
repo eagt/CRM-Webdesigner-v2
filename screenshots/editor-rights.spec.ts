@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { blockOtherHosts } from "../e2e/support/questionnaire";
+import { settled } from "./preview-frame";
 
 /**
  * P5.7: the editor for people who may not use all of it, at every width: a
@@ -45,51 +46,10 @@ async function open(page: Page, state: "limited" | "client") {
   return attempts;
 }
 
-/**
- * The preview has stopped moving: its images have all finished
- * (loaded), the selected section is scrolled to the top again (the editor did
- * it while the page was still shorter), and it is where it was 150ms ago. Late layout changes of a few pixels would otherwise make a shot flaky.
- */
-async function settled(page: Page) {
-  const frame = page.frameLocator("iframe").locator("body");
-  let previous: string | null = null;
-  await expect
-    .poll(
-      async () => {
-        const now = await frame.evaluate((body) => {
-          const doc = body.ownerDocument;
-          if (!Array.from(doc.images).every((i) => i.complete)) return "";
-          const marked = doc.querySelector("[data-editor-selected]");
-          // The editor scrolled before the images were in (they can grow
-          // it later), so the scroll may have been cut short: do it again.
-          // Scroll the frame's own window only: scrollIntoView could also
-          // scroll the editor page around it.
-          const win = doc.defaultView;
-          if (!win) return "";
-          win.scrollTo(
-            0,
-            marked
-              ? Math.round(marked.getBoundingClientRect().top + win.scrollY)
-              : 0,
-          );
-          return `${Math.round((marked ?? doc.body).getBoundingClientRect().top)}:${doc.body.scrollHeight}`;
-        });
-        const same = now !== "" && now === previous;
-        previous = now;
-        return same;
-      },
-      { intervals: [150], timeout: 10_000 },
-    )
-    .toBe(true);
-}
-
 const shot = async (page: Page, name: string) => {
   await settled(page);
-  // Chrome draws a loading spinner on the fixture's video (its file is not
-  // served) at random moments, so two shots can differ. Mask the video only.
   await expect(page).toHaveScreenshot(`editor-rights-${name}.png`, {
     fullPage: true,
-    mask: [page.frameLocator("iframe").locator("video")],
   });
 };
 
