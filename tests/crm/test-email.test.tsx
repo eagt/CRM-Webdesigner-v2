@@ -134,6 +134,16 @@ describe("sendTestEmailAction", () => {
     expect(mocks.drainOutbox).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the adapter's short code and status when that is all it holds", async () => {
+    mocks.send.mockResolvedValue({
+      ok: false,
+      retryable: true,
+      error: "SMTP EAUTH 535",
+    });
+    const state = await run();
+    expect(state.message).toMatch(/could not be sent \(SMTP EAUTH 535\)/);
+  });
+
   it("reports a failure when something throws, without the raw error", async () => {
     mocks.getOrganisationSettings.mockRejectedValue(new Error("db password"));
     const state = await run();
