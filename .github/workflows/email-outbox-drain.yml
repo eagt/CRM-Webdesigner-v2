@@ -1,0 +1,79 @@
+# Retries failed emails without waiting for the next notification (P6.5c).
+#
+# Every 15 minutes this calls POST /api/email/drain on the deployed app, which
+# sends the emails in the outbox that are due (see "Transactional email" in
+# src/crm/README.md and docs/deployment.md).
+#
+# Repo secrets, entered by the owner under Settings, Secrets and variables,
+# Actions (never in a file or in chat):
+#   OUTBOX_DRAIN_SECRET  the same value as OUTBOX_DRAIN_SECRET on Vercel
+#   APP_URL              the app's address, https://<name>.vercel.app
+#
+# GitHub may delay or drop scheduled runs at busy times, and in a public
+# repository it disables scheduled workflows after 60 days with no repository
+# activity. A scheduled run only starts from the default branch.
+name: Email outbox drain
+
+on:
+  schedule:
+    # Not on the hour or the half hour: GitHub delays runs at those times.
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: email-outbox-drain
+  cancel-in-progress: false
+
+jobs:
+  drain:
+    name: Call /api/email/drain
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Drain the outbox
+        env:
+          OUTBOX_DRAIN_SECRET: ${{ secrets.OUTBOX_DRAIN_SECRET }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${OUTBOX_DRAIN_SECRET}" ] || [ -z "${APP_URL}" ]; then
+            echo "::error::Repo secret OUTBOX_DRAIN_SECRET or APP_URL is not set."
+            exit 1
+          fi
+          case "${APP_URL}" in
+            https://*) ;;
+            *) echo "::error::APP_URL must start with https://"; exit 1 ;;
+          esac
+          url="${APP_URL%/}/api/email/drain"
+
+          # The secret goes in through curl's config on stdin, not on the
+          # command line. Only the status and the counts are printed.
+          body="$(mktemp)"
+          status="$(
+            printf 'header = "Authorization: Bearer %s"\n' "${OUTBOX_DRAIN_SECRET}" |
+              curl --silent --show-error --config - \
+                --request POST "${url}" \
+                --max-time 60 \
+                --retry 2 --retry-delay 5 \
+                --output "${body}" \
+                --write-out '%{http_code}'
+          )"
+          echo "HTTP status: ${status}"
+
+          if [ "${status}" != "200" ]; then
+            echo "::error::The drain did not return 200 (got ${status})."
+            exit 1
+          fi
+
+          # Print only known fields: {"sent":0,"retry":0,"failed":0} or {"status":"off"}.
+          if grep -Eq '^\{"sent":[0-9]+,"retry":[0-9]+,"failed":[0-9]+\}$' "${body}"; then
+            echo "counts: $(cat "${body}")"
+          elif grep -Eq '^\{"status":"off"\}$' "${body}"; then
+            echo "email is off on the server (EMAIL_PROVIDER is empty or invalid)"
+          else
+            echo "::error::Unexpected response body."
+            exit 1
+          fi

@@ -57,5 +57,17 @@ Email is off until `EMAIL_PROVIDER` is set. Set these in Vercel (Production, and
 
 - **There is no `EMAIL_FROM`.** The sender comes from `organisation_settings`: `email_sender_name` (else `agency_name`) and `email_sender_address`. With no sender address nothing is sent. The address must be on a domain the provider has verified.
 - **Live check:** sign in as an administrator, open People and access (`/admin`), press "Send test email". It sends to your own address and then sends any queued emails that were waiting (retries). The page says in one sentence what happened and how many queued emails were sent, are waiting for a retry, or failed. No secret or raw provider error is shown.
-- Failed notification emails are retried only when the next notification is sent or when the test button is pressed (there is no timer yet).
+- Failed notification emails are retried on a timer (P6.5c, below), when the next notification is sent, or when the test button is pressed.
+
+### Outbox timer (P6.5c)
+
+A GitHub Actions workflow (`.github/workflows/email-outbox-drain.yml`) calls `POST /api/email/drain` every 15 minutes (at minutes 7, 22, 37 and 52). The route sends the queued emails that are due and returns only counts, for example `{"sent":0,"retry":0,"failed":0}`, or `{"status":"off"}` when `EMAIL_PROVIDER` is empty.
+
+1. Make a long random value (for example `openssl rand -base64 32`). Do not paste it in chat or a file.
+2. Vercel, Settings, Environment Variables: add `OUTBOX_DRAIN_SECRET` for Production, mark it Sensitive, then redeploy.
+3. GitHub, Settings, Secrets and variables, Actions, New repository secret: `OUTBOX_DRAIN_SECRET` (the same value) and `APP_URL` (the app's address, `https://...`, no path).
+4. Run it by hand: `gh workflow run email-outbox-drain.yml`, then `gh run list --workflow=email-outbox-drain.yml` and `gh run view <id> --log`. A good run prints `HTTP status: 200` and the counts.
+5. A wrong or missing secret gives HTTP 401 and a red run. A server without `OUTBOX_DRAIN_SECRET` refuses every call, so it is never open.
+
+Limits: GitHub may delay or drop scheduled runs at busy times, and in a public repository it disables scheduled workflows after 60 days with no repository activity (re-enable them on the Actions tab). A red run is the signal; check your Actions notification settings.
 - Provider used for the live test: Mailtrap Live Sending, free plan, domain verified, transactional stream. Check its limits on the Mailtrap pricing page before relying on it.
