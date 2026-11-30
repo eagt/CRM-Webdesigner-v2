@@ -73,7 +73,3 @@ What the owner must know:
 - P0.8 stays unticked until a docs-only, a tests-only and a `src/sections` pull request show the skip lists behave.
 - Vercel was still connected to the old repository (its production builds were the old commits). The owner connected the project to `eagt/CRM-Webdesigner-v2` on 2026-11-29. A redeploy of an old build does not pick up new code: a new commit on `main` is needed.
 - P5.11 is merged (#14). The Turnstile check is off until `TURNSTILE_SITE_KEY` is set on Vercel; Supabase's CAPTCHA setting must be switched on only after a deployment of the new code shows the check on the sign-in page.
-
-## Waiting for the owner: P6.5c (2026-11-30)
-
-- Add `OUTBOX_DRAIN_SECRET` to Vercel Production (Sensitive) and redeploy; add the same value and `APP_URL` as repo secrets; run `gh workflow run email-outbox-drain.yml` after the merge and confirm HTTP 200 with counts. P6.5c stays unticked until then.
