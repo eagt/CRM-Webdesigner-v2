@@ -448,6 +448,7 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
     - Secrets: a new `OUTBOX_DRAIN_SECRET` on Vercel and as a repo secret, plus the app address as a repo secret or variable. The owner adds them; never paste them in chat or commit them.
   - Tests: the route refuses a missing or wrong secret, drains once with a valid one, never returns a secret or a raw error. No real network.
   - Update "Known limit" in `src/crm/README.md` and the retry note in `docs/deployment.md`.
+  - **Built (not verified live):** `POST /api/email/drain` (`src/crm/email/drain-request.ts`, route in `src/app/api/email/drain/`), workflow `.github/workflows/email-outbox-drain.yml`, tests `tests/crm/email-drain-request.test.ts`. Decisions: path `/api/email/drain`; `Authorization: Bearer` header; counts only; 401 empty body; `APP_URL` is a repo secret. actionlint (Docker image) reports no problems. **Left (owner):** add `OUTBOX_DRAIN_SECRET` on Vercel and as a repo secret, add the repo secret `APP_URL`, run the workflow once after merge. Unticked until that run is verified.
 - [ ] **P6.6** In-app notifications/activity feed per project.
 
 **Done when:** a client can comment on sections and approve or request changes, the team is notified in-app and by email (via the local adapter, and via Mailtrap on Vercel), and the provider can be changed by env var and one adapter file.
