@@ -87,7 +87,12 @@ async function settled(page: Page) {
 
 const shot = async (page: Page, name: string) => {
   await settled(page);
-  await expect(page).toHaveScreenshot(`editor-${name}.png`, { fullPage: true });
+  // Chrome draws a loading spinner on the fixture's video (its file is not
+  // served) at random moments, so two shots can differ. Mask the video only.
+  await expect(page).toHaveScreenshot(`editor-${name}.png`, {
+    fullPage: true,
+    mask: [page.frameLocator("iframe").locator("video")],
+  });
 };
 
 test("the first page", async ({ page }) => {
