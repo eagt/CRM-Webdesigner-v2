@@ -66,7 +66,9 @@ describe("NotesPanel", () => {
     });
     expect(add).toHaveBeenCalledWith({ projectId: PROJECT, body: "Hello" });
     expect(refresh).toHaveBeenCalled();
-    expect(screen.getByRole("status").textContent).toBe("Your note is added.");
+    expect(screen.getByRole("status").textContent).toContain(
+      "Your note is added.",
+    );
     expect(
       (screen.getByLabelText("Your note") as HTMLTextAreaElement).value,
     ).toBe("");

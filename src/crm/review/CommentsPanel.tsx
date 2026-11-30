@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useId, useState, useTransition, useCallback } from "react";
 import authStyles from "../auth/auth.module.css";
 import type { AddOutcome, CommentThread, ResolveOutcome } from "./comments";
 import { MAX_COMMENT_LENGTH } from "./comments-limits";
 import { REVIEW, ROLE_LABEL } from "./strings";
+import { FormMessage, type FormMessageState } from "./FormMessage";
 import styles from "./review.module.css";
 
 export interface SectionChoice {
@@ -72,10 +73,8 @@ export function CommentsPanel(props: CommentsPanelProps) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [body, setBody] = useState("");
-  const [message, setMessage] = useState<{
-    kind: "error" | "status";
-    text: string;
-  } | null>(null);
+  const [message, setMessage] = useState<FormMessageState | null>(null);
+  const closeMessage = useCallback(() => setMessage(null), []);
   const ids = useId();
 
   const sectionLabel = (thread: CommentThread): string => {
@@ -100,10 +99,14 @@ export function CommentsPanel(props: CommentsPanelProps) {
       if (out.ok) {
         setBody("");
         props.onClearPoint();
-        setMessage({ kind: "status", text: REVIEW.sent });
+        setMessage({ kind: "status", text: REVIEW.sent, id: Date.now() });
         router.refresh();
       } else {
-        setMessage({ kind: "error", text: REVIEW.failure[out.code] });
+        setMessage({
+          kind: "error",
+          text: REVIEW.failure[out.code],
+          id: Date.now(),
+        });
       }
     });
   }
@@ -174,16 +177,7 @@ export function CommentsPanel(props: CommentsPanelProps) {
           {pending ? REVIEW.sending : REVIEW.send}
         </button>
       </form>
-      {message ? (
-        <p
-          role={message.kind === "error" ? "alert" : "status"}
-          className={
-            message.kind === "error" ? authStyles.error : authStyles.success
-          }
-        >
-          {message.text}
-        </p>
-      ) : null}
+      <FormMessage message={message} onClose={closeMessage} />
 
       {threads.length === 0 ? (
         <p className={authStyles.hint}>{REVIEW.noComments}</p>

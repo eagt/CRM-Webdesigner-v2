@@ -126,3 +126,25 @@
   display: grid;
   gap: var(--crm-space-3);
 }
+
+.formMessage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--crm-space-3);
+}
+
+.formMessageClose {
+  flex: none;
+  min-width: var(--crm-target);
+  min-height: var(--crm-target);
+  margin: calc(var(--crm-space-2) * -1) calc(var(--crm-space-3) * -1)
+    calc(var(--crm-space-2) * -1) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.5em;
+  line-height: 1;
+  cursor: pointer;
+}
