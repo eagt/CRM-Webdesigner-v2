@@ -46,6 +46,25 @@ async function walkSteps(page: Page, until: number) {
 }
 
 test.describe("questionnaire flow", () => {
+  test("the browser Back button goes back one step at a time and keeps the answers", async ({
+    page,
+  }) => {
+    await openQuestionnaire(page);
+    await walkSteps(page, 3);
+    const heading = page.getByRole("heading", { level: 2 });
+    await expect(heading).toHaveText(STEP_FILLERS[3]!.heading);
+    for (const step of [2, 1, 0]) {
+      await page.goBack();
+      await expect(heading).toHaveText(STEP_FILLERS[step]!.heading);
+    }
+    await expect(page).toHaveURL(new RegExp(`${QUESTIONNAIRE_PATH}$`));
+    await expect(page.getByLabel(/business name/i)).toHaveValue(
+      "Fennel & Flour Bakery",
+    );
+    await next(page);
+    await expect(heading).toHaveText(STEP_FILLERS[1]!.heading);
+  });
+
   test("a person completes every step and finishes, with no request to another host", async ({
     page,
   }) => {

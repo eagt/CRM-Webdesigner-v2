@@ -477,3 +477,20 @@ textarea.control {
 }
 
 /* No transitions or animations are used, so there is nothing to reduce. */
+
+.progressLink {
+  display: flex;
+  align-items: center;
+  gap: var(--crm-space-2);
+  min-height: var(--crm-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.progressLink:hover .progressLabel {
+  text-decoration: underline;
+}
