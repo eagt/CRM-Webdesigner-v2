@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { blockOtherHosts } from "../e2e/support/questionnaire";
+import { settled } from "./preview-frame";
 
 /**
  * P5.1a: the editor's links (answers, account, Sign out) at every width, in
@@ -45,44 +46,6 @@ async function open(page: Page, state: "working" | "blocked") {
   return attempts;
 }
 
-/**
- * The preview has stopped moving: its images have all finished
- * (loaded), the selected section is scrolled to the top again (the editor did
- * it while the page was still shorter), and it is where it was 150ms ago. Late layout changes of a few pixels would otherwise make a shot flaky.
- */
-async function settled(page: Page) {
-  const frame = page.frameLocator("iframe").locator("body");
-  let previous: string | null = null;
-  await expect
-    .poll(
-      async () => {
-        const now = await frame.evaluate((body) => {
-          const doc = body.ownerDocument;
-          if (!Array.from(doc.images).every((i) => i.complete)) return "";
-          const marked = doc.querySelector("[data-editor-selected]");
-          // The editor scrolled before the images were in (they can grow
-          // it later), so the scroll may have been cut short: do it again.
-          // Scroll the frame's own window only: scrollIntoView could also
-          // scroll the editor page around it.
-          const win = doc.defaultView;
-          if (!win) return "";
-          win.scrollTo(
-            0,
-            marked
-              ? Math.round(marked.getBoundingClientRect().top + win.scrollY)
-              : 0,
-          );
-          return `${Math.round((marked ?? doc.body).getBoundingClientRect().top)}:${doc.body.scrollHeight}`;
-        });
-        const same = now !== "" && now === previous;
-        previous = now;
-        return same;
-      },
-      { intervals: [150], timeout: 10_000 },
-    )
-    .toBe(true);
-}
-
 const shot = async (page: Page, name: string) => {
   await settled(page);
   await expect(page).toHaveScreenshot(`editor-links-${name}.png`, {
@@ -120,6 +83,10 @@ test("links with an unsaved change: it is kept as a draft", async ({
   await expect(
     page.getByText(/kept as a draft on this device when you leave/),
   ).toBeVisible();
+  // The draft is written after a pause (`AUTOSAVE_DELAY_MS`), and the status
+  // line then gains "Draft kept on this device.", a line longer on a phone: a
+  // shot taken before it was another picture, at random.
+  await expect(page.getByText("Draft kept on this device.")).toBeVisible();
   await shot(page, "unsaved");
 });
 
@@ -135,5 +102,11 @@ test("a link used when the draft cannot be kept: the warning, and the person sta
     page.getByRole("alert").filter({ hasText: "stay here" }),
   ).toBeVisible();
   expect(new URL(page.url()).hash).toBe("");
+  // The status line says so too, once the autosave pause is over (as above).
+  await expect(
+    page.getByText(
+      "The draft could not be kept on this device, so a reload would lose these changes.",
+    ),
+  ).toBeVisible();
   await shot(page, "not-kept");
 });
