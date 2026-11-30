@@ -1,4 +1,5 @@
 import type { Role } from "../auth/membership";
+import type { FeedKind } from "./feed";
 import type { CommentFailure } from "./comments";
 import type { ReviewFailure, ReviewKind } from "./review-state";
 
@@ -52,6 +53,22 @@ export const REVIEW = {
       not_found: "This project is no longer available to you.",
       failed: "That did not work. Try again.",
     },
+  },
+  feed: {
+    heading: "Activity",
+    intro: "What happened on this project, newest first.",
+    none: "Nothing has happened yet.",
+    onVersion: (v: number) => `version ${v}`,
+    kind: {
+      comment: "commented",
+      reply: "replied to a comment",
+      resolved: "resolved a comment",
+      note: "added a note",
+      review_requested: "asked for a review",
+      approved: "approved the site",
+      changes_requested: "asked for changes",
+      version: "saved a new version",
+    } satisfies Record<FeedKind, string>,
   },
   states: {
     heading: "Review",

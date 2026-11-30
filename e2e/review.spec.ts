@@ -282,7 +282,9 @@ test.describe("comments (P6.2)", () => {
     const openList = page.getByRole("heading", { name: "Open comments" });
     await expect(openList).toBeVisible();
     await expect(
-      page.getByText("The banner heading is too small"),
+      page
+        .getByRole("region", { name: "Comments", exact: true })
+        .getByText("The banner heading is too small"),
     ).toBeVisible();
 
     // 2. A click on the page chooses a section and a point; the pin shows in the frame.
@@ -296,7 +298,11 @@ test.describe("comments (P6.2)", () => {
       .getByLabel("Your comment", { exact: true })
       .fill("This part needs a photo");
     await page.getByRole("button", { name: "Send comment" }).click();
-    await expect(page.getByText("This part needs a photo")).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Comments", exact: true })
+        .getByText("This part needs a photo"),
+    ).toBeVisible();
     await expect(frame.locator("[data-portal-pin='1']")).toBeAttached();
     await expect(page.getByText(/Pin 1:/)).toBeVisible();
 
@@ -306,7 +312,11 @@ test.describe("comments (P6.2)", () => {
       .getByLabel("Your comment", { exact: true })
       .fill("Overall: lovely");
     await page.getByRole("button", { name: "Send comment" }).click();
-    await expect(page.getByText("Overall: lovely")).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Comments", exact: true })
+        .getByText("Overall: lovely"),
+    ).toBeVisible();
     expect(await axeViolations(page), "axe with comments").toEqual([]);
 
     // Stored as the client, on the version looked at, with the point to four places.
@@ -329,6 +339,7 @@ test.describe("comments (P6.2)", () => {
     const team = await asPerson(browser, TEAM_STATE);
     await team.page.goto(`/projects/${E2E_PROJECT_ID}`);
     const first = team.page
+      .getByRole("region", { name: "Comments", exact: true })
       .getByRole("listitem")
       .filter({ hasText: "The banner heading is too small" });
     await expect(first.getByText("Client", { exact: true })).toBeVisible();
@@ -347,7 +358,11 @@ test.describe("comments (P6.2)", () => {
     const again = await asPerson(browser, CLIENT_STATE);
     await again.page.goto(`/projects/${E2E_PROJECT_ID}`);
     await again.page.getByText("Resolved comments (1)").click();
-    await expect(again.page.getByText("Made it bigger")).toBeVisible();
+    await expect(
+      again.page
+        .getByRole("region", { name: "Comments", exact: true })
+        .getByText("Made it bigger"),
+    ).toBeVisible();
     await expect(again.page.getByText("Resolved by Team member")).toBeVisible();
     await again.context.close();
   });
@@ -389,15 +404,25 @@ test.describe("project notes (P6.3)", () => {
     await expect(client.page.getByText("Your note is added.")).toBeVisible();
     await expect(
       client.page
+        .getByRole("region", { name: "Project notes" })
         .getByRole("listitem")
         .filter({ hasText: "We close on Mondays" }),
     ).toBeVisible();
     expect(await axeViolations(client.page), "axe with notes").toEqual([]);
+    // The note is also in the activity feed (P6.6).
+    await expect(
+      client.page
+        .getByRole("region", { name: "Activity" })
+        .getByRole("listitem")
+        .filter({ hasText: "added a note" })
+        .filter({ hasText: "We close on Mondays" }),
+    ).toBeVisible();
     await client.context.close();
 
     const team = await asPerson(browser, TEAM_STATE);
     await team.page.goto(`/projects/${E2E_PROJECT_ID}`);
     const mine = team.page
+      .getByRole("region", { name: "Project notes" })
       .getByRole("listitem")
       .filter({ hasText: "We close on Mondays" });
     await expect(mine.getByText("Client", { exact: true })).toBeVisible();
@@ -408,6 +433,7 @@ test.describe("project notes (P6.3)", () => {
     await expect(team.page.getByText("Your note is added.")).toBeVisible();
     await expect(
       team.page
+        .getByRole("region", { name: "Project notes" })
         .getByRole("listitem")
         .filter({ hasText: "Thanks, added to the contact page" }),
     ).toBeVisible();
@@ -478,7 +504,9 @@ test.describe("review states (P6.4)", () => {
     const again = await asPerson(browser, TEAM_STATE);
     await again.page.goto(`/projects/${E2E_PROJECT_ID}`);
     await expect(
-      again.page.getByText("The phone number is wrong"),
+      again.page
+        .getByRole("region", { name: "Review", exact: true })
+        .getByText("The phone number is wrong"),
     ).toBeVisible();
     await again.page.getByRole("button", { name: "Ask for a review" }).click();
     await expect(

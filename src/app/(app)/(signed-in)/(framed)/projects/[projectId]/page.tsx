@@ -13,6 +13,7 @@ import {
   setCommentResolvedAction,
 } from "@/crm/review/actions";
 import { listCommentThreads } from "@/crm/review/comments";
+import { listFeed } from "@/crm/review/feed";
 import { listNotes } from "@/crm/review/notes";
 import { getReviewStatus } from "@/crm/review/review-state";
 import { resolveViewer } from "@/crm/portal/viewer";
@@ -79,6 +80,7 @@ async function Body({
         })
       : null;
   const notes = outcome.ok ? await listNotes(viewer, { projectId }) : null;
+  const feed = outcome.ok ? await listFeed(viewer, { projectId }) : null;
   return (
     <>
       <h1 className={authStyles.title}>
@@ -97,6 +99,9 @@ async function Body({
                 },
               }
             : undefined
+        }
+        feed={
+          feed?.ok ? { items: feed.items, viewerId: viewer.userId } : undefined
         }
         notes={
           notes?.ok
