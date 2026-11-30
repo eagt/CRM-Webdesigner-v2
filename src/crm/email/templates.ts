@@ -188,3 +188,25 @@ ${button}
 
   return { subject, html, text };
 }
+
+/**
+ * The message behind the admin's "send test email" button. Not a notification
+ * kind: it is never queued in the outbox.
+ */
+export function renderTestEmail(brand: EmailBrand): RenderedEmail {
+  const agency = singleLine(brand.agencyName);
+  const subject = shorten(`Test email from ${agency}`, 200);
+  const line = `This is a test email from ${agency}. If you can read it, email is set up correctly.`;
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;padding:24px;background:#f4f4f4;${BODY}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:6px;">
+<tr><td style="padding:24px;${BODY}">
+<p style="margin:0 0 16px;font-size:18px;font-weight:bold;">${escapeHtml(agency)}</p>
+<h1 style="margin:0 0 12px;font-size:20px;">Test email</h1>
+<p style="margin:0;font-size:16px;line-height:1.5;">${escapeHtml(line)}</p>
+</td></tr></table>
+</body></html>`;
+  const text = [agency, "", "Test email", "", line].join("\n");
+  return { subject, html, text };
+}

@@ -5,6 +5,7 @@ import { listPeople } from "@/crm/admin/admin";
 import adminStyles from "@/crm/admin/admin.module.css";
 import { resolveAdminContext } from "@/crm/admin/context";
 import { ROLE_OPTIONS } from "@/crm/admin/roles";
+import { TestEmailForm } from "@/crm/admin/TestEmailForm";
 import styles from "@/crm/auth/auth.module.css";
 
 export const metadata: Metadata = {
@@ -75,6 +76,8 @@ async function People() {
           })}
         </tbody>
       </table>
+      <h2 className={styles.title}>Email</h2>
+      <TestEmailForm />
     </>
   );
 }

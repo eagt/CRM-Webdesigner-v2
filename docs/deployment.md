@@ -43,3 +43,19 @@ Sources:
 - <https://supabase.com/docs/guides/api/api-keys> (the publishable key maps to `anon`, or `authenticated` with a signed-in user; the secret key to `service_role`)
 - <https://supabase.com/docs/guides/deployment/going-into-prod> (pausing of Free projects)
 - <https://supabase.com/docs/guides/database/functions> (functions run by any role unless execute is revoked)
+
+## Transactional email (P6.5b)
+
+Email is off until `EMAIL_PROVIDER` is set. Set these in Vercel (Production, and Preview if you want email there), then redeploy; a variable change only applies to a new deployment:
+
+| Variable | Value |
+| --- | --- |
+| `EMAIL_PROVIDER` | `smtp` (empty keeps email off; `local` is for Mailpit in development only) |
+| `SMTP_HOST`, `SMTP_PORT` | your provider's SMTP host, and `587` (STARTTLS) or `465` |
+| `SMTP_USER`, `SMTP_PASS` | the SMTP login. Set both or neither. Mark `SMTP_PASS` Sensitive. |
+| `APP_URL` | the public address of the app, for example `https://your-app.vercel.app`. Used for the links in emails; without it an email says "sign in" instead. |
+
+- **There is no `EMAIL_FROM`.** The sender comes from `organisation_settings`: `email_sender_name` (else `agency_name`) and `email_sender_address`. With no sender address nothing is sent. The address must be on a domain the provider has verified.
+- **Live check:** sign in as an administrator, open People and access (`/admin`), press "Send test email". It sends to your own address and then sends any queued emails that were waiting (retries). The page says in one sentence what happened and how many queued emails were sent, are waiting for a retry, or failed. No secret or raw provider error is shown.
+- Failed notification emails are retried only when the next notification is sent or when the test button is pressed (there is no timer yet).
+- Provider used for the live test: Mailtrap Live Sending, free plan, domain verified, transactional stream. Check its limits on the Mailtrap pricing page before relying on it.
