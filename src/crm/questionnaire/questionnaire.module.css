@@ -482,7 +482,9 @@ textarea.control {
   display: flex;
   align-items: center;
   gap: var(--crm-space-2);
+  min-width: var(--crm-target);
   min-height: var(--crm-target);
+  justify-content: center;
   padding: 0;
   border: 0;
   background: transparent;
