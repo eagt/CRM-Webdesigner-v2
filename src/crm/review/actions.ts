@@ -1,5 +1,6 @@
 "use server";
 
+import { notifyAfterResponse } from "../email/schedule";
 import { resolveViewer } from "../portal/viewer";
 import {
   addComment,
@@ -31,7 +32,9 @@ const SIGNED_OUT: { ok: false; code: "not_found" } = {
 export async function addCommentAction(request: unknown): Promise<AddOutcome> {
   const viewer = await resolveViewer();
   if (!viewer) return SIGNED_OUT;
-  return addComment(viewer, request);
+  const outcome = await addComment(viewer, request);
+  if (outcome.ok) notifyAfterResponse({ type: "comment", id: outcome.id });
+  return outcome;
 }
 
 export async function replyToCommentAction(
@@ -39,7 +42,9 @@ export async function replyToCommentAction(
 ): Promise<AddOutcome> {
   const viewer = await resolveViewer();
   if (!viewer) return SIGNED_OUT;
-  return replyToComment(viewer, request);
+  const outcome = await replyToComment(viewer, request);
+  if (outcome.ok) notifyAfterResponse({ type: "comment", id: outcome.id });
+  return outcome;
 }
 
 export async function setCommentResolvedAction(
@@ -61,7 +66,9 @@ export async function requestReviewAction(
 ): Promise<ReviewOutcome> {
   const viewer = await resolveViewer();
   if (!viewer) return SIGNED_OUT;
-  return requestReview(viewer, request);
+  const outcome = await requestReview(viewer, request);
+  if (outcome.ok) notifyAfterResponse({ type: "review_event", id: outcome.id });
+  return outcome;
 }
 
 export async function decideReviewAction(
@@ -69,5 +76,7 @@ export async function decideReviewAction(
 ): Promise<ReviewOutcome> {
   const viewer = await resolveViewer();
   if (!viewer) return SIGNED_OUT;
-  return decideReview(viewer, request);
+  const outcome = await decideReview(viewer, request);
+  if (outcome.ok) notifyAfterResponse({ type: "review_event", id: outcome.id });
+  return outcome;
 }

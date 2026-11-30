@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { backoffSeconds, MAX_ATTEMPTS } from "@/crm/email/outbox";
+import {
+  renderNotification,
+  type NotificationContext,
+  type NotificationKind,
+} from "@/crm/email/templates";
+
+const base: NotificationContext = {
+  kind: "review_requested",
+  brand: {
+    agencyName: "Acme Studio",
+    logoUrl: "https://cdn.example.test/logo.png",
+    supportEmail: "help@acme.test",
+  },
+  projectName: "Bakery site",
+  actorLabel: "Acme Studio",
+  link: "https://app.example.test/projects/abc",
+  excerpt: null,
+};
+const kinds: NotificationKind[] = [
+  "review_requested",
+  "comment_added",
+  "review_approved",
+  "changes_requested",
+];
+
+describe("renderNotification", () => {
+  it.each(kinds)(
+    "%s has a subject, html and text with the same facts",
+    (kind) => {
+      const out = renderNotification({ ...base, kind });
+      expect(out.subject).toContain("Bakery site");
+      expect(out.subject).toContain("Acme Studio");
+      for (const part of [out.html, out.text]) {
+        expect(part).toContain("Bakery site");
+        expect(part).toContain("https://app.example.test/projects/abc");
+        expect(part).toContain("help@acme.test");
+      }
+      expect(out.html).toContain('src="https://cdn.example.test/logo.png"');
+      expect(out.html).toMatch(/^<!doctype html>/);
+      expect(out.html).not.toContain("<script");
+    },
+  );
+
+  it("escapes everything that comes from a person", () => {
+    const out = renderNotification({
+      ...base,
+      kind: "comment_added",
+      projectName: `<b>"x"</b>`,
+      actorLabel: "<i>me</i>",
+      excerpt: `<img src=x onerror=alert(1)> & more`,
+      brand: { ...base.brand, agencyName: "A&B <Co>", logoUrl: null },
+    });
+    expect(out.html).not.toContain("<img src=x");
+    expect(out.html).not.toContain("<b>");
+    expect(out.html).toContain("&lt;img src=x onerror=alert(1)&gt; &amp; more");
+    expect(out.html).toContain("A&amp;B &lt;Co&gt;");
+    // The text version is plain: nothing is escaped there.
+    expect(out.text).toContain("A&B <Co>");
+  });
+
+  it("keeps a subject on one line whatever the project is called", () => {
+    const out = renderNotification({
+      ...base,
+      projectName: "Line one\r\nBcc: victim@example.test",
+    });
+    expect(out.subject).not.toMatch(/[\r\n]/);
+  });
+
+  it("shortens a long comment", () => {
+    const out = renderNotification({
+      ...base,
+      kind: "comment_added",
+      excerpt: "x".repeat(5000),
+    });
+    expect(out.text.length).toBeLessThan(1500);
+    expect(out.text).toContain("…");
+  });
+
+  it("falls back to the agency name and a sign-in line without a logo or link", () => {
+    const out = renderNotification({
+      ...base,
+      link: null,
+      brand: { ...base.brand, logoUrl: null, supportEmail: null },
+    });
+    expect(out.html).not.toContain("<img");
+    expect(out.html).not.toContain("<a ");
+    expect(out.text).toContain("Sign in to Acme Studio");
+    expect(out.text).not.toContain("Questions?");
+  });
+
+  it("never links or loads from a non-web address", () => {
+    const out = renderNotification({
+      ...base,
+      link: "javascript:alert(1)",
+      brand: { ...base.brand, logoUrl: "data:image/png;base64,AAAA" },
+    });
+    expect(out.html).not.toContain("javascript:");
+    expect(out.html).not.toContain("data:image");
+  });
+});
+
+describe("backoffSeconds", () => {
+  it("doubles from a minute and stops at an hour", () => {
+    expect([1, 2, 3, 4].map(backoffSeconds)).toEqual([60, 120, 240, 480]);
+    expect(backoffSeconds(20)).toBe(3600);
+    expect(backoffSeconds(0)).toBe(60);
+  });
+  it("allows five tries", () => expect(MAX_ATTEMPTS).toBe(5));
+});

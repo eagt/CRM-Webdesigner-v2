@@ -30,6 +30,19 @@ describe(".env.example", () => {
     );
   });
 
+  it("documents the email variables, with email off by default (P6.5)", () => {
+    for (const key of [
+      "EMAIL_PROVIDER",
+      "SMTP_HOST",
+      "SMTP_PORT",
+      "SMTP_USER",
+      "SMTP_PASS",
+      "APP_URL",
+    ]) {
+      expect(vars.get(key)).toBe("");
+    }
+  });
+
   it("leaves a local AI service off by default (P3.7b)", () => {
     expect(vars.has("AI_ALLOW_LOCAL_SERVICE")).toBe(false);
     expect(example).toMatch(/^# AI_ALLOW_LOCAL_SERVICE=true$/m);
