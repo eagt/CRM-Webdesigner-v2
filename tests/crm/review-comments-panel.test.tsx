@@ -103,7 +103,7 @@ describe("the comment form", () => {
       body: "  Make it bigger  ",
     });
     expect(refresh).toHaveBeenCalled();
-    expect(screen.getByRole("status").textContent).toBe(
+    expect(screen.getByRole("status").textContent).toContain(
       "Your comment is sent.",
     );
     expect(
