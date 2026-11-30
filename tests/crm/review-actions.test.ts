@@ -12,6 +12,11 @@ const mocks = vi.hoisted(() => ({
   addNote: vi.fn(),
   requestReview: vi.fn(),
   decideReview: vi.fn(),
+  notify: vi.fn(),
+}));
+
+vi.mock("@/crm/email/schedule", () => ({
+  notifyAfterResponse: mocks.notify,
 }));
 
 vi.mock("@/crm/portal/viewer", () => ({ resolveViewer: mocks.resolveViewer }));
@@ -84,5 +89,43 @@ describe("the comment actions", () => {
     expect(mocks.addComment).toHaveBeenCalledWith(viewer, request);
     expect(mocks.replyToComment).toHaveBeenCalledWith(viewer, request);
     expect(mocks.setCommentResolved).toHaveBeenCalledWith(viewer, request);
+  });
+});
+
+describe("the email after a saved step (P6.5)", () => {
+  const cases = [
+    ["addComment", addCommentAction, "comment"],
+    ["replyToComment", replyToCommentAction, "comment"],
+    ["requestReview", requestReviewAction, "review_event"],
+    ["decideReview", decideReviewAction, "review_event"],
+  ] as const;
+
+  it.each(cases)(
+    "%s queues a notification for what it saved",
+    async (fn, action, type) => {
+      mocks.resolveViewer.mockResolvedValue({ userId: "u" });
+      mocks[fn].mockResolvedValue({ ok: true, id: "row-1" });
+      await action({});
+      expect(mocks.notify).toHaveBeenCalledWith({ type, id: "row-1" });
+    },
+  );
+
+  it.each(cases)(
+    "%s sends nothing when it saved nothing",
+    async (fn, action) => {
+      mocks.resolveViewer.mockResolvedValue({ userId: "u" });
+      mocks[fn].mockResolvedValue({ ok: false, code: "failed" });
+      await action({});
+      expect(mocks.notify).not.toHaveBeenCalled();
+    },
+  );
+
+  it("resolving a comment and adding a note send nothing", async () => {
+    mocks.resolveViewer.mockResolvedValue({ userId: "u" });
+    mocks.setCommentResolved.mockResolvedValue({ ok: true });
+    mocks.addNote.mockResolvedValue({ ok: true, id: "n" });
+    await setCommentResolvedAction({});
+    await addNoteAction({});
+    expect(mocks.notify).not.toHaveBeenCalled();
   });
 });

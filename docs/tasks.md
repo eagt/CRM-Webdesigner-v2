@@ -423,10 +423,24 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - What it does: an administrator or team member asks for a review of the site's latest version (with an optional note). Anyone on the project, a client included, then approves it, or asks for changes with a note. Each step is a row for that version; a version's state is its latest step. The project screen shows the state of the latest version, the buttons that fit the person and the state, and the steps so far.
   - Decisions: **(1) The rules are in the database** (trigger, so they bind the server key and the owner too): only the latest version can be reviewed (a new version starts over, and an old request cannot be answered later), only the team asks, an answer needs an open request, "changes requested" needs a note, an approval is final for its version, and steps of one site are serialised (the site row is locked) so two answers at once cannot both win. **(2) The app maps the trigger's words to codes** (`stale`, `not_allowed`, `wrong_state`) and tells the person in a sentence. **(3) Approve is open to every role on the project**, as the brief's table says, including a team member. **(4) After "changes requested" the team may ask again on the same version** (for example when the answer is "no change needed"); after "approved" it is final, a new version is needed. **(5) Append-only**, like comments.
   - Applied to the hosted project before merging. Left for later: a "review requested" badge in the project list (P6.6 shows it in the feed); who is notified by email (P6.5). CI not run.
-- [ ] **P6.5** Transactional email (Resend or Postmark): review requested, comment added, changes approved. Sender name, logo and footer come from `organisation_settings`.
+- [x] **P6.5** Transactional email behind a provider-neutral interface.
+  - `EmailSender` interface; adapters: Local (Mailpit via SMTP) and generic SMTP, chosen by `EMAIL_PROVIDER` env var. No provider SDK types outside adapter files.
+  - Templates are our own code (React Email or MJML) returning `{ subject, html, text }`, rendered before the adapter is called. No provider-hosted templates.
+  - Emails: review requested, comment added, changes approved. Sender name, logo and footer come from `organisation_settings`.
+  - `email_outbox` table: status, attempts, provider message id, retries with backoff. Sending never blocks a user request.
+  - Contract test suite that runs against every adapter. Template rendering tests.
+  - No provider account is created in this task.
+  - Done: `src/crm/email/` (interface, adapters `local` and `smtp`, `registry.ts`, `templates.ts`, `outbox.ts`, `notify.ts`, `schedule.ts`), migration `20261130120000_email_outbox.sql`, types regenerated, `.env.example` and `src/crm/README.md` updated. **New dependency (free):** `nodemailer` (MIT-0, https://github.com/nodemailer/nodemailer) and its types. Tests: adapter contract against a local test SMTP server (`tests/crm/email-adapters.test.ts`), templates, boundary, actions, schedule, and `tests/integration/email-outbox.test.ts`. No provider account was created and no real mail server was contacted.
+  - Decisions: **(1) Templates are plain escaped string building**, not React Email or MJML: no new dependency, and `react-dom/server` is not safe to import in server code of the app router. **(2) The outbox stores the rendered message but not the address**: the address is read from Auth when sending, so an erased person has none and the row closes as `failed`. No foreign keys, so a row never blocks erasure or deletion. **(3) "The other side" is told**, never the actor. **(4) A fourth email, `changes_requested`**, was added: a client asking for changes must reach the team (phase "Done when"). **(5) No sender address in the organisation's settings means nothing is sent**; `EMAIL_FROM` from P6.5b's list is not read here. **(6) Retries run when the next notification drains the queue**, not on a timer (see the known limit in `src/crm/README.md`).
+  - Left (owner): none. Left for P6.5b: hosted env vars, a "send test email" action, a timer to drain retries, the Mailtrap check. The migration is applied to the hosted project before merging.
+- [ ] **P6.5b** Live email test on the Vercel deployment.
+  - Document the required env vars (`EMAIL_PROVIDER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`) in `.env.example` and the README.
+  - Add an admin-only "send test email" action, or a documented script, that sends through the configured adapter.
+  - Verify on the Vercel preview or production deployment using a Mailtrap testing inbox.
+  - STOP and ask the owner for credentials and env var setup before this task starts.
 - [ ] **P6.6** In-app notifications/activity feed per project.
 
-**Done when:** a client can comment on sections and approve or request changes, and the team is notified.
+**Done when:** a client can comment on sections and approve or request changes, the team is notified in-app and by email (via the local adapter, and via Mailtrap on Vercel), and the provider can be changed by env var and one adapter file.
 
 ---
 

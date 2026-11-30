@@ -194,6 +194,69 @@ export type Database = {
           },
         ]
       }
+      email_outbox: {
+        Row: {
+          attempts: number
+          created_at: string
+          from_address: string
+          from_name: string
+          html: string
+          id: string
+          kind: string
+          last_error: string | null
+          next_attempt_at: string
+          organisation_id: string
+          project_id: string
+          provider_message_id: string | null
+          recipient_user_id: string
+          sent_at: string | null
+          source_id: string
+          status: string
+          subject: string
+          text_body: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          from_address: string
+          from_name: string
+          html: string
+          id?: string
+          kind: string
+          last_error?: string | null
+          next_attempt_at?: string
+          organisation_id: string
+          project_id: string
+          provider_message_id?: string | null
+          recipient_user_id: string
+          sent_at?: string | null
+          source_id: string
+          status?: string
+          subject: string
+          text_body: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          from_address?: string
+          from_name?: string
+          html?: string
+          id?: string
+          kind?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          organisation_id?: string
+          project_id?: string
+          provider_message_id?: string | null
+          recipient_user_id?: string
+          sent_at?: string | null
+          source_id?: string
+          status?: string
+          subject?: string
+          text_body?: string
+        }
+        Relationships: []
+      }
       memberships: {
         Row: {
           created_at: string
@@ -730,6 +793,39 @@ export type Database = {
         Returns: boolean
       }
       can_view_site: { Args: { site: string }; Returns: boolean }
+      claim_email_outbox: {
+        Args: {
+          batch_size: number
+          lease_seconds: number
+          max_attempts: number
+        }
+        Returns: {
+          attempts: number
+          created_at: string
+          from_address: string
+          from_name: string
+          html: string
+          id: string
+          kind: string
+          last_error: string | null
+          next_attempt_at: string
+          organisation_id: string
+          project_id: string
+          provider_message_id: string | null
+          recipient_user_id: string
+          sent_at: string | null
+          source_id: string
+          status: string
+          subject: string
+          text_body: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "email_outbox"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       create_site: {
         Args: {
           p_author_id: string
