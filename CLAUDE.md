@@ -143,6 +143,10 @@ CI runs the **full suite on every PR** and is the final gate. Local runs are sco
 
 **Phase end:** before tagging a phase, run the full suite on `main`, including e2e for the phase's user flows.
 
+## Local testing for the owner
+
+When the owner is going to test a change by hand, set up the local stack without being asked, in this order: Docker running, `pnpm db:start` if not up, Mailpit container `mailpit-crm` running (`docker run -d --name mailpit-crm --restart unless-stopped -p 1025:1025 -p 8025:8025 axllent/mailpit` if missing), `pnpm db:dev-setup` (always, after any `pnpm db:reset`), then `pnpm dev` if port 3000 is free. Check that `.env.local` points at the local database before anything else. Then say the address and the sign-in (`admin@local.test`). Test on local before pushing or opening a pull request for a change the owner wants to try.
+
 ## Commands
 
 ```
