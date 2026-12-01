@@ -315,7 +315,7 @@ Each part of the `stack` job runs only when the pull request's files can affect 
 | --- | --- |
 | Integration | docs and `*.md`, `.githooks/`, `tools/`, `e2e/`, `screenshots/`, `src/sections/`, `src/renderer/` |
 | e2e | docs and `*.md`, `.githooks/`, `tools/`, `tests/`, `screenshots/` |
-| Screenshots | docs and `*.md`, `.githooks/`, `tools/`, `tests/`, `e2e/`, `supabase/`, `src/ai/`, `src/crm/`, `src/export/` |
+| Screenshots | docs and `*.md`, `.githooks/`, `tools/`, `tests/`, `e2e/`, `supabase/`, `src/ai/`, `src/export/` |
 
 A change to a workflow, `package.json`, the lockfile or any config file is on no skip list, so it runs everything. If you add a folder whose change should not trigger a part, add it to the matching skip list in `ci.yml` and to this table.
 
