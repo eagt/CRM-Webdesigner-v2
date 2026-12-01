@@ -109,7 +109,7 @@ test("comments: the threads, a pinned comment being written, and a refusal", asy
     .getByLabel("Your comment", { exact: true })
     .fill("This will not go through.");
   await page.getByRole("button", { name: "Send comment" }).click();
-  await expect(page.locator("main p[role='alert']")).toBeVisible();
+  await expect(page.locator("main [role='alert']")).toBeVisible();
   await shotPanel(page, "review-failed");
 });
 
@@ -119,7 +119,7 @@ test("project notes, and a refusal", async ({ page }) => {
   await open(page, "notes-failed");
   await page.getByLabel("Your note").fill("This will not go through.");
   await page.getByRole("button", { name: "Add note" }).click();
-  await expect(page.locator("main p[role='alert']")).toBeVisible();
+  await expect(page.locator("main [role='alert']")).toBeVisible();
   await shot(page, "notes-failed");
 });
 
