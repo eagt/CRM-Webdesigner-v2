@@ -99,9 +99,9 @@ export const FIELDS = {
       label: "Who are your customers?",
       hint: "Who they are, what they need, and what worries them.",
     },
-    goal: {
+    goals: {
       legend: "What should a visitor do first?",
-      hint: "This sets the main button on the site.",
+      hint: "Choose one or more. The first one you tick sets the main button on the site.",
     },
   },
   tone: {
@@ -221,7 +221,10 @@ export const FIELD_ERRORS: Record<
   },
   "services.items.name": { required: "Enter the name of the service." },
   "audience.description": { required: "Describe your customers." },
-  "audience.goal": { required: "Choose what a visitor should do first." },
+  "audience.goals": {
+    required: "Choose at least one thing a visitor should do first.",
+    invalid: "List each goal once.",
+  },
   "tone.voice": { required: "Choose how the site should sound." },
   "pages.wanted": {
     required: "Choose at least one page.",
@@ -285,7 +288,7 @@ export const REVIEW_LABELS = {
   phone: "Phone",
   services: "Services",
   audience: "Customers",
-  goal: "First action",
+  goals: "First actions",
   voice: "Voice",
   notes: "Voice notes",
   pages: "Pages",
@@ -317,8 +320,8 @@ export function fieldLabel(key: string): string {
       return FIELDS.business[second as keyof typeof FIELDS.business].label;
     case "audience.description":
       return FIELDS.audience.description.label;
-    case "audience.goal":
-      return FIELDS.audience.goal.legend;
+    case "audience.goals":
+      return FIELDS.audience.goals.legend;
     case "tone.voice":
       return FIELDS.tone.voice.legend;
     case "tone.notes":

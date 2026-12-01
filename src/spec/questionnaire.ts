@@ -141,8 +141,34 @@ export const servicesStepSchema = z.strictObject({
 export const audienceStepSchema = z.strictObject({
   /** Who the customers are. */
   description: text(QUESTIONNAIRE_LIMITS.audience),
-  goal: z.enum(AUDIENCE_GOALS),
+  /** What a visitor should do first: one or more, each once, most important first. */
+  goals: z
+    .array(z.enum(AUDIENCE_GOALS))
+    .min(1)
+    .refine((goals) => new Set(goals).size === goals.length, {
+      message: "List each goal once",
+    }),
 });
+
+/**
+ * Answers saved before several goals were allowed hold one `goal` string.
+ * They read as `goals: [goal]`, so no stored site needs a migration.
+ */
+function legacyGoal(value: unknown): unknown {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "goal" in value &&
+    !("goals" in value)
+  ) {
+    const { goal, ...rest } = value as { goal: unknown };
+    return { ...rest, goals: [goal] };
+  }
+  return value;
+}
+
+/** The audience as stored: also accepts answers saved with one `goal`. */
+const storedAudienceSchema = z.preprocess(legacyGoal, audienceStepSchema);
 
 export const toneStepSchema = z.strictObject({
   voice: z.enum(TONE_VOICES),
@@ -207,7 +233,7 @@ export const questionnaireAnswersSchema = z.strictObject({
   answersVersion: z.literal(QUESTIONNAIRE_ANSWERS_VERSION),
   business: businessStepSchema,
   services: servicesStepSchema,
-  audience: audienceStepSchema,
+  audience: storedAudienceSchema,
   tone: toneStepSchema,
   pages: pagesStepSchema,
   brand: brandStepSchema,

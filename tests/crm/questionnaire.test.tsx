@@ -185,7 +185,7 @@ describe("Questionnaire: validation", () => {
 describe("Questionnaire: empty radio groups", () => {
   it("reports each unchosen group as required at its step", () => {
     const draft = full();
-    draft.audience.goal = "";
+    draft.audience.goals = [];
     draft.tone.voice = "";
     draft.brand.fontMood = "";
     const onComplete = vi.fn();
@@ -194,7 +194,7 @@ describe("Questionnaire: empty radio groups", () => {
     next();
     next();
     expect(screen.getByRole("alert").textContent).toContain(
-      "Choose what a visitor should do first.",
+      "Choose at least one thing a visitor should do first.",
     );
     fireEvent.click(screen.getByLabelText(/Get in touch/));
     next();
@@ -469,6 +469,44 @@ describe("QuestionnaireScreen", () => {
     expect(
       (screen.getByLabelText(/^Business name/) as HTMLInputElement).value,
     ).toBe("Ash Plumbing");
+  });
+});
+
+describe("Questionnaire: several first actions", () => {
+  it("offers checkboxes, keeps every ticked goal, and lists them in the review", () => {
+    const draft = full();
+    draft.audience.goals = [];
+    render(<Questionnaire onComplete={vi.fn()} initialDraft={draft} />);
+    next();
+    next();
+    next();
+    const group = screen.getByRole("group", {
+      name: /What should a visitor do first/,
+    });
+    expect(within(group).getAllByRole("checkbox")).toHaveLength(5);
+    expect(within(group).queryAllByRole("radio")).toHaveLength(0);
+    fireEvent.click(screen.getByLabelText(/Buy something/));
+    fireEvent.click(screen.getByLabelText(/Get in touch/));
+    expect(
+      (screen.getByLabelText(/Buy something/) as HTMLInputElement).checked,
+    ).toBe(true);
+    expect(
+      (screen.getByLabelText(/Get in touch/) as HTMLInputElement).checked,
+    ).toBe(true);
+    fireEvent.click(screen.getByLabelText(/Buy something/));
+    expect(
+      (screen.getByLabelText(/Buy something/) as HTMLInputElement).checked,
+    ).toBe(false);
+  });
+
+  it("shows the goals in the order they were ticked on the review step", () => {
+    const draft = full();
+    draft.audience.goals = ["book", "enquire"];
+    render(<Questionnaire onComplete={vi.fn()} initialDraft={draft} />);
+    for (let i = 0; i < QUESTIONNAIRE_STEPS.length; i += 1) next();
+    expect(
+      screen.getByText("Book a visit or appointment, Get in touch"),
+    ).toBeTruthy();
   });
 });
 

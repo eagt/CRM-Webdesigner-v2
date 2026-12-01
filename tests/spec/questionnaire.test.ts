@@ -242,20 +242,19 @@ describe("services step", () => {
 
 describe("audience and tone steps", () => {
   it("accept every goal and every voice, and nothing else", () => {
-    for (const goal of AUDIENCE_GOALS) {
-      expect(
-        questionnaireStepSchemas.audience.safeParse({
-          description: "People",
-          goal,
-        }).success,
-      ).toBe(true);
-    }
-    expect(
+    const audience = (goals: unknown) =>
       questionnaireStepSchemas.audience.safeParse({
         description: "People",
-        goal: "dance",
-      }).success,
-    ).toBe(false);
+        goals,
+      }).success;
+    for (const goal of AUDIENCE_GOALS) {
+      expect(audience([goal])).toBe(true);
+    }
+    expect(audience([...AUDIENCE_GOALS])).toBe(true);
+    expect(audience(["dance"])).toBe(false);
+    expect(audience([])).toBe(false);
+    expect(audience(["buy", "buy"])).toBe(false);
+    expect(audience("buy")).toBe(false);
     for (const voice of TONE_VOICES) {
       expect(questionnaireStepSchemas.tone.safeParse({ voice }).success).toBe(
         true,
@@ -416,5 +415,39 @@ describe("answers are typed", () => {
     );
     expect(answers.pages.wanted[0]).toBe("home");
     expect(answers.brand.brandColor).toBeUndefined();
+  });
+});
+
+describe("audience goals in stored answers", () => {
+  it("reads answers saved with one goal as a list of one", () => {
+    const stored = clone(minimal) as LooseJson;
+    stored.audience = { description: "People", goal: "enquire" };
+    const result = questionnaireAnswersSchema.safeParse(stored);
+    expect(result.success && result.data.audience.goals).toEqual(["enquire"]);
+    expect(result.success && "goal" in result.data.audience).toBe(false);
+  });
+
+  it("keeps the order of several goals, the first being the main one", () => {
+    const stored = clone(bakery) as LooseJson;
+    stored.audience.goals = ["book", "enquire", "buy"];
+    const result = questionnaireAnswersSchema.safeParse(stored);
+    expect(result.success && result.data.audience.goals).toEqual([
+      "book",
+      "enquire",
+      "buy",
+    ]);
+  });
+
+  it("refuses both fields, an empty list and a repeated goal", () => {
+    const base = clone(bakery) as LooseJson;
+    for (const audience of [
+      { ...base.audience, goal: "buy" },
+      { ...base.audience, goals: [] },
+      { ...base.audience, goals: ["buy", "buy"] },
+    ]) {
+      expect(
+        questionnaireAnswersSchema.safeParse({ ...base, audience }).success,
+      ).toBe(false);
+    }
   });
 });

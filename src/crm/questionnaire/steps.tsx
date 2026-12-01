@@ -262,14 +262,15 @@ export function AudienceStep({
         onChange={(description) => onChange({ ...value, description })}
         rows={4}
       />
-      <RadioGroup
-        fieldKey="audience.goal"
-        legend={f.goal.legend}
-        hint={f.goal.hint}
-        error={errors["audience.goal"]}
-        value={value.goal}
-        onChange={(goal) =>
-          onChange({ ...value, goal: goal as typeof value.goal })
+      <CheckboxGroup
+        fieldKey="audience.goals"
+        legend={f.goals.legend}
+        hint={f.goals.hint}
+        error={errors["audience.goals"]}
+        values={value.goals}
+        onChange={(goals) =>
+          // Keep the order the boxes were ticked in: the first is the main one.
+          onChange({ ...value, goals: goals as typeof value.goals })
         }
         choices={AUDIENCE_GOALS.map((goal) => ({
           value: goal,
@@ -575,7 +576,10 @@ export function ReviewStep({ answers, onEdit }: ReviewProps) {
         "audience",
         <>
           <Row label={L.audience} value={audience.description} />
-          <Row label={L.goal} value={GOAL_LABELS[audience.goal]} />
+          <Row
+            label={L.goals}
+            value={audience.goals.map((goal) => GOAL_LABELS[goal]).join(", ")}
+          />
         </>,
       )}
       {section(

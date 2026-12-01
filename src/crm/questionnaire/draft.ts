@@ -38,7 +38,7 @@ export interface QuestionnaireDraft {
     phone: string;
   };
   services: ServiceDraft[];
-  audience: { description: string; goal: AudienceGoal | "" };
+  audience: { description: string; goals: AudienceGoal[] };
   tone: { voice: ToneVoice | ""; notes: string };
   pages: PageOption[];
   brand: {
@@ -62,7 +62,7 @@ export function emptyDraft(): QuestionnaireDraft {
       phone: "",
     },
     services: [{ key: 1, name: "", description: "" }],
-    audience: { description: "", goal: "" },
+    audience: { description: "", goals: [] },
     tone: { voice: "", notes: "" },
     pages: ["home"],
     brand: { logoUrl: "", brandColor: "", fontMood: "", fontName: "" },
@@ -116,7 +116,7 @@ export function stepInput(
     case "audience":
       return compact({
         description: draft.audience.description,
-        goal: draft.audience.goal || undefined,
+        goals: draft.audience.goals,
       });
     case "tone":
       return compact({
@@ -248,7 +248,10 @@ export function answersToDraft(
       name: item.name,
       description: item.description ?? "",
     })),
-    audience: { description: audience.description, goal: audience.goal },
+    audience: {
+      description: audience.description,
+      goals: [...audience.goals],
+    },
     tone: { voice: tone.voice, notes: tone.notes ?? "" },
     pages: [...pages.wanted],
     brand: {

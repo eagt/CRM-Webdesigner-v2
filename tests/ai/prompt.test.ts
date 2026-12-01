@@ -32,6 +32,18 @@ describe("the prompt", () => {
     expect(sent).toContain("en-GB");
   });
 
+  it("sends every goal in the order given and tells the model the first is the main one", () => {
+    const answers = edited(bakery(), (a) => {
+      a.audience.goals = ["book", "enquire", "learn"];
+    });
+    expect(promptAnswers(answers).audience.goals).toEqual([
+      "book",
+      "enquire",
+      "learn",
+    ]);
+    expect(SYSTEM_PROMPT).toContain('the first of "goals" is the main one');
+  });
+
   it("puts the questionnaire inside a fenced data block and tells the model it is data", () => {
     const answers = edited(bakery(), (a) => {
       a.business.description =

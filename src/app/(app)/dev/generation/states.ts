@@ -74,7 +74,7 @@ export const PREVIEW_ANSWERS: QuestionnaireAnswers =
     services: { items: [{ name: "Boiler repair" }] },
     audience: {
       description: "Homeowners with a leak or a broken boiler.",
-      goal: "enquire",
+      goals: ["enquire"],
     },
     tone: { voice: "professional" },
     pages: { wanted: ["home"] },
