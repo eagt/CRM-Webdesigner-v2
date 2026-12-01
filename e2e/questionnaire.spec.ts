@@ -146,9 +146,14 @@ test.describe("questionnaire flow", () => {
     );
     await page.getByLabel(/^Who are your customers/).focus();
     await page.keyboard.type("Homeowners");
-    // Radios: Tab into the group, an arrow key chooses.
+    // Checkboxes: Tab through the group, Space ticks. Several can be ticked.
     await page.keyboard.press("Tab");
-    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Space");
+    await expect(page.getByLabel(/^Book a visit/)).toBeChecked();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Space");
+    await expect(page.getByLabel(/^Get in touch/)).toBeChecked();
     await expect(page.getByLabel(/^Book a visit/)).toBeChecked();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(

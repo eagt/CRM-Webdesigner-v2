@@ -32,7 +32,7 @@
       },
       "audience": {
         "description": "Neighbours who want good bread nearby, and local cafés that need a reliable supplier.",
-        "goal": "visit"
+        "goals": ["visit"]
       },
       "tone": {
         "voice": "warm",

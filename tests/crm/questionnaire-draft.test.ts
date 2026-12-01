@@ -89,12 +89,12 @@ describe("the draft and the answers", () => {
     expect(emptyDraft().services).not.toBe(emptyDraft().services);
   });
 
-  it("builds the step input an unchosen radio as missing, not as an empty string", () => {
+  it("builds the step input an unchosen goal list as empty", () => {
     const input = stepInput("audience", emptyDraft()) as Record<
       string,
       unknown
     >;
-    expect("goal" in input).toBe(false);
+    expect(input.goals).toEqual([]);
   });
 });
 
@@ -123,8 +123,8 @@ describe("validating one step", () => {
       errors: { "tone.voice": FIELD_ERRORS["tone.voice"]?.required },
     });
     const audience = validateStep("audience", emptyDraft());
-    expect(!audience.ok && audience.errors["audience.goal"]).toBe(
-      FIELD_ERRORS["audience.goal"]?.required,
+    expect(!audience.ok && audience.errors["audience.goals"]).toBe(
+      FIELD_ERRORS["audience.goals"]?.required,
     );
     expect(validateStep("brand", emptyDraft())).toEqual({
       ok: false,
