@@ -94,7 +94,7 @@ jobs:
           docs='^(docs/|.*\.md$|\.githooks/|tools/|\.gitignore$|LICENSE)'
           skip_integration="${docs}|^(e2e/|screenshots/|src/(sections|renderer)/)"
           skip_e2e="${docs}|^(tests/|screenshots/)"
-          skip_shots="${docs}|^(tests/|e2e/|supabase/|src/(ai|crm|export)/)"
+          skip_shots="${docs}|^(tests/|e2e/|supabase/|src/(ai|export)/)"
 
           if [ "${EVENT}" = "pull_request" ]; then
             files="$(git diff --name-only HEAD^1 HEAD)"
