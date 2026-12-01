@@ -35,7 +35,7 @@
         "goals": ["visit"]
       },
       "tone": {
-        "voice": "warm",
+        "voices": ["warm"],
         "notes": "Say \"loaves\", not \"products\"."
       },
       "pages": {

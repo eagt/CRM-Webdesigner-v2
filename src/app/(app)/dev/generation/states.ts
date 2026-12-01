@@ -76,7 +76,7 @@ export const PREVIEW_ANSWERS: QuestionnaireAnswers =
       description: "Homeowners with a leak or a broken boiler.",
       goals: ["enquire"],
     },
-    tone: { voice: "professional" },
+    tone: { voices: ["professional"] },
     pages: { wanted: ["home"] },
     brand: { fontMood: "modern" },
   });

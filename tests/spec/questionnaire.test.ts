@@ -255,18 +255,17 @@ describe("audience and tone steps", () => {
     expect(audience([])).toBe(false);
     expect(audience(["buy", "buy"])).toBe(false);
     expect(audience("buy")).toBe(false);
+    const tone = (voices: unknown, extra: object = {}) =>
+      questionnaireStepSchemas.tone.safeParse({ voices, ...extra }).success;
     for (const voice of TONE_VOICES) {
-      expect(questionnaireStepSchemas.tone.safeParse({ voice }).success).toBe(
-        true,
-      );
+      expect(tone([voice])).toBe(true);
     }
-    expect(
-      questionnaireStepSchemas.tone.safeParse({ voice: "rude" }).success,
-    ).toBe(false);
-    expect(
-      questionnaireStepSchemas.tone.safeParse({ voice: "warm", notes: "" })
-        .success,
-    ).toBe(false);
+    expect(tone([...TONE_VOICES])).toBe(true);
+    expect(tone(["rude"])).toBe(false);
+    expect(tone([])).toBe(false);
+    expect(tone(["warm", "warm"])).toBe(false);
+    expect(tone("warm")).toBe(false);
+    expect(tone(["warm"], { notes: "" })).toBe(false);
   });
 });
 
@@ -447,6 +446,41 @@ describe("audience goals in stored answers", () => {
     ]) {
       expect(
         questionnaireAnswersSchema.safeParse({ ...base, audience }).success,
+      ).toBe(false);
+    }
+  });
+});
+
+describe("tone voices in stored answers", () => {
+  it("reads answers saved with one voice as a list of one", () => {
+    const stored = clone(bakery) as LooseJson;
+    stored.tone = { voice: "professional", notes: "Short." };
+    const result = questionnaireAnswersSchema.safeParse(stored);
+    expect(result.success && result.data.tone).toEqual({
+      voices: ["professional"],
+      notes: "Short.",
+    });
+  });
+
+  it("keeps the order of several voices, the first matters most", () => {
+    const stored = clone(bakery) as LooseJson;
+    stored.tone.voices = ["playful", "warm"];
+    const result = questionnaireAnswersSchema.safeParse(stored);
+    expect(result.success && result.data.tone.voices).toEqual([
+      "playful",
+      "warm",
+    ]);
+  });
+
+  it("refuses both fields, an empty list and a repeated voice", () => {
+    const base = clone(bakery) as LooseJson;
+    for (const tone of [
+      { ...base.tone, voice: "warm" },
+      { ...base.tone, voices: [] },
+      { ...base.tone, voices: ["warm", "warm"] },
+    ]) {
+      expect(
+        questionnaireAnswersSchema.safeParse({ ...base, tone }).success,
       ).toBe(false);
     }
   });

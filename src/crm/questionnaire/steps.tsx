@@ -289,13 +289,15 @@ export function ToneStep({ value, onChange, errors }: StepProps<"tone">) {
   const f = FIELDS.tone;
   return (
     <>
-      <RadioGroup
-        fieldKey="tone.voice"
-        legend={f.voice.legend}
-        error={errors["tone.voice"]}
-        value={value.voice}
-        onChange={(voice) =>
-          onChange({ ...value, voice: voice as typeof value.voice })
+      <CheckboxGroup
+        fieldKey="tone.voices"
+        legend={f.voices.legend}
+        hint={f.voices.hint}
+        error={errors["tone.voices"]}
+        values={value.voices}
+        onChange={(voices) =>
+          // Keep the order the boxes were ticked in: the first matters most.
+          onChange({ ...value, voices: voices as typeof value.voices })
         }
         choices={TONE_VOICES.map((voice) => ({
           value: voice,
@@ -585,7 +587,12 @@ export function ReviewStep({ answers, onEdit }: ReviewProps) {
       {section(
         "tone",
         <>
-          <Row label={L.voice} value={TONE_LABELS[tone.voice].label} />
+          <Row
+            label={L.voices}
+            value={tone.voices
+              .map((voice) => TONE_LABELS[voice].label)
+              .join(", ")}
+          />
           <Row label={L.notes} value={tone.notes} />
         </>,
       )}

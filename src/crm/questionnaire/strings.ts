@@ -105,8 +105,9 @@ export const FIELDS = {
     },
   },
   tone: {
-    voice: {
+    voices: {
       legend: "How should the site sound?",
+      hint: "Choose one or more. The first one you tick matters most.",
     },
     notes: {
       label: "Anything else about the voice?",
@@ -225,7 +226,10 @@ export const FIELD_ERRORS: Record<
     required: "Choose at least one thing a visitor should do first.",
     invalid: "List each goal once.",
   },
-  "tone.voice": { required: "Choose how the site should sound." },
+  "tone.voices": {
+    required: "Choose at least one way the site should sound.",
+    invalid: "List each voice once.",
+  },
   "pages.wanted": {
     required: "Choose at least one page.",
     invalid: "Keep the home page and list each page once.",
@@ -289,7 +293,7 @@ export const REVIEW_LABELS = {
   services: "Services",
   audience: "Customers",
   goals: "First actions",
-  voice: "Voice",
+  voices: "Voice",
   notes: "Voice notes",
   pages: "Pages",
   logoUrl: "Logo",
@@ -322,8 +326,8 @@ export function fieldLabel(key: string): string {
       return FIELDS.audience.description.label;
     case "audience.goals":
       return FIELDS.audience.goals.legend;
-    case "tone.voice":
-      return FIELDS.tone.voice.legend;
+    case "tone.voices":
+      return FIELDS.tone.voices.legend;
     case "tone.notes":
       return FIELDS.tone.notes.label;
     case "pages.wanted":
