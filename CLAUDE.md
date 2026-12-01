@@ -161,6 +161,7 @@ db:start:       pnpm db:start       (local Supabase in Docker; needs Docker runn
 db:stop:        pnpm db:stop
 db:status:      pnpm db:status      (prints the local URLs and keys for .env.local)
 db:reset:       pnpm db:reset       (re-applies supabase/migrations, then supabase/seed.sql)
+db:dev-setup:   pnpm db:dev-setup   (local only, safe to repeat: admin@local.test, one project, email sender; run after db:reset; refuses a non-local .env.local)
 db:types:       pnpm db:types       (regenerates src/types/database.types.ts; run after every migration)
 ```
 
