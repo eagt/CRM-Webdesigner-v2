@@ -20,13 +20,15 @@ test("a click on a section's heading selects that section and opens its panel", 
   page,
 }) => {
   const preview = await open(page);
-  // Nothing is selected yet: no section panel.
-  await expect(page.locator("[aria-label^='Edit ']")).toHaveCount(0);
+  // Nothing is selected yet: the section's own panel is not open. (The
+  // editor's side column is also named "Edit panels", so the check names the
+  // section's region rather than any label that starts with "Edit ".)
+  const sectionPanel = page.getByRole("region", { name: /^Edit Top banner/i });
+  await expect(preview.locator("[data-editor-selected]")).toHaveCount(0);
+  await expect(sectionPanel).toHaveCount(0);
   await preview.getByRole("heading", { level: 1 }).click();
   await expect(preview.locator("[data-editor-selected]")).toHaveCount(1);
-  await expect(
-    page.getByRole("region", { name: /^Edit Top banner/i }),
-  ).toBeVisible();
+  await expect(sectionPanel).toBeVisible();
 });
 
 test("a click on a button inside a section selects it and does not follow it", async ({

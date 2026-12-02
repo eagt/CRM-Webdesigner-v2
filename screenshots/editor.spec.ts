@@ -246,7 +246,12 @@ test("an image chosen from the library", async ({ page }) => {
     .getByRole("button", { name: /^(Choose|Replace) Image$/ })
     .first()
     .click();
-  await page.getByRole("radio", { name: /^Use / }).last().check();
+  // Choosing an image uses it and closes the picker (P3.19), so the radio is
+  // gone before `check()` could confirm it: click it, then check the outcome.
+  await page.getByRole("radio", { name: /^Use / }).last().click();
+  await expect(
+    page.getByRole("heading", { name: /^Choose media for/ }),
+  ).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("chosen for");
   await expect(selected(page)).toHaveCount(1);
   await shot(page, "media-chosen");

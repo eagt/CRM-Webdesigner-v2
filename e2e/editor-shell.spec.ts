@@ -115,8 +115,9 @@ test("the shell shows a stored site: its pages, its sections and a live preview"
   const sections = page.getByRole("region", { name: /^Sections on/ });
   const preview = page.frameLocator('iframe[title^="Preview of the"]');
 
-  // The pages, in order, the home page selected.
-  await expect(pages.getByRole("button")).toHaveText([
+  // The pages, in order, the home page selected. (The list's own buttons: the
+  // panel's fold chevron is also a button inside the Pages navigation.)
+  await expect(pages.getByRole("list").getByRole("button")).toHaveText([
     /Home.*Home page.*6 sections/,
     /Services.*\/services.*4 sections/,
     /Contact.*\/contact.*3 sections/,
@@ -580,9 +581,11 @@ test("pick a library image for a section by keyboard, and close with Escape", as
   const before = await page
     .locator('iframe[title^="Preview of the"]')
     .getAttribute("srcdoc");
-  const use = page.getByRole("button", { name: /^Use .*work/i }).first();
+  // The library is a list of radios, "Use <name>" (P3.19): Space chooses one,
+  // which uses it and closes the picker.
+  const use = page.getByRole("radio", { name: /^Use .*work/i }).first();
   await use.focus();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
   await expect(page.getByRole("status")).toContainText("chosen for");
   await expect(opener).toBeFocused();
   await expect(
@@ -1081,6 +1084,14 @@ test("version history: list, see what a version changed, restore it as a new ver
   const confirm = history.getByRole("group", { name: "Restore version 1?" });
   await expect(confirm).toContainText("as version 4");
   await expect(confirm).toContainText("You have unsaved changes.");
+  await expect(
+    confirm.getByRole("heading", { name: "Restore version 1?" }),
+  ).toBeFocused();
+  // At 1280px the page scrolls under the sticky account header, and focusing
+  // the confirmation leaves the panel's own fold chevron half under it, which
+  // axe reads as a small target. Bring the whole panel into view (below the
+  // header, by the page's scroll padding) before the scan; all rules still run.
+  await history.evaluate((panel) => panel.scrollIntoView({ block: "start" }));
   await expect(
     confirm.getByRole("heading", { name: "Restore version 1?" }),
   ).toBeFocused();

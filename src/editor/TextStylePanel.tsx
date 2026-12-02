@@ -35,10 +35,17 @@ export function TextStylePanel({
 }: TextStylePanelProps) {
   const boldId = useId();
   const box = useRef<HTMLFieldSetElement>(null);
-  // The panels column scrolls by itself: bring this box into view for each new
-  // text, so the colour changed is the words', not the section's below it.
+  // Where the panels column scrolls by itself, bring this box to its top for
+  // each new text, so the colour changed is the words', not the section's
+  // below it. Only that column scrolls, never the page: moving the page would
+  // move the preview under the person's cursor (a double click on a word would
+  // land its second click in the panel).
   useEffect(() => {
-    box.current?.scrollIntoView?.({ block: "start", behavior: "auto" });
+    const element = box.current;
+    const column = element && scrollingAncestor(element);
+    if (!element || !column) return;
+    column.scrollTop +=
+      element.getBoundingClientRect().top - column.getBoundingClientRect().top;
   }, [target.sectionId, target.path]);
   const has = runsAt(runs, target.start, target.end);
   const whole = target.start === 0 && target.end >= textLength;
@@ -111,4 +118,18 @@ export function TextStylePanel({
       ) : null}
     </fieldset>
   );
+}
+
+/** The nearest element above `element` that scrolls by itself, not the page. */
+function scrollingAncestor(element: HTMLElement): HTMLElement | null {
+  const view = element.ownerDocument.defaultView;
+  for (
+    let parent = element.parentElement;
+    parent && parent !== element.ownerDocument.body;
+    parent = parent.parentElement
+  ) {
+    const overflow = view?.getComputedStyle(parent).overflowY;
+    if (overflow === "auto" || overflow === "scroll") return parent;
+  }
+  return null;
 }
