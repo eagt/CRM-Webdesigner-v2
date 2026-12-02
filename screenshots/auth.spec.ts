@@ -24,7 +24,7 @@ test("sign in, empty and refused", async ({ page }) => {
   const attempts = await open(page, "sign-in");
   await shot(page, "sign-in");
   await open(page, "sign-in-refused");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign In" }).click();
   await expect(page.locator("p[role='alert']")).toBeVisible();
   await shot(page, "sign-in-refused");
   expect(attempts).toEqual([]);
@@ -34,7 +34,7 @@ test("choose a password, empty and refused", async ({ page }) => {
   const attempts = await open(page, "set-password");
   await shot(page, "set-password");
   await open(page, "set-password-refused");
-  await page.getByRole("button", { name: "Save password" }).click();
+  await page.getByRole("button", { name: "Save Password" }).click();
   await expect(page.locator("p[role='alert']")).toBeVisible();
   await shot(page, "set-password-refused");
   expect(attempts).toEqual([]);
@@ -44,7 +44,7 @@ test("invite a person, empty and with the link ready", async ({ page }) => {
   const attempts = await open(page, "invite");
   await shot(page, "invite");
   await open(page, "invite-link");
-  await page.getByRole("button", { name: "Make invitation link" }).click();
+  await page.getByRole("button", { name: "Make Invitation Link" }).click();
   await expect(page.getByLabel("Invitation link")).toBeVisible();
   await shot(page, "invite-link");
   expect(attempts).toEqual([]);

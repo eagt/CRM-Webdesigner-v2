@@ -80,7 +80,7 @@ describe("SignInForm with a Turnstile site key", () => {
       target: { value: "secret-password" },
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
     });
     expect(action.mock.calls[0][1].get("captchaToken")).toBe("tok-1");
   });
@@ -96,7 +96,7 @@ describe("SignInForm with a Turnstile site key", () => {
     act(() => fake.options?.callback("tok-1"));
     expect(fake.reset).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
     });
     expect(fake.reset).toHaveBeenCalledWith("widget-1");
     expect(hidden(container)?.value).toBe("");

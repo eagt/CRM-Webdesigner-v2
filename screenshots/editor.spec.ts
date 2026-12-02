@@ -231,7 +231,7 @@ async function openServicesMedia(page: Page) {
 test("the media picker open on an image slot", async ({ page }) => {
   const form = await openServicesMedia(page);
   await form
-    .getByRole("button", { name: /^(Choose|Replace) image$/ })
+    .getByRole("button", { name: /^(Choose|Replace) Image$/ })
     .first()
     .click();
   await expect(
@@ -243,10 +243,15 @@ test("the media picker open on an image slot", async ({ page }) => {
 test("an image chosen from the library", async ({ page }) => {
   const form = await openServicesMedia(page);
   await form
-    .getByRole("button", { name: /^(Choose|Replace) image$/ })
+    .getByRole("button", { name: /^(Choose|Replace) Image$/ })
     .first()
     .click();
-  await page.getByRole("button", { name: /^Use / }).last().click();
+  // Choosing an image uses it and closes the picker (P3.19), so the radio is
+  // gone before `check()` could confirm it: click it, then check the outcome.
+  await page.getByRole("radio", { name: /^Use / }).last().click();
+  await expect(
+    page.getByRole("heading", { name: /^Choose media for/ }),
+  ).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("chosen for");
   await expect(selected(page)).toHaveCount(1);
   await shot(page, "media-chosen");
@@ -256,9 +261,9 @@ test("the details of a chosen image with a missing alt text", async ({
   page,
 }) => {
   const form = await openServicesMedia(page);
-  await form.getByRole("button", { name: "Edit details" }).first().click();
+  await form.getByRole("button", { name: "Edit Details" }).first().click();
   await page.getByRole("textbox", { name: /^Alt text/ }).fill("");
-  await page.getByRole("button", { name: "Save details" }).click();
+  await page.getByRole("button", { name: "Save Details" }).click();
   await expect(page.getByText("Enter alt text.")).toBeVisible();
   await shot(page, "media-details-problem");
 });
@@ -309,7 +314,7 @@ test("the design panel with a colour that is too faint, its warning and suggeste
     .fill("#ffeb99");
   await expect(design.getByText(/^Primary colour #ffeb99 has/)).toBeVisible();
   await expect(
-    design.getByRole("button", { name: /^Set Primary colour to #/ }),
+    design.getByRole("button", { name: /^Set Primary Colour to #/ }),
   ).toBeVisible();
   await shot(page, "design-warning");
 });
@@ -382,7 +387,7 @@ test("unsaved changes on a host that cannot save, with Undo available", async ({
 
 test("after an undo: no changes, Redo available", async ({ page }) => {
   await addServicesOnContact(page);
-  await page.getByRole("button", { name: "Undo last change" }).click();
+  await page.getByRole("button", { name: "Undo Last Change" }).click();
   await expect(page.getByRole("status")).toHaveText(
     "Undone. Nothing more to undo.",
   );
@@ -410,7 +415,7 @@ test("the version history says it is unavailable on a fixed example", async ({
     history.getByText(/^Version history is not available here/),
   ).toBeVisible();
   await expect(
-    history.getByRole("button", { name: "Show version history" }),
+    history.getByRole("button", { name: "Show Version History" }),
   ).toHaveCount(0);
   await shot(page, "history-unavailable");
 });
@@ -439,7 +444,7 @@ test("the navigation panel after a link was renamed and a web address added", as
   await nav
     .getByRole("textbox", { name: "New footer link web address" })
     .fill("not an address");
-  await nav.getByRole("button", { name: "Add link to footer" }).click();
+  await nav.getByRole("button", { name: "Add Link to Footer" }).click();
   await expect(nav.getByRole("alert")).toBeVisible();
   await nav.scrollIntoViewIfNeeded();
   await shot(page, "navigation-edited");

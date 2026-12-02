@@ -37,7 +37,8 @@
   --crm-content-width: 42rem;
   /* The editor (P4.1): its widest layout, the sidebar, and the preview frame's height. */
   --crm-editor-max-width: 90rem;
-  --crm-sidebar-width: 20rem;
+  --crm-sidebar-width: 18rem;
+  --crm-panel-width: 24rem;
   --crm-preview-height: 36rem;
   --crm-preview-height-wide: max(24rem, calc(100vh - 12rem));
 

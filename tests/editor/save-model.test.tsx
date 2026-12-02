@@ -19,7 +19,7 @@ import { readSectionCss } from "@/renderer/section-css";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { fixtureSpec } from "../renderer/helpers";
 
-// P4.7: undo, redo, drafts and "Save version", as a person uses them. The host
+// P4.7: undo, redo, drafts and "Save Version", as a person uses them. The host
 // is a fake: no database, no storage, no timers of the real kind.
 
 const sectionCss = readSectionCss();
@@ -95,7 +95,7 @@ describe("undo and redo", () => {
     expect(isDisabled(undoButton())).toBe(true);
     expect(isDisabled(redoButton())).toBe(true);
     expect(undoButton().hasAttribute("disabled")).toBe(false);
-    // The names do not collide with the media picker's "Use ..." or "Save details".
+    // The names do not collide with the media picker's "Use ..." or "Save Details".
     expect(screen.queryAllByRole("button", { name: /^Use / })).toHaveLength(0);
   });
 

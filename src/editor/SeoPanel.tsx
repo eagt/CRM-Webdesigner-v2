@@ -14,6 +14,7 @@ import {
   type SeoResult,
 } from "./seo-transforms";
 import { UI } from "./strings";
+import { FoldPanel } from "./FoldPanel";
 import styles from "./editor.module.css";
 
 const T = UI.seo;
@@ -90,10 +91,7 @@ export function SeoPanel({
   const shownTitle = page ? pageHead(spec, page).title : "";
 
   return (
-    <section aria-labelledby={headingId} className={styles.panel}>
-      <h2 id={headingId} className={styles.heading}>
-        {T.heading}
-      </h2>
+    <FoldPanel headingId={headingId} heading={T.heading}>
       <p className={styles.help}>{T.help}</p>
 
       <fieldset className={styles.group}>
@@ -224,6 +222,6 @@ export function SeoPanel({
           </button>
         </fieldset>
       ) : null}
-    </section>
+    </FoldPanel>
   );
 }

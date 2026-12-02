@@ -60,7 +60,7 @@ const alertOf = (page: Page) => page.locator("p[role='alert']");
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign In" }).click();
 }
 
 test("the sign-in page is accessible, and a wrong password says so without saying which part", async ({
@@ -109,7 +109,7 @@ test("sign in, see the account, sign out, and the account is closed again", asyn
   await page.reload();
   await expect(page.getByText(E2E_EMAIL).first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign Out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto("/account");
   await expect(page).toHaveURL(/\/sign-in\?next=%2Faccount$/);
@@ -117,6 +117,30 @@ test("sign in, see the account, sign out, and the account is closed again", asyn
   await expect(
     page.getByRole("heading", { level: 1, name: "Your account" }),
   ).toHaveCount(0);
+});
+
+test("the account header stays at the top while the page scrolls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await page.goto("/sign-in?next=%2Fprojects");
+  await signIn(page, E2E_EMAIL, E2E_PASSWORD);
+  await expect(page).toHaveURL(/\/projects$/);
+  // Make the page taller than the screen whatever the list holds.
+  await page.evaluate(() => {
+    const filler = document.createElement("div");
+    filler.style.height = "3000px";
+    document.body.append(filler);
+  });
+  await page.mouse.wheel(0, 2000);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(1000);
+  const header = page.getByRole("banner");
+  await expect(header).toBeInViewport();
+  expect((await header.boundingBox())?.y).toBe(0);
+  await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign Out" }).click();
 });
 
 test("after sign-in the person goes where they were going, and only to this site", async ({
@@ -127,16 +151,16 @@ test("after sign-in the person goes where they were going, and only to this site
   await signIn(page, E2E_EMAIL, E2E_PASSWORD);
   await expect(page).toHaveURL(/\/questionnaire$/);
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-    "Your business",
+    "Your Business",
   );
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign Out" }).click();
 
   // An address that is not a path on this site is ignored.
   for (const next of ["//evil.example", "https://evil.example", "/\\evil"]) {
     await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
     await signIn(page, E2E_EMAIL, E2E_PASSWORD);
     await expect(page, next).toHaveURL(`${SERVER}/account`);
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("button", { name: "Sign Out" }).click();
   }
 });
 
@@ -155,7 +179,7 @@ test("an administrator invites a client; the client accepts, chooses a password 
 
   await admin.getByLabel("Email of the person to invite").fill(NEW_EMAIL);
   await admin.getByLabel("Role").selectOption("client");
-  await admin.getByRole("button", { name: "Make invitation link" }).click();
+  await admin.getByRole("button", { name: "Make Invitation Link" }).click();
   await expect(admin.getByRole("status")).toContainText(
     `Invitation ready for ${NEW_EMAIL}.`,
   );
@@ -169,7 +193,7 @@ test("an administrator invites a client; the client accepts, chooses a password 
   // replaces the first one, and keeps the role.
   await admin.getByLabel("Email of the person to invite").fill(NEW_EMAIL);
   await admin.getByLabel("Role").selectOption("admin");
-  await admin.getByRole("button", { name: "Make invitation link" }).click();
+  await admin.getByRole("button", { name: "Make Invitation Link" }).click();
   await expect(admin.getByRole("status")).toContainText(
     "this link replaces the earlier one, and their role is unchanged",
   );
@@ -191,17 +215,17 @@ test("an administrator invites a client; the client accepts, chooses a password 
   // A short password and two that differ are refused, with what to do.
   await client.getByLabel("New password", { exact: true }).fill("short");
   await client.getByLabel("Type it again").fill("short");
-  await client.getByRole("button", { name: "Save password" }).click();
+  await client.getByRole("button", { name: "Save Password" }).click();
   await expect(alertOf(client)).toHaveText("Use at least 10 characters.");
   await client.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
   await client.getByLabel("Type it again").fill(`${NEW_PASSWORD}x`);
-  await client.getByRole("button", { name: "Save password" }).click();
+  await client.getByRole("button", { name: "Save Password" }).click();
   await expect(alertOf(client)).toHaveText(
     "The two passwords are not the same.",
   );
   await client.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
   await client.getByLabel("Type it again").fill(NEW_PASSWORD);
-  await client.getByRole("button", { name: "Save password" }).click();
+  await client.getByRole("button", { name: "Save Password" }).click();
   await expect(client).toHaveURL(/\/account\?password=saved$/);
   await expect(client.getByText("Your password is saved.")).toBeVisible();
   await expect(client.getByText(NEW_EMAIL).first()).toBeVisible();
@@ -230,7 +254,7 @@ test("an administrator invites a client; the client accepts, chooses a password 
   await again.close();
 
   // --- and the client can sign in with the new password ---------------------
-  await client.getByRole("button", { name: "Sign out" }).click();
+  await client.getByRole("button", { name: "Sign Out" }).click();
   await client.goto("/sign-in");
   await signIn(client, NEW_EMAIL, NEW_PASSWORD);
   await expect(client).toHaveURL(/\/account$/);

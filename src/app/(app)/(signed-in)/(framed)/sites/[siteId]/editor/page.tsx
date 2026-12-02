@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { signOutAction } from "@/crm/auth/actions";
 import { EditorWithUploads } from "@/editor/EditorWithUploads";
 import { readSectionCss } from "@/renderer/section-css";
-import { loadEditorRights, loadMediaLimits, loadStoredSite } from "../../load";
+import {
+  loadEditorRights,
+  loadMediaLimits,
+  loadStoredSite,
+} from "@/app/(app)/(signed-in)/sites/load";
 
 /**
  * The editor shell on a stored site: `/sites/<site id>/editor` (P4.1; a real,
  * signed-in address since P5.1). Only a signed-in person sees it, and only a
- * site of their own organisation (`../../load.ts`). Kept out of search
+ * site of their own organisation (`../../../../sites/load.ts`). Kept out of search
  * engines. A build lists one placeholder; every real site is read when it is
  * asked for.
  */
@@ -38,8 +41,6 @@ async function StoredEditor({
       rights={rights}
       siteLinks={{
         answersHref: `/sites/${encodeURIComponent(siteId)}/answers`,
-        accountHref: "/account",
-        signOut: signOutAction,
       }}
       {...limits}
     />

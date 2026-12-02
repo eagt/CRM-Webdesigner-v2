@@ -108,7 +108,7 @@ test("comments: the threads, a pinned comment being written, and a refusal", asy
   await page
     .getByLabel("Your comment", { exact: true })
     .fill("This will not go through.");
-  await page.getByRole("button", { name: "Send comment" }).click();
+  await page.getByRole("button", { name: "Send Comment" }).click();
   await expect(page.locator("main [role='alert']")).toBeVisible();
   await shotPanel(page, "review-failed");
 });
@@ -118,7 +118,7 @@ test("project notes, and a refusal", async ({ page }) => {
   await shot(page, "notes");
   await open(page, "notes-failed");
   await page.getByLabel("Your note").fill("This will not go through.");
-  await page.getByRole("button", { name: "Add note" }).click();
+  await page.getByRole("button", { name: "Add Note" }).click();
   await expect(page.locator("main [role='alert']")).toBeVisible();
   await shot(page, "notes-failed");
 });
@@ -137,7 +137,7 @@ test("review states: none, none for a client, requested, approved, changes, and 
     await shot(page, state);
   }
   await open(page, "state-requested-failed");
-  await page.getByRole("button", { name: "Approve this version" }).click();
+  await page.getByRole("button", { name: "Approve This Version" }).click();
   await expect(page.locator("main p[role='alert']")).toBeVisible();
   await shot(page, "state-requested-failed");
 });

@@ -7,6 +7,7 @@ import {
   changeVariant,
   moveSection,
   newSectionId,
+  setSectionStyle,
   setSectionVisible,
   updateSectionContent,
 } from "@/editor/transforms";
@@ -491,5 +492,95 @@ describe("setSectionVisible", () => {
       reason: "unchanged",
     });
     expect(studio).toEqual(before);
+  });
+});
+
+describe("setSectionStyle (P3.16)", () => {
+  const styleOf = (spec: SiteSpec, id = "sec_home_hero") =>
+    spec.pages[0].sections.find((s) => s.id === id)!.style;
+
+  it("gives a section a style, and leaves every other section and part of the spec alone", () => {
+    const result = ok(
+      setSectionStyle(studio, "sec_home_hero", { headingSize: "4xl" }),
+    );
+    expect(styleOf(result.spec)).toEqual({ headingSize: "4xl" });
+    for (const section of result.spec.pages[0].sections) {
+      if (section.id !== "sec_home_hero") {
+        expect(section.style).toBeUndefined();
+      }
+    }
+    expect({ ...result.spec, pages: null }).toEqual({ ...studio, pages: null });
+    expect(styleOf(studio)).toBeUndefined();
+  });
+
+  it("adds parts to a style and changes one without touching the rest", () => {
+    const first = ok(
+      setSectionStyle(studio, "sec_home_hero", {
+        textColor: "#112233",
+        bodySize: "lg",
+      }),
+    );
+    const second = ok(
+      setSectionStyle(first.spec, "sec_home_hero", { textColor: "#445566" }),
+    );
+    expect(styleOf(second.spec)).toEqual({
+      textColor: "#445566",
+      bodySize: "lg",
+    });
+  });
+
+  it("takes a part away with undefined, and the whole style away when none is left", () => {
+    const withStyle = ok(
+      setSectionStyle(studio, "sec_home_hero", {
+        textColor: "#112233",
+        bodySize: "lg",
+      }),
+    );
+    const less = ok(
+      setSectionStyle(withStyle.spec, "sec_home_hero", { bodySize: undefined }),
+    );
+    expect(styleOf(less.spec)).toEqual({ textColor: "#112233" });
+    const none = ok(
+      setSectionStyle(less.spec, "sec_home_hero", { textColor: undefined }),
+    );
+    expect(styleOf(none.spec)).toBeUndefined();
+    expect("style" in none.spec.pages[0].sections[0]).toBe(false);
+    expect(none.spec).toEqual(studio);
+  });
+
+  it("refuses an unknown section, no change, and a value the schema refuses; the input is never changed", () => {
+    const before = structuredClone(studio);
+    expect(
+      setSectionStyle(studio, "nope", { headingSize: "4xl" }),
+    ).toMatchObject({ ok: false, reason: "unknown-section" });
+    expect(
+      setSectionStyle(studio, "sec_home_hero", { headingSize: undefined }),
+    ).toMatchObject({ ok: false, reason: "unchanged" });
+    const withStyle = ok(
+      setSectionStyle(studio, "sec_home_hero", { headingSize: "4xl" }),
+    );
+    expect(
+      setSectionStyle(withStyle.spec, "sec_home_hero", { headingSize: "4xl" }),
+    ).toMatchObject({ ok: false, reason: "unchanged" });
+    expect(
+      setSectionStyle(studio, "sec_home_hero", { textColor: "red" }),
+    ).toMatchObject({ ok: false, reason: "invalid" });
+    expect(
+      setSectionStyle(studio, "sec_home_hero", {
+        headingFont: { family: "Papyrus", source: "google" },
+      }),
+    ).toMatchObject({ ok: false, reason: "invalid" });
+    expect(studio).toEqual(before);
+  });
+
+  it("works on a section of another page and on the footer", () => {
+    const result = ok(
+      setSectionStyle(studio, "sec_home_footer", {
+        backgroundColor: "#101820",
+      }),
+    );
+    expect(styleOf(result.spec, "sec_home_footer")).toEqual({
+      backgroundColor: "#101820",
+    });
   });
 });

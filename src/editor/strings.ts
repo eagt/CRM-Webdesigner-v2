@@ -1,4 +1,5 @@
 import type { SectionType } from "@/spec";
+import { toTitleCase } from "./title-case";
 
 /**
  * Every word the editor shell shows (P4.1), in one place like the other CRM
@@ -100,6 +101,7 @@ const NOT_ALLOWED_PART: Record<string, string> = {
 
 export const UI = {
   title: (siteName: string) => `Editing ${siteName}`,
+  editPanels: "Edit panels",
   skipToPreview: "Skip to the preview",
   // P5.7: what a person may not do, said in words next to what is closed.
   rights: {
@@ -122,10 +124,8 @@ export const UI = {
   },
   // P5.1a: where the editor leads, when the host gives links.
   site: {
-    nav: "Site and account",
-    answers: "Edit answers",
-    account: "Account",
-    signOut: "Sign out",
+    nav: "This site",
+    answers: "Edit Answers",
     keptOnLeave:
       "Unsaved changes are kept as a draft on this device when you leave. They are offered again when you open this site.",
     notKept:
@@ -146,7 +146,7 @@ export const UI = {
   previewHeading: "Preview",
   previewFrame: (pageTitle: string) => `Preview of the ${pageTitle} page`,
   previewHelp:
-    "This is the site as visitors see it. Links and forms do nothing here.",
+    "This is the site as visitors see it. Click a section to edit it, and click its text to type on the page. Links and forms do nothing here.",
   device: {
     group: "Preview size",
     phone: "Phone",
@@ -170,8 +170,8 @@ export const UI = {
   // P4.7: undo, redo, drafts and versions. `notSaved` (P4.2) is replaced by `save.status`.
   save: {
     region: "Save and undo",
-    undo: "Undo last change",
-    redo: "Redo change",
+    undo: "Undo Last Change",
+    redo: "Redo Change",
     undone: (remaining: number) =>
       remaining === 0
         ? "Undone. Nothing more to undo."
@@ -186,8 +186,8 @@ export const UI = {
     summaryHelp:
       "A few words for the history, for example: New opening hours on the contact page.",
     summaryRequired: "Say what changed, in a few words.",
-    saveVersion: "Save version",
-    saving: "Saving version…",
+    saveVersion: "Save Version",
+    saving: "Saving Version…",
     nothingToSave: "There is nothing new to save.",
     // The one live status line. It changes only when the situation does.
     status: {
@@ -242,10 +242,10 @@ export const UI = {
         canCombine: boolean,
       ) =>
         `A draft from ${when} was started from version ${base}, but the site is now at version ${current}, so it cannot be applied as it is. ${canCombine ? "You can combine it with the current version, or discard it." : "You can discard it."}`,
-      restore: "Restore draft",
-      discard: "Discard draft",
+      restore: "Restore Draft",
+      discard: "Discard Draft",
       restored: "Draft restored. You can undo it.",
-      combine: "Combine draft with the current version",
+      combine: "Combine Draft with the Current Version",
       combining: "Combining…",
       combined: (current: number) =>
         `Draft combined with version ${current}. It is not saved yet: check the preview, then save a version. Undo last change brings back the way it was.`,
@@ -285,11 +285,11 @@ export const UI = {
       "Nothing was merged or overwritten. Keep editing and change one side, or load the newer version and keep your changes as a draft.",
     invalid:
       "Your unsaved changes and the newer version do not clash, but together they would not make a valid site, so they cannot be combined.",
-    keep: "Keep editing",
-    load: (newer: number) => `Load version ${newer}`,
+    keep: "Keep Editing",
+    load: (newer: number) => `Load Version ${newer}`,
     loadKeep: (newer: number) =>
-      `Load version ${newer} and keep my changes as a draft`,
-    combine: (newer: number) => `Combine my changes with version ${newer}`,
+      `Load Version ${newer} and Keep My Changes as a Draft`,
+    combine: (newer: number) => `Combine My Changes with Version ${newer}`,
     needsStorage:
       "Your changes cannot be kept as a draft on this device, so the newer version is not loaded.",
     kept: (newer: number, mine: number | null) =>
@@ -314,8 +314,8 @@ export const UI = {
     heading: "Version history",
     unavailable:
       "Version history is not available here: this is a fixed example with no saved versions. Checking for newer versions is not available either.",
-    show: "Show version history",
-    hide: "Hide version history",
+    show: "Show Version History",
+    hide: "Hide Version History",
     help: "Every save and every restore is one more version. Nothing is overwritten or deleted.",
     loading: "Loading the history…",
     loaded: (count: number) =>
@@ -323,9 +323,9 @@ export const UI = {
     listLabel: "Versions, newest first",
     current: "current",
     entry: (version: number, when: string) => `Version ${version}, ${when}`,
-    showChanges: (version: number) => `Show changes in version ${version}`,
-    restore: (version: number) => `Restore version ${version}`,
-    more: "Show older versions",
+    showChanges: (version: number) => `Show Changes in Version ${version}`,
+    restore: (version: number) => `Restore Version ${version}`,
+    more: "Show Older Versions",
     moreLoaded: (count: number) => `${count} older versions added to the list.`,
     failed: "The history could not be read. Try again.",
     notAllowed:
@@ -342,14 +342,14 @@ export const UI = {
       count === 0
         ? `Showing version ${version}: no changes to the content.`
         : `Showing version ${version}: ${count === 1 ? "1 change" : `${count} changes`}.`,
-    diffClose: "Close the changes",
+    diffClose: "Close the Changes",
     confirmHeading: (version: number) => `Restore version ${version}?`,
     confirmText: (version: number, next: number) =>
       `This saves a copy of version ${version} as version ${next}. Version ${version} and every other version stay as they are.`,
     confirmUnsaved:
       "You have unsaved changes. They stay in this session: after the restore, Undo last change brings them back. They are not part of any version until you save them.",
-    confirmYes: (version: number) => `Yes, restore version ${version}`,
-    confirmCancel: "Cancel the restore",
+    confirmYes: (version: number) => `Yes, Restore Version ${version}`,
+    confirmCancel: "Cancel the Restore",
     restoring: "Restoring…",
     restored: (version: number, next: number, kept: boolean) =>
       kept
@@ -367,8 +367,8 @@ export const UI = {
   },
   reorderHelp:
     "Use Move up and Move down to change the order, or drag a section by its row.",
-  moveUp: "Move up",
-  moveDown: "Move down",
+  moveUp: "Move Up",
+  moveDown: "Move Down",
   moveUpName: (name: string) => `Move up: ${name}`,
   moveDownName: (name: string) => `Move down: ${name}`,
   moved: (label: string, position: number, total: number) =>
@@ -384,7 +384,7 @@ export const UI = {
   libraryHeading: "Add a section",
   libraryHelp:
     "Adds a section with placeholder text, after the selected one. Replace the text before the site goes live.",
-  addName: (label: string) => `Add ${label}`,
+  addName: (label: string) => `Add ${toTitleCase(label)}`,
   addFooterTaken: "This page already has a footer.",
   added: (label: string, position: number, total: number) =>
     `${label} added at position ${position} of ${total} and selected.`,
@@ -395,6 +395,54 @@ export const UI = {
     `${label} layout changed to ${variant}.`,
 
   // P4.5: the design token editor.
+  /** The box that changes one section's own look (P3.16). */
+  sectionStyle: {
+    legend: "Style of this section",
+    help: (label: string) =>
+      `Changes only the ${label} section. Anything left as the site's follows the Design panel.`,
+    siteFont: "Site font",
+    siteSize: "Site size",
+    siteColour: "(site colour)",
+    background: "Background colour",
+    text: "Text colour",
+    button: "Button colour",
+    headingFont: "Heading font",
+    bodyFont: "Text font",
+    headingSize: "Heading size",
+    bodySize: "Text size",
+    pick: (name: string) => `Pick ${name}`,
+    useSite: "Use Site Colour",
+    reset: "Reset to Site Style",
+    resetHelp: "Takes every part of this section back to the site's design.",
+    badHex: "Enter a 6-digit hex colour such as #1d4ed8.",
+    textHard: "Text colour is hard to read on this background.",
+    buttonHard: "Button colour is hard to read on this background.",
+    fix: "Fix Colours",
+    fixHelp:
+      "Moves the colours that are hard to read to the nearest shade that reads well.",
+    changed: (label: string) => `Style of the ${label} section changed.`,
+    resetDone: (label: string) =>
+      `The ${label} section follows the site's design again.`,
+  },
+  textStyle: {
+    legend: "Style of the selected text",
+    help: "Click a text on the page, or select some words in it. Only that text changes; the rest of the section stays as it is.",
+    chosen: (text: string, whole: boolean) =>
+      whole
+        ? `The whole text: \u201c${text}\u201d`
+        : `Selected: \u201c${text}\u201d`,
+    colour: "Colour of the selected text",
+    highlight: "Highlight colour of the selected text",
+    noHighlight: "None",
+    font: "Font of the selected text",
+    size: "Size of the selected text",
+    bold: "Bold",
+    clear: "Clear Text Style",
+    clearHelp:
+      "Takes the colour, highlight, font, size and bold off the selected text.",
+    changed: "Style of the selected text changed.",
+    cleared: "Style of the selected text cleared.",
+  },
   tokens: {
     heading: "Design",
     help: "Colours, fonts and shapes are chosen from fixed lists, so the site stays consistent and readable.",
@@ -418,11 +466,12 @@ export const UI = {
     hexHelp: "A 6-digit hex colour such as #1d4ed8.",
     badHex: "Enter a 6-digit hex colour such as #1d4ed8.",
     pick: (name: string) => `Pick ${name}`,
-    useSuggestion: (name: string, hex: string) => `Set ${name} to ${hex}`,
-    fixAll: "Fix every colour that is too faint",
+    useSuggestion: (name: string, hex: string) =>
+      `Set ${toTitleCase(name)} to ${hex}`,
+    fixAll: "Fix Every Colour That Is Too Faint",
     fixAllHelp:
       "Moves each failing colour to the nearest shade that reads well. The background and colours that pass stay as they are.",
-    palette: "Make a palette from the primary colour",
+    palette: "Make a Palette from the Primary Colour",
     paletteHelp:
       "Replaces every colour with a matching set. A primary that is too light is darkened until text on it is readable.",
     warningCount: (n: number) =>
@@ -450,7 +499,7 @@ export const UI = {
     fluid: "Headings grow with the screen width",
     largeFixed: (px: number) =>
       `The largest heading is ${Math.round(px)} px on every screen, so it can wrap into many short lines on a phone. Turn on growing headings, or choose a smaller scale.`,
-    makeFluid: "Turn on growing headings",
+    makeFluid: "Turn On Growing Headings",
     shape: "Shape and motion",
     radius: "Corners",
     shadows: "Shadows",
@@ -518,9 +567,9 @@ export const UI = {
     referenceCurrent: (id: string) => `Current: ${id}`,
     choiceLabel: "Link to",
     choosePage: "Choose a page",
-    add: (name: string) => `Add ${name.toLowerCase()}`,
-    addAnother: (name: string) => `Add another ${name.toLowerCase()}`,
-    remove: (name: string) => `Remove ${name}`,
+    add: (name: string) => `Add ${toTitleCase(name)}`,
+    addAnother: (name: string) => `Add Another ${toTitleCase(name)}`,
+    remove: (name: string) => `Remove ${toTitleCase(name)}`,
     removeNeeded: (n: number) =>
       n === 1 ? "At least one is needed." : `At least ${n} are needed.`,
     added: (name: string) => `${name} added.`,
@@ -532,13 +581,13 @@ export const UI = {
   media: {
     none: "None chosen",
     current: (name: string) => `Current: ${name}`,
-    choose: (kind: string) => `Choose ${kind}`,
-    replace: (kind: string) => `Replace ${kind}`,
+    choose: (kind: string) => `Choose ${toTitleCase(kind, false)}`,
+    replace: (kind: string) => `Replace ${toTitleCase(kind, false)}`,
     kindWord: { image: "an image", video: "a video", any: "an image or video" },
-    removeFromSection: "Remove from this section",
+    removeFromSection: "Remove from This Section",
     removeHelp: "The file stays in the library.",
     removed: (label: string) => `${label} removed from this section.`,
-    editDetails: "Edit details",
+    editDetails: "Edit Details",
     attached: (name: string, label: string) => `${name} chosen for ${label}.`,
     pickerHeading: (label: string) => `Choose media for ${label}`,
     close: "Close",
@@ -546,6 +595,7 @@ export const UI = {
     libraryHeading: "From the library",
     libraryEmpty: "Nothing in the library fits this place yet.",
     pickItem: (name: string) => `Use ${name}`,
+    useThis: "Use this",
     uploadHeading: "Upload a file",
     uploadUnavailable:
       "Uploading needs a signed-in session, which is not available here yet. You can still use the library or add a video link.",
@@ -573,9 +623,11 @@ export const UI = {
       "Video with sound needs captions (WCAG 1.2.2). Add a WebVTT file, or say the video has no sound.",
     embedCaptions:
       "Captions for YouTube and Vimeo videos are set on that service. Turn them on there before you publish.",
-    submitUpload: "Upload and use",
-    submitLink: "Add and use",
-    working: "Uploading. Please wait.",
+    submitUpload: "Upload and Use",
+    imageAuto:
+      "The image is used as soon as you choose it. Its file name becomes its alt text; change it with Edit Details.",
+    submitLink: "Add and Use",
+    working: "Uploading. Please Wait.",
     uploaded: (name: string) => `${name} uploaded.`,
     problems: (n: number) => (n === 1 ? "1 problem." : `${n} problems.`),
     errors: {
@@ -604,15 +656,63 @@ export const UI = {
         `The free storage is ${percent}% full (1 GB in all). New uploads may be refused.`,
     },
     detailsHeading: (name: string) => `Details of ${name}`,
-    saveDetails: "Save details",
+    saveDetails: "Save Details",
     detailsSaved: (name: string) => `${name} details saved.`,
     detailsUsedElsewhere:
       "Changes apply wherever this file is used on the site.",
+  },
+  // P3.19: the logo panel.
+  logo: {
+    heading: "Logo",
+    help: "The picture in the site's header, and, resized, the browser-tab icon. Pick one from the library or upload a new file.",
+    name: "Logo",
+    upload: "Upload Logo",
+    uploadReplace: "Upload New Logo",
+    fileLabel: "Logo file",
+    uploading: "Uploading the logo. Please wait.",
+    uploaded: (alt: string) => `The logo ${alt} is in the header.`,
+    fileHint: "Use a PNG or WebP with a transparent background.",
+    jpegWarning:
+      "This logo is a JPEG, so it has no transparent background and shows as a box. Use a PNG or WebP, or set a background colour below.",
+    background: "Logo background colour",
+    noBackground: "(none)",
+    clearBackground: "Remove Background Colour",
+    size: "Logo size",
+    sizeHelp: "How tall the logo is in the header.",
+    sizes: { sm: "Small", md: "Medium", lg: "Large" },
+    remove: "Remove Logo",
+    removeHelp: "The file stays in the library.",
+    removed: "Logo removed. The file stays in the library.",
+    sizeChanged: "Logo size changed.",
+    backgroundChanged: "Logo background colour changed.",
+    backgroundRemoved: "Logo background colour removed.",
+    chosen: "Logo changed.",
+    iconMade: "The tab icon now matches the logo (a square copy).",
+    iconFallback:
+      "The square tab icon could not be made, so the tab icon uses the logo as it is.",
+    footer: "Show a small logo in the footer",
+    footerHelp: "The same logo, drawn small, in the footer.",
+    noFooter: "This site has no footer section, so there is no footer logo.",
+    footerOn: "The logo now shows in the footer.",
+    footerOff: "The logo no longer shows in the footer.",
+    notAllowed: "That change to the logo was not allowed.",
   },
   // P4.9: navigation and search/sharing details.
   nav: {
     heading: "Navigation",
     help: "The links in the site's header and footer. A link goes to a page of this site or to a web address.",
+    onePage: "One-page site",
+    onePageHelp:
+      "All pages sit on one page. A click on a header link shows just that part, and scrolling shows them all again. The preview here stays page by page.",
+    stickyHeader: "Sticky header",
+    stickyHeaderHelp:
+      "The header stays at the top of the window while the page scrolls.",
+    stickyHeaderChanged: (on: boolean) =>
+      on ? "The header is now sticky." : "The header is no longer sticky.",
+    onePageChanged: (on: boolean) =>
+      on
+        ? "The site is now one page."
+        : "The site is now one page per address.",
     header: "Header links",
     footer: "Footer links",
     none: "No links yet.",
@@ -623,7 +723,7 @@ export const UI = {
     newLabel: (area: string) => `New ${area} link text`,
     newTarget: (area: string) => `New ${area} link goes to`,
     newUrl: (area: string) => `New ${area} link web address`,
-    add: (area: string) => `Add link to ${area}`,
+    add: (area: string) => `Add Link to ${toTitleCase(area)}`,
     removeShort: "Remove",
     remove: (label: string, area: string) =>
       `Remove link ${label} from ${area}`,
@@ -659,7 +759,7 @@ export const UI = {
     ogImage: "Sharing image",
     pageOgImage: "Page sharing image",
     noIndex: "Ask search engines not to list this page",
-    clear: "Remove this page's search overrides",
+    clear: "Remove This Page's Search Overrides",
     cleared: (title: string) =>
       `Search overrides of ${title} removed. The site defaults apply.`,
     nothingToClear: "This page has no overrides.",

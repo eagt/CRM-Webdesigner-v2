@@ -496,3 +496,22 @@ textarea.control {
 .progressLink:hover .progressLabel {
   text-decoration: underline;
 }
+
+/* The uploaded logo (P3.14) */
+.logoPreview {
+  display: block;
+  max-width: 12rem;
+  max-height: 6rem;
+  object-fit: contain;
+  padding: var(--crm-space-2);
+  border: 2px solid var(--crm-color-divider);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+}
+
+.logoActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--crm-space-3);
+}

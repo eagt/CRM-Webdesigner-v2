@@ -5,5 +5,6 @@
  */
 export const pageText = {
   skipToContent: "Skip to main content",
+  themeToggle: "Dark Theme",
   mainNav: "Main",
 } as const;

@@ -94,7 +94,7 @@ const url = (id: string) => `${SERVER}/sites/${id}/answers`;
 
 async function toReview(page: import("@playwright/test").Page) {
   for (let i = 0; i < 6; i++) {
-    await page.getByRole("button", { name: /^(Next|Review answers)$/ }).click();
+    await page.getByRole("button", { name: /^(Next|Review Answers)$/ }).click();
   }
 }
 
@@ -127,7 +127,7 @@ test("edit the answers, save, and a new version holds them", async ({
     "Answers saved as version 2.",
   );
   await expect(
-    page.getByRole("button", { name: "Write the whole site again" }),
+    page.getByRole("button", { name: "Write the Whole Site Again" }),
   ).toBeVisible();
 
   const site = (await readSites(stack)).find((s) => s.siteId === siteId);

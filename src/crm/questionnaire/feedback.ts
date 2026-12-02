@@ -1,8 +1,12 @@
 import {
   brandColors,
   brandFonts,
+  brandPalette,
   brandStepSchema,
+  contrastRatio,
   contrastWarnings,
+  type ChosenColors,
+  type Theme,
   generatePalette,
   type FontMood,
 } from "@/spec";
@@ -49,6 +53,91 @@ export function colorFeedback(input: string): ColorFeedback {
     suggestion,
     message: COLOR_FEEDBACK.adjusted(hex, shown(worst.ratio), suggestion),
   };
+}
+
+export type ColorKey =
+  "brandColor" | "secondaryColor" | "backgroundColor" | "textColor";
+
+/**
+ * Feedback on the four colours together (P3.12), from the same function the
+ * stored tokens come from (`brandPalette`). A colour is judged against the
+ * background that will be used: the chosen one, or the one made for the
+ * primary. With only a primary it says exactly what `colorFeedback` says.
+ */
+export function colorsFeedback(
+  input: Record<ColorKey, string>,
+  theme: Theme = "light",
+): Record<ColorKey, ColorFeedback> {
+  const keys: ColorKey[] = [
+    "brandColor",
+    "secondaryColor",
+    "backgroundColor",
+    "textColor",
+  ];
+  const result = {} as Record<ColorKey, ColorFeedback>;
+  const chosen: ChosenColors = {};
+  for (const key of keys) {
+    const value = input[key].trim();
+    if (value === "") {
+      result[key] = { kind: "empty" };
+    } else if (!brandStepSchema.shape[key].safeParse(value).success) {
+      result[key] = { kind: "invalid" };
+    } else {
+      chosen[key] = value.toLowerCase();
+    }
+  }
+  // With `both` the chosen colours belong to the light theme (see `brandPalette`).
+  const { colors, adjusted } = brandPalette(
+    chosen,
+    undefined,
+    theme === "dark" ? "dark" : "light",
+  );
+  const onlyPrimary =
+    theme !== "dark" &&
+    chosen.secondaryColor === undefined &&
+    chosen.backgroundColor === undefined &&
+    chosen.textColor === undefined;
+  const judge = (
+    key: ColorKey,
+    moved: { from: string; to: string } | undefined,
+    ok: (hex: string) => string,
+  ): ColorFeedback => {
+    const hex = chosen[key];
+    if (hex === undefined) return result[key] ?? { kind: "empty" };
+    if (!moved) return { kind: "ok", message: ok(hex) };
+    return {
+      kind: "adjusted",
+      suggestion: moved.to,
+      message: COLOR_FEEDBACK.adjustedHere(
+        hex,
+        shown(contrastRatio(hex, colors.background)),
+        moved.to,
+      ),
+    };
+  };
+  if (chosen.brandColor !== undefined) {
+    result.brandColor = onlyPrimary
+      ? colorFeedback(chosen.brandColor)
+      : judge("brandColor", adjusted.primary, COLOR_FEEDBACK.ok);
+  }
+  if (chosen.secondaryColor !== undefined) {
+    result.secondaryColor = judge(
+      "secondaryColor",
+      adjusted.secondary,
+      COLOR_FEEDBACK.okSecondary,
+    );
+  }
+  if (chosen.backgroundColor !== undefined) {
+    result.backgroundColor = judge(
+      "backgroundColor",
+      undefined,
+      COLOR_FEEDBACK.okBackground,
+    );
+  }
+  if (chosen.textColor !== undefined) {
+    result.textColor = judge("textColor", adjusted.text, COLOR_FEEDBACK.okText);
+  }
+  return result;
 }
 
 export type FontFeedback = {

@@ -3,6 +3,7 @@ import { PREVIEW_BASE, renderPreviewDocument } from "@/editor/preview-document";
 import {
   findSectionElement,
   pageSlugOfHref,
+  sectionIdOf,
   showSelection,
 } from "@/editor/preview-dom";
 import { readSectionCss } from "@/renderer/section-css";
@@ -178,5 +179,73 @@ describe("finding and outlining a section", () => {
     const css = doc.getElementById("editor-selection-style")?.textContent ?? "";
     expect(css).toContain("outline: 4px solid currentColor");
     expect(css).not.toContain("display");
+  });
+});
+
+describe("sectionIdOf: which section was clicked", () => {
+  const { html, plan } = renderPreviewDocument(studio, "", sectionCss);
+  const doc = parse(html);
+
+  it("finds the section for the section's own element and for anything inside it", () => {
+    for (const section of [...plan.main, ...plan.footers]) {
+      const element = findSectionElement(doc, plan, section.id)!;
+      expect(sectionIdOf(doc, plan, element), section.id).toBe(section.id);
+      for (const inner of element.querySelectorAll("*")) {
+        expect(sectionIdOf(doc, plan, inner), section.id).toBe(section.id);
+      }
+    }
+  });
+
+  it("finds nothing for the header, the skip link, the page itself or no element", () => {
+    expect(sectionIdOf(doc, plan, doc.querySelector("header")!)).toBeNull();
+    expect(
+      sectionIdOf(doc, plan, doc.querySelector("header nav a")!),
+    ).toBeNull();
+    expect(sectionIdOf(doc, plan, doc.querySelector(".skip-link")!)).toBeNull();
+    expect(sectionIdOf(doc, plan, doc.querySelector("main")!)).toBeNull();
+    expect(sectionIdOf(doc, plan, doc.body)).toBeNull();
+    expect(sectionIdOf(doc, plan, null)).toBeNull();
+  });
+
+  it("finds nothing, not the wrong section, when the page no longer matches the plan", () => {
+    const other = parse(html);
+    other.querySelector("main > *")!.remove();
+    const first = plan.main[1]!;
+    const element = other.querySelector("main > *")!;
+    expect(sectionIdOf(other, plan, element)).toBeNull();
+    void first;
+  });
+});
+
+describe("styled sections in the preview (P3.16)", () => {
+  const styledSpec = editedSpec("valid-studio", (raw) => {
+    const spec = raw as unknown as {
+      pages: { sections: { type: string; style?: unknown }[] }[];
+    };
+    spec.pages[0].sections[0].style = { headingSize: "4xl" };
+    const footer = spec.pages[0].sections.find((s) => s.type === "footer");
+    if (footer) footer.style = { backgroundColor: "#101820" };
+  });
+  const { html, plan } = renderPreviewDocument(styledSpec, "", sectionCss);
+  const doc = parse(html);
+
+  it("still finds each section, the wrapped ones as their wrapper", () => {
+    for (const section of [...plan.main, ...plan.footers]) {
+      const element = findSectionElement(doc, plan, section.id);
+      expect(element, section.id).not.toBeNull();
+      expect(sectionIdOf(doc, plan, element), section.id).toBe(section.id);
+    }
+    const first = findSectionElement(doc, plan, plan.main[0]!.id)!;
+    expect(first.hasAttribute("data-section-style")).toBe(true);
+  });
+
+  it("finds the section for a click anywhere inside a wrapped one, and still nothing for the header", () => {
+    for (const section of [...plan.main, ...plan.footers]) {
+      const element = findSectionElement(doc, plan, section.id)!;
+      for (const inner of element.querySelectorAll("*")) {
+        expect(sectionIdOf(doc, plan, inner), section.id).toBe(section.id);
+      }
+    }
+    expect(sectionIdOf(doc, plan, doc.querySelector("header")!)).toBeNull();
   });
 });

@@ -117,7 +117,7 @@ function buttonVariables(style: ButtonStyle): CssVariables {
  * serif families fall back to Georgia, everything else to the system UI font).
  * The name is already known to be safe; the fallbacks are constants.
  */
-const fontStack = (font: DesignTokens["fonts"]["heading"]): string =>
+export const fontStack = (font: DesignTokens["fonts"]["heading"]): string =>
   `"${font.family}", ${fontFallbackStack(font)}`;
 
 /** Throws when the tokens are not valid; otherwise returns a parsed copy. */
@@ -185,6 +185,22 @@ export function tokensToCssVariables(tokens: DesignTokens): CssVariables {
   return vars;
 }
 
+/** The colour variables of a palette, in the order `tokensToCssVariables` writes them. */
+function colorVariables(colors: DesignTokens["colors"]): CssVariables {
+  return {
+    "--color-primary": colors.primary.toLowerCase(),
+    "--color-secondary": colors.secondary.toLowerCase(),
+    "--color-background": colors.background.toLowerCase(),
+    "--color-text": colors.text.toLowerCase(),
+    ...Object.fromEntries(
+      (["success", "warning", "error", "info"] as const).map((state) => [
+        `--color-${state}`,
+        colors.states[state].toLowerCase(),
+      ]),
+    ),
+  };
+}
+
 const declarations = (vars: CssVariables, indent: string): string =>
   Object.entries(vars)
     .map(([name, value]) => `${indent}${name}: ${value};`)
@@ -207,12 +223,38 @@ const declarations = (vars: CssVariables, indent: string): string =>
  */
 export function tokensToCss(tokens: DesignTokens): string {
   const vars = tokensToCssVariables(tokens);
+  const dark = parseTokens(tokens).darkColors;
+  const darkVars = dark ? colorVariables(dark) : null;
   return [
     "/* Generated from the design tokens. Do not edit by hand. */",
     ":root {",
     declarations(vars, "  "),
     "}",
     "",
+    // A site with a dark palette (P3.13): the dark colours when the visitor
+    // chose dark, or has not chosen and their device prefers it; the light
+    // ones, as above, otherwise. `color-scheme` makes the browser's own
+    // controls and scrollbars follow.
+    ...(darkVars
+      ? [
+          ':root[data-theme="light"] {',
+          "  color-scheme: light;",
+          "}",
+          "",
+          ':root[data-theme="dark"] {',
+          "  color-scheme: dark;",
+          declarations(darkVars, "  "),
+          "}",
+          "",
+          "@media (prefers-color-scheme: dark) {",
+          '  :root:not([data-theme="light"]) {',
+          "    color-scheme: dark;",
+          declarations(darkVars, "    "),
+          "  }",
+          "}",
+          "",
+        ]
+      : []),
     "body {",
     "  margin: 0;",
     "  background: var(--color-background);",

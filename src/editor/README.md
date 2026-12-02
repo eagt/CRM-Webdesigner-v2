@@ -101,3 +101,7 @@ History is append-only: a restore writes a **new** version on top of the one the
 ## Concurrency guard (P4.10)
 
 `use-newer-version.ts` asks the host (`SaveHost.latest`, read-only) for the site's newest version on window focus, when the tab becomes visible and on a slow timer; `NewerVersionNotice.tsx` says what changed (`diffSpecs` + `describeDiff`) and offers Keep editing, Load, or Combine; `merge.ts` (`mergeSpecs(base, theirs, mine)`) is the pure three-way merge: it returns a spec parsed with `siteSpecSchema`, or the list of clashes in words, and never throws or mutates. A merge result is one more history step committed with `setDraft`-style history, never a second save path: only Save version writes, and the repository's `baseVersion` check still refuses a stale save. No Realtime or websocket: detection is a server action reading one row.
+
+## Logo panel (P3.19)
+
+`LogoPanel.tsx` is the first panel on the left, before Pages. It picks the header logo with the media library's picker (`MediaField`), sets a background colour and a size (`meta.logoStyle`) and removes the logo. The tab icon follows it (`logo-icon.ts` makes a 192px square copy in the browser) and a tick box shows it small in the footers. Edits are pure functions in `logo-transforms.ts` (`setLogo`, `setLogoIcon`, `clearLogo`, `setLogoStyle`, `setFooterLogo`); the header is drawn by `src/renderer`. Closed without the site-wide right.

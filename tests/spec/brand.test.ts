@@ -3,6 +3,7 @@ import { tokensToCss } from "@/renderer";
 import {
   brandColors,
   brandFonts,
+  brandPalette,
   brandToTokens,
   checkContrast,
   CURATED_FONTS,
@@ -233,5 +234,147 @@ describe("the starter spec uses the brand", () => {
     );
     expect(spec.design.tokens.colors.primary).toBe("#b45309");
     expect(spec.design.template).toBe(DEFAULT_TEMPLATE.id);
+  });
+});
+
+describe("brandPalette: Primary, Secondary, Background and Text", () => {
+  it("gives what brandColors gives when only the primary was chosen", () => {
+    for (const primary of ["#b45309", "#ffeb3b", "#1a73e8"]) {
+      const old = brandColors(primary);
+      const result = brandPalette({ brandColor: primary });
+      expect(result.colors).toEqual(old.colors);
+      expect(result.adjusted.primary ?? null).toEqual(old.adjusted);
+    }
+  });
+
+  it("is the template's or default palette when no colour was chosen", () => {
+    expect(brandPalette({}).colors).toEqual(DEFAULT_TOKENS.colors);
+  });
+
+  it("uses a secondary, a background and a text colour exactly as chosen when they read well", () => {
+    const { colors, adjusted } = brandPalette({
+      brandColor: "#b45309",
+      secondaryColor: "#4b5563",
+      backgroundColor: "#fffbe6",
+      textColor: "#1c1917",
+    });
+    expect(colors.primary).toBe("#b45309");
+    expect(colors.secondary).toBe("#4b5563");
+    expect(colors.background).toBe("#fffbe6");
+    expect(colors.text).toBe("#1c1917");
+    expect(adjusted).toEqual({});
+    expect(checkContrast(colors).passes).toBe(true);
+  });
+
+  it("applies the colours without a primary, on top of the default palette", () => {
+    const { colors } = brandPalette({ secondaryColor: "#4b5563" });
+    expect(colors.secondary).toBe("#4b5563");
+    expect(colors.primary).toBe(DEFAULT_TOKENS.colors.primary);
+  });
+
+  it("moves a secondary that is too light to the nearest passing shade, and says so", () => {
+    const { colors, adjusted } = brandPalette({ secondaryColor: "#cccccc" });
+    expect(colors.secondary).not.toBe("#cccccc");
+    expect(adjusted.secondary?.from).toBe("#cccccc");
+    expect(adjusted.secondary?.to).toBe(colors.secondary);
+    expect(checkContrast(colors).passes).toBe(true);
+  });
+
+  it("moves a text colour that cannot be read on the background", () => {
+    const { colors, adjusted } = brandPalette({
+      backgroundColor: "#ffffff",
+      textColor: "#bbbbbb",
+    });
+    expect(adjusted.text?.from).toBe("#bbbbbb");
+    expect(colors.text).toBe(adjusted.text?.to);
+    expect(checkContrast(colors).passes).toBe(true);
+  });
+
+  it("uses a dark background as chosen and moves the other colours against it", () => {
+    const { colors } = brandPalette({
+      brandColor: "#4f9cf9",
+      backgroundColor: "#101820",
+    });
+    expect(colors.background).toBe("#101820");
+    expect(checkContrast(colors).passes).toBe(true);
+    // The text became light: it has to be read on the dark background.
+    expect(colors.text).not.toBe(DEFAULT_TOKENS.colors.text);
+  });
+
+  it("always gives a palette that passes the contrast checks, whatever the four colours are", () => {
+    for (const bg of ["#ffffff", "#000000", "#777777", "#808080", "#1a73e8"]) {
+      for (const secondary of ["#ffffff", "#000000", "#cccccc"]) {
+        const { colors } = brandPalette({
+          brandColor: "#ffeb3b",
+          secondaryColor: secondary,
+          backgroundColor: bg,
+          textColor: bg,
+        });
+        expect(checkContrast(colors).passes, `${bg} ${secondary}`).toBe(true);
+        expect(
+          tokensSchema.safeParse({ ...DEFAULT_TOKENS, colors }).success,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("does not change its input", () => {
+    const input = deepFreeze({
+      brandColor: "#ffeb3b",
+      secondaryColor: "#cccccc",
+    });
+    expect(() => brandPalette(input)).not.toThrow();
+  });
+});
+
+describe("brandToTokens with the four colours", () => {
+  it("puts every chosen colour in the tokens", () => {
+    const { tokens } = brandToTokens({
+      fontMood: "modern",
+      brandColor: "#b45309",
+      secondaryColor: "#4b5563",
+      backgroundColor: "#fffbe6",
+      textColor: "#1c1917",
+    });
+    expect(tokens.colors).toMatchObject({
+      primary: "#b45309",
+      secondary: "#4b5563",
+      background: "#fffbe6",
+      text: "#1c1917",
+    });
+    expect(tokensSchema.safeParse(tokens).success).toBe(true);
+  });
+
+  it("reports what it moved, by colour", () => {
+    const result = brandToTokens({
+      fontMood: "modern",
+      secondaryColor: "#cccccc",
+    });
+    expect(result.adjustedColors.secondary?.from).toBe("#cccccc");
+  });
+});
+
+describe("starterSpec with the four colours", () => {
+  it("writes them into the design tokens of a valid spec", () => {
+    const answers = questionnaireAnswersSchema.parse({
+      ...bakery,
+      brand: {
+        ...bakery.brand,
+        secondaryColor: "#4b5563",
+        backgroundColor: "#fffbe6",
+        textColor: "#1c1917",
+      },
+    });
+    const spec = starterSpec(answers, {
+      siteId: "11111111-1111-4111-8111-111111111111",
+      now: "2026-01-01T00:00:00.000Z",
+      updatedBy: "22222222-2222-4222-8222-222222222222",
+    });
+    expect(spec.design.tokens.colors).toMatchObject({
+      primary: "#b45309",
+      secondary: "#4b5563",
+      background: "#fffbe6",
+      text: "#1c1917",
+    });
   });
 });

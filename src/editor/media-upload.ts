@@ -69,6 +69,16 @@ async function sendAll(
   return { ok: true, urls: prepared.uploads.map((u) => u.publicUrl) };
 }
 
+/** "solart-gold-circle-S.png" becomes "solart gold circle S"; "Logo" when nothing readable is left. */
+export function altFromFileName(name: string): string {
+  const readable = name
+    .replace(/\.[^.]*$/, "")
+    .replace(/[-_.]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return readable === "" ? "Logo" : readable;
+}
+
 export interface ImageInput {
   file: File;
   alt: string;

@@ -149,7 +149,7 @@ export function ProviderForm({
           disabled={saving}
           className={styles.primaryButton}
         >
-          {saving ? "Saving…" : "Save the AI service"}
+          {saving ? "Saving…" : "Save the AI Service"}
         </button>
       </form>
       {current ? (
@@ -159,7 +159,7 @@ export function ProviderForm({
             disabled={clearing}
             className={styles.secondaryButton}
           >
-            {clearing ? "Removing…" : "Use the server's own Claude key again"}
+            {clearing ? "Removing…" : "Use the Server's Own Claude Key Again"}
           </button>
         </form>
       ) : null}

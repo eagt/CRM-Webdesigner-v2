@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ClientSubmitOutcome } from "@/crm/client-questionnaire";
 import type { QuestionnaireAnswers } from "@/spec";
 import { answersToDraft } from "./draft";
+import { logoHostFor, type PrepareUpload } from "./logo-browser";
 import { Questionnaire } from "./Questionnaire";
 import styles from "./questionnaire.module.css";
 
@@ -31,10 +32,14 @@ type Send = (request: {
 export function ClientQuestionnaire({
   projectId,
   send,
+  prepareUpload,
 }: {
   projectId: string;
   send: Send;
+  /** The server step that prepares a logo upload (P3.14); absent: no upload. */
+  prepareUpload?: PrepareUpload;
 }) {
+  const logoHost = useMemo(() => logoHostFor(prepareUpload), [prepareUpload]);
   const [answers, setAnswers] = useState<QuestionnaireAnswers | null>(null);
   // The answers being changed after "Go back": the form starts from them.
   const [edited, setEdited] = useState<QuestionnaireAnswers | null>(null);
@@ -103,7 +108,7 @@ export function ClientQuestionnaire({
           disabled={state.kind === "sending"}
           onClick={() => void submit(answers)}
         >
-          {state.kind === "problem" ? "Send again" : "Send my answers"}
+          {state.kind === "problem" ? "Send Again" : "Send My Answers"}
         </button>
         <button
           type="button"
@@ -115,7 +120,7 @@ export function ClientQuestionnaire({
             setAnswers(null);
           }}
         >
-          Go back and change an answer
+          Go Back and Change an Answer
         </button>
       </section>
     );
@@ -125,6 +130,7 @@ export function ClientQuestionnaire({
       key={edited ? "edit" : "new"}
       {...(edited ? { initialDraft: answersToDraft(edited) } : {})}
       onComplete={setAnswers}
+      logoHost={logoHost}
     />
   );
 }

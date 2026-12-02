@@ -13,6 +13,7 @@ import {
   seedTestOrganisation,
   startFakeAi,
   E2E_AUTHOR_ID,
+  E2E_PROJECT_ID,
   type FakeAi,
   type LocalStack,
 } from "./support/e2e-stack";
@@ -22,7 +23,7 @@ import { signInOnce } from "./support/sign-in";
  * P3.9 (signed in since P5.1): the whole questionnaire path in a real browser,
  * against the real server action, the real local database and the real AI code:
  *
- *   sign in -> fill in the questionnaire -> "Write my site" -> version 1 (the
+ *   sign in -> fill in the questionnaire -> "Write My Site" -> version 1 (the
  *   answers) and version 2 (the AI's text) saved -> the saved site, drawn by
  *   the editor's preview.
  *
@@ -94,7 +95,7 @@ test("a person completes the questionnaire and sees the saved, versioned site re
   });
   const page = await context.newPage();
 
-  // --- 1. The questionnaire, and "Write my site" -----------------------------
+  // --- 1. The questionnaire, and "Write My Site" -----------------------------
   const attempts = await openQuestionnaire(page, "/questionnaire");
   for (const step of STEP_FILLERS) {
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(
@@ -104,8 +105,8 @@ test("a person completes the questionnaire and sees the saved, versioned site re
     await next(page);
   }
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Review");
-  await page.getByRole("button", { name: "Finish questionnaire" }).click();
-  await page.getByRole("button", { name: "Write my site" }).click();
+  await page.getByRole("button", { name: "Finish Questionnaire" }).click();
+  await page.getByRole("button", { name: "Write My Site" }).click();
 
   const heading = page.getByRole("heading", { level: 2 });
   await expect(heading).toHaveText("Your site is written and saved");
@@ -113,7 +114,7 @@ test("a person completes the questionnaire and sees the saved, versioned site re
   await expect(page.getByText("Saved as version 2.")).toBeVisible();
   // The sections the AI wrote can each be written again.
   await expect(
-    page.getByRole("button", { name: /^Write again: top banner section/ }),
+    page.getByRole("button", { name: /^Write Again: top banner section/ }),
   ).toBeVisible();
 
   // --- 2. What was saved: version 1 is the answers, version 2 the AI's text ---
@@ -252,7 +253,7 @@ test.describe("nobody who is not signed in can reach or write anything", () => {
       expect(url.pathname, path).toBe("/sign-in");
       expect(url.searchParams.get("next"), path).toBe(path);
       await expect(
-        page.getByRole("heading", { level: 1, name: "Sign in" }),
+        page.getByRole("heading", { level: 1, name: "Sign In" }),
         path,
       ).toBeVisible();
       await expect(page.locator("iframe"), path).toHaveCount(0);
@@ -273,8 +274,8 @@ test.describe("nobody who is not signed in can reach or write anything", () => {
       await step.fill(page);
       await next(page);
     }
-    await page.getByRole("button", { name: "Finish questionnaire" }).click();
-    await page.getByRole("button", { name: "Write my site" }).click();
+    await page.getByRole("button", { name: "Finish Questionnaire" }).click();
+    await page.getByRole("button", { name: "Write My Site" }).click();
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(
       "You are not signed in",
     );
@@ -285,3 +286,177 @@ test.describe("nobody who is not signed in can reach or write anything", () => {
     await context.close();
   });
 });
+
+// P3.13 and P3.14, last in the file because the tests above count the AI's
+// requests and the sites.
+test("a person picks Light and Dark and uploads a logo, and the saved site has both palettes, the logo and its icon", async ({
+  browser,
+}) => {
+  // A real 1x1 PNG: the browser reads it, makes the icon from it and sends both.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const context = await browser.newContext({
+    baseURL: SERVER,
+    storageState: STATE,
+  });
+  const page = await context.newPage();
+  const sitesBefore = (await readSites(stack)).length;
+  await openQuestionnaire(page, "/questionnaire");
+  for (const step of STEP_FILLERS.slice(0, -1)) {
+    await step.fill(page);
+    await next(page);
+  }
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+    "Brand Style",
+  );
+
+  // The theme question sits with the colours, just before the Background colour.
+  const theme = page.getByRole("group", {
+    name: /Which theme should the site have/,
+  });
+  await expect(theme).toBeVisible();
+  await expect(theme.getByLabel(/^Light(?! and)/)).toBeChecked();
+  await page.getByLabel(/^Brand colour/).fill("#b45309");
+  await theme.getByLabel(/^Light and Dark/).check();
+  await page.getByLabel(/^Classic/).check();
+
+  // Upload Logo: a real file, a real signed upload to local storage.
+  await page.getByLabel("Logo file").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+  await expect(page.getByAltText("Your uploaded logo")).toBeVisible();
+  await expect(page.getByText("Logo uploaded.")).toBeVisible();
+  expect(await axeViolations(page), "axe on the brand step").toEqual([]);
+
+  await next(page);
+  await expect(page.getByText("Light and Dark")).toBeVisible();
+  await page.getByRole("button", { name: "Finish Questionnaire" }).click();
+  await page.getByRole("button", { name: "Write My Site" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+    "Your site is written and saved",
+  );
+
+  const sites = await readSites(stack);
+  expect(sites).toHaveLength(sitesBefore + 1);
+  const { siteId, versions } = sites[sites.length - 1];
+  const spec = versions[versions.length - 1].spec as {
+    meta: { logo?: string; favicon?: string };
+    mediaLibrary: { id: string; url: string; width: number }[];
+    design: {
+      tokens: {
+        colors: { background: string };
+        darkColors?: { background: string };
+      };
+    };
+  };
+  expect(spec.design.tokens.colors.background).not.toBe(
+    spec.design.tokens.darkColors?.background,
+  );
+  expect(spec.design.tokens.darkColors).toBeDefined();
+  expect(spec.meta.logo).toBe("logo");
+  expect(spec.meta.favicon).toBe("icon");
+  const logo = spec.mediaLibrary.find((m) => m.id === "logo")!;
+  const icon = spec.mediaLibrary.find((m) => m.id === "icon")!;
+  expect(icon.width).toBe(192);
+  // Both files are really stored, and are served as pictures.
+  for (const url of [logo.url, icon.url]) {
+    const response = await context.request.get(url);
+    expect(response.status(), url).toBe(200);
+    expect(response.headers()["content-type"], url).toContain("image/");
+  }
+
+  // The editor's preview draws the logo in the header, and the switch (hidden
+  // there: the preview has no script).
+  await page.goto(`/sites/${siteId}/editor`);
+  const preview = page.frameLocator('iframe[title^="Preview of the"]');
+  await expect(preview.locator(".site-header__logo")).toHaveAttribute(
+    "src",
+    logo.url,
+  );
+  await expect(preview.locator("[data-theme-toggle]")).toHaveCount(1);
+  await context.close();
+});
+
+// P3.15: the answers are saved the moment the questionnaire is finished, with
+// no AI; writing the site is a second step; and the person can come back.
+test("finishing the questionnaire saves the answers with no AI, and the site can be written later from the project page", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: SERVER,
+    storageState: STATE,
+  });
+  const page = await context.newPage();
+  const sitesBefore = (await readSites(stack)).length;
+  const aiCallsBefore = fakeAi.requests.length;
+  await openQuestionnaire(page, "/questionnaire");
+  for (const step of STEP_FILLERS) {
+    await step.fill(page);
+    await next(page);
+  }
+  await page.getByRole("button", { name: "Finish Questionnaire" }).click();
+
+  // Saved, and only saved: no button was pressed, and the AI heard nothing.
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+    "Your answers are saved",
+  );
+  await expect(
+    page.getByRole("link", { name: "Open the Editor" }),
+  ).toBeVisible();
+  const sites = await readSites(stack);
+  expect(sites).toHaveLength(sitesBefore + 1);
+  const { siteId, versions } = sites[sites.length - 1];
+  expect(versions.map((v) => v.version)).toEqual([1]);
+  expect(versions[0].changeSummary).toBe("Created from the questionnaire");
+  expect(fakeAi.requests).toHaveLength(aiCallsBefore);
+  expect(expectedNoSections(versions[0].spec)).toBe(true);
+
+  // Coming back later: the project page says so and links to what can be done.
+  await page.goto(`/projects/${E2E_PROJECT_ID}?site=${siteId}`);
+  const tools = page.getByRole("region", { name: "Site tools" });
+  await expect(
+    tools.getByText("Your answers are saved. The site has no text yet."),
+  ).toBeVisible();
+  await expect(
+    tools.getByRole("link", { name: "Open the Editor" }),
+  ).toHaveAttribute("href", `/sites/${siteId}/editor`);
+  await expect(
+    tools.getByRole("link", { name: "Edit Answers" }),
+  ).toHaveAttribute("href", `/sites/${siteId}/answers`);
+  expect(await axeViolations(page), "axe on the project page").toEqual([]);
+
+  // Write My Site is the same panel as right after saving, on the saved site.
+  await tools.getByRole("link", { name: "Write My Site" }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${siteId}/continue$`));
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+    "Your answers are saved",
+  );
+  await page.getByRole("button", { name: "Write My Site" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+    "Your site is written and saved",
+  );
+  const after = (await readSites(stack)).find((s) => s.siteId === siteId)!;
+  expect(after.versions.map((v) => v.version)).toEqual([1, 2]);
+  // No second site was made, and the AI was asked exactly once.
+  expect(await readSites(stack)).toHaveLength(sitesBefore + 1);
+  expect(fakeAi.requests).toHaveLength(aiCallsBefore + 1);
+
+  // Once written, the project page says so.
+  await page.goto(`/projects/${E2E_PROJECT_ID}?site=${siteId}`);
+  await expect(
+    page
+      .getByRole("region", { name: "Site tools" })
+      .getByText("The site is written."),
+  ).toBeVisible();
+  await context.close();
+});
+
+/** A site with only its answers has pages and no sections. */
+function expectedNoSections(spec: Record<string, unknown>): boolean {
+  const pages = spec.pages as { sections: unknown[] }[];
+  return pages.length > 0 && pages.every((p) => p.sections.length === 0);
+}

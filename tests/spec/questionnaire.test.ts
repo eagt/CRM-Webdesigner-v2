@@ -316,6 +316,25 @@ describe("brand step", () => {
     }
   });
 
+  it("takes the secondary, background and text colours the same way, each optional", () => {
+    for (const key of ["secondaryColor", "backgroundColor", "textColor"]) {
+      for (const value of ["#1a73e8", "#FFFFFF", "#000000"]) {
+        expect(check({ [key]: value }).success, `${key} ${value}`).toBe(true);
+      }
+      for (const value of ["", "1a73e8", "#fff", "red", "#1a73e8 "]) {
+        expect(check({ [key]: value }).success, `${key} ${value}`).toBe(false);
+      }
+    }
+    expect(
+      check({
+        brandColor: "#1a73e8",
+        secondaryColor: "#444444",
+        backgroundColor: "#fffbe6",
+        textColor: "#111111",
+      }).success,
+    ).toBe(true);
+  });
+
   it("takes an http(s) logo address, nothing else", () => {
     expect(check({ logoUrl: "https://a.example/logo.svg" }).success).toBe(true);
     expect(check({ logoUrl: "http://a.example/logo.svg" }).success).toBe(true);

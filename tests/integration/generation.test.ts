@@ -218,7 +218,7 @@ describe("create: the answers are saved first, then the site is written", () => 
       ]);
       expect(await siteCount()).toBe((before ?? 0) + 1);
 
-      // "Try again": the whole site, on the same site, no second one.
+      // "Try Again": the whole site, on the same site, no second one.
       const retry = retryRequest({
         phase: "error",
         request: { kind: "create", answers: bakery() },
@@ -1308,5 +1308,118 @@ describe("the server log", () => {
     await runGeneration(deps(null), { kind: "create", answers: bakery() });
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+// P3.15: saving the answers needs no AI, and writing is a second step on the
+// saved site, never a second site.
+describe("save, then write", () => {
+  it("saves version 1 with no AI and no key, and logs no usage", async () => {
+    const before = await siteCount();
+    const outcome = await ok(
+      runGeneration(deps(null), { kind: "save", answers: bakery() }),
+    );
+    expect(outcome.did).toBe("save");
+    expect(outcome.site.version).toBe(1);
+    expect(outcome.usage).toEqual({
+      inputTokens: 0,
+      outputTokens: 0,
+      calls: 0,
+    });
+    expect(await siteCount()).toBe((before ?? 0) + 1);
+    expect(await history(outcome.site.siteId)).toEqual([
+      [1, "Created from the questionnaire"],
+    ]);
+    const { count } = await db
+      .from("ai_usage")
+      .select("id", { count: "exact", head: true })
+      .eq("site_id", outcome.site.siteId);
+    expect(count).toBe(0);
+  });
+
+  it("writes the text on the saved site as version 2, as a first write, and makes no second site", async () => {
+    const saved = await ok(
+      runGeneration(deps(null), { kind: "save", answers: bakery() }),
+    );
+    const before = await siteCount();
+    const claude = createMockClaude([whole()]);
+    const written = await ok(
+      runGeneration(deps(claude), {
+        kind: "write",
+        siteId: saved.site.siteId,
+        baseVersion: saved.site.version,
+      }),
+    );
+    expect(written.did).toBe("create");
+    expect(written.site.version).toBe(2);
+    expect(await siteCount()).toBe(before);
+    expect(await history(saved.site.siteId)).toEqual([
+      [2, "Wrote the site with AI"],
+      [1, "Created from the questionnaire"],
+    ]);
+    // The first write is logged as a first write, on this site.
+    const { data } = await db
+      .from("ai_usage")
+      .select("kind, site_id")
+      .eq("site_id", saved.site.siteId);
+    expect(data).toEqual([{ kind: "create", site_id: saved.site.siteId }]);
+  });
+
+  it("without a key, write says so and leaves the saved answers exactly as they were", async () => {
+    const saved = await ok(
+      runGeneration(deps(null), { kind: "save", answers: bakery() }),
+    );
+    expect(
+      await failed(
+        runGeneration(deps(null), {
+          kind: "write",
+          siteId: saved.site.siteId,
+          baseVersion: 1,
+        }),
+      ),
+    ).toMatchObject({ code: "ai_not_set_up" });
+    expect(await history(saved.site.siteId)).toEqual([
+      [1, "Created from the questionnaire"],
+    ]);
+  });
+
+  it("refuses a write from a version that is no longer the latest, before the AI is called", async () => {
+    const saved = await ok(
+      runGeneration(deps(null), { kind: "save", answers: bakery() }),
+    );
+    const claude = createMockClaude([whole()]);
+    const outcome = await failed(
+      runGeneration(deps(claude), {
+        kind: "write",
+        siteId: saved.site.siteId,
+        baseVersion: 7,
+      }),
+    );
+    expect(outcome.code).toBe("conflict");
+    expect(claude.calls).toHaveLength(0);
+  });
+
+  it("refuses a write on another organisation's site", async () => {
+    const saved = await ok(
+      runGeneration(deps(null), { kind: "save", answers: bakery() }),
+    );
+    const outcome = await failed(
+      runGeneration(
+        deps(createMockClaude([whole()]), {
+          actor: {
+            db,
+            organisationId: otherOrg,
+            projectId: otherProject,
+            authorId: author,
+          },
+        }),
+        {
+          kind: "write",
+          siteId: saved.site.siteId,
+          baseVersion: 1,
+        },
+      ),
+    );
+    expect(["not_found", "not_allowed"]).toContain(outcome.code);
   });
 });

@@ -174,7 +174,7 @@ describe("TestEmailForm", () => {
     const { container } = render(<TestEmailForm action={action} />);
     await expectNoA11yViolations(container);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send test email" }));
+      fireEvent.click(screen.getByRole("button", { name: "Send Test Email" }));
     });
     expect(action).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("status").textContent).toMatch(/was sent/);
@@ -189,7 +189,7 @@ describe("TestEmailForm", () => {
     }));
     render(<TestEmailForm action={action} />);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send test email" }));
+      fireEvent.click(screen.getByRole("button", { name: "Send Test Email" }));
     });
     expect(screen.getByRole("alert").textContent).toMatch(/switched off/);
   });

@@ -149,7 +149,7 @@ export function AccessForm({
         </p>
       ) : null}
       <button type="submit" disabled={pending} className={styles.primaryButton}>
-        {pending ? "Saving…" : `Save access to ${project.projectName}`}
+        {pending ? "Saving…" : `Save Access to ${project.projectName}`}
       </button>
     </form>
   );

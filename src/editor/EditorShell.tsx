@@ -37,9 +37,21 @@ import {
   undo,
   type History,
 } from "./history";
-import { NavigationPanel } from "./NavigationPanel";
+import { LogoPanel } from "./LogoPanel";
+import {
+  NavigationPanel,
+  OnePageToggle,
+  StickyHeaderToggle,
+} from "./NavigationPanel";
 import { PageList } from "./PageList";
 import { SeoPanel } from "./SeoPanel";
+import { setAtPath, stringLeaves, type TextTarget } from "./inline-edit";
+import { TextStylePanel } from "./TextStylePanel";
+import {
+  applyRunPatch,
+  reconcileTextStyles,
+  type TextRunPatch,
+} from "./text-style";
 import { PreviewPane } from "./PreviewPane";
 import {
   FULL_RIGHTS,
@@ -47,6 +59,7 @@ import {
   type EditorRights,
 } from "@/crm/save-permission";
 import { Gate } from "./Gate";
+import { FoldPanel } from "./FoldPanel";
 import { DraftPrompt, SavePanel, type DraftNote } from "./SavePanel";
 import type { SaveStatus } from "./save-status";
 import type { SaveHost } from "./save-types";
@@ -67,11 +80,14 @@ import {
   changeVariant,
   moveSection,
   newMediaId,
+  setSectionStyle,
+  setTextStyles,
   setSectionVisible,
   updateMediaItem,
   updateSectionContent,
   type ContentResult,
   type EditRefusal,
+  type SectionStylePatch,
 } from "./transforms";
 import {
   initialSelection,
@@ -154,7 +170,7 @@ export function EditorShell({
   // The draft is the history's present: the spec with the team's edits, in
   // memory (P4.2). Undo and redo move along the history (P4.7); a draft is
   // kept on the device by the autosave below; a version is written only by
-  // "Save version".
+  // "Save Version".
   const [history, setHistory] = useState<History>(() =>
     createHistory(initialSpec),
   );
@@ -250,7 +266,16 @@ export function EditorShell({
 
   const openSection = (sectionId: string) => {
     setHistory(breakRun);
-    setChosen(selectSection(spec, selection, sectionId));
+    // On a one-page site the preview shows every page: a section of another
+    // page opens that page and selects the section.
+    const owner = spec.pages.find((candidate) =>
+      candidate.sections.some((section) => section.id === sectionId),
+    );
+    const from =
+      owner && owner.id !== selection.pageId
+        ? selectPage(spec, selection, owner.id)
+        : selection;
+    setChosen(selectSection(spec, from, sectionId));
     const index = sections.findIndex((section) => section.id === sectionId);
     const entry = sections[index];
     if (!entry) return;
@@ -337,10 +362,21 @@ export function EditorShell({
     const result = updateSectionContent(spec, sectionId, content, extra);
     // Typing in one section is one undo step; a media pick is a step of its own.
     if (result.ok) {
-      setDraft(
-        result.spec,
-        extra?.addMedia ? undefined : `content:${sectionId}`,
-      );
+      // Styled words move with the text, or go when the text under them changes.
+      const before = spec.pages
+        .flatMap((page) => page.sections)
+        .find((candidate) => candidate.id === sectionId);
+      let nextSpec = result.spec;
+      if (before?.textStyles) {
+        const kept = reconcileTextStyles(
+          before.content,
+          content,
+          before.textStyles,
+        );
+        const fixed = setTextStyles(nextSpec, sectionId, kept);
+        if (fixed.ok) nextSpec = fixed.spec;
+      }
+      setDraft(nextSpec, extra?.addMedia ? undefined : `content:${sectionId}`);
     }
     return result;
   };
@@ -359,12 +395,65 @@ export function EditorShell({
     [spec, mediaHost, setDraft],
   );
 
+  // The text, or the words in it, chosen on the preview to be styled (P3.17).
+  const [textTarget, setTextTarget] = useState<TextTarget | null>(null);
+  const targetSection =
+    textTarget && textTarget.sectionId === selection.sectionId
+      ? (spec.pages
+          .flatMap((candidate) => candidate.sections)
+          .find((candidate) => candidate.id === textTarget.sectionId) ?? null)
+      : null;
+  const targetText = textTarget
+    ? stringLeaves(targetSection?.content).find(
+        (leaf) => leaf.path.join(".") === textTarget.path,
+      )?.value
+    : undefined;
+  const styleText = (patch: TextRunPatch) => {
+    if (!textTarget || !targetSection || targetText === undefined) return;
+    const old = targetSection.textStyles ?? {};
+    const runs = applyRunPatch(
+      old[textTarget.path] ?? [],
+      targetText.length,
+      textTarget.start,
+      textTarget.end,
+      patch,
+    );
+    const styles = { ...old };
+    if (runs.length > 0) styles[textTarget.path] = runs;
+    else delete styles[textTarget.path];
+    const result = setTextStyles(
+      spec,
+      textTarget.sectionId,
+      Object.keys(styles).length > 0 ? styles : undefined,
+    );
+    if (result.ok) {
+      setDraft(result.spec, `textstyle:${textTarget.sectionId}`);
+      setAnnouncement(UI.textStyle.changed);
+    }
+  };
+
   const setVisible = (sectionId: string, visible: boolean) => {
     const result = setSectionVisible(spec, sectionId, visible);
     if (!result.ok) return;
     setDraft(result.spec);
     setAnnouncement(
       UI.form.visibleChanged(selectedEntry?.label ?? "Section", visible),
+    );
+  };
+
+  // A section's own look (P3.16): one undo step per change, like the other edits.
+  const setStyle = (sectionId: string, patch: SectionStylePatch) => {
+    const result = setSectionStyle(spec, sectionId, patch);
+    if (!result.ok) return;
+    setDraft(result.spec);
+    const label = selectedEntry?.label ?? "Section";
+    const stillStyled = result.spec.pages
+      .flatMap((page) => page.sections)
+      .find((section) => section.id === sectionId)?.style;
+    setAnnouncement(
+      stillStyled
+        ? UI.sectionStyle.changed(label)
+        : UI.sectionStyle.resetDone(label),
     );
   };
 
@@ -535,7 +624,7 @@ export function EditorShell({
    * as a NEW version on top of the one this editor is on, and the editor then
    * adopts that new version as its baseline (spec, version, saved state).
    * With unsaved changes the undo history is kept and the restored version is
-   * one more step on it, so "Undo last change" brings the unsaved work back;
+   * one more step on it, so "Undo Last Change" brings the unsaved work back;
    * with none, the history starts again from the restored version. A draft
    * is never a version, so nothing unsaved is written by a restore.
    */
@@ -779,21 +868,43 @@ export function EditorShell({
       />
 
       <div className={styles.sidebar}>
-        <nav aria-labelledby={pagesId} className={styles.panel}>
-          <h2 id={pagesId} className={styles.heading}>
-            {UI.pagesHeading}
-          </h2>
+        <Gate
+          open={rights.siteWide}
+          reason={rights.readOnly ? undefined : UI.rights.siteWide}
+        >
+          <LogoPanel
+            spec={spec}
+            onSpec={setDraft}
+            announce={setAnnouncement}
+            media={mediaEnv}
+          />
+        </Gate>
+
+        <FoldPanel as="nav" headingId={pagesId} heading={UI.pagesHeading}>
           <PageList
             pages={pages}
             selectedPageId={selection.pageId}
             onSelect={openPage}
           />
-        </nav>
+          {/* The reason is given once, in the panels below. */}
+          <Gate open={rights.siteWide}>
+            <OnePageToggle
+              spec={spec}
+              onSpec={setDraft}
+              announce={setAnnouncement}
+            />
+            <StickyHeaderToggle
+              spec={spec}
+              onSpec={setDraft}
+              announce={setAnnouncement}
+            />
+          </Gate>
+        </FoldPanel>
 
-        <section aria-labelledby={sectionsId} className={styles.panel}>
-          <h2 id={sectionsId} className={styles.heading}>
-            {UI.sectionsHeading(page.title)}
-          </h2>
+        <FoldPanel
+          headingId={sectionsId}
+          heading={UI.sectionsHeading(page.title)}
+        >
           <SectionList
             sections={sections}
             selectedSectionId={selection.sectionId}
@@ -820,7 +931,72 @@ export function EditorShell({
               onAdd={add}
             />
           </Gate>
-        </section>
+        </FoldPanel>
+      </div>
+
+      <section aria-labelledby={previewId} className={styles.preview}>
+        {/* tabIndex -1: the skip link moves focus here, in every browser. */}
+        <h2 id={previewId} tabIndex={-1} className={styles.heading}>
+          {UI.previewHeading}
+        </h2>
+        <p className={styles.help}>{UI.previewHelp}</p>
+        <DevicePicker
+          device={device}
+          onChange={(next) => {
+            setDevice(next);
+            setAnnouncement(
+              UI.device.chosen(UI.device[next], deviceWidth(next)),
+            );
+          }}
+        />
+        <PreviewPane
+          spec={spec}
+          slug={spec.meta.layout === "single" ? "" : page.slug}
+          pageTitle={page.title}
+          sectionCss={sectionCss}
+          selectedSectionId={selection.sectionId}
+          // A click inside a section selects it, like choosing it in the list.
+          onSelectSection={openSection}
+          // Typing on the preview: the same edit as typing in the panel.
+          onTextTarget={setTextTarget}
+          onEditText={
+            sectionOpen
+              ? (sectionId, path, value) => {
+                  const section = spec.pages
+                    .flatMap((candidate) => candidate.sections)
+                    .find((candidate) => candidate.id === sectionId);
+                  if (!section || !mayEditSection(rights, sectionId))
+                    return false;
+                  const result = editContent(
+                    sectionId,
+                    setAtPath(section.content, path, value),
+                  );
+                  return result.ok;
+                }
+              : undefined
+          }
+          device={device}
+          onOpenPage={(slug) => {
+            const target = spec.pages.find(
+              (candidate) => candidate.slug === slug,
+            );
+            if (target) openPage(target.id);
+          }}
+        />
+      </section>
+
+      <aside aria-label={UI.editPanels} className={styles.panels}>
+        {targetSection && textTarget && targetText !== undefined ? (
+          <Gate open={sectionOpen} reason={sectionReason}>
+            <TextStylePanel
+              target={textTarget}
+              runs={targetSection.textStyles?.[textTarget.path] ?? []}
+              textLength={targetText.length}
+              siteColors={spec.design.tokens.colors}
+              onPatch={styleText}
+            />
+          </Gate>
+        ) : null}
 
         <Gate open={sectionOpen} reason={sectionReason}>
           <SectionPanel
@@ -830,6 +1006,8 @@ export function EditorShell({
             onContent={editContent}
             media={mediaEnv}
             onVisible={setVisible}
+            siteColors={spec.design.tokens.colors}
+            onStyle={setStyle}
             announce={setAnnouncement}
           />
         </Gate>
@@ -878,38 +1056,7 @@ export function EditorShell({
           announce={setAnnouncement}
           canRestore={rights.restore}
         />
-      </div>
-
-      <section aria-labelledby={previewId} className={styles.preview}>
-        {/* tabIndex -1: the skip link moves focus here, in every browser. */}
-        <h2 id={previewId} tabIndex={-1} className={styles.heading}>
-          {UI.previewHeading}
-        </h2>
-        <p className={styles.help}>{UI.previewHelp}</p>
-        <DevicePicker
-          device={device}
-          onChange={(next) => {
-            setDevice(next);
-            setAnnouncement(
-              UI.device.chosen(UI.device[next], deviceWidth(next)),
-            );
-          }}
-        />
-        <PreviewPane
-          spec={spec}
-          slug={page.slug}
-          pageTitle={page.title}
-          sectionCss={sectionCss}
-          selectedSectionId={selection.sectionId}
-          device={device}
-          onOpenPage={(slug) => {
-            const target = spec.pages.find(
-              (candidate) => candidate.slug === slug,
-            );
-            if (target) openPage(target.id);
-          }}
-        />
-      </section>
+      </aside>
 
       <p role="status" className={styles.visuallyHidden}>
         {announcement}

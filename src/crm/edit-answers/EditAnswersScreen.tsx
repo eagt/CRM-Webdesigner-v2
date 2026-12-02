@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   ReadAnswersOutcome,
   SaveAnswersOutcome,
@@ -10,6 +10,10 @@ import {
   type GenerationFlowProps,
 } from "@/crm/generation/GenerationFlow";
 import { answersToDraft } from "@/crm/questionnaire/draft";
+import {
+  logoHostFor,
+  type PrepareUpload,
+} from "@/crm/questionnaire/logo-browser";
 import { Questionnaire } from "@/crm/questionnaire/Questionnaire";
 import styles from "@/crm/questionnaire/questionnaire.module.css";
 import type { SiteView } from "@/crm/generation/types";
@@ -42,6 +46,8 @@ export interface EditAnswersScreenProps {
   host?: AnswersHost;
   /** The generation server step (P3.6); absent: writing again is unavailable. */
   generate?: GenerationFlowProps["run"];
+  /** The server step that prepares a logo upload (P3.14); absent: no upload. */
+  prepareUpload?: PrepareUpload;
 }
 
 type Notice =
@@ -67,7 +73,9 @@ export function EditAnswersScreen({
   answers: initialAnswers,
   host,
   generate,
+  prepareUpload,
 }: EditAnswersScreenProps) {
+  const logoHost = useMemo(() => logoHostFor(prepareUpload), [prepareUpload]);
   const [version, setVersion] = useState(initialVersion);
   const [stored, setStored] = useState(initialAnswers);
   const [formKey, setFormKey] = useState(0);
@@ -237,6 +245,7 @@ export function EditAnswersScreen({
         initialDraft={answersToDraft(stored)}
         submitLabel={UI.submit}
         onComplete={save}
+        logoHost={logoHost}
       />
     </div>
   );

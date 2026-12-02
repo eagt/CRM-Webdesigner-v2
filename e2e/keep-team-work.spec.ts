@@ -150,7 +150,7 @@ test("edit the answers, write again: the team's work is still there", async ({
   await page.goto(`${SERVER}/sites/${siteId}/answers`);
   await page.getByLabel("Business name").fill("Fennel & Flour, Reborn");
   for (let i = 0; i < 6; i++) {
-    await page.getByRole("button", { name: /^(Next|Review answers)$/ }).click();
+    await page.getByRole("button", { name: /^(Next|Review Answers)$/ }).click();
   }
   await page.getByRole("button", { name: "Save answers" }).click();
   await expect(
@@ -164,7 +164,7 @@ test("edit the answers, write again: the team's work is still there", async ({
 
   // The question names what goes and what stays, from this very site.
   await page
-    .getByRole("button", { name: "Write the whole site again" })
+    .getByRole("button", { name: "Write the Whole Site Again" })
     .click();
   const group = page.getByRole("group", {
     name: "Write the whole site again?",
@@ -187,7 +187,7 @@ test("edit the answers, write again: the team's work is still there", async ({
   expect(await axeViolations(page)).toEqual([]);
   expect(fakeAi.requests).toHaveLength(0);
 
-  await group.getByRole("button", { name: "Yes, write it again" }).click();
+  await group.getByRole("button", { name: "Yes, Write It Again" }).click();
   await expect(
     page.getByRole("heading", { name: "The whole site was written again" }),
   ).toBeFocused();

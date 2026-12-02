@@ -72,6 +72,33 @@ export function starterSpec(
   const pages = PAGE_OPTIONS.filter((page) =>
     checked.pages.wanted.includes(page),
   );
+  // An uploaded logo (P3.14): the picture is the header logo, its small copy
+  // the browser-tab icon (the picture itself when there is no copy).
+  const { logo } = checked.brand;
+  const logoMedia = logo
+    ? [
+        {
+          id: "logo",
+          kind: "image" as const,
+          url: logo.url,
+          alt: business.name,
+          width: logo.width,
+          height: logo.height,
+        },
+        ...(logo.icon
+          ? [
+              {
+                id: "icon",
+                kind: "image" as const,
+                url: logo.icon.url,
+                alt: business.name,
+                width: logo.icon.width,
+                height: logo.icon.height,
+              },
+            ]
+          : []),
+      ]
+    : [];
   return siteSpecSchema.parse({
     schemaVersion: CURRENT_SCHEMA_VERSION,
     meta: {
@@ -79,6 +106,7 @@ export function starterSpec(
       name: business.name,
       language: business.language,
       status: "draft",
+      layout: "single",
       seo: {
         titleTemplate: `%s | ${business.name}`,
         description: shorten(
@@ -89,6 +117,7 @@ export function starterSpec(
       version: 1,
       updatedAt: now,
       updatedBy,
+      ...(logo ? { logo: "logo", favicon: logo.icon ? "icon" : "logo" } : {}),
     },
     source: questionnaireSource(checked),
     design: {
@@ -101,7 +130,7 @@ export function starterSpec(
       title: PAGE_TITLES[page],
       sections: [],
     })),
-    mediaLibrary: [],
+    mediaLibrary: logoMedia,
     galleries: [],
     blog: { posts: [], settings: { postsPerPage: 10, categories: [] } },
     navigation: {

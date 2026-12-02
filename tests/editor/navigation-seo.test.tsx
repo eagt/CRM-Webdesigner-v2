@@ -85,7 +85,7 @@ describe("navigation panel", () => {
       studio.pages[1].id,
     );
     fireEvent.click(
-      within(group).getByRole("button", { name: "Add link to footer" }),
+      within(group).getByRole("button", { name: "Add Link to Footer" }),
     );
     expect(status()).toContain(`${studio.pages[1].title} added to the footer`);
     expect(
@@ -117,7 +117,7 @@ describe("navigation panel", () => {
       "javascript:alert(1)",
     );
     fireEvent.click(
-      within(group).getByRole("button", { name: "Add link to header" }),
+      within(group).getByRole("button", { name: "Add Link to Header" }),
     );
     expect(within(group).getByRole("alert").textContent).toContain("https://");
     type(
@@ -127,7 +127,7 @@ describe("navigation panel", () => {
       "https://example.com/blog",
     );
     fireEvent.click(
-      within(group).getByRole("button", { name: "Add link to header" }),
+      within(group).getByRole("button", { name: "Add Link to Header" }),
     );
     expect(within(group).queryByRole("alert")).toBeNull();
     expect(status()).toContain("Blog added to the header");
@@ -232,13 +232,13 @@ describe("search and sharing panel", () => {
     expect(srcdoc()).toContain("noindex");
     fireEvent.click(
       within(seo()).getByRole("button", {
-        name: "Remove this page's search overrides",
+        name: "Remove This Page's Search Overrides",
       }),
     );
     expect(status()).toContain("overrides of");
     expect(
       within(seo())
-        .getByRole("button", { name: "Remove this page's search overrides" })
+        .getByRole("button", { name: "Remove This Page's Search Overrides" })
         .getAttribute("aria-disabled"),
     ).toBe("true");
   });
@@ -249,7 +249,7 @@ describe("search and sharing panel", () => {
       within(nav()).getByRole("textbox", { name: "Header link 1 text" }),
       "Changed",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Undo last change" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo Last Change" }));
     expect(
       within(nav()).getByRole("textbox", { name: "Header link 1 text" }),
     ).toHaveProperty("value", studio.navigation.header[0].label);

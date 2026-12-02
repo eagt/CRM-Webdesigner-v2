@@ -47,7 +47,7 @@ describe("RoleForm", () => {
     fireEvent.change(screen.getByLabelText("Role"), {
       target: { value: "client" },
     });
-    await submit("Save role");
+    await submit("Save Role");
     const data = action.mock.calls[0][1];
     expect(data.get("userId")).toBe(USER);
     expect(data.get("role")).toBe("client");
@@ -63,7 +63,7 @@ describe("RoleForm", () => {
         action={async () => failed("The organisation needs an administrator.")}
       />,
     );
-    await submit("Save role");
+    await submit("Save Role");
     expect(screen.getByRole("alert").textContent).toBe(
       "The organisation needs an administrator.",
     );
@@ -126,7 +126,7 @@ describe("AccessForm", () => {
       screen.getByRole("checkbox", { name: /^Change the design/ }),
     );
     fireEvent.click(screen.getByRole("checkbox", { name: "Home: hero" }));
-    await submit("Save access to Studio launch");
+    await submit("Save Access to Studio launch");
     const data = action.mock.calls[0][1];
     expect(data.get("userId")).toBe(USER);
     expect(data.get("projectId")).toBe(PROJECT);
@@ -165,7 +165,7 @@ describe("AccessForm", () => {
         action={async () => failed("That could not be saved. Try again.")}
       />,
     );
-    await submit(/^Save access/);
+    await submit(/^Save Access/);
     expect(screen.getByRole("alert").textContent).toBe(
       "That could not be saved. Try again.",
     );
@@ -275,7 +275,7 @@ describe("ProviderForm", () => {
     fireEvent.click(
       screen.getByRole("checkbox", { name: "Remove the saved key" }),
     );
-    await submit("Save the AI service");
+    await submit("Save the AI Service");
     const data = action.mock.calls[0][1];
     expect(data.get("kind")).toBe("openai_compatible");
     expect(data.get("baseUrl")).toBe("https://api.example.com/v1");
@@ -300,7 +300,7 @@ describe("ProviderForm", () => {
         }
       />,
     );
-    await submit("Save the AI service");
+    await submit("Save the AI Service");
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("Enter the key again.");
     expect(alert.querySelectorAll("li")).toHaveLength(1);
@@ -329,7 +329,7 @@ describe("ProviderForm", () => {
     fireEvent.change(screen.getByLabelText("Key"), {
       target: { value: "sk-typed-secret-123456" },
     });
-    await submit("Save the AI service");
+    await submit("Save the AI Service");
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(
       (screen.getByLabelText("Service address") as HTMLInputElement).value,
@@ -351,7 +351,7 @@ describe("ProviderForm", () => {
         clearAction={clear}
       />,
     );
-    await submit("Use the server's own Claude key again");
+    await submit("Use the Server's Own Claude Key Again");
     expect(clear).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("status").textContent).toBe(
       "The server's own Claude key is used again.",

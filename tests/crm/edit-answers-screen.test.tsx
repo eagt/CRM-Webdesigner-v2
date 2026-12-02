@@ -69,7 +69,7 @@ const click = (name: string | RegExp) =>
 /** Walk the seven steps to the review and press the submit button. */
 async function submit() {
   for (let i = 0; i < 6; i++) {
-    click(/^(Next|Review answers)$/);
+    click(/^(Next|Review Answers)$/);
   }
   await act(async () => click(UI.submit));
 }
@@ -148,7 +148,7 @@ describe("EditAnswersScreen", () => {
   it("writes one section again from the new answers", async () => {
     const { generate } = setup();
     await submit();
-    await act(async () => click(/Write again/));
+    await act(async () => click(/Write Again/));
     expect(generate).toHaveBeenCalledWith({
       kind: "section",
       siteId: SITE_ID,
@@ -229,7 +229,7 @@ describe("EditAnswersScreen", () => {
     const { save } = setup({
       save: () => new Promise((resolve) => (finish = resolve)),
     });
-    for (let i = 0; i < 6; i++) click(/^(Next|Review answers)$/);
+    for (let i = 0; i < 6; i++) click(/^(Next|Review Answers)$/);
     await act(async () => click(UI.submit));
     expect(status()).toBe(UI.saving);
     await act(async () => click(UI.submit));

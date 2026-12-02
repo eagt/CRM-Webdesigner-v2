@@ -21,7 +21,13 @@ async function Projects() {
       </p>
     );
   }
-  return <ProjectList outcome={await listViewableProjects(viewer)} />;
+  return (
+    <ProjectList
+      outcome={await listViewableProjects(viewer)}
+      // Writing a site is the team's, never a client's (P5.10).
+      canCreate={viewer.role !== "client"}
+    />
+  );
 }
 
 export default function ProjectsPage() {

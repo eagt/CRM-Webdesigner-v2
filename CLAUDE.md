@@ -56,6 +56,7 @@ Code lives in `src/`. Each folder has a short `README.md` saying what belongs th
 - TypeScript strict mode. No `any` without a comment explaining why.
 - Validate the spec with a Zod schema at every boundary (API input, DB read/write, AI output, import/export).
 - Section components are mobile-first, use only design tokens, and meet WCAG 2.2 AA.
+- **Button and link-button labels use Title Case:** capitalise every main word, keep short connecting words lowercase (in, on, of, to, for, and, a, the, with, at, by, from), and always capitalise the first word. For example "New Site", "Request Changes", "Sign Out", "Back to Projects". This covers every `<button>` and every link styled or used as a button, in the CRM, the editor and the client portal. Put labels in the folder's strings file, and test the label text. It does not apply to headings, body text or the exported site's own content.
 - Access control is enforced with Supabase row-level security, not only in the UI.
 - Clients can never delete content.
 - Never commit secrets. Use `.env` files and keep `.env` in `.gitignore`.
@@ -71,6 +72,12 @@ The task list is `docs/tasks.md`. It follows the brief's build order.
 - If work turns up a new task, add it to the right phase in `docs/tasks.md` instead of doing it silently.
 - When every task in a phase is ticked, check the phase's "Done when" line before starting the next phase.
 - **Next-task prompt:** only when stopping before a phase is finished (see "Working through a phase on my own"). Then end the reply with a ready-to-paste prompt (one code block) for the next unticked task, built from the files and not from memory: files to read first; the task and a suggested branch name; context (what was just merged, with PR number and commit, and decisions later tasks must keep); scope boundaries; tests; the machine rules. At the end of a phase the final report carries the prompt for the next phase's first task instead.
+
+## Change requests: do it, show it, wait
+
+When the owner asks for a change (a colour, a layout, a field, a wording), make it straight away and say it is done. Run only the scoped checks for the files changed (see "Scoped test runs"). Make sure the owner can look at it locally (dev server on port 3000, local stack up).
+
+Then **stop and wait**. Do not push, open a pull request, run the Linux screenshot workflow, wait for CI or merge until the owner says the change is right and the task can close. More changes may come first; do each the same way. After the owner's go-ahead, do the whole close-out in one pass: commit, one pull request, Linux baselines if needed, green CI, squash-merge. This overrides the standing authorisation below for the push, pull request and merge steps, until the owner has approved the change.
 
 ## Branching and pull requests
 
@@ -109,6 +116,8 @@ Each task: branch, build with tests, scoped local checks, pull request, green CI
 **Stop only when:** the phase's tasks are all done or all remaining ones wait for the owner; `pnpm test:all` or CI fails twice on a cause that cannot be found; or something would cost money, expose a secret or change visibility. Then: run the phase's "Done when" check and the full suite on `main`, push the phase tag if it passes, and report in this order: what was merged (PR numbers), what the owner must do (a short numbered list, only real actions), what is verified and what is not, and the prompt for the next phase.
 
 ## Testing (required for every task)
+
+**Test-driven development, always.** This includes change requests and bug fixes. Order: (1) write the failing test, (2) run it and confirm it fails for the right reason, (3) write the code, (4) run it and confirm it passes. Never write the code first. When presenting a plan, list the tests before the code.
 
 Tests are part of every task, not a separate phase. A task is done only when:
 

@@ -5,6 +5,7 @@ import {
   planPage,
   siteCss,
   type PagePlan,
+  finishMarkup,
 } from "@/renderer";
 import type { SiteSpec } from "@/spec";
 
@@ -37,10 +38,13 @@ export function renderPortalDocument(
   sectionCss: readonly string[],
 ): PortalDocument {
   const shown = pageSlugs(spec).includes(slug) ? slug : "";
-  const plan = planPage(spec, shown, { basePath: PORTAL_PREVIEW_BASE });
+  const plan = planPage(spec, shown, {
+    basePath: PORTAL_PREVIEW_BASE,
+    layout: "pages",
+  });
   const css = siteCss(spec.design.tokens, sectionCss);
   const markup = renderToStaticMarkup(<PageDocument plan={plan} css={css} />);
-  return { html: `<!DOCTYPE html>${markup}`, plan, slug: shown };
+  return { html: `<!DOCTYPE html>${finishMarkup(markup)}`, plan, slug: shown };
 }
 
 /** The slug of the page a preview link points at, or `null` for any other link. */

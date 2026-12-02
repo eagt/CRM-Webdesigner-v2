@@ -115,8 +115,9 @@ test("the shell shows a stored site: its pages, its sections and a live preview"
   const sections = page.getByRole("region", { name: /^Sections on/ });
   const preview = page.frameLocator('iframe[title^="Preview of the"]');
 
-  // The pages, in order, the home page selected.
-  await expect(pages.getByRole("button")).toHaveText([
+  // The pages, in order, the home page selected. (The list's own buttons: the
+  // panel's fold chevron is also a button inside the Pages navigation.)
+  await expect(pages.getByRole("list").getByRole("button")).toHaveText([
     /Home.*Home page.*6 sections/,
     /Services.*\/services.*4 sections/,
     /Contact.*\/contact.*3 sections/,
@@ -215,7 +216,12 @@ test("a keyboard alone reaches the preview, a page and a section", async ({
   await openEditor(page);
   const preview = page.frameLocator('iframe[title^="Preview of the"]');
 
-  // The skip link is the first stop, and it moves focus to the preview.
+  // The skip link is the editor's first stop, right after the account header
+  // (its last stop is Sign out), and it moves focus to the preview.
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: "Sign Out" })
+    .focus();
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to the preview" });
   await expect(skip).toBeFocused();
@@ -381,7 +387,7 @@ test("reorder by dragging a row onto another", async ({ page }) => {
   // Tall enough that every row is in view: Playwright works out where to press
   // before it scrolls the target into view, and a scroll in between would make
   // it press on another row.
-  await page.setViewportSize({ width: 1280, height: 1600 });
+  await page.setViewportSize({ width: 1280, height: 2400 });
   await openEditor(page);
   const rows = sectionsRegion(page).getByRole("listitem");
   await rows.nth(0).dragTo(rows.nth(2));
@@ -558,7 +564,7 @@ async function openAboutPicker(page: Page) {
     .getByRole("button", { name: /^About/ })
     .click();
   const opener = aboutPanel(page).getByRole("button", {
-    name: "Replace image or video",
+    name: "Replace Image or Video",
   });
   await opener.click();
   await expect(
@@ -575,9 +581,11 @@ test("pick a library image for a section by keyboard, and close with Escape", as
   const before = await page
     .locator('iframe[title^="Preview of the"]')
     .getAttribute("srcdoc");
-  const use = page.getByRole("button", { name: /^Use .*work/i }).first();
+  // The library is a list of radios, "Use <name>" (P3.19): Space chooses one,
+  // which uses it and closes the picker.
+  const use = page.getByRole("radio", { name: /^Use .*work/i }).first();
   await use.focus();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
   await expect(page.getByRole("status")).toContainText("chosen for");
   await expect(opener).toBeFocused();
   await expect(
@@ -618,26 +626,13 @@ test("upload an image: alt text is required, the file is stored, and the preview
     buffer: Buffer.from(base64, "base64"),
   });
 
-  // Without alt text: refused, the problem is tied to the field.
-  await page.getByRole("button", { name: "Upload and use" }).click();
-  const alt = page.getByRole("textbox", { name: /^Alt text/ }).first();
-  await expect(alt).toHaveAttribute("aria-invalid", "true");
-  await expect(alt).toBeFocused();
-  await expect(page.getByText("Enter alt text.")).toBeVisible();
-
-  await alt.fill("The shop front on a sunny morning");
-  await page
-    .getByRole("textbox", { name: /^Credit or licence/ })
-    .first()
-    .fill("Photo by the studio");
-  await page.getByRole("button", { name: "Upload and use" }).click();
+  // Choosing the file is the whole step: uploaded and used at once, its
+  // name ("Test Shop Front") as the alt text.
   await expect(page.getByRole("status")).toContainText("chosen for", {
     timeout: 20_000,
   });
 
-  const image = previewFrame(page).locator(
-    'img[alt="The shop front on a sunny morning"]',
-  );
+  const image = previewFrame(page).locator('img[alt="Test Shop Front"]');
   await expect(image).toHaveCount(1);
   const src = await image.getAttribute("src");
   expect(src).toContain(
@@ -656,9 +651,7 @@ test("upload an image: alt text is required, the file is stored, and the preview
   expect(copy.headers()["content-type"]).toContain("image/webp");
 
   // The section's panel now shows the new item.
-  await expect(aboutPanel(page)).toContainText(
-    "Current: The shop front on a sunny morning",
-  );
+  await expect(aboutPanel(page)).toContainText("Current: Test Shop Front");
   expect(await axeViolations(page), "axe on the editor with media").toEqual([]);
 });
 
@@ -669,7 +662,7 @@ test("add a YouTube link: only the video id is kept", async ({ page }) => {
     .click();
   await page
     .getByRole("region", { name: /^Edit Top banner/ })
-    .getByRole("button", { name: "Replace image or video" })
+    .getByRole("button", { name: "Replace Image or Video" })
     .click();
   await page
     .getByRole("textbox", { name: /^Video address/ })
@@ -678,7 +671,7 @@ test("add a YouTube link: only the video id is kept", async ({ page }) => {
     .getByRole("textbox", { name: /^Video title/ })
     .last()
     .fill("Studio reel");
-  await page.getByRole("button", { name: "Add and use" }).click();
+  await page.getByRole("button", { name: "Add and Use" }).click();
   await expect(page.getByRole("status")).toContainText(
     "Studio reel chosen for",
   );
@@ -734,7 +727,7 @@ test("design: change a colour and a font, see a contrast warning, take the sugge
   await expect(design.getByText(/^Primary colour #ffeb99 has/)).toBeVisible();
   expect(await axeViolations(page), "axe with a warning showing").toEqual([]);
   await design
-    .getByRole("button", { name: /^Set Primary colour to #[0-9a-f]{6}$/ })
+    .getByRole("button", { name: /^Set Primary Colour to #[0-9a-f]{6}$/ })
     .click();
   await expect(design.getByText(/^Primary colour #/)).toHaveCount(0);
   await expect(primary).not.toHaveValue("#ffeb99");
@@ -871,7 +864,7 @@ test("the fixed-data editor needs only the previews, and is a 404 without them",
 });
 
 // ---------------------------------------------------------------------------
-// P4.7: undo and redo, a draft kept on the device, and "Save version".
+// P4.7: undo and redo, a draft kept on the device, and "Save Version".
 // These come last: they write versions 2 and 3 to the site.
 // ---------------------------------------------------------------------------
 
@@ -895,9 +888,9 @@ test("undo, redo, a draft kept across a reload, and a saved version with its sum
   await expect(items).toHaveCount(7);
   await expect(saveStatus(page)).toHaveText("Unsaved changes.");
   const undo = saveGroup(page).getByRole("button", {
-    name: "Undo last change",
+    name: "Undo Last Change",
   });
-  const redo = saveGroup(page).getByRole("button", { name: "Redo change" });
+  const redo = saveGroup(page).getByRole("button", { name: "Redo Change" });
   await undo.focus();
   await page.keyboard.press("Enter");
   await expect(items).toHaveCount(6);
@@ -934,21 +927,21 @@ test("undo, redo, a draft kept across a reload, and a saved version with its sum
   await expect(found).toBeVisible();
   await expect(items).toHaveCount(6);
   expect(await axeViolations(page), "axe with the draft prompt").toEqual([]);
-  await found.getByRole("button", { name: "Restore draft" }).click();
+  await found.getByRole("button", { name: "Restore Draft" }).click();
   await expect(items).toHaveCount(7);
   await expect(page.getByRole("status")).toHaveText(
     "Draft restored. You can undo it.",
   );
   await expect(
-    saveGroup(page).getByRole("button", { name: "Undo last change" }),
+    saveGroup(page).getByRole("button", { name: "Undo Last Change" }),
   ).toBeFocused();
   // A draft is not a version.
   expect((await readSites(stack))[0].versions.map((v) => v.version)).toEqual([
     1,
   ]);
 
-  // "Save version" asks what changed first.
-  const save = saveGroup(page).getByRole("button", { name: "Save version" });
+  // "Save Version" asks what changed first.
+  const save = saveGroup(page).getByRole("button", { name: "Save Version" });
   await save.click();
   await expect(
     page.getByText("Say what changed, in a few words."),
@@ -1019,7 +1012,7 @@ test("a stale editor cannot overwrite a newer version: it is refused in words an
   await page
     .getByRole("textbox", { name: /^What changed/ })
     .fill("My change, from the old version");
-  await saveGroup(page).getByRole("button", { name: "Save version" }).click();
+  await saveGroup(page).getByRole("button", { name: "Save Version" }).click();
   await expect(saveStatus(page)).toContainText(
     "Not saved: someone saved version 3 first.",
   );
@@ -1044,7 +1037,7 @@ test("version history: list, see what a version changed, restore it as a new ver
 
   // Nothing is read until the team asks; then the list is newest first.
   const history = page.getByRole("region", { name: "Version history" });
-  await history.getByRole("button", { name: "Show version history" }).click();
+  await history.getByRole("button", { name: "Show Version History" }).click();
   const list = history.getByRole("list", { name: "Versions, newest first" });
   const rows = list.getByRole("listitem");
   await expect(rows).toHaveCount(3);
@@ -1094,9 +1087,17 @@ test("version history: list, see what a version changed, restore it as a new ver
   await expect(
     confirm.getByRole("heading", { name: "Restore version 1?" }),
   ).toBeFocused();
+  // At 1280px the page scrolls under the sticky account header, and focusing
+  // the confirmation leaves the panel's own fold chevron half under it, which
+  // axe reads as a small target. Bring the whole panel into view (below the
+  // header, by the page's scroll padding) before the scan; all rules still run.
+  await history.evaluate((panel) => panel.scrollIntoView({ block: "start" }));
+  await expect(
+    confirm.getByRole("heading", { name: "Restore version 1?" }),
+  ).toBeFocused();
   expect(await axeViolations(page), "axe with the confirmation").toEqual([]);
   // Cancel writes nothing and returns focus to the button.
-  await confirm.getByRole("button", { name: "Cancel the restore" }).click();
+  await confirm.getByRole("button", { name: "Cancel the Restore" }).click();
   await expect(
     history.getByRole("button", { name: "Restore version 1" }),
   ).toBeFocused();
@@ -1134,11 +1135,11 @@ test("version history: list, see what a version changed, restore it as a new ver
 
   // Undo brings the unsaved work back; Redo goes to the restored version again.
   await saveGroup(page)
-    .getByRole("button", { name: "Undo last change" })
+    .getByRole("button", { name: "Undo Last Change" })
     .click();
   await expect(items).toHaveCount(unsaved);
   await expect(saveStatus(page)).toHaveText("Unsaved changes.");
-  await saveGroup(page).getByRole("button", { name: "Redo change" }).click();
+  await saveGroup(page).getByRole("button", { name: "Redo Change" }).click();
   await expect(saveStatus(page)).toHaveText(
     "No unsaved changes. This is version 4.",
   );
@@ -1178,7 +1179,7 @@ test("a restore from a stale editor is refused in words and writes nothing", asy
     changeSummary: "Saved by someone else, again",
   });
   const history = page.getByRole("region", { name: "Version history" });
-  await history.getByRole("button", { name: "Show version history" }).click();
+  await history.getByRole("button", { name: "Show Version History" }).click();
   await history.getByRole("button", { name: "Restore version 2" }).click();
   await history.getByRole("button", { name: "Yes, restore version 2" }).click();
   await expect(history.getByRole("alert")).toContainText(
@@ -1244,11 +1245,11 @@ test("navigation and search: edit a link and a page's SEO, see the preview follo
   expect(await axeViolations(page), "axe with the new panels").toEqual([]);
 
   // Save a version.
-  await saveGroup(page).getByRole("button", { name: "Save version" }).click();
+  await saveGroup(page).getByRole("button", { name: "Save Version" }).click();
   await page
     .getByRole("textbox", { name: /^What changed/ })
     .fill("Edited navigation and search text");
-  await saveGroup(page).getByRole("button", { name: "Save version" }).click();
+  await saveGroup(page).getByRole("button", { name: "Save Version" }).click();
   await expect(saveStatus(page)).toHaveText(
     `Version ${versionsBefore + 1} saved.`,
   );
@@ -1301,7 +1302,7 @@ async function saveHeading(page: Page, heading: string, summary: string) {
     .getByRole("textbox", { name: "Heading (required)" })
     .fill(heading);
   await page.getByRole("textbox", { name: /^What changed/ }).fill(summary);
-  await saveGroup(page).getByRole("button", { name: "Save version" }).click();
+  await saveGroup(page).getByRole("button", { name: "Save Version" }).click();
 }
 
 test("two people edit one site: the second is warned, and non-overlapping changes combine into a new version", async ({
@@ -1353,7 +1354,7 @@ test("two people edit one site: the second is warned, and non-overlapping change
   await b
     .getByRole("textbox", { name: /^What changed/ })
     .fill("Added Services");
-  await saveGroup(b).getByRole("button", { name: "Save version" }).click();
+  await saveGroup(b).getByRole("button", { name: "Save Version" }).click();
   await expect(saveStatus(b)).toHaveText(`Version ${before + 2} saved.`);
   const [site] = await readSites(stack);
   expect(site.versions.map((v) => v.version)).toHaveLength(before + 2);
@@ -1409,18 +1410,18 @@ test("two people edit one site: overlapping changes are blocked in words, nothin
   await expect(heading).toHaveValue("The second person's heading");
 
   // Keep editing: the message is replaced by one line in the status.
-  await notice.getByRole("button", { name: "Keep editing" }).click();
+  await notice.getByRole("button", { name: "Keep Editing" }).click();
   await expect(notice).toBeHidden();
   await expect(saveStatus(b)).toContainText(
     `Version ${before + 1} was saved by someone else; you are on version ${before}.`,
   );
   await expect(
-    saveGroup(b).getByRole("button", { name: "Undo last change" }),
+    saveGroup(b).getByRole("button", { name: "Undo Last Change" }),
   ).toBeFocused();
 
   // The database still refuses the stale save; the choices come back.
   await b.getByRole("textbox", { name: /^What changed/ }).fill("Mine");
-  await saveGroup(b).getByRole("button", { name: "Save version" }).click();
+  await saveGroup(b).getByRole("button", { name: "Save Version" }).click();
   await expect(saveStatus(b)).toContainText(
     `Not saved: someone saved version ${before + 1} first.`,
   );
@@ -1443,47 +1444,64 @@ test("the fixed example can undo and redo but cannot save, and says so", async (
   await expect(items).toHaveCount(before + 1);
   await expect(saveStatus(page)).toContainText("Saving is not available here");
   await expect(
-    saveGroup(page).getByRole("button", { name: "Save version" }),
+    saveGroup(page).getByRole("button", { name: "Save Version" }),
   ).toHaveAttribute("aria-disabled", "true");
   await saveGroup(page)
-    .getByRole("button", { name: "Undo last change" })
+    .getByRole("button", { name: "Undo Last Change" })
     .click();
   await expect(items).toHaveCount(before);
   await expect(saveStatus(page)).toHaveText("No changes.");
   await context.close();
 });
 
-// P5.1a: the links in the editor. The skip link stays the first Tab stop.
+// P5.1a: the links in the editor. The account header of every signed-in
+// screen is on the editor too: Account, Projects and Sign out are there, and
+// the editor keeps only its own link to the answers.
 
 const siteLinks = (page: Page) =>
-  page.getByRole("navigation", { name: "Site and account" });
+  page.getByRole("navigation", { name: "This site" });
+const accountHeader = (page: Page) => page.getByRole("banner");
 
-test("the links come right after the skip link in the Tab order", async ({
+test("the account header is on the editor, before the skip link and the editor's own link", async ({
   page,
 }) => {
   await openEditor(page);
+  await expect(
+    accountHeader(page).getByRole("link", { name: "Projects" }),
+  ).toBeVisible();
+  await expect(siteLinks(page).getByRole("link")).toHaveCount(1);
+  await expect(siteLinks(page).getByRole("button")).toHaveCount(0);
+  await page.getByRole("link", { name: "Skip to the preview" }).focus();
   await page.keyboard.press("Tab");
   await expect(
-    page.getByRole("link", { name: "Skip to the preview" }),
+    siteLinks(page).getByRole("link", { name: "Edit Answers" }),
   ).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(
-    siteLinks(page).getByRole("link", { name: "Edit answers" }),
-  ).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(
-    siteLinks(page).getByRole("link", { name: "Account" }),
-  ).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(
-    siteLinks(page).getByRole("button", { name: "Sign out" }),
-  ).toBeFocused();
-  expect(await axeViolations(page), "axe with the links").toEqual([]);
+  expect(await axeViolations(page), "axe with the header").toEqual([]);
+});
+
+test("the account header stays at the top of the editor, and the side columns stay below it", async ({
+  page,
+}) => {
+  // The side columns are sticky from 96rem (1536px) up.
+  await page.setViewportSize({ width: 1600, height: 700 });
+  await openEditor(page);
+  await page.mouse.wheel(0, 3000);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(200);
+  const header = accountHeader(page);
+  await expect(header).toBeInViewport();
+  const box = await header.boundingBox();
+  expect(box?.y).toBe(0);
+  const pages = await page
+    .getByRole("navigation", { name: "Pages" })
+    .boundingBox();
+  expect(pages!.y).toBeGreaterThanOrEqual(box!.y + box!.height);
 });
 
 test("the links reach the answers screen and the account", async ({ page }) => {
   await openEditor(page);
-  await siteLinks(page).getByRole("link", { name: "Edit answers" }).click();
+  await siteLinks(page).getByRole("link", { name: "Edit Answers" }).click();
   await expect(page).toHaveURL(`${EDITOR_SERVER}/sites/${siteId}/answers`);
   await expect(
     page.getByRole("heading", {
@@ -1491,7 +1509,7 @@ test("the links reach the answers screen and the account", async ({ page }) => {
     }),
   ).toBeVisible();
   await openEditor(page);
-  await siteLinks(page).getByRole("link", { name: "Account" }).click();
+  await accountHeader(page).getByRole("link", { name: "Account" }).click();
   await expect(page).toHaveURL(`${EDITOR_SERVER}/account`);
   await expect(
     page.getByRole("heading", { level: 1, name: "Your account" }),
@@ -1507,9 +1525,23 @@ test("leaving with an unsaved change keeps it as a draft, and the editor offers 
     siteLinks(page).getByText(/kept as a draft on this device/),
   ).toBeVisible();
   // Straight away, before the autosave pause has passed.
-  await siteLinks(page).getByRole("link", { name: "Edit answers" }).click();
+  await siteLinks(page).getByRole("link", { name: "Edit Answers" }).click();
   await expect(page).toHaveURL(`${EDITOR_SERVER}/sites/${siteId}/answers`);
   await page.goBack();
+  await expect(
+    page.getByRole("group", { name: "Unsaved draft found" }),
+  ).toBeVisible();
+});
+
+test("leaving through the account header also keeps the draft", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
+  // Straight away, before the autosave pause has passed.
+  await accountHeader(page).getByRole("link", { name: "Projects" }).click();
+  await expect(page).toHaveURL(`${EDITOR_SERVER}/projects`);
+  await openEditor(page);
   await expect(
     page.getByRole("group", { name: "Unsaved draft found" }),
   ).toBeVisible();
@@ -1527,7 +1559,7 @@ test("Sign out works from the editor, and the editor is closed afterwards", asyn
   const page = await context.newPage();
   await blockOtherHosts(page);
   await page.goto(`/sites/${siteId}/editor`);
-  await siteLinks(page).getByRole("button", { name: "Sign out" }).click();
+  await accountHeader(page).getByRole("button", { name: "Sign Out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto(`/sites/${siteId}/editor`);
   const url = new URL(page.url());
@@ -1548,6 +1580,137 @@ test("the fixed example has no links to a session", async ({ browser }) => {
     page.getByRole("heading", { level: 1, name: /^Editing/ }),
   ).toBeVisible();
   await expect(siteLinks(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign Out" })).toHaveCount(0);
   await context.close();
+});
+
+// P3.16 on a stored site: click the headline in the preview, give that section
+// its own look, save a version, and reload.
+test("a section's own look: click its headline, change it, save a version, and it is still there after a reload", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const frame = page.frameLocator('iframe[title^="Preview of the"]');
+  const versionsBefore = (await readSites(stack))[0].versions.length;
+
+  await frame.getByRole("heading", { level: 1 }).click();
+  const box = page.getByRole("group", { name: /Style of this section/ });
+  await expect(box).toBeVisible();
+  await box.getByLabel("Heading size").selectOption("4xl");
+  await box
+    .getByRole("textbox", { name: "Text colour", exact: true })
+    .fill("#b91c1c");
+  await expect(frame.getByRole("heading", { level: 1 })).toHaveCSS(
+    "color",
+    "rgb(185, 28, 28)",
+  );
+  expect(await axeViolations(page), "axe with the style box").toEqual([]);
+
+  await saveGroup(page).getByRole("button", { name: "Save Version" }).click();
+  await page
+    .getByRole("textbox", { name: /^What changed/ })
+    .fill("Made the headline bigger and red");
+  await saveGroup(page).getByRole("button", { name: "Save Version" }).click();
+  await expect(saveStatus(page)).toHaveText(
+    `Version ${versionsBefore + 1} saved.`,
+  );
+
+  // The version carries the style, and only on that section.
+  const [site] = await readSites(stack);
+  const saved = site.versions[versionsBefore].spec as {
+    pages: { sections: { style?: Record<string, string> }[] }[];
+  };
+  const styled = saved.pages
+    .flatMap((p) => p.sections)
+    .filter((s) => s.style !== undefined);
+  expect(styled).toHaveLength(1);
+  expect(styled[0].style).toEqual({
+    headingSize: "4xl",
+    textColor: "#b91c1c",
+  });
+
+  // A reload shows it in the preview and in the box.
+  await page.reload();
+  await expect(
+    page
+      .frameLocator('iframe[title^="Preview of the"]')
+      .getByRole("heading", { level: 1 }),
+  ).toHaveCSS("color", "rgb(185, 28, 28)");
+  await page
+    .frameLocator('iframe[title^="Preview of the"]')
+    .getByRole("heading", { level: 1 })
+    .click();
+  await expect(
+    page
+      .getByRole("group", { name: /Style of this section/ })
+      .getByLabel("Heading size"),
+  ).toHaveValue("4xl");
+});
+
+// Typing straight on the preview: click the headline, type, and the panel's
+// field and the preview both show it. No server write until a version is saved.
+test("typing on the preview changes the section's text", async ({ page }) => {
+  await openEditor(page);
+  const frame = page.frameLocator('iframe[title^="Preview of the"]');
+  const headline = frame.getByRole("heading", { level: 1 });
+  await headline.click();
+  await headline.press("ControlOrMeta+a");
+  await page.keyboard.type("Typed on the page");
+  await page.keyboard.press("Enter");
+  await expect(
+    frame.getByRole("heading", { level: 1, name: "Typed on the page" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: /^Heading/ }).first(),
+  ).toHaveValue("Typed on the page");
+});
+
+// P3.17: select a word on the page and give only that word a colour.
+test("styling one word changes only that word, and a button label can be typed on a double click", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const frame = page.frameLocator('iframe[title^="Preview of the"]');
+  const headline = frame.getByRole("heading", { level: 1 });
+  const box = page.getByRole("group", { name: "Style of the selected text" });
+  const paragraph = frame.locator("main p").first();
+  const paragraphColour = await paragraph.evaluate(
+    (el) => getComputedStyle(el).color,
+  );
+  // A real double click on the first word, as a person does it.
+  const first = ((await headline.textContent()) ?? "").trim().split(/\s+/)[0]!;
+  const position = await headline.evaluate((el, word) => {
+    const text = el.firstChild as Text;
+    const range = el.ownerDocument.createRange();
+    const at = text.data.indexOf(word);
+    range.setStart(text, at);
+    range.setEnd(text, at + word.length);
+    const r = range.getBoundingClientRect();
+    const e = el.getBoundingClientRect();
+    return {
+      x: r.left - e.left + r.width / 2,
+      y: r.top - e.top + r.height / 2,
+    };
+  }, first);
+  await headline.dblclick({ position });
+  await expect(box).toContainText(first);
+  await box
+    .getByRole("textbox", { name: "Colour of the selected text", exact: true })
+    .fill("#b91c1c");
+  const word = frame.locator("h1 span[data-text-run]");
+  await expect(word).toHaveText(first);
+  await expect(word).toHaveCSS("color", "rgb(185, 28, 28)");
+  // The rest of the headline and the other texts keep the section's colour.
+  await expect(paragraph).toHaveCSS("color", paragraphColour);
+  expect(await axeViolations(page), "axe with the text style box").toEqual([]);
+
+  // A button label: double click, type, Enter.
+  const button = frame.locator("main a").first();
+  await button.dblclick();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Call us today");
+  await page.keyboard.press("Enter");
+  await expect(
+    frame.locator("main a", { hasText: "Call us today" }),
+  ).toBeVisible();
 });

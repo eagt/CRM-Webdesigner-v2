@@ -159,7 +159,7 @@ test("put a team member on the project with a right and a section limit, and it 
   await limit.check();
   expect(await axeViolations(page), "axe on a person").toEqual([]);
   await page
-    .getByRole("button", { name: "Save access to E2E project" })
+    .getByRole("button", { name: "Save Access to E2E project" })
     .click();
   await expect(
     page.getByRole("status").filter({ hasText: "The access is saved." }),
@@ -190,7 +190,7 @@ test("put a team member on the project with a right and a section limit, and it 
     .first()
     .uncheck();
   await page
-    .getByRole("button", { name: "Save access to E2E project" })
+    .getByRole("button", { name: "Save Access to E2E project" })
     .click();
   await expect(
     page.getByRole("status").filter({ hasText: "The access is saved." }),
@@ -203,7 +203,7 @@ test("change a role, and the last administrator cannot be changed away", async (
 }) => {
   await page.goto(`/admin/people/${teamId}`);
   await page.getByLabel("Role").selectOption("client");
-  await page.getByRole("button", { name: "Save role" }).click();
+  await page.getByRole("button", { name: "Save Role" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "The role is saved." }),
   ).toBeVisible();
@@ -216,7 +216,7 @@ test("change a role, and the last administrator cannot be changed away", async (
     page.getByRole("checkbox", { name: /^Publish and unpublish/ }),
   ).toHaveCount(0);
   await page.getByLabel("Role").selectOption("team");
-  await page.getByRole("button", { name: "Save role" }).click();
+  await page.getByRole("button", { name: "Save Role" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "The role is saved." }),
   ).toBeVisible();
@@ -227,7 +227,7 @@ test("change a role, and the last administrator cannot be changed away", async (
     page.getByText(/administrator has every project/i),
   ).toBeVisible();
   await page.getByLabel("Role").selectOption("team");
-  await page.getByRole("button", { name: "Save role" }).click();
+  await page.getByRole("button", { name: "Save Role" }).click();
   await expect(
     page
       .getByRole("alert")
@@ -253,7 +253,7 @@ test("the AI service: another service without a key, a key the server cannot sto
   await page.getByLabel("Model").fill("small-model");
   // This server has no encryption secret: a key is refused in words, and not stored.
   await page.getByLabel("Key").fill("sk-not-stored-1234567890");
-  await page.getByRole("button", { name: "Save the AI service" }).click();
+  await page.getByRole("button", { name: "Save the AI Service" }).click();
   const alert = page
     .getByRole("alert")
     .filter({ hasText: "Keys cannot be stored on this server yet" });
@@ -265,7 +265,7 @@ test("the AI service: another service without a key, a key the server cannot sto
   await expect(page.getByLabel("Model")).toHaveValue("small-model");
   await expect(page.getByLabel("Key")).toHaveValue("");
   // Without a key it saves.
-  await page.getByRole("button", { name: "Save the AI service" }).click();
+  await page.getByRole("button", { name: "Save the AI Service" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "The AI service is saved." }),
   ).toBeVisible();
@@ -286,7 +286,7 @@ test("the AI service: another service without a key, a key the server cannot sto
   });
 
   await page
-    .getByRole("button", { name: "Use the server's own Claude key again" })
+    .getByRole("button", { name: "Use the Server's Own Claude Key Again" })
     .click();
   await expect(
     page
@@ -391,7 +391,7 @@ test("what the administrator allowed shows in the editor, and the allowed save i
   await page.getByRole("textbox", { name: /^What changed/ }).fill("Heading");
   await page
     .getByRole("group", { name: "Save and undo" })
-    .getByRole("button", { name: "Save version" })
+    .getByRole("button", { name: "Save Version" })
     .click();
   await expect(page.getByText(/Version 2 saved\./)).toBeVisible();
   await context.close();
@@ -443,7 +443,7 @@ test("a client can look at the editor and change nothing", async ({
   await expect(
     page
       .getByRole("group", { name: "Save and undo" })
-      .getByRole("button", { name: "Save version" }),
+      .getByRole("button", { name: "Save Version" }),
   ).toHaveAttribute("aria-disabled", "true");
   expect(await axeViolations(page), "axe on a client's editor").toEqual([]);
   await context.close();
@@ -498,7 +498,7 @@ test("an administrator invites a client to a project; the client answers and the
     .getByLabel(/^Project whose questionnaire they open/)
     .selectOption({ label: "Client project" });
   expect(await axeViolations(page), "axe on the invite form").toEqual([]);
-  await page.getByRole("button", { name: "Make invitation link" }).click();
+  await page.getByRole("button", { name: "Make Invitation Link" }).click();
   const link = await page.getByLabel("Invitation link").inputValue();
   expect(new URL(link).searchParams.get("next")).toBe(
     `/projects/${projectId}/questionnaire`,
@@ -537,12 +537,12 @@ test("an administrator invites a client to a project; the client answers and the
     await next(client);
   }
   await expect(client.getByRole("heading", { level: 2 })).toHaveText("Review");
-  await client.getByRole("button", { name: "Finish questionnaire" }).click();
+  await client.getByRole("button", { name: "Finish Questionnaire" }).click();
   await expect(
     client.getByRole("heading", { level: 2, name: "Send your answers" }),
   ).toBeVisible();
   expect(await axeViolations(client), "axe on the send step").toEqual([]);
-  await client.getByRole("button", { name: "Send my answers" }).click();
+  await client.getByRole("button", { name: "Send My Answers" }).click();
   await expect(
     client.getByRole("heading", { level: 2, name: "Thank you" }),
   ).toBeVisible();
@@ -574,7 +574,7 @@ test("an administrator invites a client to a project; the client answers and the
   await expect(client.getByText("already sent")).toBeVisible();
   await client.goto("/account");
   // A client has no "New site" link: writing a site is the team's (P5.10).
-  await expect(client.getByRole("link", { name: "New site" })).toHaveCount(0);
+  await expect(client.getByRole("link", { name: "New Site" })).toHaveCount(0);
   await expect(
     client.getByRole("link", { name: "Open the questionnaire" }),
   ).toHaveAttribute("href", `/projects/${projectId}/questionnaire`);

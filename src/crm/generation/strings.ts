@@ -9,17 +9,23 @@ import type { FailureCode, GenerationRequest } from "./types";
  * `src/ai` already as plain sentences and are shown as they are.)
  */
 
-const UI_REWRITE = "Write again";
+const UI_REWRITE = "Write Again";
 
 export const UI = {
   /** The heading of the idle panel stays what the completed questionnaire said. */
   readyTitle: "Your answers are complete",
   readyBody:
     "Next the AI writes the text of your site from your answers. This usually takes under a minute. Your answers are saved first, so nothing you typed is lost if it fails.",
-  start: "Write my site",
-  editAnswers: "Edit answers",
+  start: "Write My Site",
+  editAnswers: "Edit Answers",
+  openEditor: "Open the Editor",
+  /** The panel after the answers were saved, before any text is written (P3.15). */
+  savedBody:
+    "Your answers are saved in this project, so you can come back to them later. Next the AI can write the text of your site. This usually takes under a minute.",
 
   workingStatus: {
+    save: "Saving your answers…",
+    write: "Writing your site…",
     create: "Writing your site…",
     all: "Writing the whole site again…",
     section: "Writing this section again…",
@@ -32,12 +38,14 @@ export const UI = {
   errorTitle: "The site could not be written",
   answersSaved:
     "Your answers are saved, so trying again does not need them typed again.",
-  tryAgain: "Try again",
-  useLatest: "Show the latest version",
-  backToSite: "Back to the site",
+  tryAgain: "Try Again",
+  useLatest: "Show the Latest Version",
+  backToSite: "Back to the Site",
 
   doneTitle: {
     latest: "The latest version of the site",
+    save: "Your answers are saved",
+    write: "Your site is written and saved",
     create: "Your site is written and saved",
     all: "The whole site was written again",
     section: "The section was written again",
@@ -51,17 +59,17 @@ export const UI = {
     "Only the text of that section changes. Its pictures, layout and visibility stay as they are.",
   noSections: "There is nothing the AI can write again on this site.",
   rewrite: UI_REWRITE,
-  // Starts with the visible words ("Write again"): the name must contain them.
+  // Starts with the visible words ("Write Again"): the name must contain them.
   rewriteLabel: (section: string, page: string) =>
     `${UI_REWRITE}: ${section} section on the ${page} page`,
-  rewriteAll: "Write the whole site again",
+  rewriteAll: "Write the Whole Site Again",
   confirmAllTitle: "Write the whole site again?",
   confirmAllBody:
     "The text the AI wrote is replaced with new text. Your team's own work is kept where the new site has a place for it: pictures, hidden sections and sections added by hand. The current version stays in the history and can be restored.",
   replacedTitle: "Will be replaced",
   keptTitle: "Will be kept",
   notKeptTitle: "Cannot be kept",
-  confirmAll: "Yes, write it again",
+  confirmAll: "Yes, Write It Again",
   cancel: "Cancel",
 } as const;
 
@@ -86,8 +94,8 @@ export const FAILURE: Record<FailureCode, { title: string; body: string }> = {
     body: "Writing a site with the AI is for the team and administrators on this project. Nothing was sent and nothing was saved. Ask an administrator.",
   },
   ai_not_set_up: {
-    title: "AI is not set up",
-    body: "The AI service has no key yet, so nothing was written. Ask the owner to set it up. Your answers are still on this page.",
+    title: "The AI is not set up yet",
+    body: "The AI service has no key yet, so no text was written. Your answers are not lost. Ask the owner to set up the AI, or open the editor and write the site by hand.",
   },
   invalid_request: {
     title: "Something is missing from the request",

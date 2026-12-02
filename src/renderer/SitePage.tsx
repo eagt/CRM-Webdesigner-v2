@@ -1,7 +1,13 @@
+import type { CSSProperties } from "react";
 import { SectionView } from "@/sections";
+import { markSection } from "./text-runs";
+import type { Section } from "@/spec";
 import type { PageHead } from "./head";
 import type { PagePlan } from "./page";
 import { pageText } from "./strings";
+import { ONE_PAGE_SCRIPT } from "./one-page";
+import { THEME_SCRIPT } from "./theme";
+import { fontStack } from "./tokens-css";
 
 /**
  * The id of `<main>`: the target of the skip link. One per page, so a fixed
@@ -17,15 +23,53 @@ export const MAIN_ID = "main";
  * on the server and in the editor preview alike; it reads only the plan.
  */
 export function PageBody({ plan }: { plan: PagePlan }) {
-  const { navigation, head, homeHref, main, footers, context } = plan;
+  const { navigation, head, homeHref, main, groups, footers, context } = plan;
+  const drawn = (section: Section) => (
+    <StyledSection key={section.id} section={section}>
+      <SectionView section={markSection(section)} context={context} />
+    </StyledSection>
+  );
   return (
     <>
       <a className="skip-link" href={`#${MAIN_ID}`}>
         {pageText.skipToContent}
       </a>
-      {navigation.length > 0 ? (
-        <header className="site-header">
+      {navigation.length > 0 || head.themeSwitch ? (
+        <header
+          className={
+            head.stickyHeader
+              ? "site-header site-header--sticky"
+              : "site-header"
+          }
+        >
           <a className="site-header__link site-header__name" href={homeHref}>
+            {head.logo ? (
+              // The site name next to it is the link's name, so the picture
+              // adds nothing for a screen reader: empty alt text.
+              // eslint-disable-next-line @next/next/no-img-element -- plain <img>: the export has no image server
+              <img
+                className={[
+                  "site-header__logo",
+                  head.logo.backgroundColor ? "site-header__logo--filled" : "",
+                  head.logo.size && head.logo.size !== "md"
+                    ? `site-header__logo--${head.logo.size}`
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                style={
+                  head.logo.backgroundColor
+                    ? ({
+                        "--logo-background": head.logo.backgroundColor,
+                      } as CSSProperties)
+                    : undefined
+                }
+                src={head.logo.url}
+                alt=""
+                width={head.logo.width}
+                height={head.logo.height}
+              />
+            ) : null}
             {head.siteName}
           </a>
           <nav aria-label={pageText.mainNav}>
@@ -44,18 +88,113 @@ export function PageBody({ plan }: { plan: PagePlan }) {
               ))}
             </ul>
           </nav>
+          {head.themeSwitch ? <ThemeToggle /> : null}
         </header>
       ) : null}
       {/* tabIndex -1: the skip link moves focus here, in every browser. */}
       <main id={MAIN_ID} className="site-main" tabIndex={-1}>
-        {main.map((section) => (
-          <SectionView key={section.id} section={section} context={context} />
-        ))}
+        {groups
+          ? groups.map((group) => (
+              <div
+                key={group.id}
+                id={group.id}
+                className="page-group"
+                data-page-group=""
+              >
+                {group.sections.map(drawn)}
+              </div>
+            ))
+          : main.map(drawn)}
       </main>
       {footers.map((section) => (
-        <SectionView key={section.id} section={section} context={context} />
+        <StyledSection key={section.id} section={section}>
+          <SectionView section={markSection(section)} context={context} />
+        </StyledSection>
       ))}
     </>
+  );
+}
+
+/**
+ * A section's own look (P3.16). A section with no style is drawn as it is: no
+ * wrapper, no attribute. With one, a wrapper around that section only sets the
+ * chosen parts as the same custom properties the whole site reads
+ * (`--color-background`, `--color-text`, `--color-primary`, `--font-heading`,
+ * `--font-body`) and picks the size rules by class, so the section's own
+ * stylesheet needs no change. Every value was checked by the schema (a hex
+ * colour, a listed font, a step of the scale), and the font stack is made the
+ * way the site's own is.
+ */
+function StyledSection({
+  section,
+  children,
+}: {
+  section: Section;
+  children: React.ReactNode;
+}) {
+  const style = section.style;
+  if (!style) return <>{children}</>;
+  const vars: Record<string, string> = {};
+  if (style.backgroundColor)
+    vars["--color-background"] = style.backgroundColor.toLowerCase();
+  if (style.textColor) vars["--color-text"] = style.textColor.toLowerCase();
+  if (style.buttonColor)
+    vars["--color-primary"] = style.buttonColor.toLowerCase();
+  if (style.headingFont) vars["--font-heading"] = fontStack(style.headingFont);
+  if (style.bodyFont) vars["--font-body"] = fontStack(style.bodyFont);
+  const classes = [
+    "section-style",
+    style.headingSize ? `section-style--heading-${style.headingSize}` : "",
+    style.bodySize ? `section-style--body-${style.bodySize}` : "",
+  ].filter(Boolean);
+  return (
+    <div
+      className={classes.join(" ")}
+      data-section-style=""
+      style={Object.keys(vars).length > 0 ? (vars as CSSProperties) : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The theme switch (P3.13). Hidden until `THEME_SCRIPT` shows it, so a visitor
+ * without JavaScript never sees a button that does nothing. A toggle button:
+ * its name stays "Dark Theme" and `aria-pressed` says whether dark is on. The
+ * icons are decorative; CSS shows the moon while it is light and the sun while
+ * it is dark.
+ */
+function ThemeToggle() {
+  const icon = {
+    viewBox: "0 0 24 24",
+    width: 24,
+    height: 24,
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+    focusable: false,
+  };
+  return (
+    <button
+      type="button"
+      className="theme-toggle"
+      data-theme-toggle=""
+      aria-pressed="false"
+      aria-label={pageText.themeToggle}
+      hidden
+    >
+      <svg {...icon} className="theme-toggle__moon">
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+      </svg>
+      <svg {...icon} className="theme-toggle__sun">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </svg>
+    </button>
   );
 }
 
@@ -138,6 +277,13 @@ export function PageDocument({ plan, css, stylesheetHref }: DocumentProps) {
           </>
         ) : null}
         {head.favicon ? <link rel="icon" href={head.favicon} /> : null}
+        {/* Our own constant, plain ES5 with no closing script tag (a test pins it). */}
+        {head.themeSwitch ? (
+          <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        ) : null}
+        {plan.groups ? (
+          <script dangerouslySetInnerHTML={{ __html: ONE_PAGE_SCRIPT }} />
+        ) : null}
         <PageStyles head={head} css={css} stylesheetHref={stylesheetHref} />
       </head>
       <body>

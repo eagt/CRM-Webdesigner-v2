@@ -34,7 +34,7 @@ export function TestEmailForm({
         </p>
       ) : null}
       <button type="submit" disabled={pending} className={styles.primaryButton}>
-        {pending ? "Sending…" : "Send test email"}
+        {pending ? "Sending…" : "Send Test Email"}
       </button>
     </form>
   );

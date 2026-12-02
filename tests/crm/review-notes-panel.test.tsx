@@ -55,7 +55,7 @@ describe("NotesPanel", () => {
       <NotesPanel projectId={PROJECT} viewerId={ME} add={add} notes={[]} />,
     );
     const send = screen.getByRole("button", {
-      name: "Add note",
+      name: "Add Note",
     }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Your note"), {
@@ -86,7 +86,7 @@ describe("NotesPanel", () => {
       target: { value: "Keep" },
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add Note" }));
     });
     expect(screen.getByRole("alert").textContent).toMatch(/did not work/);
     expect(

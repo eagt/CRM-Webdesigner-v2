@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
   AUDIENCE_GOALS,
   FONT_MOODS,
   LANGUAGE_OPTIONS,
   PAGE_OPTIONS,
   QUESTIONNAIRE_LIMITS,
+  THEMES,
   TONE_VOICES,
   type QuestionnaireAnswers,
   type QuestionnaireStep,
+  type Theme,
 } from "@/spec";
 import type { FieldErrors, QuestionnaireDraft } from "./draft";
-import { colorFeedback, fontFeedback } from "./feedback";
+import { colorsFeedback, fontFeedback, type ColorFeedback } from "./feedback";
 import {
   CheckboxGroup,
   controlId,
@@ -21,6 +23,8 @@ import {
   TextAreaField,
   TextField,
 } from "./fields";
+import { LogoUpload } from "./LogoUpload";
+import type { LogoHost } from "./logo";
 import styles from "./questionnaire.module.css";
 import {
   FIELDS,
@@ -350,23 +354,140 @@ export function PagesStep({ value, onChange, errors }: StepProps<"pages">) {
 // Brand style
 // ---------------------------------------------------------------------------
 
-export function BrandStep({ value, onChange, errors }: StepProps<"brand">) {
+type ColorKey =
+  "brandColor" | "secondaryColor" | "backgroundColor" | "textColor";
+
+/** One colour: a hex field, a picker, what it will look like, and Clear Colour. */
+function ColorField({
+  name,
+  value,
+  error,
+  feedback,
+  onChange,
+}: {
+  name: ColorKey;
+  value: string;
+  error: string | undefined;
+  feedback: ColorFeedback;
+  onChange: (value: string) => void;
+}) {
+  const f = FIELDS.brand[name];
+  const key = `brand.${name}`;
+  const feedbackId = `${controlId(key)}-feedback`;
+  const pickerValue = /^#[0-9a-fA-F]{6}$/.test(value.trim())
+    ? value.trim().toLowerCase()
+    : "#000000";
+  return (
+    <div className={styles.field}>
+      <label htmlFor={controlId(key)} className={styles.label}>
+        {f.label}
+        <span className={styles.optional}> ({UI.optional})</span>
+      </label>
+      <p id={`${controlId(key)}-hint`} className={styles.hint}>
+        {f.hint}
+      </p>
+      {error ? (
+        <p id={`${controlId(key)}-error`} className={styles.error}>
+          {error}
+        </p>
+      ) : null}
+      <div className={styles.colorRow}>
+        <input
+          id={controlId(key)}
+          className={styles.control}
+          type="text"
+          inputMode="text"
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          aria-describedby={[
+            `${controlId(key)}-hint`,
+            error ? `${controlId(key)}-error` : "",
+            feedbackId,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          aria-invalid={error ? true : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <input
+          type="color"
+          className={styles.colorPicker}
+          aria-label={f.pick}
+          value={pickerValue}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </div>
+      <div id={feedbackId} role="status" className={styles.feedback}>
+        {feedback.kind === "ok" || feedback.kind === "adjusted" ? (
+          <p
+            className={
+              feedback.kind === "adjusted" ? styles.warning : styles.success
+            }
+            data-feedback={feedback.kind}
+          >
+            {feedback.message}
+          </p>
+        ) : null}
+      </div>
+      {feedback.kind === "adjusted" ? (
+        // The two colours are the person's own data, shown as they are.
+        <p className={styles.swatches} aria-hidden="true">
+          <span
+            className={styles.swatch}
+            style={{ backgroundColor: value.trim() }}
+          />
+          <span
+            className={styles.swatch}
+            style={{ backgroundColor: feedback.suggestion }}
+          />
+        </p>
+      ) : null}
+      {feedback.kind !== "empty" ? (
+        <button
+          type="button"
+          className={styles.linkButton}
+          onClick={() => onChange("")}
+        >
+          {f.clear}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const COLOR_KEYS: readonly ColorKey[] = [
+  "brandColor",
+  "secondaryColor",
+  "backgroundColor",
+  "textColor",
+];
+
+export function BrandStep({
+  value,
+  onChange,
+  errors,
+  logoHost = null,
+}: StepProps<"brand"> & { logoHost?: LogoHost | null }) {
   const f = FIELDS.brand;
   const set = (patch: Partial<typeof value>) =>
     onChange({ ...value, ...patch });
-  const color = colorFeedback(value.brandColor);
+  const colors = colorsFeedback(value, value.theme);
   const font = value.fontMood
     ? fontFeedback({
         fontMood: value.fontMood,
         ...(value.fontName.trim() ? { fontName: value.fontName } : {}),
       })
     : null;
-  const pickerValue = /^#[0-9a-fA-F]{6}$/.test(value.brandColor.trim())
-    ? value.brandColor.trim().toLowerCase()
-    : "#000000";
 
   return (
     <>
+      <LogoUpload
+        value={value.logo}
+        onChange={(logo) => set({ logo })}
+        host={logoHost}
+      />
+
       <TextField
         fieldKey="brand.logoUrl"
         label={f.logoUrl.label}
@@ -379,90 +500,33 @@ export function BrandStep({ value, onChange, errors }: StepProps<"brand">) {
         onChange={(logoUrl) => set({ logoUrl })}
       />
 
-      <div className={styles.field}>
-        <label htmlFor={controlId("brand.brandColor")} className={styles.label}>
-          {f.brandColor.label}
-          <span className={styles.optional}> ({UI.optional})</span>
-        </label>
-        <p id={`${controlId("brand.brandColor")}-hint`} className={styles.hint}>
-          {f.brandColor.hint}
-        </p>
-        {errors["brand.brandColor"] ? (
-          <p
-            id={`${controlId("brand.brandColor")}-error`}
-            className={styles.error}
-          >
-            {errors["brand.brandColor"]}
-          </p>
-        ) : null}
-        <div className={styles.colorRow}>
-          <input
-            id={controlId("brand.brandColor")}
-            className={styles.control}
-            type="text"
-            inputMode="text"
-            autoComplete="off"
-            spellCheck={false}
-            value={value.brandColor}
-            aria-describedby={[
-              `${controlId("brand.brandColor")}-hint`,
-              errors["brand.brandColor"]
-                ? `${controlId("brand.brandColor")}-error`
-                : "",
-              "q-brand-color-feedback",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            aria-invalid={errors["brand.brandColor"] ? true : undefined}
-            onChange={(event) => set({ brandColor: event.target.value })}
-          />
-          <input
-            type="color"
-            className={styles.colorPicker}
-            aria-label={f.brandColor.pick}
-            value={pickerValue}
-            onChange={(event) => set({ brandColor: event.target.value })}
-          />
-        </div>
-        <div
-          id="q-brand-color-feedback"
-          role="status"
-          className={styles.feedback}
-        >
-          {color.kind === "ok" || color.kind === "adjusted" ? (
-            <p
-              className={
-                color.kind === "adjusted" ? styles.warning : styles.success
-              }
-              data-feedback={color.kind}
-            >
-              {color.message}
-            </p>
+      {COLOR_KEYS.map((name) => (
+        <Fragment key={name}>
+          {/* The theme decides what the background is, so it is asked just before it. */}
+          {name === "backgroundColor" ? (
+            <RadioGroup
+              fieldKey="brand.theme"
+              legend={f.theme.legend}
+              hint={f.theme.hint}
+              error={errors["brand.theme"]}
+              value={value.theme}
+              onChange={(theme) => set({ theme: theme as Theme })}
+              choices={THEMES.map((theme) => ({
+                value: theme,
+                label: f.theme[theme].label,
+                hint: f.theme[theme].hint,
+              }))}
+            />
           ) : null}
-        </div>
-        {color.kind === "adjusted" ? (
-          // The two colours are the person's own data, shown as they are.
-          <p className={styles.swatches} aria-hidden="true">
-            <span
-              className={styles.swatch}
-              style={{ backgroundColor: value.brandColor.trim() }}
-            />
-            <span
-              className={styles.swatch}
-              style={{ backgroundColor: color.suggestion }}
-            />
-          </p>
-        ) : null}
-        {color.kind !== "empty" ? (
-          <button
-            type="button"
-            className={styles.linkButton}
-            onClick={() => set({ brandColor: "" })}
-          >
-            {f.brandColor.clear}
-          </button>
-        ) : null}
-      </div>
+          <ColorField
+            name={name}
+            value={value[name]}
+            error={errors[`brand.${name}`]}
+            feedback={colors[name]}
+            onChange={(next) => set({ [name]: next })}
+          />
+        </Fragment>
+      ))}
 
       <RadioGroup
         fieldKey="brand.fontMood"
@@ -606,8 +670,18 @@ export function ReviewStep({ answers, onEdit }: ReviewProps) {
       {section(
         "brand",
         <>
-          <Row label={L.logoUrl} value={brand.logoUrl} />
+          <Row
+            label={L.logoUrl}
+            value={brand.logo ? "Uploaded" : brand.logoUrl}
+          />
           <Row label={L.brandColor} value={brand.brandColor} />
+          <Row label={L.secondaryColor} value={brand.secondaryColor} />
+          <Row label={L.backgroundColor} value={brand.backgroundColor} />
+          <Row label={L.textColor} value={brand.textColor} />
+          <Row
+            label={L.theme}
+            value={FIELDS.brand.theme[brand.theme ?? "light"].label}
+          />
           <Row label={L.fontMood} value={MOOD_LABELS[brand.fontMood].label} />
           <Row label={L.fontName} value={brand.fontName} />
         </>,

@@ -118,6 +118,10 @@
 
 /* The header of the signed-in screens */
 .header {
+  /* Stays at the top of every signed-in screen while the page scrolls. */
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

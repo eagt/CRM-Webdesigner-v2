@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import type { MediaItem, Section } from "@/spec";
+import type { DesignTokens, MediaItem, Section } from "@/spec";
+import { SectionStylePanel } from "./SectionStylePanel";
 import type { MediaEnv } from "./media-types";
 import { ContentForm } from "./ContentForm";
 import {
@@ -14,8 +15,9 @@ import {
   type Json,
 } from "./content-form";
 import type { SectionEntry } from "./outline";
-import type { ContentResult } from "./transforms";
+import type { ContentResult, SectionStylePatch } from "./transforms";
 import { UI } from "./strings";
+import { FoldPanel } from "./FoldPanel";
 import styles from "./editor.module.css";
 
 export interface SectionPanelProps {
@@ -32,6 +34,10 @@ export interface SectionPanelProps {
   /** The media library and uploads (P4.4). */
   media?: MediaEnv;
   onVisible: (sectionId: string, visible: boolean) => void;
+  /** The site's colours, what the section's own style is judged against (P3.16). */
+  siteColors: DesignTokens["colors"];
+  /** Change the section's own look (P3.16). */
+  onStyle: (sectionId: string, patch: SectionStylePatch) => void;
   announce: (text: string) => void;
 }
 
@@ -56,12 +62,9 @@ export function SectionPanel(props: SectionPanelProps) {
   const headingId = useId();
   if (!section || !entry) {
     return (
-      <section aria-labelledby={headingId} className={styles.panel}>
-        <h2 id={headingId} className={styles.heading}>
-          {UI.form.panelHeading}
-        </h2>
+      <FoldPanel headingId={headingId} heading={UI.form.panelHeading}>
         <p className={styles.help}>{UI.form.selectFirst}</p>
-      </section>
+      </FoldPanel>
     );
   }
   // Keyed: another section starts a fresh form.
@@ -83,6 +86,8 @@ function SectionForm({
   onContent,
   media,
   onVisible,
+  siteColors,
+  onStyle,
   announce,
   headingId,
 }: SectionPanelProps & {
@@ -136,10 +141,11 @@ function SectionForm({
   };
 
   return (
-    <section aria-labelledby={headingId} className={styles.panel}>
-      <h2 id={headingId} className={styles.heading}>
-        {UI.form.heading(entry.label)}
-      </h2>
+    <FoldPanel
+      headingId={headingId}
+      heading={UI.form.heading(entry.label)}
+      openKey={section.id}
+    >
       {entry.drawn ? null : (
         <p className={styles.help}>{UI.form.notDrawnHere}</p>
       )}
@@ -166,6 +172,12 @@ function SectionForm({
           announce={announce}
         />
       )}
-    </section>
+      <SectionStylePanel
+        sectionLabel={entry.label}
+        style={section.style}
+        siteColors={siteColors}
+        onStyle={(patch) => onStyle(section.id, patch)}
+      />
+    </FoldPanel>
   );
 }

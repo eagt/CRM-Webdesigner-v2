@@ -54,7 +54,7 @@ export function RoleForm({
         </p>
       ) : null}
       <button type="submit" disabled={pending} className={styles.primaryButton}>
-        {pending ? "Saving…" : "Save role"}
+        {pending ? "Saving…" : "Save Role"}
       </button>
     </form>
   );

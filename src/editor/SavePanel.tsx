@@ -26,7 +26,7 @@ export interface SavePanelProps {
 const MAX_SUMMARY = 500;
 
 /**
- * Undo, redo, the version summary, "Save version" and the status line (P4.7).
+ * Undo, redo, the version summary, "Save Version" and the status line (P4.7).
  * A labelled group, not a landmark. The status line is the one live message:
  * its first part is a polite live region that changes only when the situation
  * does, and the draft note beside it is not live, so autosaving while someone

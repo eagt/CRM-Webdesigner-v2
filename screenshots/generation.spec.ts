@@ -42,7 +42,7 @@ for (const state of [
 test("asking before writing the whole site again", async ({ page }) => {
   const attempts = await open(page, "done");
   await page
-    .getByRole("button", { name: "Write the whole site again" })
+    .getByRole("button", { name: "Write the Whole Site Again" })
     .click();
   await expect(
     page.getByRole("heading", { name: "Write the whole site again?" }),
@@ -56,7 +56,7 @@ test("asking before writing again, with what is replaced and kept (P4.12)", asyn
 }) => {
   const attempts = await open(page, "done-team-work");
   await page
-    .getByRole("button", { name: "Write the whole site again" })
+    .getByRole("button", { name: "Write the Whole Site Again" })
     .click();
   await expect(
     page.getByRole("heading", { name: "Write the whole site again?" }),

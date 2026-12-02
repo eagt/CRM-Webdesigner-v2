@@ -275,7 +275,7 @@ test.describe("comments (P6.2)", () => {
     await page
       .getByLabel("Your comment", { exact: true })
       .fill("The banner heading is too small");
-    await page.getByRole("button", { name: "Send comment" }).click();
+    await page.getByRole("button", { name: "Send Comment" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: "Your comment is sent." }),
     ).toBeVisible();
@@ -297,7 +297,7 @@ test.describe("comments (P6.2)", () => {
     await page
       .getByLabel("Your comment", { exact: true })
       .fill("This part needs a photo");
-    await page.getByRole("button", { name: "Send comment" }).click();
+    await page.getByRole("button", { name: "Send Comment" }).click();
     await expect(
       page
         .getByRole("region", { name: "Comments", exact: true })
@@ -311,7 +311,7 @@ test.describe("comments (P6.2)", () => {
     await page
       .getByLabel("Your comment", { exact: true })
       .fill("Overall: lovely");
-    await page.getByRole("button", { name: "Send comment" }).click();
+    await page.getByRole("button", { name: "Send Comment" }).click();
     await expect(
       page
         .getByRole("region", { name: "Comments", exact: true })
@@ -347,7 +347,7 @@ test.describe("comments (P6.2)", () => {
     await first
       .getByLabel("Your reply", { exact: true })
       .fill("Made it bigger");
-    await first.getByRole("button", { name: "Send reply" }).click();
+    await first.getByRole("button", { name: "Send Reply" }).click();
     await expect(first.getByText("Made it bigger")).toBeVisible();
     await expect(first.getByText("Team member (you)")).toBeVisible();
     await first.getByRole("button", { name: "Resolve" }).click();
@@ -400,7 +400,7 @@ test.describe("project notes (P6.3)", () => {
     const client = await asPerson(browser, CLIENT_STATE);
     await client.page.goto(`/projects/${E2E_PROJECT_ID}`);
     await client.page.getByLabel("Your note").fill("We close on Mondays");
-    await client.page.getByRole("button", { name: "Add note" }).click();
+    await client.page.getByRole("button", { name: "Add Note" }).click();
     await expect(client.page.getByText("Your note is added.")).toBeVisible();
     await expect(
       client.page
@@ -429,7 +429,7 @@ test.describe("project notes (P6.3)", () => {
     await team.page
       .getByLabel("Your note")
       .fill("Thanks, added to the contact page");
-    await team.page.getByRole("button", { name: "Add note" }).click();
+    await team.page.getByRole("button", { name: "Add Note" }).click();
     await expect(team.page.getByText("Your note is added.")).toBeVisible();
     await expect(
       team.page
@@ -471,7 +471,7 @@ test.describe("review states (P6.4)", () => {
     await first.page.goto(`/projects/${E2E_PROJECT_ID}`);
     await expect(first.page.getByText(/team will ask you/)).toBeVisible();
     await expect(
-      first.page.getByRole("button", { name: "Ask for a review" }),
+      first.page.getByRole("button", { name: "Ask for a Review" }),
     ).toHaveCount(0);
     await first.context.close();
 
@@ -480,7 +480,7 @@ test.describe("review states (P6.4)", () => {
     await team.page
       .getByLabel("Note for the reviewer (optional)")
       .fill("Please check the opening hours");
-    await team.page.getByRole("button", { name: "Ask for a review" }).click();
+    await team.page.getByRole("button", { name: "Ask for a Review" }).click();
     await expect(
       team.page.getByText("Version 2 is waiting for your review."),
     ).toBeVisible();
@@ -495,7 +495,7 @@ test.describe("review states (P6.4)", () => {
     await client.page
       .getByLabel("What needs to change?")
       .fill("The phone number is wrong");
-    await client.page.getByRole("button", { name: "Ask for changes" }).click();
+    await client.page.getByRole("button", { name: "Ask for Changes" }).click();
     await expect(
       client.page.getByText(/Changes were asked for on version 2/),
     ).toBeVisible();
@@ -508,7 +508,7 @@ test.describe("review states (P6.4)", () => {
         .getByRole("region", { name: "Review", exact: true })
         .getByText("The phone number is wrong"),
     ).toBeVisible();
-    await again.page.getByRole("button", { name: "Ask for a review" }).click();
+    await again.page.getByRole("button", { name: "Ask for a Review" }).click();
     await expect(
       again.page.getByText("Version 2 is waiting for your review."),
     ).toBeVisible();
@@ -517,11 +517,11 @@ test.describe("review states (P6.4)", () => {
     const done = await asPerson(browser, CLIENT_STATE);
     await done.page.goto(`/projects/${E2E_PROJECT_ID}`);
     await done.page
-      .getByRole("button", { name: "Approve this version" })
+      .getByRole("button", { name: "Approve This Version" })
       .click();
     await expect(done.page.getByText("Version 2 is approved.")).toBeVisible();
     await expect(
-      done.page.getByRole("button", { name: "Approve this version" }),
+      done.page.getByRole("button", { name: "Approve This Version" }),
     ).toHaveCount(0);
     expect(await axeViolations(done.page), "axe: approved").toEqual([]);
     await done.context.close();

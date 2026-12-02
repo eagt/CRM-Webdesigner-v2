@@ -10,7 +10,9 @@ import {
   type QuestionnaireAnswers,
   type QuestionnaireStep,
   type QuestionnaireStepValues,
+  type Theme,
   type ToneVoice,
+  type UploadedLogo,
 } from "@/spec";
 import { errorMessage, type ErrorKind } from "./strings";
 
@@ -43,7 +45,14 @@ export interface QuestionnaireDraft {
   pages: PageOption[];
   brand: {
     logoUrl: string;
+    /** A logo uploaded in the form (P3.14); wins over `logoUrl`. */
+    logo: UploadedLogo | null;
     brandColor: string;
+    secondaryColor: string;
+    backgroundColor: string;
+    textColor: string;
+    /** Which theme the site has. `light` is the default and is left out of the answers. */
+    theme: Theme;
     fontMood: FontMood | "";
     fontName: string;
   };
@@ -65,7 +74,17 @@ export function emptyDraft(): QuestionnaireDraft {
     audience: { description: "", goals: [] },
     tone: { voices: [], notes: "" },
     pages: ["home"],
-    brand: { logoUrl: "", brandColor: "", fontMood: "", fontName: "" },
+    brand: {
+      logoUrl: "",
+      logo: null,
+      brandColor: "",
+      secondaryColor: "",
+      backgroundColor: "",
+      textColor: "",
+      theme: "light",
+      fontMood: "",
+      fontName: "",
+    },
   };
 }
 
@@ -129,7 +148,12 @@ export function stepInput(
       const b = draft.brand;
       return compact({
         logoUrl: optional(b.logoUrl),
+        logo: b.logo ?? undefined,
         brandColor: optional(b.brandColor)?.toLowerCase(),
+        secondaryColor: optional(b.secondaryColor)?.toLowerCase(),
+        backgroundColor: optional(b.backgroundColor)?.toLowerCase(),
+        textColor: optional(b.textColor)?.toLowerCase(),
+        theme: b.theme === "light" ? undefined : b.theme,
         fontMood: b.fontMood || undefined,
         fontName: optional(b.fontName),
       });
@@ -256,7 +280,12 @@ export function answersToDraft(
     pages: [...pages.wanted],
     brand: {
       logoUrl: brand.logoUrl ?? "",
+      logo: brand.logo ?? null,
       brandColor: brand.brandColor ?? "",
+      secondaryColor: brand.secondaryColor ?? "",
+      backgroundColor: brand.backgroundColor ?? "",
+      textColor: brand.textColor ?? "",
+      theme: brand.theme ?? "light",
       fontMood: brand.fontMood,
       fontName: brand.fontName ?? "",
     },

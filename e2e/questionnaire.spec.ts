@@ -76,7 +76,7 @@ test.describe("questionnaire flow", () => {
       page.getByText("Home, About, Services, Contact"),
     ).toBeVisible();
     await expect(page.getByText("English (UK)")).toBeVisible();
-    await page.getByRole("button", { name: "Finish questionnaire" }).click();
+    await page.getByRole("button", { name: "Finish Questionnaire" }).click();
     await expect(
       page.getByRole("heading", { name: "Your answers are complete" }),
     ).toBeVisible();
@@ -88,16 +88,16 @@ test.describe("questionnaire flow", () => {
   }) => {
     const attempts = await openQuestionnaire(page);
     await walkSteps(page, STEP_FILLERS.length);
-    await page.getByRole("button", { name: "Finish questionnaire" }).click();
-    await page.getByRole("button", { name: "Write my site" }).click();
+    await page.getByRole("button", { name: "Finish Questionnaire" }).click();
+    await page.getByRole("button", { name: "Write My Site" }).click();
     // The real server action answers; until auth exists (P5) nobody is signed in.
     const heading = page.getByRole("heading", { level: 2 });
     await expect(heading).toHaveText("You are not signed in");
     await expect(heading).toBeFocused();
     await expect(page.getByText(/nothing was saved/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try Again" })).toBeVisible();
     // Nothing is lost: back to the form, with the values still in it.
-    await page.getByRole("button", { name: "Edit answers" }).click();
+    await page.getByRole("button", { name: "Edit Answers" }).click();
     await expect(page.getByLabel(/^Business name/)).toHaveValue(
       "Fennel & Flour Bakery",
     );
@@ -157,7 +157,7 @@ test.describe("questionnaire flow", () => {
     await expect(page.getByLabel(/^Book a visit/)).toBeChecked();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-      "Tone of voice",
+      "Tone of Voice",
     );
   });
 });
@@ -169,7 +169,7 @@ test.describe("validation", () => {
     await openQuestionnaire(page);
     await next(page);
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-      "Your business",
+      "Your Business",
     );
     const summary = page.getByRole("alert").filter({ hasText: "to fix" });
     await expect(summary).toBeFocused();
@@ -204,7 +204,7 @@ test.describe("brand style feedback", () => {
     await openQuestionnaire(page);
     await walkSteps(page, 5);
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-      "Brand style",
+      "Brand Style",
     );
     await page.getByLabel(/^Brand colour/).fill("#ffeb3b");
     await expect(page.locator('[data-feedback="adjusted"]')).toContainText(

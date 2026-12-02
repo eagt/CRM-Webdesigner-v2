@@ -1,5 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { PageDocument, planPage, siteCss, type PagePlan } from "@/renderer";
+import {
+  finishMarkup,
+  PageDocument,
+  planPage,
+  siteCss,
+  type PagePlan,
+} from "@/renderer";
 import type { SiteSpec } from "@/spec";
 
 /**
@@ -40,5 +46,5 @@ export function renderPreviewDocument(
   });
   const css = siteCss(spec.design.tokens, sectionCss);
   const markup = renderToStaticMarkup(<PageDocument plan={plan} css={css} />);
-  return { html: `<!DOCTYPE html>${markup}`, plan };
+  return { html: `<!DOCTYPE html>${finishMarkup(markup)}`, plan };
 }

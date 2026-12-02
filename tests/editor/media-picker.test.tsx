@@ -77,7 +77,7 @@ function openAbout() {
   fireEvent.click(select(1));
   const form = panel(/^Edit About/);
   const opener = within(form).getByRole("button", {
-    name: "Replace image or video",
+    name: "Replace Image or Video",
   });
   fireEvent.click(opener);
   return { ...view, form, opener };
@@ -89,7 +89,7 @@ function openImageOnly() {
   fireEvent.click(select(2));
   fireEvent.click(
     within(panel(/^Edit Features/)).getAllByRole("button", {
-      name: /^(Choose|Replace) image$/,
+      name: /^(Choose|Replace) Image$/,
     })[0],
   );
 }
@@ -120,16 +120,33 @@ describe("opening and closing", () => {
 });
 
 describe("choosing from the library", () => {
+  it("lists the library with a Use this column of radio buttons, and no Use buttons", () => {
+    openAbout();
+    expect(screen.getByText("Use this")).toBeTruthy();
+    expect(screen.queryAllByRole("button", { name: /^Use / })).toHaveLength(0);
+    expect(
+      screen.getAllByRole("radio", { name: /^Use / }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("marks the item in use", () => {
+    openAbout();
+    const checked = screen
+      .getAllByRole("radio", { name: /^Use / })
+      .filter((r) => (r as HTMLInputElement).checked);
+    expect(checked).toHaveLength(1);
+  });
+
   it("lists only the images for an image slot", () => {
     openImageOnly();
-    expect(screen.getAllByRole("button", { name: /^Use / }).length).toBe(
+    expect(screen.getAllByRole("radio", { name: /^Use / }).length).toBe(
       studio.mediaLibrary.filter((m) => m.kind === "image").length,
     );
   });
 
   it("attaches the chosen item, changes the preview and closes", () => {
     openAbout();
-    const use = screen.getAllByRole("button", { name: /^Use / });
+    const use = screen.getAllByRole("radio", { name: /^Use / });
     const before = srcdoc();
     fireEvent.click(use[use.length - 1]);
     expect(status()).toMatch(/ chosen for /);
@@ -144,55 +161,86 @@ describe("choosing from the library", () => {
     fireEvent.click(select(0));
     fireEvent.click(
       within(panel(/^Edit Top banner/)).getByRole("button", {
-        name: "Replace image or video",
+        name: "Replace Image or Video",
       }),
     );
-    expect(screen.getAllByRole("button", { name: /^Use / }).length).toBe(
+    expect(screen.getAllByRole("radio", { name: /^Use / }).length).toBe(
       studio.mediaLibrary.length,
     );
   });
 });
 
 describe("uploading an image", () => {
-  const upload = async (file: File, alt: string) => {
+  // Choosing the file is the whole step: it is uploaded and used at once,
+  // with its file name as the alt text (changed later with Edit Details).
+  const upload = async (file: File) => {
     await user.upload(screen.getByLabelText(/^File/), file);
-    if (alt)
-      await user.type(screen.getByRole("textbox", { name: /^Alt text/ }), alt);
-    await user.click(screen.getByRole("button", { name: "Upload and use" }));
   };
   const png = () =>
     new File([new Uint8Array(500)], "Shop Front.png", { type: "image/png" });
 
-  it("requires a file and alt text, ties the problems to the fields and focuses the first", async () => {
+  it("asks for nothing but the file: no alt text field, no Upload and Use button", async () => {
     openAbout();
-    fireEvent.click(screen.getByRole("button", { name: "Upload and use" }));
-    const file = screen.getByLabelText(/^File/);
-    const alt = screen.getByRole("textbox", { name: /^Alt text/ });
-    expect(file.getAttribute("aria-invalid")).toBe("true");
-    expect(alt.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText(/^File/)).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: /^Alt text/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upload and Use" })).toBeNull();
     expect(
-      document.getElementById(
-        file.getAttribute("aria-describedby")!.split(" ").pop()!,
-      )?.textContent,
-    ).toBe("Choose a file.");
-    expect(
-      document.getElementById(
-        alt.getAttribute("aria-describedby")!.split(" ").pop()!,
-      )?.textContent,
-    ).toBe("Enter alt text.");
-    expect(document.activeElement).toBe(file);
-    expect(status()).toBe("2 problems.");
+      screen.getByText(/Edit Details/, { selector: "p, span" }),
+    ).toBeTruthy();
     await expectNoA11yViolations(document.body, { page: true, iframes: false });
   });
 
-  it("refuses a missing alt text even with a file", async () => {
+  it("has one file field and no Type of file choice, for a slot that takes images and videos", () => {
+    shell();
+    fireEvent.click(select(0));
+    fireEvent.click(
+      within(panel(/^Edit Top banner/)).getByRole("button", {
+        name: "Replace Image or Video",
+      }),
+    );
+    expect(screen.queryByRole("group", { name: "Type of file" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Video" })).toBeNull();
+    const field = screen.getByLabelText(/^File/) as HTMLInputElement;
+    expect(field.accept).toContain("image/png");
+    expect(field.accept).toContain("video/mp4");
+  });
+
+  it("uploads an image chosen in a slot that also takes videos, at once", async () => {
+    shell();
+    fireEvent.click(select(0));
+    fireEvent.click(
+      within(panel(/^Edit Top banner/)).getByRole("button", {
+        name: "Replace Image or Video",
+      }),
+    );
+    await upload(png());
+    await waitFor(() => expect(status()).toMatch(/ chosen for /));
+    expect(srcdoc()).toContain('alt="Shop Front"');
+  });
+
+  it("asks only what a video needs when a video file is chosen: its title (from the name) and captions", async () => {
+    shell();
+    fireEvent.click(select(0));
+    fireEvent.click(
+      within(panel(/^Edit Top banner/)).getByRole("button", {
+        name: "Replace Image or Video",
+      }),
+    );
+    await upload(
+      new File([new Uint8Array(500)], "studio-tour.mp4", { type: "video/mp4" }),
+    );
+    const title = screen
+      .getAllByRole("textbox", { name: /^Video title/ })
+      .at(0) as HTMLInputElement;
+    expect(title.value).toBe("studio tour");
+    expect(screen.getByRole("button", { name: "Upload and Use" })).toBeTruthy();
+  });
+
+  it("uses the file name as the alt text", async () => {
     openAbout();
-    await upload(png(), "");
-    expect(
-      screen
-        .getByRole("textbox", { name: /^Alt text/ })
-        .getAttribute("aria-invalid"),
-    ).toBe("true");
+    await upload(png());
+    await waitFor(() => expect(status()).toMatch(/ chosen for /));
+    expect(srcdoc()).toContain('alt="Shop Front"');
   });
 
   it("uploads, adds the item to the library and uses it, with its smaller copies", async () => {
@@ -201,19 +249,19 @@ describe("uploading an image", () => {
     fireEvent.click(select(1));
     fireEvent.click(
       within(panel(/^Edit About/)).getByRole("button", {
-        name: "Replace image or video",
+        name: "Replace Image or Video",
       }),
     );
-    await upload(png(), "The shop front");
+    await upload(png());
     await waitFor(() => expect(status()).toMatch(/ chosen for /));
     expect(host.send).toHaveBeenCalledTimes(3); // the original and two copies (1000px wide: 480 and 960)
     const doc = srcdoc();
     expect(doc).toContain(
       "https://cdn.test/orig-Shop Front.png".replace(/ /g, " "),
     );
-    expect(doc).toContain('alt="The shop front"');
+    expect(doc).toContain('alt="Shop Front"');
     expect(doc).toMatch(/srcSet|srcset/);
-    expect(document.activeElement?.textContent).toMatch(/Replace image/);
+    expect(document.activeElement?.textContent).toMatch(/Replace Image/);
   });
 
   it("shows a refusal from the server next to the file field", async () => {
@@ -224,10 +272,10 @@ describe("uploading an image", () => {
     fireEvent.click(select(1));
     fireEvent.click(
       within(panel(/^Edit About/)).getByRole("button", {
-        name: "Replace image or video",
+        name: "Replace Image or Video",
       }),
     );
-    await upload(png(), "Alt");
+    await upload(png());
     await waitFor(() =>
       expect(screen.getAllByText(/free storage is full/)[0]).toBeTruthy(),
     );
@@ -240,10 +288,10 @@ describe("uploading an image", () => {
     fireEvent.click(select(1));
     fireEvent.click(
       within(panel(/^Edit About/)).getByRole("button", {
-        name: "Replace image or video",
+        name: "Replace Image or Video",
       }),
     );
-    await upload(png(), "Alt");
+    await upload(png());
     await waitFor(() =>
       expect(screen.getAllByText(/larger than/)[0]).toBeTruthy(),
     );
@@ -255,13 +303,13 @@ describe("uploading an image", () => {
     fireEvent.click(select(1));
     fireEvent.click(
       within(panel(/^Edit About/)).getByRole("button", {
-        name: "Replace image or video",
+        name: "Replace Image or Video",
       }),
     );
     expect(screen.getByText(/needs a signed-in session/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Upload and use" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upload and Use" })).toBeNull();
     expect(
-      screen.getAllByRole("button", { name: /^Use / }).length,
+      screen.getAllByRole("radio", { name: /^Use / }).length,
     ).toBeGreaterThan(0);
   });
 
@@ -270,7 +318,7 @@ describe("uploading an image", () => {
     fireEvent.click(select(1));
     fireEvent.click(
       within(panel(/^Edit About/)).getByRole("button", {
-        name: "Replace image or video",
+        name: "Replace Image or Video",
       }),
     );
     expect(screen.getByRole("note").textContent).toMatch(/88% full/);
@@ -283,7 +331,7 @@ describe("adding a video", () => {
     fireEvent.click(select(0));
     fireEvent.click(
       within(panel(/^Edit Top banner/)).getByRole("button", {
-        name: "Replace image or video",
+        name: "Replace Image or Video",
       }),
     );
   };
@@ -298,7 +346,7 @@ describe("adding a video", () => {
       screen.getAllByRole("textbox", { name: /^Video title/ }).at(-1)!,
       "Studio tour",
     );
-    await user.click(screen.getByRole("button", { name: "Add and use" }));
+    await user.click(screen.getByRole("button", { name: "Add and Use" }));
     await waitFor(() => expect(status()).toMatch(/Studio tour chosen for/));
     const doc = srcdoc();
     expect(doc).toContain("youtube-nocookie.com/embed/dQw4w9WgXcQ");
@@ -309,7 +357,7 @@ describe("adding a video", () => {
     openHero();
     const address = screen.getByRole("textbox", { name: /^Video address/ });
     await user.type(address, "https://example.com/page");
-    await user.click(screen.getByRole("button", { name: "Add and use" }));
+    await user.click(screen.getByRole("button", { name: "Add and Use" }));
     expect(address.getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText(/ending in \.mp4 or \.webm/)).toBeTruthy();
     expect(document.activeElement).toBe(address);
@@ -325,7 +373,7 @@ describe("adding a video", () => {
       screen.getAllByRole("textbox", { name: /^Video title/ }).at(-1)!,
       "Clip",
     );
-    await user.click(screen.getByRole("button", { name: "Add and use" }));
+    await user.click(screen.getByRole("button", { name: "Add and Use" }));
     expect(screen.getByText(/Add a captions file, or tick/)).toBeTruthy();
     // Two "no sound" boxes can exist (upload form and link form); the link form's is last.
     await user.click(
@@ -333,7 +381,7 @@ describe("adding a video", () => {
         .getAllByRole("checkbox", { name: "This video has no sound" })
         .at(-1)!,
     );
-    await user.click(screen.getByRole("button", { name: "Add and use" }));
+    await user.click(screen.getByRole("button", { name: "Add and Use" }));
     await waitFor(() => expect(status()).toMatch(/Clip chosen for/));
   });
 
@@ -351,15 +399,15 @@ describe("details and removing", () => {
     fireEvent.click(select(1));
     fireEvent.click(
       within(panel(/^Edit About/)).getByRole("button", {
-        name: "Edit details",
+        name: "Edit Details",
       }),
     );
     const alt = screen.getByRole("textbox", { name: /^Alt text/ });
     fireEvent.change(alt, { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Details" }));
     expect(alt.getAttribute("aria-invalid")).toBe("true");
     fireEvent.change(alt, { target: { value: "A bright studio" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Details" }));
     expect(status()).toMatch(/A bright studio details saved/);
     expect(srcdoc()).toContain('alt="A bright studio"');
   });
@@ -369,16 +417,16 @@ describe("details and removing", () => {
     fireEvent.click(select(1));
     const form = panel(/^Edit About/);
     fireEvent.click(
-      within(form).getByRole("button", { name: "Remove from this section" }),
+      within(form).getByRole("button", { name: "Remove from This Section" }),
     );
     expect(within(form).getByText("None chosen")).toBeTruthy();
     expect(
-      within(form).getByRole("button", { name: "Choose image or video" }),
+      within(form).getByRole("button", { name: "Choose Image or Video" }),
     ).toBeTruthy();
     fireEvent.click(
-      within(form).getByRole("button", { name: "Choose image or video" }),
+      within(form).getByRole("button", { name: "Choose Image or Video" }),
     );
-    expect(screen.getAllByRole("button", { name: /^Use / }).length).toBe(
+    expect(screen.getAllByRole("radio", { name: /^Use / }).length).toBe(
       studio.mediaLibrary.length,
     );
   });

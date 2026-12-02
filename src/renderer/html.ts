@@ -4,6 +4,7 @@ import { siteSpecSchema, type SiteSpec } from "@/spec";
 import { siteCss } from "./css";
 import { planPage, type RenderOptions } from "./page";
 import { PageDocument } from "./SitePage";
+import { finishMarkup } from "./text-runs";
 
 /**
  * The static HTML of a page (P2.8). Server side and build time only: it
@@ -54,7 +55,7 @@ function renderParsed(
       stylesheetHref: options.stylesheetHref,
     }),
   );
-  return `<!DOCTYPE html>${markup}`;
+  return `<!DOCTYPE html>${finishMarkup(markup)}`;
 }
 
 /** Every page of the spec as `{ slug, filePath, html }`, in spec order. */

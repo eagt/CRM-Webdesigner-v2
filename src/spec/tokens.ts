@@ -115,19 +115,28 @@ const spacingScaleSchema = z.custom<SpacingScale>(
   { message: `The spacing scale is fixed: ${SPACING_SCALE.join(", ")}` },
 );
 
-export const tokensSchema = z.strictObject({
-  colors: z.strictObject({
-    primary: hexColorSchema,
-    secondary: hexColorSchema,
-    background: hexColorSchema,
-    text: hexColorSchema,
-    states: z.strictObject({
-      success: hexColorSchema,
-      warning: hexColorSchema,
-      error: hexColorSchema,
-      info: hexColorSchema,
-    }),
+const colorsSchema = z.strictObject({
+  primary: hexColorSchema,
+  secondary: hexColorSchema,
+  background: hexColorSchema,
+  text: hexColorSchema,
+  states: z.strictObject({
+    success: hexColorSchema,
+    warning: hexColorSchema,
+    error: hexColorSchema,
+    info: hexColorSchema,
   }),
+});
+
+export const tokensSchema = z.strictObject({
+  colors: colorsSchema,
+  /**
+   * A second palette for a site that has a theme switch (P3.13). The renderer
+   * writes it as the `dark` theme next to `colors`, and shows the switch only
+   * when it is here. A site that is dark only has no `darkColors`: its
+   * `colors` are the dark palette.
+   */
+  darkColors: colorsSchema.optional(),
   fonts: z.strictObject({
     heading: fontSchema,
     body: fontSchema,

@@ -4,6 +4,7 @@ import { getProjectAccess } from "@/crm/access";
 import { resolveSessionActor } from "@/crm/auth/resolve-actor";
 import { questionnaireDone } from "@/crm/client-questionnaire";
 import { submitClientAnswersAction } from "@/crm/client-questionnaire-action";
+import { prepareMediaUploadAction } from "@/crm/media/actions";
 import { ClientQuestionnaire } from "@/crm/questionnaire/ClientQuestionnaire";
 import styles from "@/crm/questionnaire/questionnaire.module.css";
 import authStyles from "@/crm/auth/auth.module.css";
@@ -66,6 +67,7 @@ async function Body({
     <ClientQuestionnaire
       projectId={projectId}
       send={submitClientAnswersAction}
+      prepareUpload={prepareMediaUploadAction}
     />
   );
 }

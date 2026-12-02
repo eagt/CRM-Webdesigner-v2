@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { MediaAccepts } from "./media";
+import { isCuratedFamily } from "./fonts";
 import {
   externalTargetSchema,
+  hexColorSchema,
   idSchema,
   mediaIdSchema,
   pageTargetSchema,
@@ -28,6 +30,117 @@ import {
  * - Variants are closed lists. Adding a variant later is additive (no
  *   migration); renaming or removing one needs a migration (see `migrations.ts`).
  */
+
+// ---------------------------------------------------------------------------
+// A section's own look (P3.16)
+// ---------------------------------------------------------------------------
+
+/**
+ * The sizes a section may give its headings and its text: steps of the site's
+ * own type scale (`--text-<step>`), never a pixel value. Headings start at
+ * `lg` (a heading is never as small as the body), text stops at `xl`.
+ */
+export const SECTION_HEADING_SIZES = ["lg", "xl", "2xl", "3xl", "4xl"] as const;
+export const SECTION_BODY_SIZES = ["sm", "base", "lg", "xl"] as const;
+export type SectionHeadingSize = (typeof SECTION_HEADING_SIZES)[number];
+export type SectionBodySize = (typeof SECTION_BODY_SIZES)[number];
+
+/** A font a section may use: only a family of the curated list, from Google. */
+const sectionFontSchema = z.strictObject({
+  family: z.string().refine(isCuratedFamily, "Choose a font from the list"),
+  source: z.literal("google"),
+});
+
+/**
+ * What a section changes about its own look. Every part is optional and every
+ * part is a choice (a colour, a listed font, a step of the scale), so a
+ * section can only look different in ways the design system allows. Absent
+ * means "as the site": the section reads the site's tokens. Which of these a
+ * section's design uses is up to its stylesheet; a missing style is the
+ * missing key, never an empty object.
+ */
+export const sectionStyleSchema = z
+  .strictObject({
+    backgroundColor: hexColorSchema.optional(),
+    textColor: hexColorSchema.optional(),
+    /** The colour of buttons and links in this section (the site's primary). */
+    buttonColor: hexColorSchema.optional(),
+    headingFont: sectionFontSchema.optional(),
+    bodyFont: sectionFontSchema.optional(),
+    headingSize: z.enum(SECTION_HEADING_SIZES).optional(),
+    bodySize: z.enum(SECTION_BODY_SIZES).optional(),
+  })
+  .refine(
+    (style) => Object.keys(style).length > 0,
+    "A style has at least one part; leave it out for none",
+  );
+
+export type SectionStyle = z.infer<typeof sectionStyleSchema>;
+
+// ---------------------------------------------------------------------------
+// The look of one text, or a few words of it (P3.17)
+// ---------------------------------------------------------------------------
+
+/** The steps of the site's type scale a piece of text may take. */
+export const TEXT_RUN_SIZES = [
+  "sm",
+  "base",
+  "lg",
+  "xl",
+  "2xl",
+  "3xl",
+  "4xl",
+] as const;
+export type TextRunSize = (typeof TEXT_RUN_SIZES)[number];
+
+/**
+ * One styled stretch of a text: the characters `start` (included) to `end`
+ * (excluded) of the string. A run that covers the whole string styles that
+ * text alone. Every part is a choice, as for a section's style.
+ */
+export const textRunSchema = z
+  .strictObject({
+    start: z.number().int().min(0),
+    end: z.number().int().min(1),
+    color: hexColorSchema.optional(),
+    font: sectionFontSchema.optional(),
+    size: z.enum(TEXT_RUN_SIZES).optional(),
+    bold: z.literal(true).optional(),
+    /** A marker colour behind the words. */
+    highlight: hexColorSchema.optional(),
+  })
+  .refine((run) => run.end > run.start, "A run covers at least one character")
+  .refine(
+    (run) =>
+      run.color !== undefined ||
+      run.font !== undefined ||
+      run.size !== undefined ||
+      run.bold !== undefined ||
+      run.highlight !== undefined,
+    "A run changes at least one thing; leave it out for none",
+  );
+export type TextRun = z.infer<typeof textRunSchema>;
+
+/**
+ * The runs of a section, by the path of the text in `content` (`heading`,
+ * `items.0.title`). Runs of one text are in order and do not overlap. They are
+ * offsets into the string, so a change of the text itself drops or moves them
+ * (the editor does that); the renderer ignores a run that falls outside.
+ */
+export const textStylesSchema = z.record(
+  z
+    .string()
+    .regex(/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z0-9]+)*$/, "A path of the content"),
+  z
+    .array(textRunSchema)
+    .min(1)
+    .refine(
+      (runs) =>
+        runs.every((run, i) => i === 0 || runs[i - 1]!.end <= run.start),
+      "Runs are in order and do not overlap",
+    ),
+);
+export type TextStyles = z.infer<typeof textStylesSchema>;
 
 // ---------------------------------------------------------------------------
 // Shared content pieces
@@ -107,6 +220,10 @@ function defineSection<
     media: z.array(mediaIdSchema),
     visible: z.boolean(),
     anchorId: anchorIdSchema.optional(),
+    /** The section's own colours, fonts and sizes (P3.16). */
+    style: sectionStyleSchema.optional(),
+    /** The look of single texts and words inside this section (P3.17). */
+    textStyles: textStylesSchema.optional(),
   });
 }
 
