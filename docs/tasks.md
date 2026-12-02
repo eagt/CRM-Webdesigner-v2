@@ -253,7 +253,9 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Where: `src/spec/questionnaire.ts` (`audience.goal` becomes `audience.goals`, 1 to 5 goals, each once, first is the main one), `src/crm/questionnaire/` (`draft.ts`, `steps.tsx`, `strings.ts`), `src/ai/prompt.ts`, fixtures; tests in `tests/spec/questionnaire.test.ts`, `tests/crm/questionnaire*.test.ts(x)`, `tests/ai/prompt.test.ts`.
   - Decisions: **(1) No migration.** A stored `audience.goal` string reads as `goals: [goal]` (a preprocess on the stored answers only; `answersVersion` stays 1), so every saved site still loads. New saves write `goals`. **(2) The AI is told the first goal is the main one**; the others are secondary. **(3) The hero button still follows one goal** (the first); nothing else in the renderer reads goals.
   - Left: the same change for "How should the site sound?" (tone voice) is **P3.11**. Verified: full suite locally (one stale darwin baseline, `portal-review-failed`, not touched), linux baselines from the workflow, CI green on #40.
-- [ ] **P3.11** Questionnaire: several voices ("How should the site sound?" as checkboxes), same method as P3.10.
+- [x] **P3.11** Questionnaire: several voices ("How should the site sound?" as checkboxes), same method as P3.10.
+  - Where: `src/spec/questionnaire.ts` (`tone.voice` becomes `tone.voices`, 1 to 5, each once, first matters most; the one-to-many preprocess is now shared with P3.10), `src/crm/questionnaire/` (`draft.ts`, `steps.tsx`, `strings.ts`), `src/ai/prompt.ts`, fixtures; tests in `tests/spec/questionnaire.test.ts`, `tests/spec/starter.test.ts`, `tests/crm/questionnaire*.test.ts(x)`, `tests/ai/prompt.test.ts`, `tests/integration/questionnaire-repository.test.ts`.
+  - Decisions: same as P3.10: **(1)** a stored `tone.voice` string reads as `voices: [voice]`, no migration, `answersVersion` stays 1; **(2)** the prompt tells the model to blend the voices with the first mattering most; **(3)** an invalid voice is now reported at `tone.voices.0` (the position in the list).
 
 **Done when:** a user completes the questionnaire and sees a rendered, versioned site in minutes.
 

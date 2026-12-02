@@ -41,13 +41,13 @@ describe("answers stored in a spec", () => {
     const spec = validSpec();
     const broken = structuredClone(bakery) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- edits a path of loose JSON
     broken.business.name = "";
-    broken.tone.voice = "rude";
+    broken.tone.voices = ["rude"];
     at(spec, "source").questionnaireAnswers = broken;
     const result = siteSpecSchema.safeParse(spec);
     expect(result.success).toBe(false);
     expect(result.error?.issues.map((i) => i.path.join("."))).toEqual([
       "source.questionnaireAnswers.business.name",
-      "source.questionnaireAnswers.tone.voice",
+      "source.questionnaireAnswers.tone.voices.0",
     ]);
   });
 

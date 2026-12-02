@@ -22,7 +22,7 @@ export const SYSTEM_PROMPT = `You write the text of a small business website fro
 
 Rules:
 - Call the ${TOOL_NAME} tool exactly once. Do not answer in plain text.
-- Write in the language given as "language" (a BCP 47 tag such as en-GB), in the voice given.
+- Write in the language given as "language" (a BCP 47 tag such as en-GB), in the voices given ("tone.voices": blend them, the first matters most).
 - Use only what the questionnaire says. Never invent facts: no prices, years, awards, addresses, phone numbers, names, statistics, certifications or customer quotes.
 - Plain text only: no HTML, no Markdown, no emoji. Separate paragraphs with a blank line.
 - Write for the visitor, in clear short sentences. Make the main action the point of the page: the first of "goals" is the main one, the others are secondary.

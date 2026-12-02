@@ -151,29 +151,47 @@ export const audienceStepSchema = z.strictObject({
 });
 
 /**
- * Answers saved before several goals were allowed hold one `goal` string.
- * They read as `goals: [goal]`, so no stored site needs a migration.
+ * Answers saved before several choices were allowed hold one string (`goal`,
+ * `voice`). They read as a list of one (`goals`, `voices`), so no stored site
+ * needs a migration.
  */
-function legacyGoal(value: unknown): unknown {
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    "goal" in value &&
-    !("goals" in value)
-  ) {
-    const { goal, ...rest } = value as { goal: unknown };
-    return { ...rest, goals: [goal] };
-  }
-  return value;
+function oneToMany(one: string, many: string) {
+  return (value: unknown): unknown => {
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      one in value &&
+      !(many in value)
+    ) {
+      const { [one]: single, ...rest } = value as Record<string, unknown>;
+      return { ...rest, [many]: [single] };
+    }
+    return value;
+  };
 }
 
 /** The audience as stored: also accepts answers saved with one `goal`. */
-const storedAudienceSchema = z.preprocess(legacyGoal, audienceStepSchema);
+const storedAudienceSchema = z.preprocess(
+  oneToMany("goal", "goals"),
+  audienceStepSchema,
+);
 
 export const toneStepSchema = z.strictObject({
-  voice: z.enum(TONE_VOICES),
+  /** How the site should sound: one or more, each once, most important first. */
+  voices: z
+    .array(z.enum(TONE_VOICES))
+    .min(1)
+    .refine((voices) => new Set(voices).size === voices.length, {
+      message: "List each voice once",
+    }),
   notes: text(QUESTIONNAIRE_LIMITS.toneNotes).optional(),
 });
+
+/** The tone as stored: also accepts answers saved with one `voice`. */
+const storedToneSchema = z.preprocess(
+  oneToMany("voice", "voices"),
+  toneStepSchema,
+);
 
 export const pagesStepSchema = z.strictObject({
   wanted: z
@@ -234,7 +252,7 @@ export const questionnaireAnswersSchema = z.strictObject({
   business: businessStepSchema,
   services: servicesStepSchema,
   audience: storedAudienceSchema,
-  tone: toneStepSchema,
+  tone: storedToneSchema,
   pages: pagesStepSchema,
   brand: brandStepSchema,
 });

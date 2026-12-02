@@ -120,7 +120,7 @@ describe("validating one step", () => {
   it("reports an unchosen radio as required", () => {
     expect(validateStep("tone", emptyDraft())).toEqual({
       ok: false,
-      errors: { "tone.voice": FIELD_ERRORS["tone.voice"]?.required },
+      errors: { "tone.voices": FIELD_ERRORS["tone.voices"]?.required },
     });
     const audience = validateStep("audience", emptyDraft());
     expect(!audience.ok && audience.errors["audience.goals"]).toBe(

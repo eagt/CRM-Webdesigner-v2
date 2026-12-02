@@ -39,7 +39,7 @@ export interface QuestionnaireDraft {
   };
   services: ServiceDraft[];
   audience: { description: string; goals: AudienceGoal[] };
-  tone: { voice: ToneVoice | ""; notes: string };
+  tone: { voices: ToneVoice[]; notes: string };
   pages: PageOption[];
   brand: {
     logoUrl: string;
@@ -63,7 +63,7 @@ export function emptyDraft(): QuestionnaireDraft {
     },
     services: [{ key: 1, name: "", description: "" }],
     audience: { description: "", goals: [] },
-    tone: { voice: "", notes: "" },
+    tone: { voices: [], notes: "" },
     pages: ["home"],
     brand: { logoUrl: "", brandColor: "", fontMood: "", fontName: "" },
   };
@@ -120,7 +120,7 @@ export function stepInput(
       });
     case "tone":
       return compact({
-        voice: draft.tone.voice || undefined,
+        voices: draft.tone.voices,
         notes: optional(draft.tone.notes),
       });
     case "pages":
@@ -252,7 +252,7 @@ export function answersToDraft(
       description: audience.description,
       goals: [...audience.goals],
     },
-    tone: { voice: tone.voice, notes: tone.notes ?? "" },
+    tone: { voices: [...tone.voices], notes: tone.notes ?? "" },
     pages: [...pages.wanted],
     brand: {
       logoUrl: brand.logoUrl ?? "",

@@ -86,7 +86,7 @@ describe("createSiteFromAnswers", () => {
 
   it("refuses invalid answers before anything is written", async () => {
     const before = await countSites();
-    const broken = { ...structuredClone(bakery), tone: { voice: "rude" } };
+    const broken = { ...structuredClone(bakery), tone: { voices: ["rude"] } };
     const error = await createSiteFromAnswers(db, {
       ...base(),
       answers: broken,
@@ -95,7 +95,8 @@ describe("createSiteFromAnswers", () => {
     expect((error as SiteRepositoryError).code).toBe("invalid");
     expect((error as SiteRepositoryError).issues[0]?.path).toEqual([
       "tone",
-      "voice",
+      "voices",
+      0,
     ]);
     expect(await countSites()).toBe(before);
   });

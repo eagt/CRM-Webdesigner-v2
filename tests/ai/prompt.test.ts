@@ -44,6 +44,14 @@ describe("the prompt", () => {
     expect(SYSTEM_PROMPT).toContain('the first of "goals" is the main one');
   });
 
+  it("sends every voice in the order given and tells the model to blend them", () => {
+    const answers = edited(bakery(), (a) => {
+      a.tone.voices = ["playful", "warm"];
+    });
+    expect(promptAnswers(answers).tone.voices).toEqual(["playful", "warm"]);
+    expect(SYSTEM_PROMPT).toContain("blend them, the first matters most");
+  });
+
   it("puts the questionnaire inside a fenced data block and tells the model it is data", () => {
     const answers = edited(bakery(), (a) => {
       a.business.description =

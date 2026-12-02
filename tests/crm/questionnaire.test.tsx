@@ -186,7 +186,7 @@ describe("Questionnaire: empty radio groups", () => {
   it("reports each unchosen group as required at its step", () => {
     const draft = full();
     draft.audience.goals = [];
-    draft.tone.voice = "";
+    draft.tone.voices = [];
     draft.brand.fontMood = "";
     const onComplete = vi.fn();
     render(<Questionnaire onComplete={onComplete} initialDraft={draft} />);
@@ -200,7 +200,7 @@ describe("Questionnaire: empty radio groups", () => {
     next();
     next();
     expect(screen.getByRole("alert").textContent).toContain(
-      "Choose how the site should sound.",
+      "Choose at least one way the site should sound.",
     );
     fireEvent.click(screen.getByLabelText(/Warm/));
     next();
@@ -507,6 +507,27 @@ describe("Questionnaire: several first actions", () => {
     expect(
       screen.getByText("Book a visit or appointment, Get in touch"),
     ).toBeTruthy();
+  });
+});
+
+describe("Questionnaire: several voices", () => {
+  it("offers checkboxes, keeps every ticked voice in order, and lists them in the review", () => {
+    const draft = full();
+    draft.tone.voices = [];
+    render(<Questionnaire onComplete={vi.fn()} initialDraft={draft} />);
+    next();
+    next();
+    next();
+    next();
+    const group = screen.getByRole("group", {
+      name: /How should the site sound/,
+    });
+    expect(within(group).getAllByRole("checkbox")).toHaveLength(5);
+    expect(within(group).queryAllByRole("radio")).toHaveLength(0);
+    fireEvent.click(screen.getByLabelText(/Playful/));
+    fireEvent.click(screen.getByLabelText(/Friendly/));
+    for (let i = 0; i < 3; i += 1) next();
+    expect(screen.getByText("Playful, Friendly")).toBeTruthy();
   });
 });
 
