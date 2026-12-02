@@ -26,7 +26,7 @@ describe("FormMessage", () => {
 
   it("closes with the close button", () => {
     render(<Host initial={{ kind: "status", text: "Done.", id: 1 }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Close message" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close Message" }));
     expect(screen.queryByRole("status")).toBeNull();
   });
 

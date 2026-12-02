@@ -23,6 +23,22 @@ export interface PageHead {
   /** The site's favicon (an image of the media library), or none. */
   favicon: string | null;
   /**
+   * The site has a dark palette next to the light one (P3.13): the page shows
+   * the theme switch and carries `THEME_SCRIPT`.
+   */
+  themeSwitch: boolean;
+  /** The header stays at the top while the page scrolls (`meta.stickyHeader`). */
+  stickyHeader: boolean;
+  /** The logo shown in the header (an image of the media library), or none (P3.14). */
+  logo: {
+    url: string;
+    width: number;
+    height: number;
+    /** Lower-case hex behind the picture (`meta.logoStyle`, P3.19). */
+    backgroundColor?: string;
+    size?: "sm" | "md" | "lg";
+  } | null;
+  /**
    * The Google Fonts CSS address for the live site and the preview; `null`
    * for the export form (`fonts: "none"`), when no font is a Google font, or
    * when a family is not in the curated list (see `uncuratedFonts`).
@@ -67,6 +83,24 @@ function socialUrl(spec: SiteSpec, url: string): string {
     : url;
 }
 
+function logoOf(spec: SiteSpec): PageHead["logo"] {
+  const item =
+    spec.meta.logo === undefined
+      ? undefined
+      : spec.mediaLibrary.find((m) => m.id === spec.meta.logo);
+  if (item?.kind !== "image") return null;
+  const style = spec.meta.logoStyle;
+  return {
+    url: item.url,
+    width: item.width,
+    height: item.height,
+    ...(style?.backgroundColor
+      ? { backgroundColor: style.backgroundColor.toLowerCase() }
+      : {}),
+    ...(style?.size ? { size: style.size } : {}),
+  };
+}
+
 export function pageHead(
   spec: SiteSpec,
   page: Page,
@@ -78,13 +112,23 @@ export function pageHead(
   const ogItem = spec.mediaLibrary.find((m) => m.id === ogId);
 
   const googleFonts = (options.fonts ?? "google") === "google";
+  // The fonts single sections of this page choose (P3.16) load with the site's.
+  const sectionFonts = page.sections.flatMap((section) =>
+    [
+      section.style?.headingFont,
+      section.style?.bodyFont,
+      ...Object.values(section.textStyles ?? {}).flatMap((runs) =>
+        runs.map((run) => run.font),
+      ),
+    ].filter((font): font is NonNullable<typeof font> => font !== undefined),
+  );
   const uncurated = googleFonts
-    ? uncuratedGoogleFonts(spec.design.tokens.fonts)
+    ? uncuratedGoogleFonts(spec.design.tokens.fonts, sectionFonts)
     : [];
   // `googleFontsCssUrl` throws on an unlisted family, so check first.
   const fontsHref =
     googleFonts && uncurated.length === 0
-      ? googleFontsCssUrl(spec.design.tokens.fonts)
+      ? googleFontsCssUrl(spec.design.tokens.fonts, sectionFonts)
       : null;
 
   return {
@@ -104,6 +148,9 @@ export function pageHead(
             alt: ogItem?.kind === "image" ? ogItem.alt : "",
           },
     favicon: imageUrl(spec, spec.meta.favicon),
+    themeSwitch: spec.design.tokens.darkColors !== undefined,
+    stickyHeader: spec.meta.stickyHeader === true,
+    logo: logoOf(spec),
     fontsHref,
     uncuratedFonts: uncurated,
   };

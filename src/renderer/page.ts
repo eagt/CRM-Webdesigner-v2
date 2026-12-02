@@ -10,6 +10,11 @@ import {
 
 export interface RenderOptions extends LinkOptions, HeadOptions {
   /**
+   * Overrides `meta.layout`. The editor preview sets `pages`: it works on one
+   * page of the spec at a time, whatever the published site looks like.
+   */
+  layout?: "single" | "pages";
+  /**
    * Render sections with `visible: false` too (default `false`). The live site
    * and the export never show them; the editor preview sets this so the team
    * can still see and re-enable a hidden section.
@@ -35,6 +40,19 @@ export interface NavItem {
   external: boolean;
 }
 
+/** One page of the spec as a group of a one-page site. */
+export interface PageGroup {
+  /** The element's id, and the menu link's target: `home`, `about`, `blog-news`. */
+  id: string;
+  pageId: string;
+  /** Sections to render, in order, without the footers. */
+  sections: Section[];
+}
+
+/** The id of a page's group: `home` for the home page, the slug with `-` for `/`. */
+export const groupId = (slug: string) =>
+  slug === "" ? "home" : slug.replace(/\//g, "-");
+
 /**
  * One page, resolved from a spec: what to put in the `<head>`, which sections
  * to render and the context they get. A plain value (no HTML yet), so the
@@ -46,6 +64,11 @@ export interface PagePlan {
   head: PageHead;
   /** Sections to render, in order, without the footers. Go inside `<main>`. */
   main: Section[];
+  /**
+   * A one-page site (`meta.layout` is `single`): the groups, one for each page
+   * of the spec, which together are `main`. `null` otherwise.
+   */
+  groups: PageGroup[] | null;
   /** Footer sections, in order. Rendered after `<main>`, as the page's footer landmark. */
   footers: Section[];
   /** Sections left out, with the reason (for the editor to explain). */
@@ -73,32 +96,58 @@ export function planPage(
   const page = findPage(spec, slug);
   if (!page) throw new RangeError(`The spec has no page with slug "${slug}"`);
 
-  const main: Section[] = [];
-  const footers: Section[] = [];
+  const single =
+    (options.layout ?? spec.meta.layout) === "single" && slug === "";
   const skipped: SkippedSection[] = [];
-  for (const section of page.sections) {
-    if (!section.visible && !options.includeHidden) {
-      skipped.push({
-        sectionId: section.id,
-        type: section.type,
-        reason: "hidden",
-      });
-    } else if (!isImplemented(section.type)) {
-      skipped.push({
-        sectionId: section.id,
-        type: section.type,
-        reason: "unimplemented",
-      });
-    } else {
-      (section.type === "footer" ? footers : main).push(section);
+  const sort = (from: Page, main: Section[], footers: Section[]) => {
+    for (const section of from.sections) {
+      if (!section.visible && !options.includeHidden) {
+        skipped.push({
+          sectionId: section.id,
+          type: section.type,
+          reason: "hidden",
+        });
+      } else if (!isImplemented(section.type)) {
+        skipped.push({
+          sectionId: section.id,
+          type: section.type,
+          reason: "unimplemented",
+        });
+      } else {
+        (section.type === "footer" ? footers : main).push(section);
+      }
     }
+  };
+
+  let main: Section[] = [];
+  let footers: Section[] = [];
+  let groups: PageGroup[] | null = null;
+  if (single) {
+    // Every page is a group; the footer is the site's, taken from the first
+    // page that has one, so it appears once and last.
+    groups = [];
+    for (const from of spec.pages) {
+      const own: Section[] = [];
+      const foot: Section[] = [];
+      sort(from, own, foot);
+      if (footers.length === 0) footers = foot;
+      groups.push({ id: groupId(from.slug), pageId: from.id, sections: own });
+    }
+    main = groups.flatMap((group) => group.sections);
+  } else {
+    sort(page, main, footers);
   }
 
   const hrefOf = createHrefOf(spec, page, options);
+  const groupOf = new Map(spec.pages.map((p) => [p.id, groupId(p.slug)]));
   const navigation = spec.navigation.header.map((link): NavItem => ({
     label: link.label,
-    href: hrefOf(link.target),
-    current: link.target.kind === "page" && link.target.pageId === page.id,
+    href:
+      groups && link.target.kind === "page"
+        ? `#${groupOf.get(link.target.pageId) ?? ""}`
+        : hrefOf(link.target),
+    current:
+      !groups && link.target.kind === "page" && link.target.pageId === page.id,
     external: link.target.kind === "external",
   }));
 
@@ -106,6 +155,7 @@ export function planPage(
     page,
     head: pageHead(spec, page, options),
     main,
+    groups,
     footers,
     skipped,
     navigation,

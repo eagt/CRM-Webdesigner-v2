@@ -21,11 +21,15 @@ const text = (element: Element | null) => element?.textContent ?? "";
 const current = (element: Element) => element.getAttribute("aria-current");
 
 /** The buttons that select a section (the region also holds Move and Add buttons, P4.2). */
-const SELECT_ONLY = { name: /^(?!Move |Add )/ };
+// Not the chevron that folds the panel either: it is named by the heading.
+const SELECT_ONLY = { name: /^(?!Move |Add |Sections on )/ };
 
 const frame = () => screen.getByTitle(/^Preview of the/) as HTMLIFrameElement;
 const pagesNav = () =>
   screen.getByRole("navigation", { name: UI.pagesHeading });
+// The page buttons only, not the chevron that folds the panel.
+const pageButtons = () =>
+  within(within(pagesNav()).getByRole("list")).getAllByRole("button");
 
 describe("the editor shell: what is on the screen", () => {
   it("names the site and has one h1, with the five areas as h2", () => {
@@ -40,8 +44,12 @@ describe("the editor shell: what is on the screen", () => {
       .getAllByRole("heading", { level: 2 })
       .map((h) => h.textContent);
     expect(h2).toEqual([
+      // P3.19: the logo panel, first on the left.
+      "Logo",
       "Pages",
       `Sections on ${studio.pages[0].title}`,
+      "Preview",
+      // The edit panels sit to the right of the preview.
       // P4.3: the copy panel, before anything is selected.
       "Edit text",
       // P4.5: the design panel.
@@ -51,7 +59,6 @@ describe("the editor shell: what is on the screen", () => {
       "Search and sharing",
       // P4.8: the version history panel (says it is unavailable on the fixture).
       "Version history",
-      "Preview",
     ]);
   });
 
@@ -69,7 +76,7 @@ describe("the editor shell: what is on the screen", () => {
 
   it("lists every page, the home page selected first", () => {
     shell();
-    const buttons = within(pagesNav()).getAllByRole("button");
+    const buttons = pageButtons();
     expect(buttons).toHaveLength(studio.pages.length);
     expect(current(buttons[0])).toBe("page");
     expect(text(buttons[0])).toContain(studio.pages[0].title);
@@ -131,7 +138,7 @@ describe("the editor shell: choosing a page", () => {
     fireEvent.click(button);
 
     expect(current(button)).toBe("page");
-    expect(current(within(pagesNav()).getAllByRole("button")[0])).toBeNull();
+    expect(current(pageButtons()[0])).toBeNull();
     expect(
       screen.getByRole("heading", {
         level: 2,
@@ -153,7 +160,7 @@ describe("the editor shell: choosing a page", () => {
 
   it("keeps focus on the button the person used", () => {
     shell();
-    const button = within(pagesNav()).getAllByRole("button")[2];
+    const button = pageButtons()[2];
     button.focus();
     fireEvent.click(button);
     expect(document.activeElement).toBe(button);
@@ -163,7 +170,7 @@ describe("the editor shell: choosing a page", () => {
     shell();
     const list = screen.getByRole("region", { name: /^Sections on/ });
     fireEvent.click(within(list).getAllByRole("button", SELECT_ONLY)[1]);
-    fireEvent.click(within(pagesNav()).getAllByRole("button")[1]);
+    fireEvent.click(pageButtons()[1]);
     const next = screen.getByRole("region", { name: /^Sections on/ });
     for (const button of within(next).getAllByRole("button", SELECT_ONLY)) {
       expect(current(button)).toBeNull();
@@ -203,7 +210,7 @@ describe("the editor shell: sections that are hidden or have no design yet", () 
 
   it("says so in words, and says it will not be in the preview", () => {
     shell();
-    fireEvent.click(within(pagesNav()).getAllByRole("button")[2]);
+    fireEvent.click(pageButtons()[2]);
     const list = screen.getByRole("region", { name: /^Sections on/ });
     const rows = within(list).getAllByRole("listitem");
     const gallery =
@@ -226,17 +233,17 @@ describe("the editor shell: odd specs", () => {
       at(raw, "pages", 1).sections = [];
     });
     shell(spec);
-    fireEvent.click(within(pagesNav()).getAllByRole("button")[1]);
+    fireEvent.click(pageButtons()[1]);
     expect(screen.getByText(UI.noSections)).toBeTruthy();
     expect(frame()).toBeTruthy();
   });
 
   it("repairs a selection when the spec changes under it", () => {
     const { rerender } = shell();
-    fireEvent.click(within(pagesNav()).getAllByRole("button")[2]);
+    fireEvent.click(pageButtons()[2]);
     const smaller = fixtureSpec("valid-small");
     rerender(<EditorShell spec={smaller} sectionCss={sectionCss} />);
-    expect(within(pagesNav()).getAllByRole("button")).toHaveLength(1);
+    expect(pageButtons()).toHaveLength(1);
     expect(
       screen.getByRole("heading", {
         level: 2,
@@ -257,7 +264,7 @@ describe("the editor shell: accessibility (axe, WCAG 2.2 AA)", () => {
 
   it("has no violations with a page and a section selected", async () => {
     const { container } = shell();
-    fireEvent.click(within(pagesNav()).getAllByRole("button")[1]);
+    fireEvent.click(pageButtons()[1]);
     fireEvent.click(
       within(screen.getByRole("region", { name: /^Sections on/ })).getAllByRole(
         "button",
@@ -268,7 +275,7 @@ describe("the editor shell: accessibility (axe, WCAG 2.2 AA)", () => {
 
   it("has no violations on a page with hidden and undrawn sections", async () => {
     const { container } = shell();
-    fireEvent.click(within(pagesNav()).getAllByRole("button")[2]);
+    fireEvent.click(pageButtons()[2]);
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
 
@@ -277,7 +284,7 @@ describe("the editor shell: accessibility (axe, WCAG 2.2 AA)", () => {
       at(raw, "pages", 1).sections = [];
     });
     const { container } = shell(spec);
-    fireEvent.click(within(pagesNav()).getAllByRole("button")[1]);
+    fireEvent.click(pageButtons()[1]);
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
 });

@@ -39,7 +39,7 @@ const move = (row: number, direction: "up" | "down") =>
   });
 const select = (row: number) => rows()[row].querySelector("button")!;
 const add = (label: string) =>
-  within(region()).getByRole("button", { name: `Add ${label}` });
+  within(region()).getByRole("button", { name: UI.addName(label) });
 
 describe("the draft", () => {
   it("says there are no changes, then that they are unsaved and cannot be saved here (a host with no repository)", () => {
@@ -159,9 +159,11 @@ describe("reorder with the buttons", () => {
     shell();
     fireEvent.click(move(0, "down"));
     fireEvent.click(
-      within(screen.getByRole("navigation", { name: "Pages" })).getAllByRole(
-        "button",
-      )[1],
+      within(
+        within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
+          "list",
+        ),
+      ).getAllByRole("button")[1],
     );
     expect(select(0).textContent).toContain(
       (studio.pages[1].sections[0].content as { heading: string }).heading,
@@ -171,9 +173,11 @@ describe("reorder with the buttons", () => {
   it("is still there after changing page and back", () => {
     shell();
     const nav = () =>
-      within(screen.getByRole("navigation", { name: "Pages" })).getAllByRole(
-        "button",
-      );
+      within(
+        within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
+          "list",
+        ),
+      ).getAllByRole("button");
     fireEvent.click(move(0, "down"));
     const after = order();
     fireEvent.click(nav()[1]);
@@ -261,7 +265,7 @@ describe("add a section from the library", () => {
       .getAllByRole("button", { name: /^Add / })
       .map((b) => b.textContent);
     expect(names).toEqual([
-      "Add Top banner",
+      "Add Top Banner",
       "Add About",
       "Add Services",
       "Add Contact",
@@ -321,9 +325,11 @@ describe("add a section from the library", () => {
     });
     shell(noFooter);
     fireEvent.click(
-      within(screen.getByRole("navigation", { name: "Pages" })).getAllByRole(
-        "button",
-      )[1],
+      within(
+        within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
+          "list",
+        ),
+      ).getAllByRole("button")[1],
     );
     const footer = add("Footer");
     expect(footer.getAttribute("aria-disabled")).toBeNull();
@@ -337,9 +343,11 @@ describe("add a section from the library", () => {
     });
     shell(empty);
     fireEvent.click(
-      within(screen.getByRole("navigation", { name: "Pages" })).getAllByRole(
-        "button",
-      )[1],
+      within(
+        within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
+          "list",
+        ),
+      ).getAllByRole("button")[1],
     );
     expect(screen.getByText(UI.noSections)).toBeTruthy();
     fireEvent.click(add("Top banner"));
@@ -469,9 +477,11 @@ describe("the edit controls: accessibility (axe, WCAG 2.2 AA)", () => {
     });
     const { container } = shell(empty);
     fireEvent.click(
-      within(screen.getByRole("navigation", { name: "Pages" })).getAllByRole(
-        "button",
-      )[1],
+      within(
+        within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
+          "list",
+        ),
+      ).getAllByRole("button")[1],
     );
     await check(container);
   });

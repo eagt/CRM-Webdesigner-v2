@@ -114,3 +114,24 @@
   outline: var(--crm-focus-width) solid var(--crm-color-primary);
   outline-offset: 2px;
 }
+
+/* The team's tools for a saved site (P3.15) */
+.tools {
+  display: grid;
+  gap: var(--crm-space-2);
+  margin: 0 0 var(--crm-space-3);
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-divider);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-subtle);
+}
+
+.tools p {
+  margin: 0;
+}
+
+.toolLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-3);
+}

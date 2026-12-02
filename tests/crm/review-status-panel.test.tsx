@@ -84,7 +84,7 @@ describe("ReviewStatusPanel", () => {
       },
     );
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Ask for a review" }));
+      fireEvent.click(screen.getByRole("button", { name: "Ask for a Review" }));
     });
     expect(request).toHaveBeenCalledWith({
       projectId: P,
@@ -99,7 +99,7 @@ describe("ReviewStatusPanel", () => {
   it("none, as a client: no way to ask", () => {
     panel("none", { canRequest: false });
     expect(
-      screen.queryByRole("button", { name: "Ask for a review" }),
+      screen.queryByRole("button", { name: "Ask for a Review" }),
     ).toBeNull();
     expect(screen.getByText(/team will ask you/)).toBeTruthy();
   });
@@ -111,7 +111,7 @@ describe("ReviewStatusPanel", () => {
     ).toBeTruthy();
     await act(async () => {
       fireEvent.click(
-        screen.getByRole("button", { name: "Approve this version" }),
+        screen.getByRole("button", { name: "Approve This Version" }),
       );
     });
     expect(decide).toHaveBeenCalledWith({
@@ -127,7 +127,7 @@ describe("ReviewStatusPanel", () => {
   it("requested: asking for changes needs a note, and sends it", async () => {
     const { decide } = panel("requested");
     const send = screen.getByRole("button", {
-      name: "Ask for changes",
+      name: "Ask for Changes",
     }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("What needs to change?"), {
@@ -149,10 +149,10 @@ describe("ReviewStatusPanel", () => {
     const { unmount } = panel("approved");
     expect(screen.getByText("Version 3 is approved.")).toBeTruthy();
     expect(
-      screen.queryByRole("button", { name: "Approve this version" }),
+      screen.queryByRole("button", { name: "Approve This Version" }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Ask for a review" }),
+      screen.queryByRole("button", { name: "Ask for a Review" }),
     ).toBeNull();
     unmount();
     panel("changes_requested");
@@ -160,7 +160,7 @@ describe("ReviewStatusPanel", () => {
       screen.getByText(/Changes were asked for on version 3/),
     ).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Ask for a review" }),
+      screen.getByRole("button", { name: "Ask for a Review" }),
     ).toBeTruthy();
   });
 
@@ -204,7 +204,7 @@ describe("ReviewStatusPanel", () => {
       const { container } = panel("requested", { decide });
       await act(async () => {
         fireEvent.click(
-          screen.getByRole("button", { name: "Approve this version" }),
+          screen.getByRole("button", { name: "Approve This Version" }),
         );
       });
       expect(screen.getByRole("alert").textContent).toMatch(words);

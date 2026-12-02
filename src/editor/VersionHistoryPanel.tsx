@@ -6,6 +6,7 @@ import { describeDiff } from "./diff-words";
 import type { HistoryHost, ListOutcome } from "./save-types";
 import type { HistoryEntry } from "@/crm/version-history";
 import { UI } from "./strings";
+import { FoldPanel } from "./FoldPanel";
 import styles from "./editor.module.css";
 
 const H = UI.history;
@@ -134,12 +135,9 @@ export function VersionHistoryPanel({
 
   if (!host) {
     return (
-      <section aria-labelledby={`${ids}-h`} className={styles.panel}>
-        <h2 id={`${ids}-h`} className={styles.heading}>
-          {H.heading}
-        </h2>
+      <FoldPanel headingId={`${ids}-h`} heading={H.heading}>
         <p className={styles.help}>{H.unavailable}</p>
-      </section>
+      </FoldPanel>
     );
   }
 
@@ -200,15 +198,13 @@ export function VersionHistoryPanel({
     entries.length > 0 ? entries[entries.length - 1].version : null;
 
   return (
-    <section ref={root} aria-labelledby={`${ids}-h`} className={styles.panel}>
-      <h2
-        id={`${ids}-h`}
-        ref={headingRef}
-        tabIndex={-1}
-        className={styles.heading}
-      >
-        {H.heading}
-      </h2>
+    <FoldPanel
+      rootRef={root}
+      headingId={`${ids}-h`}
+      heading={H.heading}
+      headingRef={headingRef}
+      headingTabIndex={-1}
+    >
       <p className={styles.help}>{H.help}</p>
       <div className={styles.saveButtons}>
         <button
@@ -380,6 +376,6 @@ export function VersionHistoryPanel({
           </>
         ) : null}
       </div>
-    </section>
+    </FoldPanel>
   );
 }

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GenerationFlow, LONG_WAIT_MS } from "@/crm/generation/GenerationFlow";
 import type { FlowState } from "@/crm/generation/state";
@@ -109,7 +110,7 @@ describe("ready", () => {
 
   it("sends the answers when asked", () => {
     const { run, onEditAnswers } = setup();
-    fireEvent.click(button("Write my site"));
+    fireEvent.click(button("Write My Site"));
     expect(run).toHaveBeenCalledTimes(1);
     expect(run.mock.calls[0]?.[0]).toEqual({
       kind: "create",
@@ -120,7 +121,7 @@ describe("ready", () => {
 
   it("offers Edit answers", () => {
     const { onEditAnswers } = setup();
-    fireEvent.click(button("Edit answers"));
+    fireEvent.click(button("Edit Answers"));
     expect(onEditAnswers).toHaveBeenCalledTimes(1);
   });
 });
@@ -128,7 +129,7 @@ describe("ready", () => {
 describe("working", () => {
   it("shows what is happening, takes focus, offers no button, and a second click cannot send twice", () => {
     const { run } = setup();
-    fireEvent.click(button("Write my site"));
+    fireEvent.click(button("Write My Site"));
     expect(heading().textContent).toBe("Writing your site…");
     expect(document.activeElement).toBe(heading());
     expect(screen.queryAllByRole("button")).toHaveLength(0);
@@ -144,7 +145,7 @@ describe("working", () => {
   it("says so when it is slow, in a live region, and only then", () => {
     vi.useFakeTimers();
     setup();
-    fireEvent.click(button("Write my site"));
+    fireEvent.click(button("Write My Site"));
     const status = screen.getByRole("status");
     expect(status.textContent).toBe("");
     act(() => {
@@ -159,7 +160,7 @@ describe("working", () => {
 
   it("names what is being rewritten", () => {
     setup(done());
-    fireEvent.click(button("Write again: top banner section on the Home page"));
+    fireEvent.click(button("Write Again: top banner section on the Home page"));
     expect(heading().textContent).toBe("Writing this section again…");
   });
 });
@@ -167,7 +168,7 @@ describe("working", () => {
 describe("done", () => {
   it("shows the version, the history note and what can be written again", async () => {
     const { answer } = setup();
-    fireEvent.click(button("Write my site"));
+    fireEvent.click(button("Write My Site"));
     await answer(success("create", 2, ["The contact page has no section."]));
     expect(heading().textContent).toBe("Your site is written and saved");
     expect(document.activeElement).toBe(heading());
@@ -181,14 +182,14 @@ describe("done", () => {
     // Pages without a writable section are not listed.
     expect(screen.queryByText("Gallery")).toBeNull();
     expect(
-      screen.getAllByRole("button", { name: /^Write again: .* section/ }),
+      screen.getAllByRole("button", { name: /^Write Again: .* section/ }),
     ).toHaveLength(3);
   });
 
   it("gives each section button an accessible name that contains its visible words (WCAG 2.5.3)", () => {
     setup(done());
     for (const control of screen.getAllByRole("button", {
-      name: /^Write again: /,
+      name: /^Write Again: /,
     })) {
       expect(control.getAttribute("aria-label")).toContain(
         control.textContent ?? "never",
@@ -198,7 +199,7 @@ describe("done", () => {
 
   it("sends a section rewrite from the version it is looking at, and shows the new version", async () => {
     const { run, answer } = setup(done());
-    fireEvent.click(button("Write again: services section on the Home page"));
+    fireEvent.click(button("Write Again: services section on the Home page"));
     expect(run).toHaveBeenCalledWith({
       kind: "section",
       siteId: SITE_ID,
@@ -212,7 +213,7 @@ describe("done", () => {
 
   it("asks before writing the whole site again, and Cancel sends nothing", () => {
     const { run } = setup(done());
-    fireEvent.click(button("Write the whole site again"));
+    fireEvent.click(button("Write the Whole Site Again"));
     const group = screen.getByRole("group", {
       name: "Write the whole site again?",
     });
@@ -229,8 +230,8 @@ describe("done", () => {
 
   it("writes the whole site again once confirmed", async () => {
     const { run, answer } = setup(done());
-    fireEvent.click(button("Write the whole site again"));
-    fireEvent.click(button("Yes, write it again"));
+    fireEvent.click(button("Write the Whole Site Again"));
+    fireEvent.click(button("Yes, Write It Again"));
     expect(run).toHaveBeenCalledWith({
       kind: "all",
       siteId: SITE_ID,
@@ -251,19 +252,19 @@ describe("done", () => {
 describe("failed", () => {
   it("says what happened in plain words, takes focus and offers Try again", async () => {
     const { answer } = setup();
-    fireEvent.click(button("Write my site"));
+    fireEvent.click(button("Write My Site"));
     await answer({ ok: false, code: "ai_not_set_up" });
     expect(screen.getByRole("alert")).toBeTruthy();
-    expect(heading().textContent).toBe("AI is not set up");
+    expect(heading().textContent).toBe("The AI is not set up yet");
     expect(document.activeElement).toBe(heading());
     expect(screen.getByText(FAILURE.ai_not_set_up.body)).toBeTruthy();
-    expect(button("Try again")).toBeTruthy();
-    expect(button("Edit answers")).toBeTruthy();
+    expect(button("Try Again")).toBeTruthy();
+    expect(button("Edit Answers")).toBeTruthy();
   });
 
   it("says the person is not signed in and that nothing was saved", async () => {
     const { answer } = setup();
-    fireEvent.click(button("Write my site"));
+    fireEvent.click(button("Write My Site"));
     await answer({ ok: false, code: "not_signed_in" });
     expect(heading().textContent).toBe("You are not signed in");
     expect(screen.getByText(/nothing was saved/)).toBeTruthy();
@@ -271,28 +272,28 @@ describe("failed", () => {
 
   it("retries the same request after a failure that saved nothing", async () => {
     const { run, answer } = setup();
-    fireEvent.click(button("Write my site"));
+    fireEvent.click(button("Write My Site"));
     await answer({ ok: false, code: "api_error" });
-    fireEvent.click(button("Try again"));
+    fireEvent.click(button("Try Again"));
     expect(run).toHaveBeenCalledTimes(2);
     expect(run.mock.calls[1]?.[0]).toEqual(run.mock.calls[0]?.[0]);
   });
 
   it("retries a failed first write on the saved site, so a retry never makes a second site; the answers are not offered for editing", async () => {
     const { run, answer } = setup();
-    fireEvent.click(button("Write my site"));
+    fireEvent.click(button("Write My Site"));
     await answer({
       ok: false,
       code: "invalid_output",
       site: { ...site(1), pages: [] },
     });
-    expect(screen.queryByRole("button", { name: "Edit answers" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit Answers" })).toBeNull();
     // Nothing to go back to but an empty site: only the retry, and the news that the answers are safe.
     expect(
-      screen.queryByRole("button", { name: "Back to the site" }),
+      screen.queryByRole("button", { name: "Back to the Site" }),
     ).toBeNull();
     expect(screen.getByText(UI.answersSaved)).toBeTruthy();
-    fireEvent.click(button("Try again"));
+    fireEvent.click(button("Try Again"));
     expect(run.mock.calls[1]?.[0]).toEqual({
       kind: "all",
       siteId: SITE_ID,
@@ -304,25 +305,25 @@ describe("failed", () => {
 
   it("a failed rewrite keeps the site: Back to the site shows it again", async () => {
     const { answer } = setup(done());
-    fireEvent.click(button("Write again: contact section on the Contact page"));
+    fireEvent.click(button("Write Again: contact section on the Contact page"));
     await answer({ ok: false, code: "truncated" });
     expect(heading().textContent).toBe(FAILURE.truncated.title);
-    fireEvent.click(button("Back to the site"));
+    fireEvent.click(button("Back to the Site"));
     expect(screen.getByText(/Saved as version 2\./)).toBeTruthy();
     expect(heading().textContent).toBe("The latest version of the site");
   });
 
   it("a conflict offers the newer version, not a retry, and then rewrites from that version", async () => {
     const { run, answer } = setup(done());
-    fireEvent.click(button("Write the whole site again"));
-    fireEvent.click(button("Yes, write it again"));
+    fireEvent.click(button("Write the Whole Site Again"));
+    fireEvent.click(button("Yes, Write It Again"));
     await answer({ ok: false, code: "conflict", site: site(5) });
     expect(heading().textContent).toBe("Someone saved a newer version");
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    fireEvent.click(button("Show the latest version"));
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    fireEvent.click(button("Show the Latest Version"));
     expect(screen.getByText(/Saved as version 5\./)).toBeTruthy();
-    fireEvent.click(button("Write the whole site again"));
-    fireEvent.click(button("Yes, write it again"));
+    fireEvent.click(button("Write the Whole Site Again"));
+    fireEvent.click(button("Yes, Write It Again"));
     expect(run.mock.calls[1]?.[0]).toMatchObject({
       kind: "all",
       baseVersion: 5,
@@ -331,12 +332,12 @@ describe("failed", () => {
 
   it("a limit before the first write saves nothing: no retry now, the answers can still be edited", async () => {
     const { answer, onEditAnswers } = setup();
-    fireEvent.click(button("Write my site"));
+    fireEvent.click(button("Write My Site"));
     await answer({ ok: false, code: "limit_day" });
     expect(heading().textContent).toBe(FAILURE.limit_day.title);
     expect(screen.getByText(FAILURE.limit_day.body)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    fireEvent.click(button("Edit answers"));
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    fireEvent.click(button("Edit Answers"));
     expect(onEditAnswers).toHaveBeenCalledTimes(1);
   });
 
@@ -344,12 +345,12 @@ describe("failed", () => {
     for (const code of ["limit_month", "limit_day", "limit_site"] as const) {
       const { answer, unmount } = setup(done());
       fireEvent.click(
-        button("Write again: contact section on the Contact page"),
+        button("Write Again: contact section on the Contact page"),
       );
       await answer({ ok: false, code, site: site(2) });
       expect(heading().textContent).toBe(FAILURE[code].title);
-      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-      fireEvent.click(button("Back to the site"));
+      expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+      fireEvent.click(button("Back to the Site"));
       expect(screen.getByText(/Saved as version 2\./)).toBeTruthy();
       unmount();
     }
@@ -357,10 +358,10 @@ describe("failed", () => {
 
   it("a site that is already being written can be tried again", async () => {
     const { run, answer } = setup(done());
-    fireEvent.click(button("Write again: contact section on the Contact page"));
+    fireEvent.click(button("Write Again: contact section on the Contact page"));
     await answer({ ok: false, code: "busy", site: site(2) });
     expect(heading().textContent).toBe(FAILURE.busy.title);
-    fireEvent.click(button("Try again"));
+    fireEvent.click(button("Try Again"));
     expect(run.mock.calls[1]?.[0]).toEqual(run.mock.calls[0]?.[0]);
   });
 
@@ -376,12 +377,12 @@ describe("failed", () => {
         onEditAnswers={() => undefined}
       />,
     );
-    fireEvent.click(button("Write my site"));
+    fireEvent.click(button("Write My Site"));
     await act(async () => undefined);
     expect(heading().textContent).toBe("No answer came back");
     // The error text from the failure never reaches the page.
     expect(document.body.textContent).not.toContain("network down");
-    fireEvent.click(button("Try again"));
+    fireEvent.click(button("Try Again"));
     await act(async () => undefined);
     expect(heading().textContent).toBe("Your site is written and saved");
   });
@@ -403,16 +404,15 @@ describe("failed", () => {
   });
 });
 
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
 describe("the questionnaire screen", () => {
-  it("hands the finished answers to the flow, and Edit answers brings the form back with the values kept", async () => {
-    const generate = vi
-      .fn()
-      .mockResolvedValue({ ok: false, code: "ai_not_set_up" });
-    render(<QuestionnaireScreen generate={generate} />);
-    // Fill the whole questionnaire the way the other screen test does.
+  /** Fill the whole questionnaire the way the other screen test does. */
+  function fillAndFinish() {
     const type = (label: RegExp, value: string) =>
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    const next = () => fireEvent.click(button(/^(Next|Review answers)$/));
+    const next = () => fireEvent.click(button(/^(Next|Review Answers)$/));
     type(/^Business name/, "Ash Plumbing");
     type(/^What does the business do/, "Plumbing for homes.");
     next();
@@ -426,19 +426,54 @@ describe("the questionnaire screen", () => {
     next();
     fireEvent.click(screen.getByLabelText(/^Modern/));
     next();
-    fireEvent.click(button("Finish questionnaire"));
-    expect(heading().textContent).toBe("Your answers are complete");
-    expect(generate).not.toHaveBeenCalled();
-    fireEvent.click(button("Write my site"));
+    fireEvent.click(button("Finish Questionnaire"));
+  }
+  const saved: GenerationOutcome = {
+    ok: true,
+    did: "save",
+    site: { ...site(1), pages: [] },
+    warnings: [],
+    usage: { inputTokens: 0, outputTokens: 0, calls: 0 },
+  };
+
+  it("saves the finished answers at once, and writing the site is a second step on the saved site", async () => {
+    router.push.mockReset();
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(saved)
+      .mockResolvedValueOnce({ ok: false, code: "ai_not_set_up" });
+    render(<QuestionnaireScreen generate={generate} autoSave />);
+    fillAndFinish();
+    // No button was pressed: the answers were sent to be saved, and only that.
     expect(generate).toHaveBeenCalledTimes(1);
     expect(generate.mock.calls[0]?.[0]).toMatchObject({
-      kind: "create",
+      kind: "save",
       answers: { business: { name: "Ash Plumbing" } },
     });
     await act(async () => undefined);
-    expect(heading().textContent).toBe("AI is not set up");
-    // Nothing was saved, so the answers can still be edited, and they are kept.
-    fireEvent.click(button("Edit answers"));
+    expect(heading().textContent).toBe("Your answers are saved");
+    fireEvent.click(button("Write My Site"));
+    expect(generate.mock.calls[1]?.[0]).toEqual({
+      kind: "write",
+      siteId: SITE_ID,
+      baseVersion: 1,
+    });
+    await act(async () => undefined);
+    expect(heading().textContent).toBe("The AI is not set up yet");
+    // The answers are saved, so they are edited where they are saved.
+    fireEvent.click(button("Edit Answers"));
+    expect(router.push).toHaveBeenCalledWith(`/sites/${SITE_ID}/answers`);
+  });
+
+  it("when saving fails, nothing is saved, and Edit Answers brings the form back with the values kept", async () => {
+    const generate = vi
+      .fn()
+      .mockResolvedValue({ ok: false, code: "not_signed_in" });
+    render(<QuestionnaireScreen generate={generate} autoSave />);
+    fillAndFinish();
+    await act(async () => undefined);
+    expect(heading().textContent).toBe(FAILURE.not_signed_in.title);
+    fireEvent.click(button("Edit Answers"));
     expect(
       (screen.getByLabelText(/^Business name/) as HTMLInputElement).value,
     ).toBe("Ash Plumbing");
@@ -466,7 +501,7 @@ const teamSite = (): SiteView => ({
 describe("asking before writing the whole site again: what is replaced and kept (P4.12)", () => {
   function confirmation() {
     const result = setup(done({ site: teamSite() }));
-    fireEvent.click(button("Write the whole site again"));
+    fireEvent.click(button("Write the Whole Site Again"));
     const group = screen.getByRole("group", {
       name: "Write the whole site again?",
     });
@@ -513,7 +548,7 @@ describe("asking before writing the whole site again: what is replaced and kept 
 
   it("leaves out an empty group, and shows only the sentence for a site with no summary", () => {
     setup(done());
-    fireEvent.click(button("Write the whole site again"));
+    fireEvent.click(button("Write the Whole Site Again"));
     const group = screen.getByRole("group");
     expect(within(group).queryAllByRole("region")).toHaveLength(0);
     expect(within(group).getByText(UI.confirmAllBody)).toBeTruthy();
@@ -521,7 +556,7 @@ describe("asking before writing the whole site again: what is replaced and kept 
 
   it("sends the same request as before once confirmed", async () => {
     const { run } = confirmation();
-    fireEvent.click(button("Yes, write it again"));
+    fireEvent.click(button("Yes, Write It Again"));
     expect(run).toHaveBeenCalledWith({
       kind: "all",
       siteId: SITE_ID,
@@ -569,13 +604,13 @@ describe("accessibility (axe)", () => {
 
   it("has no violations: asking, with the lists of what is replaced and kept", async () => {
     const { container } = setup(done({ site: teamSite() }));
-    fireEvent.click(button("Write the whole site again"));
+    fireEvent.click(button("Write the Whole Site Again"));
     await expectNoA11yViolations(container);
   });
 
   it("has no violations: asking before writing the whole site again", async () => {
     const { container } = setup(done());
-    fireEvent.click(button("Write the whole site again"));
+    fireEvent.click(button("Write the Whole Site Again"));
     await expectNoA11yViolations(container);
   });
 
@@ -600,5 +635,154 @@ describe("accessibility (axe)", () => {
       />,
     );
     await expectNoA11yViolations(container, { page: true });
+  });
+});
+
+// P3.15: the answers are saved the moment the questionnaire is finished, with
+// no AI; writing the text is a second, separate step on the saved site.
+describe("saved when the questionnaire is finished (P3.15)", () => {
+  const saved = (version = 1): GenerationOutcome => ({
+    ok: true,
+    did: "save",
+    site: { ...site(version), pages: [] },
+    warnings: [],
+    usage: { inputTokens: 0, outputTokens: 0, calls: 0 },
+  });
+  function autoSetup(run = deferred()) {
+    const onEditAnswers = vi.fn();
+    const view = render(
+      <GenerationFlow
+        answers={bakery()}
+        run={run.run}
+        onEditAnswers={onEditAnswers}
+        autoSave
+      />,
+    );
+    return { ...view, ...run, onEditAnswers };
+  }
+
+  it("saves the answers at once, with no button pressed, and says so while it works", () => {
+    const { run } = autoSetup();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0]?.[0]).toEqual({ kind: "save", answers: bakery() });
+    expect(heading().textContent).toBe("Saving your answers…");
+  });
+
+  it("saves once, not twice, even when React runs the effect twice", () => {
+    const run = deferred();
+    render(
+      <StrictMode>
+        <GenerationFlow
+          answers={bakery()}
+          run={run.run}
+          onEditAnswers={vi.fn()}
+          autoSave
+        />
+      </StrictMode>,
+    );
+    expect(run.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the answers are saved, and offers to write the site, to edit the answers and to open the editor", async () => {
+    const { answer } = autoSetup();
+    await answer(saved());
+    expect(heading().textContent).toBe("Your answers are saved");
+    expect(document.activeElement).toBe(heading());
+    expect(screen.getByText(/come back to them later/i)).toBeTruthy();
+    expect(button("Write My Site")).toBeTruthy();
+    expect(button("Edit Answers")).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "Open the Editor" })
+        .getAttribute("href"),
+    ).toBe(`/sites/${SITE_ID}/editor`);
+    // Not the "write again" panel: nothing is written yet, so nothing is replaced.
+    expect(screen.queryByRole("button", { name: UI.rewriteAll })).toBeNull();
+  });
+
+  it("writes the site on the saved one, without a second site, and then says it is written", async () => {
+    const { run, answer } = autoSetup();
+    await answer(saved());
+    fireEvent.click(button("Write My Site"));
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(run.mock.calls[1]?.[0]).toEqual({
+      kind: "write",
+      siteId: SITE_ID,
+      baseVersion: 1,
+    });
+    expect(heading().textContent).toBe("Writing your site…");
+    await answer(success("create", 2));
+    expect(heading().textContent).toBe("Your site is written and saved");
+    expect(screen.getByText(/Saved as version 2/)).toBeTruthy();
+  });
+
+  it("hands the saved site to Edit Answers, so the answers are edited where they are saved", async () => {
+    const { answer, onEditAnswers } = autoSetup();
+    await answer(saved());
+    fireEvent.click(button("Edit Answers"));
+    expect(onEditAnswers).toHaveBeenCalledTimes(1);
+    expect(onEditAnswers.mock.calls[0]?.[0]).toMatchObject({ siteId: SITE_ID });
+  });
+
+  it("says the AI is not set up and that the answers are saved, and does not lose the site", async () => {
+    const { run, answer } = autoSetup();
+    await answer(saved());
+    fireEvent.click(button("Write My Site"));
+    await answer({ ok: false, code: "ai_not_set_up" });
+    expect(heading().textContent).toBe("The AI is not set up yet");
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Your answers are saved",
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "Open the Editor" })
+        .getAttribute("href"),
+    ).toBe(`/sites/${SITE_ID}/editor`);
+    expect(button("Edit Answers")).toBeTruthy();
+    // Try Again asks for the same thing on the same site.
+    fireEvent.click(button("Try Again"));
+    expect(run.mock.calls[2]?.[0]).toEqual({
+      kind: "write",
+      siteId: SITE_ID,
+      baseVersion: 1,
+    });
+  });
+
+  it("when saving fails, nothing is saved: Try Again saves again, and the answers can be edited", async () => {
+    const { run, answer, onEditAnswers } = autoSetup();
+    await answer({ ok: false, code: "not_signed_in" });
+    expect(heading().textContent).toBe(FAILURE.not_signed_in.title);
+    expect(screen.queryByText(/Your answers are saved/)).toBeNull();
+    fireEvent.click(button("Try Again"));
+    expect(run.mock.calls[1]?.[0]).toEqual({ kind: "save", answers: bakery() });
+    await answer({ ok: false, code: "not_signed_in" });
+    fireEvent.click(button("Edit Answers"));
+    expect(onEditAnswers).toHaveBeenCalledWith(undefined);
+  });
+
+  it("has no accessibility violations: saving, saved, and the AI not set up", async () => {
+    const { container, answer } = autoSetup();
+    await expectNoA11yViolations(container);
+    await answer(saved());
+    await expectNoA11yViolations(container);
+    fireEvent.click(button("Write My Site"));
+    await answer({ ok: false, code: "ai_not_set_up" });
+    await expectNoA11yViolations(container);
+  });
+});
+
+describe("the written site links to its editor", () => {
+  it("offers Open the Editor once the site is written, and after a rewrite, so the result can be seen", () => {
+    for (const did of ["create", "all", "section"] as const) {
+      const { unmount } = setup(done({ did }));
+      expect(
+        screen
+          .getByRole("link", { name: "Open the Editor" })
+          .getAttribute("href"),
+      ).toBe(`/sites/${SITE_ID}/editor`);
+      unmount();
+    }
+    setup(done({ did: undefined }));
+    expect(screen.getByRole("link", { name: "Open the Editor" })).toBeTruthy();
   });
 });

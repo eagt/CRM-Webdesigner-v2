@@ -14,6 +14,25 @@ import type { DesignTokens } from "@/spec";
  * checked by `tests/renderer/css-contrast.test.ts`.
  */
 export const SITE_CSS = `
+/* One-page sites: a menu click shows one group alone and fades it in; the
+   fade is off for visitors who ask for less motion. */
+main[data-single] .page-group:not([data-active]) {
+  display: none;
+}
+@keyframes page-group-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main[data-single] .page-group[data-active] {
+    animation: page-group-in 300ms ease-out;
+  }
+}
+
 /* The body rule (margin, colours, font) is in the token stylesheet. */
 
 /* One visible focus ring for anything that takes keyboard focus (WCAG 2.4.7).
@@ -50,6 +69,84 @@ export const SITE_CSS = `
   transform: none;
 }
 
+/* A section's own look (P3.16): the wrapper paints the section's background and
+   text colour from the variables it sets, and a class picks each size from the
+   type scale. A section with no style has no wrapper, so none of this applies. */
+.section-style {
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.section-style--heading-lg :is(h1, h2, h3, h4) {
+  font-size: var(--text-lg);
+}
+
+.section-style--heading-xl :is(h1, h2, h3, h4) {
+  font-size: var(--text-xl);
+}
+
+.section-style--heading-2xl :is(h1, h2, h3, h4) {
+  font-size: var(--text-2xl);
+}
+
+.section-style--heading-3xl :is(h1, h2, h3, h4) {
+  font-size: var(--text-3xl);
+}
+
+.section-style--heading-4xl :is(h1, h2, h3, h4) {
+  font-size: var(--text-4xl);
+}
+
+.section-style--body-sm {
+  font-size: var(--text-sm);
+}
+
+.section-style--body-base {
+  font-size: var(--text-base);
+}
+
+.section-style--body-lg {
+  font-size: var(--text-lg);
+}
+
+.section-style--body-xl {
+  font-size: var(--text-xl);
+}
+
+/* Styled texts and words (P3.17): a span inside the text; sizes are steps of the type scale. */
+.text-run--bold {
+  font-weight: 700;
+}
+
+.text-run--size-sm {
+  font-size: var(--text-sm);
+}
+
+.text-run--size-base {
+  font-size: var(--text-base);
+}
+
+.text-run--size-lg {
+  font-size: var(--text-lg);
+}
+
+.text-run--size-xl {
+  font-size: var(--text-xl);
+}
+
+.text-run--size-2xl {
+  font-size: var(--text-2xl);
+}
+
+.text-run--size-3xl {
+  font-size: var(--text-3xl);
+}
+
+.text-run--size-4xl {
+  font-size: var(--text-4xl);
+}
+
 .site-header {
   box-sizing: border-box;
   display: flex;
@@ -61,10 +158,74 @@ export const SITE_CSS = `
   border-bottom: 1px solid color-mix(in srgb, var(--color-text) 15%, var(--color-background));
 }
 
+/* Chosen by the team (meta.stickyHeader): the header stays at the top. It paints
+   the page background so the sections do not show through it. */
+.site-header--sticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--color-background);
+}
+
+/* The logo (P3.14): a fixed height, the width follows the picture. */
+.site-header__logo {
+  display: block;
+  height: var(--space-32);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/* The look of the logo (P3.19, meta.logoStyle): a colour behind it, a size. */
+.site-header__logo--filled {
+  background-color: var(--logo-background);
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+}
+
+.site-header__logo--sm {
+  height: var(--space-24);
+}
+
+.site-header__logo--lg {
+  height: var(--space-48);
+}
+
 .site-header__name {
+  gap: var(--space-8);
   font-family: var(--font-heading);
   font-weight: 700;
   font-size: var(--text-lg);
+}
+
+/* The theme switch (P3.13): a full-size target, the text colour, no new colours. The
+   moon shows while the page is light and the sun while it is dark. */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: var(--space-48);
+  min-width: var(--space-48);
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-text) 30%, var(--color-background));
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.theme-toggle[hidden] {
+  display: none;
+}
+
+.theme-toggle__sun,
+.theme-toggle[aria-pressed="true"] .theme-toggle__moon {
+  display: none;
+}
+
+.theme-toggle[aria-pressed="true"] .theme-toggle__sun {
+  display: block;
 }
 
 .site-header__link {

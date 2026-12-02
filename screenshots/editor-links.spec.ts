@@ -3,7 +3,7 @@ import { blockOtherHosts } from "../e2e/support/questionnaire";
 import { settled } from "./preview-frame";
 
 /**
- * P5.1a: the editor's links (answers, account, Sign out) at every width, in
+ * P5.1a: the editor's link to the answers at every width, in
  * the three states that differ: nothing unsaved, an unsaved change (the note
  * that it is kept as a draft), and a draft that cannot be kept (the warning).
  * Fixed data on `/dev/editor/links/<state>` with fake hosts (no server, no
@@ -97,7 +97,7 @@ test("a link used when the draft cannot be kept: the warning, and the person sta
   await sectionsRegion(page)
     .getByRole("button", { name: "Add Services" })
     .click();
-  await page.getByRole("link", { name: "Account" }).click();
+  await page.getByRole("link", { name: "Edit Answers" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "stay here" }),
   ).toBeVisible();

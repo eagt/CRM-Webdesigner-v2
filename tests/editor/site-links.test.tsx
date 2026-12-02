@@ -9,8 +9,10 @@ import { readSectionCss } from "@/renderer/section-css";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { fixtureSpec } from "../renderer/helpers";
 
-// P5.1a: links from the editor to the answers screen and the account, and
-// Sign out. They come from the host; the editor knows no routes.
+// P5.1a: the link from the editor to the answers screen. It comes from the
+// host; the editor knows no routes. The account link and Sign out are in the
+// host's header, outside the editor, and leaving through them keeps the draft
+// the same way.
 
 const studio = fixtureSpec("valid-studio");
 const siteId = studio.meta.id;
@@ -31,11 +33,9 @@ function memory(failing = false): DraftStorage & { data: Map<string, string> } {
 function setup(
   options: { links?: boolean; storage?: ReturnType<typeof memory> | null } = {},
 ) {
-  const signOut = vi.fn();
+  const signOut = vi.fn((event: React.FormEvent) => event.preventDefault());
   const siteLinks: SiteLinksHost = {
     answersHref: `/sites/${siteId}/answers`,
-    accountHref: "/account",
-    signOut,
   };
   const drafts = options.storage === undefined ? memory() : options.storage;
   const host: SaveHost = {
@@ -50,7 +50,20 @@ function setup(
     saveHost: host,
     siteLinks: options.links === false ? null : siteLinks,
   };
-  const view = render(<EditorShell {...props} />);
+  // The host's own header (the CRM's account header) sits outside the editor.
+  const view = render(
+    <>
+      <header>
+        <nav aria-label="Account">
+          <a href="/account">Account</a>
+        </nav>
+        <form onSubmit={signOut}>
+          <button type="submit">Sign Out</button>
+        </form>
+      </header>
+      <EditorShell {...props} />
+    </>,
+  );
   return { signOut, drafts, ...view };
 }
 
@@ -63,22 +76,21 @@ const edit = () =>
   );
 const nav = () => screen.getByRole("navigation", { name: UI.site.nav });
 
+const accountLink = () => screen.getByRole("link", { name: "Account" });
+const signOutButton = () => screen.getByRole("button", { name: "Sign Out" });
+
 describe("links in the editor", () => {
-  it("shows the answers link, the account link and Sign out when the host gives links", async () => {
+  it("shows only the answers link: the account and Sign out are in the host's header", async () => {
     const { container } = setup();
     expect(
       within(nav())
         .getByRole("link", { name: UI.site.answers })
         .getAttribute("href"),
     ).toBe(`/sites/${siteId}/answers`);
+    expect(within(nav()).queryByRole("link", { name: "Account" })).toBeNull();
     expect(
-      within(nav())
-        .getByRole("link", { name: UI.site.account })
-        .getAttribute("href"),
-    ).toBe("/account");
-    expect(
-      within(nav()).getByRole("button", { name: UI.site.signOut }),
-    ).toBeTruthy();
+      within(nav()).queryByRole("button", { name: "Sign Out" }),
+    ).toBeNull();
     await expectNoA11yViolations(container, { page: true, iframes: false });
     // Also with unsaved changes (the note) and with the warning showing.
     edit();
@@ -88,12 +100,11 @@ describe("links in the editor", () => {
   it("shows nothing without links (the fixed example)", () => {
     setup({ links: false });
     expect(screen.queryByRole("navigation", { name: UI.site.nav })).toBeNull();
-    expect(screen.queryByText(UI.site.signOut)).toBeNull();
   });
 
-  it("keeps the skip link first in the page, before the links", () => {
-    const { container } = setup();
-    const focusable = container.querySelectorAll("a, button");
+  it("keeps the skip link the first stop in the editor, before its links", () => {
+    setup();
+    const focusable = screen.getByRole("main").querySelectorAll("a, button");
     expect(focusable[0].textContent).toBe(UI.skipToPreview);
     expect(focusable[1].textContent).toBe(UI.site.answers);
   });
@@ -116,20 +127,40 @@ describe("links in the editor", () => {
     expect(drafts!.getItem(draftKey(siteId))).not.toBeNull();
   });
 
+  it("writes the draft at once when a link in the host's header is used", () => {
+    const { drafts } = setup();
+    edit();
+    expect(drafts!.getItem(draftKey(siteId))).toBeNull();
+    expect(fireEvent.click(accountLink())).toBe(true);
+    expect(drafts!.getItem(draftKey(siteId))).not.toBeNull();
+  });
+
   it("stays on the page, with a warning, when the draft cannot be kept", () => {
     setup({ storage: memory(true) });
     edit();
-    const notStopped = fireEvent.click(
-      screen.getByRole("link", { name: UI.site.account }),
-    );
-    expect(notStopped).toBe(false);
+    expect(
+      fireEvent.click(screen.getByRole("link", { name: UI.site.answers })),
+    ).toBe(false);
     expect(screen.getByRole("alert").textContent).toBe(UI.site.notKept);
+  });
+
+  it("stops a link in the host's header too when the draft cannot be kept", () => {
+    setup({ storage: memory(true) });
+    edit();
+    expect(fireEvent.click(accountLink())).toBe(false);
+    expect(screen.getByRole("alert").textContent).toBe(UI.site.notKept);
+  });
+
+  it("does not stop a header link when nothing is unsaved", () => {
+    setup({ storage: memory(true) });
+    expect(fireEvent.click(accountLink())).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("passes axe with the warning showing", async () => {
     const { container } = setup({ storage: memory(true) });
     edit();
-    fireEvent.click(screen.getByRole("link", { name: UI.site.account }));
+    fireEvent.click(accountLink());
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
 
@@ -141,26 +172,27 @@ describe("links in the editor", () => {
     ).toBe(false);
   });
 
-  it("signs out without a warning when nothing is unsaved", async () => {
-    const { signOut } = setup();
-    fireEvent.click(screen.getByRole("button", { name: UI.site.signOut }));
-    await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
-  });
-
-  it("keeps the draft before signing out, and does not sign out when it cannot", async () => {
+  it("keeps the draft before Sign out in the header, and does not sign out when it cannot", () => {
     const ok = setup();
     edit();
-    fireEvent.click(screen.getByRole("button", { name: UI.site.signOut }));
-    await vi.waitFor(() => expect(ok.signOut).toHaveBeenCalledTimes(1));
+    expect(fireEvent.click(signOutButton())).toBe(true);
+    expect(ok.signOut).toHaveBeenCalledTimes(1);
     expect(ok.drafts!.getItem(draftKey(siteId))).not.toBeNull();
     ok.unmount();
 
     const bad = setup({ storage: memory(true) });
     edit();
-    fireEvent.click(screen.getByRole("button", { name: UI.site.signOut }));
-    await vi.waitFor(() =>
-      expect(screen.getByRole("alert").textContent).toBe(UI.site.notKept),
-    );
+    expect(fireEvent.click(signOutButton())).toBe(false);
+    expect(screen.getByRole("alert").textContent).toBe(UI.site.notKept);
     expect(bad.signOut).not.toHaveBeenCalled();
+  });
+
+  it("leaves the editor's own buttons alone when the draft cannot be kept", () => {
+    setup({ storage: memory(true) });
+    edit();
+    expect(
+      fireEvent.click(screen.getByRole("button", { name: "Undo Last Change" })),
+    ).toBe(true);
+    expect(screen.queryByText(UI.site.notKept)).toBeNull();
   });
 });

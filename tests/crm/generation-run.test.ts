@@ -6,6 +6,7 @@ import { generateSiteAction } from "@/crm/generation/actions";
 import {
   GenerationFailure,
   outcomeFor,
+  siteIsWritten,
   siteView,
 } from "@/crm/generation/outcome";
 import { runGeneration } from "@/crm/generation/run";
@@ -379,5 +380,17 @@ describe("siteView", () => {
         );
       }
     }
+  });
+});
+
+describe("siteIsWritten", () => {
+  it("is false for a site that has only its answers (no sections yet), true once it has any", () => {
+    const written = spec();
+    expect(siteIsWritten(written)).toBe(true);
+    const answersOnly = {
+      ...written,
+      pages: written.pages.map((page) => ({ ...page, sections: [] })),
+    };
+    expect(siteIsWritten(answersOnly)).toBe(false);
   });
 });

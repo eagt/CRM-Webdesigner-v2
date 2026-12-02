@@ -87,6 +87,8 @@ async function Body({
         {outcome.ok ? outcome.project.name : PORTAL.listTitle}
       </h1>
       <ProjectScreen
+        // The team's links to the site's editor and answers; never a client's.
+        teamTools={viewer.role !== "client"}
         reviewState={
           reviewStatus?.ok
             ? {

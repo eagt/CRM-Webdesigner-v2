@@ -9,8 +9,6 @@
   display: grid;
   gap: var(--crm-space-4);
   padding: var(--crm-space-3);
-  max-width: var(--crm-editor-max-width);
-  margin-inline: auto;
 }
 
 .title {
@@ -44,6 +42,13 @@
   align-content: start;
 }
 
+.panels {
+  display: grid;
+  gap: var(--crm-space-4);
+  align-content: start;
+  min-width: 0;
+}
+
 .panel {
   display: grid;
   gap: var(--crm-space-2);
@@ -58,6 +63,61 @@
 
 .heading:focus {
   outline: none;
+}
+
+/* A panel's heading with the chevron that closes and opens it (FoldPanel). */
+.foldHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--crm-space-2);
+}
+
+.foldButton {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: var(--crm-target);
+  min-height: var(--crm-target);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--crm-radius);
+  background: transparent;
+  color: var(--crm-color-text);
+  cursor: pointer;
+}
+
+.foldButton:hover {
+  background: var(--crm-color-subtle);
+}
+
+.foldButton:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+.foldChevron {
+  transition: transform 150ms ease;
+}
+
+.foldButton[aria-expanded="false"] .foldChevron {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foldChevron {
+    transition: none;
+  }
+}
+
+.foldBody {
+  display: grid;
+  gap: var(--crm-space-2);
+  align-content: start;
+}
+
+.foldBody[hidden] {
+  display: none;
 }
 
 .help,
@@ -163,6 +223,11 @@
     align-items: start;
   }
 
+  /* Narrow laptops: the edit panels sit under the preview. */
+  .panels {
+    grid-column: 2;
+  }
+
   .title,
   .note,
   .saveBar,
@@ -173,6 +238,31 @@
 
   .frame {
     height: var(--crm-preview-height-wide);
+  }
+}
+
+/* Wide screens: lists, preview and edit panels side by side, using the whole width. */
+@media (min-width: 96rem) {
+  .shell {
+    grid-template-columns:
+      var(--crm-sidebar-width) minmax(0, 1fr)
+      var(--crm-panel-width);
+  }
+
+  .panels {
+    grid-column: auto;
+  }
+
+  /* Each side column scrolls by itself, so the preview stays in view. A host
+     with a sticky header sets --crm-header-height, and the columns sit below it. */
+  .sidebar,
+  .panels {
+    max-height: calc(
+      100vh - var(--crm-header-height, 0px) - var(--crm-space-4)
+    );
+    overflow-y: auto;
+    position: sticky;
+    inset-block-start: calc(var(--crm-header-height, 0px) + var(--crm-space-2));
   }
 }
 
@@ -249,6 +339,9 @@
 
 .field {
   display: grid;
+  /* One column that can shrink: the default column is as wide as the longest
+     option of a select, which pushed it out of its box. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--crm-space-1);
 }
 
@@ -257,6 +350,8 @@
 }
 
 .select {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 100%;
   min-height: var(--crm-target);
   padding: var(--crm-space-1) var(--crm-space-2);
@@ -348,6 +443,7 @@
 
 .group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--crm-space-2);
   min-width: 0;
   margin: 0;
@@ -439,6 +535,38 @@
 
 .mediaName {
   overflow-wrap: anywhere;
+}
+
+/* The library as rows: the name and size, then a "Use this" radio (P3.19). */
+.mediaUseHeading {
+  margin: 0;
+  font-size: var(--crm-text-small);
+  font-weight: 700;
+  text-align: end;
+}
+
+.mediaRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--crm-target);
+  align-items: center;
+  gap: var(--crm-space-2);
+  padding: var(--crm-space-2);
+  border: 1px solid var(--crm-color-divider);
+  border-radius: var(--crm-radius);
+}
+
+.mediaRowText {
+  display: grid;
+  gap: var(--crm-space-1);
+  cursor: pointer;
+}
+
+.mediaRadio {
+  justify-self: center;
+  width: var(--crm-space-4);
+  height: var(--crm-space-4);
+  margin: 0;
+  cursor: pointer;
 }
 
 /* P4.5: the design token panel. */

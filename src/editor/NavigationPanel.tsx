@@ -9,12 +9,15 @@ import {
   moveNavLink,
   relabelNavLink,
   removeNavLink,
+  setLayout,
+  setStickyHeader,
   setNavTarget,
   type NavArea,
   type NavTarget,
   type SeoResult,
 } from "./seo-transforms";
 import { UI } from "./strings";
+import { FoldPanel } from "./FoldPanel";
 import styles from "./editor.module.css";
 
 const T = UI.nav;
@@ -37,10 +40,7 @@ export function NavigationPanel({
 }: NavigationPanelProps) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className={styles.panel}>
-      <h2 id={headingId} className={styles.heading}>
-        {T.heading}
-      </h2>
+    <FoldPanel headingId={headingId} heading={T.heading}>
       <p className={styles.help}>{T.help}</p>
       {(["header", "footer"] as const).map((area) => (
         <LinkGroup
@@ -55,7 +55,7 @@ export function NavigationPanel({
       {canRemove ? null : (
         <p className={styles.help}>{UI.rights.removeLinks}</p>
       )}
-    </section>
+    </FoldPanel>
   );
 }
 
@@ -335,5 +335,68 @@ function LinkGroup({
         </button>
       </div>
     </fieldset>
+  );
+}
+
+/**
+ * The "One-page site" box: all pages on one page, the top menu showing one
+ * part at a time. Sits under the page list, where the pages are chosen.
+ */
+export function OnePageToggle({
+  spec,
+  onSpec,
+  announce,
+}: Pick<NavigationPanelProps, "spec" | "onSpec" | "announce">) {
+  const onePageId = useId();
+  const single = spec.meta.layout === "single";
+  return (
+    <div className={styles.field}>
+      <label htmlFor={onePageId} className={styles.check}>
+        <input
+          id={onePageId}
+          type="checkbox"
+          checked={single}
+          onChange={(event) => {
+            const result = setLayout(
+              spec,
+              event.target.checked ? "single" : "pages",
+            );
+            if (!result.ok) return;
+            onSpec(result.spec);
+            announce(T.onePageChanged(event.target.checked));
+          }}
+        />
+        {T.onePage}
+      </label>
+      <p className={styles.help}>{T.onePageHelp}</p>
+    </div>
+  );
+}
+
+/** The "Sticky header" box: the header stays at the top while the page scrolls. */
+export function StickyHeaderToggle({
+  spec,
+  onSpec,
+  announce,
+}: Pick<NavigationPanelProps, "spec" | "onSpec" | "announce">) {
+  const stickyId = useId();
+  return (
+    <div className={styles.field}>
+      <label htmlFor={stickyId} className={styles.check}>
+        <input
+          id={stickyId}
+          type="checkbox"
+          checked={spec.meta.stickyHeader === true}
+          onChange={(event) => {
+            const result = setStickyHeader(spec, event.target.checked);
+            if (!result.ok) return;
+            onSpec(result.spec);
+            announce(T.stickyHeaderChanged(event.target.checked));
+          }}
+        />
+        {T.stickyHeader}
+      </label>
+      <p className={styles.help}>{T.stickyHeaderHelp}</p>
+    </div>
   );
 }

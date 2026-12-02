@@ -98,9 +98,17 @@ export async function runGeneration(
   if (!parsed.success) return { ok: false, code: "invalid_request" };
   const { actor, ai } = deps;
   if (!actor) return { ok: false, code: "not_signed_in" };
-  if (!ai) return { ok: false, code: "ai_not_set_up" };
 
   const context: RunContext = {};
+  // Saving the answers needs no AI, so a missing key does not stop it (P3.15).
+  if (parsed.data.kind === "save") {
+    try {
+      return await runSave(deps, actor, parsed.data.answers, context);
+    } catch (error) {
+      return outcomeFor(error, context);
+    }
+  }
+  if (!ai) return { ok: false, code: "ai_not_set_up" };
   try {
     return await run(deps, actor, ai, parsed.data, context);
   } catch (error) {
@@ -131,11 +139,49 @@ export async function runGeneration(
   }
 }
 
+/**
+ * `save`: the answers as a site, version 1, and nothing else. Who may write
+ * comes first (as for `create`); there is no limit to read and no usage to log,
+ * because nothing is billed. The answers are checked again by the repository.
+ */
+async function runSave(
+  deps: GenerationDeps,
+  actor: GenerationActor,
+  answers: QuestionnaireAnswers,
+  context: RunContext,
+): Promise<GenerationOutcome> {
+  const { db, organisationId, authorId } = actor;
+  if (
+    !(await mayStartWriting(db, {
+      organisationId,
+      projectId: actor.projectId,
+      userId: authorId,
+    }))
+  ) {
+    return { ok: false, code: "not_allowed" };
+  }
+  const site = await createSiteFromAnswers(db, {
+    organisationId,
+    projectId: actor.projectId,
+    authorId,
+    answers,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  context.site = siteView(site.id, site.current.version, site.current.spec);
+  return {
+    ok: true,
+    did: "save",
+    site: context.site,
+    warnings: [],
+    usage: NO_USAGE,
+  };
+}
+
 async function run(
   deps: GenerationDeps,
   actor: GenerationActor,
   ai: Ai,
-  request: GenerationRequest,
+  request: Exclude<GenerationRequest, { kind: "save" }>,
   context: RunContext,
 ): Promise<GenerationOutcome> {
   const { db, organisationId, authorId } = actor;
@@ -208,6 +254,21 @@ async function run(
   }
 
   const spend = { projectId, siteId: request.siteId };
+  if (request.kind === "write") {
+    // The first text of a site that has only its answers: like writing the
+    // whole site again, but it is the first time (so it reads as "written").
+    const answers = answersOf(current.spec);
+    return metered(deps, actor, context, { ...spend, kind: "create" }, () =>
+      writeWholeSite(deps, actor, ai, context, {
+        siteId: request.siteId,
+        baseVersion: current.version,
+        spec: current.spec,
+        answers,
+        did: "create",
+        summary: SUMMARY.created,
+      }),
+    );
+  }
   if (request.kind === "all") {
     const answers = answersOf(current.spec);
     return metered(deps, actor, context, { ...spend, kind: "all" }, () =>

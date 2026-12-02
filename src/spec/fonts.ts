@@ -251,13 +251,20 @@ export function fontFallbackStack(font: {
 // Request address
 // ---------------------------------------------------------------------------
 
+/** One font choice: a family and where it comes from. */
+export type FontSlot = DesignTokens["fonts"]["heading"];
+
 /** The Google Fonts CSS API (v2) endpoint. */
 export const GOOGLE_FONTS_CSS_ENDPOINT = "https://fonts.googleapis.com/css2";
 
 /** Google families a spec uses that are not in the curated list, in token order, without repeats. */
-export function uncuratedGoogleFonts(fonts: DesignTokens["fonts"]): string[] {
+export function uncuratedGoogleFonts(
+  fonts: DesignTokens["fonts"],
+  /** More fonts a page uses, such as those chosen by single sections (P3.16). */
+  extra: readonly FontSlot[] = [],
+): string[] {
   const out: string[] = [];
-  for (const slot of [fonts.heading, fonts.body]) {
+  for (const slot of [fonts.heading, fonts.body, ...extra]) {
     if (
       slot.source === "google" &&
       !byFamily.has(slot.family) &&
@@ -286,9 +293,12 @@ export function uncuratedGoogleFonts(fonts: DesignTokens["fonts"]): string[] {
  * `https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@400;700&display=swap`.
  * The grammar is the CSS API v2 page of Google Fonts' developer documentation.
  */
-export function googleFontsCssUrl(fonts: DesignTokens["fonts"]): string | null {
+export function googleFontsCssUrl(
+  fonts: DesignTokens["fonts"],
+  extra: readonly FontSlot[] = [],
+): string | null {
   const wanted = new Map<string, Set<number>>();
-  for (const slot of [fonts.heading, fonts.body]) {
+  for (const slot of [fonts.heading, fonts.body, ...extra]) {
     if (slot.source !== "google") continue;
     const listed = byFamily.get(slot.family);
     if (!listed) {

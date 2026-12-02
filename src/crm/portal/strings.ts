@@ -1,6 +1,15 @@
 /** Every word the client portal shows (P6.1), in one place. */
 export const PORTAL = {
+  tools: {
+    title: "Site tools",
+    written: "The site is written.",
+    answersOnly: "Your answers are saved. The site has no text yet.",
+    openEditor: "Open the Editor",
+    editAnswers: "Edit Answers",
+    writeSite: "Write My Site",
+  },
   listTitle: "Your projects",
+  newSite: "New Site",
   listIntro: "The projects you can look at and give feedback on.",
   listEmpty:
     "You have no projects yet. When the agency adds you to a project, it appears here.",

@@ -7,7 +7,10 @@ import {
   renderPortalDocument,
 } from "@/crm/portal/preview-document";
 import { projectHref } from "@/crm/portal/links";
-import type { ProjectViewOutcome } from "@/crm/portal/projects";
+import type {
+  ProjectListOutcome,
+  ProjectViewOutcome,
+} from "@/crm/portal/projects";
 import { fixtureSpec } from "../renderer/helpers";
 import { expectNoA11yViolations } from "../helpers/axe";
 
@@ -78,6 +81,35 @@ describe("ProjectList", () => {
     await expectNoA11yViolations(container);
     rerender(<ProjectList outcome={{ ok: false, code: "failed" }} />);
     expect(screen.getByRole("alert").textContent).toMatch(/could not be read/);
+  });
+});
+
+describe("ProjectList: New site", () => {
+  const some: ProjectListOutcome = {
+    ok: true,
+    projects: [{ id: PROJECT, name: "Bakery" }],
+  };
+
+  it("links to the questionnaire when the person may start a site", () => {
+    render(<ProjectList outcome={some} canCreate />);
+    expect(
+      screen.getByRole("link", { name: "New Site" }).getAttribute("href"),
+    ).toBe("/questionnaire");
+  });
+
+  it("still shows it when there are no projects yet", () => {
+    render(<ProjectList outcome={{ ok: true, projects: [] }} canCreate />);
+    expect(screen.getByRole("link", { name: "New Site" })).toBeTruthy();
+  });
+
+  it("hides it from a client (writing a site is the team's)", () => {
+    render(<ProjectList outcome={some} canCreate={false} />);
+    expect(screen.queryByRole("link", { name: "New Site" })).toBeNull();
+  });
+
+  it("hides it when not told the person may start a site", () => {
+    render(<ProjectList outcome={some} />);
+    expect(screen.queryByRole("link", { name: "New Site" })).toBeNull();
   });
 });
 
@@ -267,5 +299,70 @@ describe("preview document", () => {
     expect(projectHref(PROJECT, { version: 2, page: "a b" })).toBe(
       `/projects/${PROJECT}?version=2&page=a+b`,
     );
+  });
+});
+
+describe("ProjectScreen: the team's tools for a saved site (P3.15)", () => {
+  const answersOnly = () => ({
+    ...studio,
+    pages: studio.pages.map((page) => ({ ...page, sections: [] })),
+  });
+  const tools = () =>
+    screen.queryByRole("region", { name: "Site tools" }) ?? undefined;
+
+  it("shows no tools to someone who is not on the team (the default)", () => {
+    render(<ProjectScreen outcome={view()} page="" sectionCss={[]} />);
+    expect(tools()).toBeUndefined();
+    expect(screen.queryByRole("link", { name: "Open the Editor" })).toBeNull();
+  });
+
+  it("links a written site to its editor and its answers, and says it is written", () => {
+    render(
+      <ProjectScreen outcome={view()} page="" sectionCss={[]} teamTools />,
+    );
+    const region = within(tools()!);
+    expect(region.getByText("The site is written.")).toBeTruthy();
+    expect(
+      region
+        .getByRole("link", { name: "Open the Editor" })
+        .getAttribute("href"),
+    ).toBe(`/sites/${SITE}/editor`);
+    expect(
+      region.getByRole("link", { name: "Edit Answers" }).getAttribute("href"),
+    ).toBe(`/sites/${SITE}/answers`);
+    expect(region.queryByRole("link", { name: "Write My Site" })).toBeNull();
+  });
+
+  it("says a site with only its answers has no text yet, and offers Write My Site", () => {
+    render(
+      <ProjectScreen
+        outcome={view({}, { spec: answersOnly() })}
+        page=""
+        sectionCss={[]}
+        teamTools
+      />,
+    );
+    const region = within(tools()!);
+    expect(
+      region.getByText("Your answers are saved. The site has no text yet."),
+    ).toBeTruthy();
+    expect(
+      region.getByRole("link", { name: "Write My Site" }).getAttribute("href"),
+    ).toBe(`/sites/${SITE}/continue`);
+    expect(region.getByRole("link", { name: "Open the Editor" })).toBeTruthy();
+    expect(region.getByRole("link", { name: "Edit Answers" })).toBeTruthy();
+  });
+
+  it("has no accessibility violations", async () => {
+    const { container } = render(
+      <ProjectScreen
+        outcome={view({}, { spec: answersOnly() })}
+        page=""
+        sectionCss={[]}
+        teamTools
+      />,
+    );
+    // The preview is a frame the checker cannot enter (jsdom): its page is checked elsewhere.
+    await expectNoA11yViolations(container, { iframes: false });
   });
 });

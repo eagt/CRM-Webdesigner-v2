@@ -45,7 +45,7 @@ export function FormMessage({
       <button
         type="button"
         className={styles.formMessageClose}
-        aria-label="Close message"
+        aria-label="Close Message"
         onClick={onClose}
       >
         ×

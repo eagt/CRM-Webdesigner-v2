@@ -59,7 +59,7 @@ export function SetPasswordForm({
         />
       </div>
       <button type="submit" disabled={pending} className={styles.primaryButton}>
-        {pending ? "Saving…" : "Save password"}
+        {pending ? "Saving…" : "Save Password"}
       </button>
     </form>
   );

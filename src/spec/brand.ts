@@ -1,10 +1,11 @@
 import { adjustColors } from "./contrast";
 import { pairingToFonts, type CuratedFont, type FontRole } from "./fonts";
-import { generatePalette } from "./palette";
+import { generateDarkPalette, generatePalette } from "./palette";
 import {
   resolveFontChoice,
   type FontChoice,
   type QuestionnaireAnswers,
+  type Theme,
 } from "./questionnaire";
 import { templateTokens, type SiteTemplate } from "./templates";
 import { createDefaultTokens, type DesignTokens } from "./tokens";
@@ -64,6 +65,103 @@ export function brandColors(
   };
 }
 
+/** The colours a person may choose (P3.12). Each is a 6-digit hex colour. */
+export interface ChosenColors {
+  brandColor?: string | undefined;
+  secondaryColor?: string | undefined;
+  backgroundColor?: string | undefined;
+  textColor?: string | undefined;
+}
+
+/** The colours `brandPalette` can move, because they were the person's choice. */
+export type MovableColor = "primary" | "secondary" | "text";
+
+export interface BrandPalette {
+  /** The main palette: light, or dark when the theme is `dark`. */
+  colors: Colors;
+  /** The second palette, only when the theme is `both` (the switch). */
+  darkColors?: Colors;
+  /** What was moved to pass the contrast checks, by colour, as chosen and as used. */
+  adjusted: Partial<Record<MovableColor, { from: string; to: string }>>;
+}
+
+const MOVABLE: Record<string, MovableColor> = {
+  "design.tokens.colors.primary": "primary",
+  "design.tokens.colors.secondary": "secondary",
+  "design.tokens.colors.text": "text",
+};
+
+/** Put the chosen colours over a base palette, then move what fails the checks. */
+function resolvePalette(
+  base: Colors,
+  chosen: ChosenColors,
+): { colors: Colors; adjusted: BrandPalette["adjusted"] } {
+  const merged: Colors = {
+    ...base,
+    ...(chosen.secondaryColor === undefined
+      ? {}
+      : { secondary: chosen.secondaryColor }),
+    ...(chosen.backgroundColor === undefined
+      ? {}
+      : { background: chosen.backgroundColor }),
+    ...(chosen.textColor === undefined ? {} : { text: chosen.textColor }),
+  };
+  const { colors, adjustments } = adjustColors(merged);
+  const adjusted: BrandPalette["adjusted"] = {};
+  for (const adjustment of adjustments) {
+    const key = MOVABLE[adjustment.path];
+    if (key) adjusted[key] = { from: adjustment.from, to: adjustment.to };
+  }
+  return { colors, adjusted };
+}
+
+/**
+ * The palette for up to four chosen colours (P3.12), and the theme (P3.13).
+ *
+ * `light` (the default): start from the primary's generated palette (the
+ * template's, or the default one, when there is no primary), put the chosen
+ * secondary, background and text over it, then move every colour that fails
+ * the contrast checks to the nearest passing shade (`adjustColors`, which
+ * moves lightness either way, so a dark background gets light text). The
+ * background is never moved: it is the reference. A colour that reads well is
+ * used exactly as chosen. Whatever is chosen, the result passes
+ * `checkContrast`, because 4.5:1 can be reached on any background by black or
+ * by white.
+ *
+ * `dark`: the same, but from `generateDarkPalette`, so with no colour chosen
+ * the whole site is dark. `both`: the light palette from the chosen colours,
+ * plus `darkColors`, made from the primary alone (the chosen secondary,
+ * background and text belong to the light theme).
+ */
+export function brandPalette(
+  chosen: ChosenColors,
+  template?: SiteTemplate,
+  theme: Theme = "light",
+): BrandPalette {
+  const baseColors = (
+    template ? templateTokens(template) : createDefaultTokens()
+  ).colors;
+  const primary = chosen.brandColor ?? baseColors.primary;
+  if (theme === "dark") {
+    return resolvePalette(generateDarkPalette(primary), chosen);
+  }
+  const light = resolvePalette(
+    chosen.brandColor === undefined
+      ? baseColors
+      : generatePalette(chosen.brandColor),
+    chosen,
+  );
+  if (theme === "both") {
+    return {
+      ...light,
+      darkColors: resolvePalette(generateDarkPalette(primary), {
+        brandColor: chosen.brandColor,
+      }).colors,
+    };
+  }
+  return light;
+}
+
 /** Whether a listed font can be set in `role` (it is offered for it). */
 const fits = (font: CuratedFont, role: FontRole) => font.roles.includes(role);
 
@@ -104,7 +202,10 @@ export function brandFonts(brand: {
 
 export interface BrandTokens {
   tokens: DesignTokens;
+  /** The primary, when it was moved (kept for the live feedback of P3.4). */
   adjusted: BrandColors["adjusted"];
+  /** Every chosen colour that was moved, by colour (P3.12). */
+  adjustedColors: BrandPalette["adjusted"];
   choice: FontChoice;
 }
 
@@ -118,12 +219,17 @@ export function brandToTokens(
   brand: QuestionnaireAnswers["brand"],
   template?: SiteTemplate,
 ): BrandTokens {
-  const { colors, adjusted } = brandColors(brand.brandColor, template);
+  const {
+    colors,
+    darkColors,
+    adjusted: adjustedColors,
+  } = brandPalette(brand, template, brand.theme);
   const { fonts, choice } = brandFonts(brand);
   const base = template ? templateTokens(template) : createDefaultTokens();
   return {
-    tokens: { ...base, colors, fonts },
-    adjusted,
+    tokens: { ...base, colors, ...(darkColors ? { darkColors } : {}), fonts },
+    adjusted: adjustedColors.primary ?? null,
+    adjustedColors,
     choice,
   };
 }

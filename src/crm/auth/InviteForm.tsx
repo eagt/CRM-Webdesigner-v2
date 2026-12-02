@@ -119,7 +119,7 @@ export function InviteForm({
           disabled={pending}
           className={styles.primaryButton}
         >
-          {pending ? "Making the link…" : "Make invitation link"}
+          {pending ? "Making the Link…" : "Make Invitation Link"}
         </button>
       </form>
       {outcome?.ok ? (
@@ -153,7 +153,7 @@ export function InviteForm({
                 .catch(() => setCopied(false));
             }}
           >
-            {copied ? "Copied" : "Copy the link"}
+            {copied ? "Copied" : "Copy the Link"}
           </button>
         </div>
       ) : null}

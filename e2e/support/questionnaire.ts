@@ -31,13 +31,13 @@ export async function openQuestionnaire(
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(path);
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-    "Your business",
+    "Your Business",
   );
   return attempts;
 }
 
 export const next = (page: Page) =>
-  page.getByRole("button", { name: /^(Next|Review answers)$/ }).click();
+  page.getByRole("button", { name: /^(Next|Review Answers)$/ }).click();
 
 export async function fillBusiness(page: Page) {
   await page.getByLabel(/^Business name/).fill("Fennel & Flour Bakery");
@@ -58,9 +58,9 @@ export async function fillServices(page: Page) {
   await page
     .getByLabel(/^Service 1 description/)
     .fill("Sourdough, rye and seeded loaves, baked fresh.");
-  await page.getByRole("button", { name: "Add a service" }).click();
+  await page.getByRole("button", { name: "Add a Service" }).click();
   await page.getByLabel(/^Service 2 name/).fill("Celebration cakes");
-  await page.getByRole("button", { name: "Add a service" }).click();
+  await page.getByRole("button", { name: "Add a Service" }).click();
   await page.getByLabel(/^Service 3 name/).fill("Wholesale");
   await page
     .getByLabel(/^Service 3 description/)
@@ -100,10 +100,10 @@ export async function fillBrand(page: Page) {
 
 /** The steps in order, with what fills each. */
 export const STEP_FILLERS = [
-  { id: "business", heading: "Your business", fill: fillBusiness },
+  { id: "business", heading: "Your Business", fill: fillBusiness },
   { id: "services", heading: "Services", fill: fillServices },
   { id: "audience", heading: "Audience", fill: fillAudience },
-  { id: "tone", heading: "Tone of voice", fill: fillTone },
+  { id: "tone", heading: "Tone of Voice", fill: fillTone },
   { id: "pages", heading: "Pages", fill: fillPages },
-  { id: "brand", heading: "Brand style", fill: fillBrand },
+  { id: "brand", heading: "Brand Style", fill: fillBrand },
 ] as const;

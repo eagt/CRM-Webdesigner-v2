@@ -66,7 +66,7 @@ describe("a team member with nothing extra", () => {
     });
     expect(moves.every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
     const pick = within(sectionsRegion()).getAllByRole("button", {
-      name: /^(?!Move|Add)/,
+      name: /^(?!Move|Add|Sections on)/,
     })[0];
     expect((pick as HTMLButtonElement).disabled).toBe(false);
     const add = within(sectionsRegion()).getByRole("button", {
@@ -110,7 +110,7 @@ describe("a team member limited to one section", () => {
     expect(open.some((t) => t.includes(UI.rights.section))).toBe(false);
     // Another section closes the form and says so.
     const others = within(sectionsRegion()).getAllByRole("button", {
-      name: /^(?!Move|Add)/,
+      name: /^(?!Move|Add|Sections on)/,
     });
     fireEvent.click(others[1]);
     const closed = [...disabledFieldsets()].map((f) => f.textContent ?? "");
@@ -126,13 +126,15 @@ describe("a team member limited to one section", () => {
     ).toBe(false);
   });
 
-  it("closes page titles, search and navigation for them, with the reason", () => {
+  it("closes the logo, page titles, search and navigation for them, with the reason", () => {
     shell(limited());
+    const logo = screen.getByRole("region", { name: "Logo" });
+    expect(logo.closest("fieldset")?.disabled).toBe(true);
     const nav = screen.getByRole("region", { name: "Navigation" });
     expect(nav.closest("fieldset")?.disabled).toBe(true);
     const seo = screen.getByRole("region", { name: "Search and sharing" });
     expect(seo.closest("fieldset")?.disabled).toBe(true);
-    expect(screen.getAllByText(UI.rights.siteWide)).toHaveLength(2);
+    expect(screen.getAllByText(UI.rights.siteWide)).toHaveLength(3);
   });
 });
 
@@ -181,7 +183,7 @@ describe("a client and a team member who is not on the project", () => {
     expect(saves).toHaveLength(0);
     // Looking still works: choosing a section, and the preview.
     const pick = within(sectionsRegion()).getAllByRole("button", {
-      name: /^(?!Move|Add)/,
+      name: /^(?!Move|Add|Sections on)/,
     })[1];
     fireEvent.click(pick);
     expect(pick.getAttribute("aria-current")).toBe("true");

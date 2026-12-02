@@ -14,12 +14,12 @@ import type {
  */
 
 export const STEP_LABELS: Record<QuestionnaireStep | "review", string> = {
-  business: "Your business",
+  business: "Your Business",
   services: "Services",
   audience: "Audience",
-  tone: "Tone of voice",
+  tone: "Tone of Voice",
   pages: "Pages",
-  brand: "Brand style",
+  brand: "Brand Style",
   review: "Review",
 };
 
@@ -41,8 +41,8 @@ export const UI = {
   stepCurrent: "current step",
   back: "Back",
   next: "Next",
-  review: "Review answers",
-  finish: "Finish questionnaire",
+  review: "Review Answers",
+  finish: "Finish Questionnaire",
   edit: "Edit",
   required: "required",
   optional: "optional",
@@ -89,8 +89,8 @@ export const FIELDS = {
     name: (n: number) => `Service ${n} name`,
     description: (n: number) => `Service ${n} description`,
     descriptionHint: "One or two sentences, if you like.",
-    add: "Add a service",
-    remove: (n: number) => `Remove service ${n}`,
+    add: "Add a Service",
+    remove: (n: number) => `Remove Service ${n}`,
     limit: (max: number) => `You can list up to ${max} services.`,
     removed: (n: number) => `Service ${n} removed.`,
   },
@@ -122,13 +122,53 @@ export const FIELDS = {
   brand: {
     logoUrl: {
       label: "Logo web address",
-      hint: "Uploading comes later. For now, paste a link to your logo image that begins with https://",
+      hint: "Or paste a link to your logo image that begins with https://",
+    },
+    logoUpload: {
+      legend: "Logo",
+      hint: "A PNG, JPEG or WebP picture, up to 2 MB. We also make a small icon for the browser tab from it.",
+      button: "Upload Logo",
+      fileLabel: "Logo file",
+      remove: "Remove Logo",
+      previewAlt: "Your uploaded logo",
+      unavailable:
+        "Uploading is not available here. Paste a link to your logo below instead.",
+      uploading: "Uploading…",
+      done: "Logo uploaded.",
     },
     brandColor: {
       label: "Brand colour",
-      hint: "One colour, as a hex code such as #1a73e8. Leave empty to let us choose.",
+      hint: "Your main colour, as a hex code such as #1a73e8. Leave empty to let us choose.",
       pick: "Pick a colour",
-      clear: "Clear colour",
+      clear: "Clear Colour",
+    },
+    secondaryColor: {
+      label: "Secondary colour",
+      hint: "Used for quieter text. Leave empty to let us choose.",
+      pick: "Pick a secondary colour",
+      clear: "Clear Colour",
+    },
+    backgroundColor: {
+      label: "Background colour",
+      hint: "The colour behind the pages. Leave empty to let us choose.",
+      pick: "Pick a background colour",
+      clear: "Clear Colour",
+    },
+    textColor: {
+      label: "Text colour",
+      hint: "The colour of the main text. Leave empty to let us choose.",
+      pick: "Pick a text colour",
+      clear: "Clear Colour",
+    },
+    theme: {
+      legend: "Which theme should the site have?",
+      hint: "Your colours apply to the main theme: the light one, or the dark one if you choose Dark.",
+      light: { label: "Light", hint: "A light page, as most sites have." },
+      dark: { label: "Dark", hint: "The whole site is dark." },
+      both: {
+        label: "Light and Dark",
+        hint: "A Dark Theme button in the top bar lets visitors switch. It starts with their device setting.",
+      },
     },
     fontMood: {
       legend: "Font mood",
@@ -240,6 +280,16 @@ export const FIELD_ERRORS: Record<
   "brand.brandColor": {
     invalid: "Enter a colour as # and six hex digits, such as #1a73e8.",
   },
+  "brand.secondaryColor": {
+    invalid: "Enter a colour as # and six hex digits, such as #1a73e8.",
+  },
+  "brand.backgroundColor": {
+    invalid: "Enter a colour as # and six hex digits, such as #1a73e8.",
+  },
+  "brand.textColor": {
+    invalid: "Enter a colour as # and six hex digits, such as #1a73e8.",
+  },
+  "brand.theme": { invalid: "Choose Light, Dark, or Light and Dark." },
   "brand.fontMood": { required: "Choose a font mood." },
   "brand.fontName": {
     invalid: "Use letters, numbers, spaces and hyphens only.",
@@ -254,7 +304,27 @@ export function errorMessage(path: string, kind: ErrorKind): string {
 // Colour and font feedback
 // ---------------------------------------------------------------------------
 
+/** Why a logo was not uploaded, in words. */
+export const LOGO_FAILURES = {
+  type: "Use a PNG, JPEG or WebP picture.",
+  empty: "That file is empty.",
+  "too-large": (limitBytes: number) =>
+    `That file is too large. The most is ${Math.floor(limitBytes / (1024 * 1024))} MB.`,
+  unreadable: "We could not read that picture. Try another file.",
+  "storage-full": "There is no room left to store files.",
+  "signed-out": "Sign in again to upload a logo.",
+  invalid: "The logo could not be uploaded. Try again.",
+  failed: "The logo could not be uploaded. Try again.",
+} as const;
+
 export const COLOR_FEEDBACK = {
+  /** A colour other than the primary that is hard to read where it is used. */
+  adjustedHere: (hex: string, ratio: string, suggestion: string) =>
+    `${hex} is hard to read here (contrast ${ratio}:1, at least 4.5:1 is needed). We will use ${suggestion} instead.`,
+  okSecondary: (hex: string) => `${hex} is easy to read as quieter text.`,
+  okText: (hex: string) => `${hex} is easy to read as the main text.`,
+  okBackground: (hex: string) =>
+    `${hex} will be the background. Text and buttons are checked against it.`,
   ok: (hex: string) =>
     `${hex} works well on the page: text and buttons made from it are easy to read.`,
   adjusted: (hex: string, ratio: string, suggestion: string) =>
@@ -298,6 +368,10 @@ export const REVIEW_LABELS = {
   pages: "Pages",
   logoUrl: "Logo",
   brandColor: "Brand colour",
+  secondaryColor: "Secondary colour",
+  backgroundColor: "Background colour",
+  textColor: "Text colour",
+  theme: "Theme",
   fontMood: "Font mood",
   fontName: "Font",
 } as const;
@@ -336,6 +410,14 @@ export function fieldLabel(key: string): string {
       return FIELDS.brand.logoUrl.label;
     case "brand.brandColor":
       return FIELDS.brand.brandColor.label;
+    case "brand.secondaryColor":
+      return FIELDS.brand.secondaryColor.label;
+    case "brand.backgroundColor":
+      return FIELDS.brand.backgroundColor.label;
+    case "brand.textColor":
+      return FIELDS.brand.textColor.label;
+    case "brand.theme":
+      return REVIEW_LABELS.theme;
     case "brand.fontMood":
       return FIELDS.brand.fontMood.legend;
     case "brand.fontName":

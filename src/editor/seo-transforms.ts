@@ -208,6 +208,22 @@ export function setSiteSeo(
   });
 }
 
+/** Make the published site one page (`single`) or one address for each page (`pages`). */
+export function setLayout(
+  spec: SiteSpec,
+  layout: "single" | "pages",
+): SeoResult {
+  return accept(spec, { ...spec, meta: { ...spec.meta, layout } });
+}
+
+/** Keep the header at the top of the window while the page scrolls, or not. */
+export function setStickyHeader(spec: SiteSpec, sticky: boolean): SeoResult {
+  return accept(spec, {
+    ...spec,
+    meta: { ...spec.meta, stickyHeader: sticky },
+  });
+}
+
 export interface PageSeoPatch {
   /** `null` removes the override. */
   title?: string | null;

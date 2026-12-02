@@ -65,7 +65,7 @@ test("every step, the review and the completion page", async ({ page }) => {
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, "review");
 
-  await page.getByRole("button", { name: "Finish questionnaire" }).click();
+  await page.getByRole("button", { name: "Finish Questionnaire" }).click();
   await expect(
     page.getByRole("heading", { name: "Your answers are complete" }),
   ).toBeVisible();

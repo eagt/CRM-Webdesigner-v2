@@ -65,7 +65,7 @@ export function SignInForm({
         <TurnstileField siteKey={captchaSiteKey} resetSignal={state} />
       ) : null}
       <button type="submit" disabled={pending} className={styles.primaryButton}>
-        {pending ? "Signing in…" : "Sign in"}
+        {pending ? "Signing In…" : "Sign In"}
       </button>
     </form>
   );

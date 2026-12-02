@@ -27,8 +27,19 @@ export interface GenerationFlowProps {
    * throws or never answers, the screen says no answer came back.
    */
   run: (request: GenerationRequest) => Promise<GenerationOutcome>;
-  /** Back to the questionnaire. Offered only while nothing is saved. */
-  onEditAnswers: () => void;
+  /**
+   * "Edit Answers". With the saved site when the answers are already saved
+   * (the answers are then edited where they are stored); without it when
+   * nothing was saved, and the questionnaire comes back with its values.
+   */
+  onEditAnswers: (site?: SiteView) => void;
+  /**
+   * Save the answers as a site the moment the screen opens, with no AI (P3.15),
+   * and offer the writing as a second step. The questionnaire turns it on. Off
+   * (the default), the screen starts at "ready" and one button saves and
+   * writes (the dev preview and the older tests).
+   */
+  autoSave?: boolean;
   /** Start in a given state. For the dev preview page and tests only. */
   initialState?: FlowState;
 }
@@ -48,12 +59,20 @@ export function GenerationFlow({
   answers,
   run,
   onEditAnswers,
+  autoSave = false,
   initialState,
 }: GenerationFlowProps) {
   const [state, dispatch] = useReducer(
     flowReducer,
-    initialState ?? INITIAL_STATE,
+    initialState ??
+      (autoSave
+        ? flowReducer(INITIAL_STATE, {
+            type: "start",
+            request: { kind: "save", answers },
+          })
+        : INITIAL_STATE),
   );
+  const autoSaved = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const confirmRef = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -75,10 +94,7 @@ export function GenerationFlow({
     };
   }, [state.phase]);
 
-  function send(request: GenerationRequest) {
-    if (state.phase === "working") return;
-    setConfirming(false);
-    dispatch({ type: "start", request });
+  function execute(request: GenerationRequest) {
     // `run` may throw at once or reject later: either way no answer came back.
     let pending: Promise<GenerationOutcome>;
     try {
@@ -95,6 +111,22 @@ export function GenerationFlow({
         }),
     );
   }
+
+  function send(request: GenerationRequest) {
+    if (state.phase === "working") return;
+    setConfirming(false);
+    dispatch({ type: "start", request });
+    execute(request);
+  }
+
+  // The first request of an auto-saving screen. The ref keeps it to one even
+  // when React runs the effect twice (development), so one finish is one site.
+  useEffect(() => {
+    if (!autoSave || initialState || autoSaved.current) return;
+    autoSaved.current = true;
+    execute({ kind: "save", answers });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the first render
+  }, []);
 
   switch (state.phase) {
     case "idle":
@@ -120,7 +152,7 @@ export function GenerationFlow({
             <button
               type="button"
               className={styles.secondaryButton}
-              onClick={onEditAnswers}
+              onClick={() => onEditAnswers(undefined)}
             >
               {UI.editAnswers}
             </button>
@@ -169,7 +201,7 @@ export function GenerationFlow({
             {text.title}
           </h2>
           <p>{text.body}</p>
-          {state.site && state.request.kind === "create" ? (
+          {state.site && FIRST_WRITE.has(state.request.kind) ? (
             <p>{UI.answersSaved}</p>
           ) : null}
           <div className={styles.buttons}>
@@ -182,7 +214,24 @@ export function GenerationFlow({
                 {UI.tryAgain}
               </button>
             ) : null}
-            {state.site && state.request.kind !== "create" ? (
+            {state.site && state.request.kind === "write" ? (
+              <>
+                <a
+                  className={styles.secondaryButton}
+                  href={`/sites/${state.site.siteId}/editor`}
+                >
+                  {UI.openEditor}
+                </a>
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  onClick={() => onEditAnswers(state.site)}
+                >
+                  {UI.editAnswers}
+                </button>
+              </>
+            ) : null}
+            {state.site && !FIRST_WRITE.has(state.request.kind) ? (
               <button
                 type="button"
                 className={
@@ -199,7 +248,7 @@ export function GenerationFlow({
               <button
                 type="button"
                 className={styles.secondaryButton}
-                onClick={onEditAnswers}
+                onClick={() => onEditAnswers(undefined)}
               >
                 {UI.editAnswers}
               </button>
@@ -210,6 +259,49 @@ export function GenerationFlow({
     }
 
     case "done":
+      if (state.did === "save") {
+        return (
+          <section className={styles.panel} aria-labelledby="g-heading">
+            <h2
+              id="g-heading"
+              ref={headingRef}
+              tabIndex={-1}
+              className={styles.heading}
+            >
+              {UI.doneTitle.save}
+            </h2>
+            <p>{UI.savedBody}</p>
+            <div className={styles.buttons}>
+              <button
+                type="button"
+                className={styles.primaryButton}
+                onClick={() =>
+                  send({
+                    kind: "write",
+                    siteId: state.site.siteId,
+                    baseVersion: state.site.version,
+                  })
+                }
+              >
+                {UI.start}
+              </button>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={() => onEditAnswers(state.site)}
+              >
+                {UI.editAnswers}
+              </button>
+              <a
+                className={styles.secondaryButton}
+                href={`/sites/${state.site.siteId}/editor`}
+              >
+                {UI.openEditor}
+              </a>
+            </div>
+          </section>
+        );
+      }
       return (
         <section className={styles.panel} aria-labelledby="g-heading">
           <h2
@@ -238,6 +330,16 @@ export function GenerationFlow({
             </div>
           ) : null}
 
+          {/* So the result can be seen: the editor draws the site. */}
+          <p>
+            <a
+              className={styles.primaryButton}
+              href={`/sites/${state.site.siteId}/editor`}
+            >
+              {UI.openEditor}
+            </a>
+          </p>
+
           <Sections site={state.site} onRewrite={send} />
 
           {confirming ? (
@@ -260,6 +362,12 @@ export function GenerationFlow({
       );
   }
 }
+
+/** The requests that write the first text of a site whose answers are saved. */
+const FIRST_WRITE: ReadonlySet<GenerationRequest["kind"]> = new Set([
+  "create",
+  "write",
+]);
 
 function Sections({
   site,

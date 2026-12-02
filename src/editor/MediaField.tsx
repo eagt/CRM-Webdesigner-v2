@@ -13,6 +13,7 @@ import { storageLevel, uploadLimitBytes } from "@/crm/media/limits";
 import type { MediaItem } from "@/spec";
 import { classifyVideoAddress } from "./media-upload";
 import {
+  altFromFileName,
   uploadImage,
   uploadVideo,
   videoFromLink,
@@ -172,6 +173,7 @@ export function MediaField(props: MediaFieldProps) {
           ) : (
             <Chooser
               accepts={accepts}
+              currentId={currentId}
               env={env}
               onPick={pick}
               announce={announce}
@@ -188,13 +190,18 @@ export function MediaField(props: MediaFieldProps) {
 
 // ---------------------------------------------------------------------------
 
+const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/gif";
+const VIDEO_ACCEPT = "video/mp4,video/webm";
+
 function Chooser({
   accepts,
+  currentId,
   env,
   onPick,
   announce,
 }: {
   accepts: Accepts;
+  currentId: string | undefined;
   env: MediaEnv;
   onPick: (id: string, add?: MediaItem) => void;
   announce: (text: string) => void;
@@ -202,6 +209,7 @@ function Chooser({
   const fits = env.library.filter(
     (item) => accepts === "any" || item.kind === accepts,
   );
+  const base = useId();
   const canVideo = accepts !== "image";
   return (
     <>
@@ -211,25 +219,38 @@ function Chooser({
         {fits.length === 0 ? (
           <p className={styles.help}>{T.libraryEmpty}</p>
         ) : (
-          <ul className={styles.mediaList}>
-            {fits.map((item) => (
-              <li key={item.id} className={styles.mediaItem}>
-                <span className={styles.mediaName}>{itemName(item)}</span>
-                <span className={styles.itemMeta}>
-                  {item.kind === "image"
-                    ? `${item.width} × ${item.height}`
-                    : "Video"}
-                </span>
-                <button
-                  type="button"
-                  className={styles.add}
-                  onClick={() => onPick(item.id)}
-                >
-                  {T.pickItem(itemName(item))}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            {/* The column heading; each radio carries the full name for a screen reader. */}
+            <p className={styles.mediaUseHeading} aria-hidden="true">
+              {T.useThis}
+            </p>
+            <ul className={styles.mediaList}>
+              {fits.map((item) => (
+                <li key={item.id} className={styles.mediaRow}>
+                  <label
+                    htmlFor={`${base}-use-${item.id}`}
+                    className={styles.mediaRowText}
+                  >
+                    <span className={styles.mediaName}>{itemName(item)}</span>
+                    <span className={styles.itemMeta}>
+                      {item.kind === "image"
+                        ? `${item.width} × ${item.height}`
+                        : "Video"}
+                    </span>
+                  </label>
+                  <input
+                    id={`${base}-use-${item.id}`}
+                    type="radio"
+                    name={`${base}-use`}
+                    className={styles.mediaRadio}
+                    aria-label={T.pickItem(itemName(item))}
+                    checked={item.id === currentId}
+                    onChange={() => onPick(item.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </fieldset>
       <UploadForm
@@ -257,7 +278,7 @@ function StorageNote({ env }: { env: MediaEnv }) {
   );
 }
 
-function failureText(reason: MediaFailure, limitBytes?: number): string {
+export function failureText(reason: MediaFailure, limitBytes?: number): string {
   switch (reason) {
     case "type":
       return T.errors.type;
@@ -450,6 +471,34 @@ function UploadForm({
   const limit = mb(host.maxUploadBytes);
   const isVideo = kind === "video";
 
+  /**
+   * An image is uploaded and used as soon as it is chosen: its file name is
+   * the alt text, changed afterwards with Edit Details. A video still needs
+   * its form (a title, and captions or "no sound").
+   */
+  const uploadNow = async (chosen: File | null) => {
+    if (!chosen || busy) return;
+    setFile(chosen);
+    setErrors({});
+    setBusy(true);
+    announce(T.working);
+    const result = await uploadImage(
+      host,
+      { file: chosen, alt: altFromFileName(chosen.name) },
+      env.newId("image"),
+    );
+    setBusy(false);
+    if (!result.ok) {
+      const problem = { file: failureText(result.reason, result.limitBytes) };
+      setErrors(problem);
+      announce(problem.file);
+      document.getElementById(`${base}-file`)?.focus();
+      return;
+    }
+    announce(T.uploaded(itemName(result.item)));
+    onPick(result.item.id, result.item);
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -501,77 +550,80 @@ function UploadForm({
       <h4 id={`${base}-legend`} className={styles.legend}>
         {T.uploadHeading}
       </h4>
-      {accepts === "any" ? (
-        <fieldset className={styles.group}>
-          <legend className={styles.legend}>Type of file</legend>
-          {(["image", "video"] as const).map((value) => (
-            <div className={styles.check} key={value}>
-              <input
-                id={`${base}-kind-${value}`}
-                type="radio"
-                name={`${base}-kind`}
-                checked={kind === value}
-                onChange={() => {
-                  setKind(value);
-                  setFile(null);
-                  setErrors({});
-                }}
-              />
-              <label htmlFor={`${base}-kind-${value}`}>
-                {value === "image" ? "Image" : "Video"}
-              </label>
-            </div>
-          ))}
-        </fieldset>
-      ) : null}
       <FileInput
-        key={kind}
         id={`${base}-file`}
         label={T.fileLabel}
-        help={isVideo ? T.videoFileHelp(limit) : T.imageFileHelp(limit)}
-        accept={
-          isVideo
-            ? "video/mp4,video/webm"
-            : "image/jpeg,image/png,image/webp,image/avif,image/gif"
+        help={
+          accepts === "video"
+            ? T.videoFileHelp(limit)
+            : accepts === "any"
+              ? `${T.imageFileHelp(limit)} ${T.videoFileHelp(limit)}`
+              : T.imageFileHelp(limit)
         }
+        accept={[
+          accepts !== "video" ? IMAGE_ACCEPT : "",
+          accepts !== "image" ? VIDEO_ACCEPT : "",
+        ]
+          .filter(Boolean)
+          .join(",")}
         error={errors.file}
-        onChange={setFile}
+        onChange={(chosen) => {
+          if (!chosen) return;
+          // What the file is decides what happens: an image is used at once,
+          // a video asks for its title (from its name) and captions.
+          if (accepts === "video" || chosen.type.startsWith("video/")) {
+            setKind("video");
+            setFile(chosen);
+            setText((old) => old || altFromFileName(chosen.name));
+            setErrors({});
+            return;
+          }
+          setKind("image");
+          void uploadNow(chosen);
+        }}
       />
-      <Text
-        id={`${base}-text`}
-        label={isVideo ? T.titleLabel : T.altLabel}
-        help={isVideo ? T.titleHelp : T.altHelp}
-        error={errors.text}
-        value={text}
-        onChange={setText}
-        required
-        multiline={!isVideo}
-      />
-      <Text
-        id={`${base}-credit`}
-        label={T.creditLabel}
-        help={T.creditHelp}
-        value={credit}
-        onChange={setCredit}
-      />
-      {isVideo ? (
-        <CaptionsFields
-          base={base}
-          silent={silent}
-          onSilent={setSilent}
-          language={language}
-          onLanguage={setLanguage}
-          onFile={setCaptions}
-          error={errors.captions}
-        />
+      {!isVideo ? (
+        <p className={styles.help} aria-live="polite">
+          {busy ? T.working : T.imageAuto}
+        </p>
       ) : null}
-      <button
-        type="submit"
-        className={styles.add}
-        aria-disabled={busy ? true : undefined}
-      >
-        {busy ? T.working : T.submitUpload}
-      </button>
+      {isVideo ? (
+        <>
+          <Text
+            id={`${base}-text`}
+            label={isVideo ? T.titleLabel : T.altLabel}
+            help={isVideo ? T.titleHelp : T.altHelp}
+            error={errors.text}
+            value={text}
+            onChange={setText}
+            required
+            multiline={!isVideo}
+          />
+          <Text
+            id={`${base}-credit`}
+            label={T.creditLabel}
+            help={T.creditHelp}
+            value={credit}
+            onChange={setCredit}
+          />
+          <CaptionsFields
+            base={base}
+            silent={silent}
+            onSilent={setSilent}
+            language={language}
+            onLanguage={setLanguage}
+            onFile={setCaptions}
+            error={errors.captions}
+          />
+          <button
+            type="submit"
+            className={styles.add}
+            aria-disabled={busy ? true : undefined}
+          >
+            {busy ? T.working : T.submitUpload}
+          </button>
+        </>
+      ) : null}
     </form>
   );
 }

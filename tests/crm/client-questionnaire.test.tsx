@@ -57,7 +57,7 @@ describe("the client's questionnaire", () => {
     ).toBeTruthy();
     expect(send).not.toHaveBeenCalled();
     await expectNoA11yViolations(container, { page: true });
-    await click("Send my answers");
+    await click("Send My Answers");
     expect(send).toHaveBeenCalledWith({ projectId: PROJECT, answers });
     expect(screen.getByRole("heading", { name: "Thank you" })).toBeTruthy();
     expect(container.textContent).toMatch(/sent to the team/);
@@ -76,9 +76,9 @@ describe("the client's questionnaire", () => {
       });
       render(<ClientQuestionnaire projectId={PROJECT} send={send} />);
       await click("Finish the questions");
-      await click("Send my answers");
+      await click("Send My Answers");
       expect(screen.getByRole("alert").textContent).toBe(CLIENT_PROBLEM[code]);
-      await click("Send again");
+      await click("Send Again");
       expect(send).toHaveBeenCalledTimes(2);
       expect(send).toHaveBeenLastCalledWith({ projectId: PROJECT, answers });
       expect(screen.getByRole("heading", { name: "Thank you" })).toBeTruthy();
@@ -93,7 +93,7 @@ describe("the client's questionnaire", () => {
       />,
     );
     await click("Finish the questions");
-    await click("Send my answers");
+    await click("Send My Answers");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("heading", { name: "Thank you" })).toBeTruthy();
   });
@@ -108,7 +108,7 @@ describe("the client's questionnaire", () => {
       />,
     );
     await click("Finish the questions");
-    await click("Send my answers");
+    await click("Send My Answers");
     expect(screen.getByRole("alert").textContent).toBe(CLIENT_PROBLEM.failed);
   });
 
@@ -121,7 +121,7 @@ describe("the client's questionnaire", () => {
     );
     expect(screen.getByText("empty form")).toBeTruthy();
     await click("Finish the questions");
-    await click("Go back and change an answer");
+    await click("Go Back and Change an Answer");
     expect(screen.getByText("form with the earlier answers")).toBeTruthy();
   });
 });

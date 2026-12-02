@@ -34,6 +34,10 @@ import { hexColorSchema, httpUrlSchema, languageTagSchema } from "./primitives";
 export const QUESTIONNAIRE_ANSWERS_VERSION = 1;
 
 /** The steps, in the order a person sees them. A review screen follows the last one (UI only). */
+/** The themes a site can have: light, dark, or both with a switch (P3.13). */
+export const THEMES = ["light", "dark", "both"] as const;
+export type Theme = (typeof THEMES)[number];
+
 export const QUESTIONNAIRE_STEPS = [
   "business",
   "services",
@@ -218,6 +222,20 @@ const namedFontSchema = z
     "Use letters, numbers, spaces and hyphens only",
   );
 
+/** A picture the person uploaded (P3.14): where it is stored and how big it is. */
+const storedPictureSchema = z.strictObject({
+  url: httpUrlSchema.max(QUESTIONNAIRE_LIMITS.logoUrl),
+  width: z.number().int().min(1).max(10000),
+  height: z.number().int().min(1).max(10000),
+});
+
+/** An uploaded logo, with the small square copy made for the browser tab. */
+export const uploadedLogoSchema = storedPictureSchema.extend({
+  icon: storedPictureSchema.optional(),
+});
+
+export type UploadedLogo = z.infer<typeof uploadedLogoSchema>;
+
 export const brandStepSchema = z.strictObject({
   /**
    * A link to the logo. Uploading arrives with the media library (P4.4); until
@@ -225,10 +243,28 @@ export const brandStepSchema = z.strictObject({
    */
   logoUrl: httpUrlSchema.max(QUESTIONNAIRE_LIMITS.logoUrl).optional(),
   /**
+   * A logo the person uploaded (P3.14). The site uses it in the header and,
+   * as its small copy, as the browser-tab icon. Wins over `logoUrl`.
+   */
+  logo: uploadedLogoSchema.optional(),
+  /**
    * The one brand colour. Absent means "choose for me": the template's colours
    * are used. Never adjusted here; P3.4 generates the palette and adjusts it.
    */
   brandColor: hexColorSchema.optional(),
+  /**
+   * Three more colours a person may already have in mind (P3.12). Each is
+   * optional and, like the primary, never adjusted here: `brandPalette`
+   * decides what a colour that cannot be read becomes.
+   */
+  secondaryColor: hexColorSchema.optional(),
+  backgroundColor: hexColorSchema.optional(),
+  textColor: hexColorSchema.optional(),
+  /**
+   * Which theme the site has (P3.13). Absent means `light`. `dark`: the whole
+   * site is dark. `both`: light and dark, with a switch in the header.
+   */
+  theme: z.enum(THEMES).optional(),
   fontMood: z.enum(FONT_MOODS),
   /** A font the person would like. Resolved by `resolveFontChoice`. */
   fontName: namedFontSchema.optional(),

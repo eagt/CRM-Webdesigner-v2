@@ -4,7 +4,13 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { SiteSpec } from "@/spec";
 import { deviceWidth, type DeviceId } from "./devices";
 import { UI } from "./strings";
-import { pageSlugOfHref, showSelection } from "./preview-dom";
+import {
+  findSectionElement,
+  pageSlugOfHref,
+  sectionIdOf,
+  showSelection,
+} from "./preview-dom";
+import { findEditableText, type Path, type TextTarget } from "./inline-edit";
 import { renderPreviewDocument } from "./preview-document";
 import styles from "./editor.module.css";
 
@@ -17,6 +23,24 @@ export interface PreviewPaneProps {
   sectionCss: readonly string[];
   /** The selected section, shown with an outline and scrolled into view. */
   selectedSectionId: string | null;
+  /**
+   * A click inside a section of the preview selects it, wherever in the
+   * section it lands. Without it the preview only shows.
+   */
+  onSelectSection?: ((sectionId: string) => void) | undefined;
+  /**
+   * Text typed straight on the preview: the section, the path of the string in
+   * its content and the new text. Returns whether the edit was accepted; when
+   * not, the old text is put back. Without it the preview text is not editable.
+   */
+  onEditText?:
+    ((sectionId: string, path: Path, value: string) => boolean) | undefined;
+  /**
+   * The text, or the words in it, that the person has chosen to style
+   * (P3.17): the whole text when it is clicked, the selected words when some
+   * are selected. Stays reported after the text is left, so the panel can act on it.
+   */
+  onTextTarget?: ((target: TextTarget) => void) | undefined;
   /** A link to another page of the site was followed inside the preview. */
   onOpenPage: (slug: string) => void;
   /** The device size (P4.6): the frame's width. Default: as wide as the pane. */
@@ -42,7 +66,9 @@ function highlightColor(): string {
  * run, no form can be sent and no link can leave. The editor, which is in the
  * same origin on purpose, reads the document to find links and sections.
  * Following a link to another page of the site selects that page; any other
- * link does nothing. Keyboard focus stays with the person: a link followed by
+ * link does nothing. A click inside a section selects that section (a link or
+ * button in it is never followed), so a section can be chosen from the page
+ * itself, not only from the list. Keyboard focus stays with the person: a link followed by
  * keyboard reloads the frame, so focus is put back on the frame itself.
  */
 export function PreviewPane({
@@ -52,6 +78,9 @@ export function PreviewPane({
   sectionCss,
   selectedSectionId,
   onOpenPage,
+  onSelectSection,
+  onEditText,
+  onTextTarget,
   device = "desktop",
 }: PreviewPaneProps) {
   const width = deviceWidth(device);
@@ -59,6 +88,8 @@ export function PreviewPane({
   const attachedTo = useRef<HTMLElement | null>(null);
   const refocus = useRef(false);
   const edited = useRef(false);
+  /** The selection came from a click in the preview: it is already in view. */
+  const pickedHere = useRef(false);
   const shown = useRef<{ html: string | null; slug: string }>({
     html: null,
     slug,
@@ -80,15 +111,143 @@ export function PreviewPane({
   }, [preview.html, slug]);
 
   // Always the newest values, for handlers set up once per document.
-  const latest = useRef({ preview, slug, selectedSectionId, onOpenPage });
+  const latest = useRef({
+    preview,
+    slug,
+    selectedSectionId,
+    spec,
+    onOpenPage,
+    onSelectSection,
+    onEditText,
+    onTextTarget,
+  });
   useEffect(() => {
-    latest.current = { preview, slug, selectedSectionId, onOpenPage };
+    latest.current = {
+      preview,
+      slug,
+      selectedSectionId,
+      spec,
+      onOpenPage,
+      onSelectSection,
+      onEditText,
+      onTextTarget,
+    };
   });
 
   const select = useCallback((doc: Document, scroll: boolean) => {
     const { preview: current, selectedSectionId: id } = latest.current;
     showSelection(doc, current.plan, id, { color: highlightColor(), scroll });
   }, []);
+
+  /** Makes the clicked text typeable; the new text goes to the spec when focus leaves it. */
+  const startTextEdit = useCallback(
+    (
+      doc: Document,
+      sectionId: string,
+      clicked: Element | null,
+      links = false,
+    ) => {
+      const {
+        spec: current,
+        preview: shown,
+        onEditText: commit,
+      } = latest.current;
+      if (!commit || !clicked) return;
+      const section = current.pages
+        .flatMap((page) => page.sections)
+        .find((candidate) => candidate.id === sectionId);
+      const sectionElement = findSectionElement(doc, shown.plan, sectionId);
+      if (!section || !sectionElement) return;
+      const hit = findEditableText(sectionElement, clicked, section.content, {
+        links,
+      });
+      if (!hit) return;
+      const { element, path } = hit;
+      const original = element.textContent ?? "";
+      let finished = false;
+      const dotted = path.join(".");
+      // The chosen words, as offsets into the text: the selection inside this
+      // element, or the whole text when nothing is selected.
+      const report = () => {
+        const text = element.textContent ?? "";
+        let start = 0;
+        let end = text.length;
+        const range = doc.getSelection()?.rangeCount
+          ? doc.getSelection()!.getRangeAt(0)
+          : null;
+        if (
+          range &&
+          !range.collapsed &&
+          element.contains(range.startContainer) &&
+          element.contains(range.endContainer)
+        ) {
+          const before = doc.createRange();
+          before.selectNodeContents(element);
+          before.setEnd(range.startContainer, range.startOffset);
+          start = before.toString().length;
+          end = start + range.toString().length;
+        }
+        latest.current.onTextTarget?.({
+          sectionId,
+          path: dotted,
+          start,
+          end,
+          text: text.slice(start, end),
+        });
+      };
+      const onSelection = () => {
+        if (!finished) report();
+      };
+      doc.addEventListener("selectionchange", onSelection);
+      const finish = () => {
+        finished = true;
+        element.removeAttribute("contenteditable");
+        element.removeEventListener("focusout", onBlur);
+        element.removeEventListener("keydown", onKey);
+        doc.removeEventListener("selectionchange", onSelection);
+      };
+      function onBlur() {
+        if (finished) return;
+        finish();
+        const next = (element.textContent ?? "")
+          .replace(/\s*\n\s*/g, " ")
+          .trim();
+        if (next === original.trim()) return;
+        if (!commit?.(sectionId, path, next)) element.textContent = original;
+      }
+      function onKey(event: Event) {
+        const key = (event as KeyboardEvent).key;
+        if (key === "Escape") {
+          finish();
+          element.textContent = original;
+        } else if (key === "Enter") {
+          event.preventDefault();
+          (element as HTMLElement).blur();
+        }
+      }
+      // Words selected by dragging, before this click made the text editable:
+      // making it editable and focusing it would move the caret and lose them.
+      const picked = doc.getSelection();
+      const chosen =
+        picked?.rangeCount && !picked.getRangeAt(0).collapsed
+          ? picked.getRangeAt(0).cloneRange()
+          : null;
+      element.setAttribute("contenteditable", "plaintext-only");
+      element.addEventListener("focusout", onBlur);
+      element.addEventListener("keydown", onKey);
+      (element as HTMLElement).focus();
+      if (
+        chosen &&
+        element.contains(chosen.startContainer) &&
+        element.contains(chosen.endContainer)
+      ) {
+        picked?.removeAllRanges();
+        picked?.addRange(chosen);
+      }
+      report();
+    },
+    [],
+  );
 
   /** Called for every document the frame loads (and once on mount, see below). */
   const attach = useCallback(() => {
@@ -102,17 +261,66 @@ export function PreviewPane({
     if (attachedTo.current === root) return;
     attachedTo.current = root;
     root.addEventListener("click", (event) => {
-      const link = (event.target as Element | null)?.closest?.("a");
+      const clicked = event.target as Element | null;
+      const link = clicked?.closest?.("a");
+      const href = link?.getAttribute("href") ?? null;
+      if (link && href?.startsWith("#")) {
+        // A one-page site's header link points at a page's group. The frame
+        // has no script, and a bare "#id" would navigate the frame itself (to
+        // the editor, which shows "Loading…"), so scroll to the group here.
+        const group = latest.current.preview.plan.groups?.find(
+          (candidate) => candidate.id === href.slice(1),
+        );
+        if (group) {
+          event.preventDefault();
+          doc.getElementById(group.id)?.scrollIntoView({ block: "start" });
+          const page = latest.current.spec.pages.find(
+            (candidate) => candidate.id === group.pageId,
+          );
+          if (page && page.slug !== latest.current.slug) {
+            latest.current.onOpenPage(page.slug);
+          }
+        }
+        // Any other link inside the same page (the skip link) works as usual.
+        return;
+      }
+      // Inside a section, a click selects that section, a link or button
+      // included; the link is never followed. In the header, a page link opens
+      // that page.
+      const sectionId = latest.current.onSelectSection
+        ? sectionIdOf(doc, latest.current.preview.plan, clicked)
+        : null;
+      if (sectionId !== null) {
+        // A click on the text being typed in is the caret moving: leave it
+        // (a link or button being typed in is still never followed).
+        if (clicked?.closest("[contenteditable]")) {
+          event.preventDefault();
+          return;
+        }
+        event.preventDefault();
+        pickedHere.current = sectionId !== latest.current.selectedSectionId;
+        latest.current.onSelectSection?.(sectionId);
+        startTextEdit(doc, sectionId, clicked);
+        return;
+      }
       if (!link) return;
-      const href = link.getAttribute("href");
-      // A link inside the same page (the skip link) works as usual.
-      if (href?.startsWith("#")) return;
       event.preventDefault();
       const target = pageSlugOfHref(href);
       if (target !== null && target !== latest.current.slug) {
         refocus.current = true;
         latest.current.onOpenPage(target);
       }
+    });
+    // A double click on a button or link label types in the label.
+    root.addEventListener("dblclick", (event) => {
+      const clicked = event.target as Element | null;
+      if (!clicked?.closest?.("a, button")) return;
+      const sectionId = sectionIdOf(doc, latest.current.preview.plan, clicked);
+      if (sectionId === null || clicked.closest("[contenteditable]")) return;
+      event.preventDefault();
+      pickedHere.current = sectionId !== latest.current.selectedSectionId;
+      latest.current.onSelectSection?.(sectionId);
+      startTextEdit(doc, sectionId, clicked, true);
     });
     // A reload caused by an edit (a move, a new layout) starts at the top:
     // bring the selected section back into view. Showing a page does not scroll.
@@ -122,7 +330,7 @@ export function PreviewPane({
       refocus.current = false;
       frameRef.current?.focus();
     }
-  }, [select]);
+  }, [select, startTextEdit]);
 
   // The frame may have finished loading before React attached `onLoad`
   // (the page was server-rendered), so look once on mount.
@@ -133,7 +341,13 @@ export function PreviewPane({
   // A new selection: outline it and bring it into view.
   useEffect(() => {
     const doc = frameRef.current?.contentDocument;
-    if (doc && attachedTo.current === doc.documentElement) select(doc, true);
+    if (!doc || attachedTo.current !== doc.documentElement) return;
+    // A click in the preview must not move the page under the person's cursor
+    // (a double click or a drag would land somewhere else); a choice made in
+    // the list brings the section into view.
+    const scroll = !pickedHere.current;
+    pickedHere.current = false;
+    select(doc, scroll);
   }, [selectedSectionId, select]);
 
   return (

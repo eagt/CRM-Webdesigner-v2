@@ -92,7 +92,7 @@ describe("the comment form", () => {
     });
     await expectNoA11yViolations(container);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send comment" }));
+      fireEvent.click(screen.getByRole("button", { name: "Send Comment" }));
     });
     expect(a.add).toHaveBeenCalledWith({
       projectId: PROJECT,
@@ -117,7 +117,7 @@ describe("the comment form", () => {
       target: { value: "Love it" },
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send comment" }));
+      fireEvent.click(screen.getByRole("button", { name: "Send Comment" }));
     });
     expect(a.add.mock.calls[0][0]).toMatchObject({
       sectionId: null,
@@ -130,7 +130,7 @@ describe("the comment form", () => {
     expect(
       (
         screen.getByRole("button", {
-          name: "Send comment",
+          name: "Send Comment",
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -148,7 +148,7 @@ describe("the comment form", () => {
       target: { value: "Keep me" },
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send comment" }));
+      fireEvent.click(screen.getByRole("button", { name: "Send Comment" }));
     });
     expect(screen.getByRole("alert").textContent).toMatch(/did not work/);
     expect(
@@ -163,7 +163,7 @@ describe("the comment form", () => {
       selectedSectionId: "sec_hero",
       point: { x: 0.2, y: 0.4 },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Remove the pin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove the Pin" }));
     expect(props.onClearPoint).toHaveBeenCalled();
   });
 });
@@ -248,7 +248,7 @@ describe("the threads", () => {
       target: { value: "On it" },
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send reply" }));
+      fireEvent.click(screen.getByRole("button", { name: "Send Reply" }));
     });
     expect(a.reply).toHaveBeenCalledWith({
       projectId: PROJECT,
@@ -262,7 +262,7 @@ describe("the threads", () => {
     const { props } = panel({
       threads: [thread(), thread({ id: "c2", sectionId: "gone" })],
     });
-    const buttons = screen.getAllByRole("button", { name: "Show on the page" });
+    const buttons = screen.getAllByRole("button", { name: "Show on the Page" });
     expect(buttons).toHaveLength(1);
     fireEvent.click(buttons[0]);
     expect(props.onShow).toHaveBeenCalledWith(
@@ -332,7 +332,7 @@ describe("SiteReview", () => {
         actions={actions()}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Show on the page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show on the Page" }));
     expect(replace).toHaveBeenCalledWith(
       `/projects/${PROJECT}?page=${onPage.slug}`,
       {

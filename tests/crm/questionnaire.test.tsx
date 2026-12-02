@@ -1,7 +1,15 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { answersToDraft } from "@/crm/questionnaire/draft";
 import { Questionnaire } from "@/crm/questionnaire/Questionnaire";
+import type { LogoHost } from "@/crm/questionnaire/logo";
 import { QuestionnaireScreen } from "@/crm/questionnaire/QuestionnaireScreen";
 import {
   QUESTIONNAIRE_LIMITS,
@@ -11,9 +19,11 @@ import {
 import { expectNoA11yViolations } from "../helpers/axe";
 import bakery from "../fixtures/questionnaire/bakery.json";
 
-// The screen asks the server step to write the site only when the person
-// presses "Write my site" (tests/crm/generation-flow.test.tsx), so this never runs.
-const generate = vi.fn();
+// The screen asks the server step to save the answers when the questionnaire is
+// finished and to write the site only when the person presses "Write My Site"
+// (tests/crm/generation-flow.test.tsx). Here it never answers.
+const generate = vi.fn(() => new Promise<never>(() => undefined));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const full = () => answersToDraft(questionnaireAnswersSchema.parse(bakery));
 
@@ -31,7 +41,7 @@ function setup(filled = false) {
 
 const next = () =>
   fireEvent.click(
-    screen.getByRole("button", { name: /^(Next|Review answers)$/ }),
+    screen.getByRole("button", { name: /^(Next|Review Answers)$/ }),
   );
 const back = () =>
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
@@ -42,7 +52,7 @@ const heading = () => screen.getByRole("heading", { level: 2 });
 describe("Questionnaire: navigation and progress", () => {
   it("starts on the business step, step 1 of 7, with no Back button", () => {
     setup();
-    expect(heading().textContent).toBe("Your business");
+    expect(heading().textContent).toBe("Your Business");
     expect(screen.getByText("Step 1 of 7")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
     const items = screen
@@ -64,17 +74,17 @@ describe("Questionnaire: navigation and progress", () => {
       expect(document.activeElement).toBe(heading());
     }
     expect(seen).toEqual([
-      "Your business",
+      "Your Business",
       "Services",
       "Audience",
-      "Tone of voice",
+      "Tone of Voice",
       "Pages",
-      "Brand style",
+      "Brand Style",
     ]);
     expect(heading().textContent).toBe("Review");
     expect(screen.getByText("Step 7 of 7")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Finish questionnaire" }),
+      screen.getByRole("button", { name: "Finish Questionnaire" }),
     ).toBeTruthy();
   });
 
@@ -84,7 +94,8 @@ describe("Questionnaire: navigation and progress", () => {
     next();
     const current = document.querySelector('[aria-current="step"]');
     expect(current?.textContent).toContain("Audience");
-    expect(screen.getAllByText("(done)", { exact: false })).toHaveLength(2);
+    // Saved answers: every step but the current one is done.
+    expect(screen.getAllByText("(done)", { exact: false })).toHaveLength(6);
   });
 
   it("Back never blocks, even with an empty step, and keeps what was typed", () => {
@@ -92,7 +103,7 @@ describe("Questionnaire: navigation and progress", () => {
     next();
     type(/^Service 1 name/, "Rolls");
     back();
-    expect(heading().textContent).toBe("Your business");
+    expect(heading().textContent).toBe("Your Business");
     expect(document.activeElement).toBe(heading());
     next();
     expect(
@@ -101,7 +112,7 @@ describe("Questionnaire: navigation and progress", () => {
     // Empty a required field, go back: allowed.
     type(/^Service 1 name/, "");
     back();
-    expect(heading().textContent).toBe("Your business");
+    expect(heading().textContent).toBe("Your Business");
   });
 
   it("submits with Enter in a field, like the Next button", () => {
@@ -115,7 +126,7 @@ describe("Questionnaire: validation", () => {
   it("blocks Next, shows an alert summary with a link per problem, and focuses it", () => {
     setup();
     next();
-    expect(heading().textContent).toBe("Your business");
+    expect(heading().textContent).toBe("Your Business");
     const summary = screen.getByRole("alert");
     expect(document.activeElement).toBe(summary);
     expect(summary.textContent).toContain("There are 2 things to fix");
@@ -221,7 +232,7 @@ describe("Questionnaire: services", () => {
 
   it("adds a service and focuses its name", () => {
     goToServices();
-    fireEvent.click(screen.getByRole("button", { name: "Add a service" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a Service" }));
     expect(screen.getByLabelText(/^Service 4 name/)).toBeTruthy();
     expect(document.activeElement).toBe(
       screen.getByLabelText(/^Service 4 name/),
@@ -230,21 +241,21 @@ describe("Questionnaire: services", () => {
 
   it("removes a service, says so, and focuses the add button", () => {
     goToServices();
-    fireEvent.click(screen.getByRole("button", { name: "Remove service 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Service 2" }));
     expect(screen.queryByLabelText(/^Service 3 name/)).toBeNull();
     expect(
       (screen.getByLabelText(/^Service 2 name/) as HTMLInputElement).value,
     ).toBe("Wholesale");
     expect(screen.getByRole("status").textContent).toBe("Service 2 removed.");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Add a service" }),
+      screen.getByRole("button", { name: "Add a Service" }),
     );
   });
 
   it("keeps the text of the other services when one is removed", () => {
     goToServices();
     type(/^Service 3 name/, "Edited third");
-    fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Service 1" }));
     expect(
       (screen.getByLabelText(/^Service 2 name/) as HTMLInputElement).value,
     ).toBe("Edited third");
@@ -252,10 +263,10 @@ describe("Questionnaire: services", () => {
 
   it("offers no remove button when only one service is left", () => {
     goToServices();
-    fireEvent.click(screen.getByRole("button", { name: "Remove service 3" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove service 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Service 3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Service 2" }));
     expect(
-      screen.queryByRole("button", { name: /^Remove service/ }),
+      screen.queryByRole("button", { name: /^Remove Service/ }),
     ).toBeNull();
     next();
     expect(heading().textContent).toBe("Audience");
@@ -263,7 +274,7 @@ describe("Questionnaire: services", () => {
 
   it("stops at the limit and says why", () => {
     goToServices();
-    const add = screen.getByRole("button", { name: "Add a service" });
+    const add = screen.getByRole("button", { name: "Add a Service" });
     for (let i = 3; i < QUESTIONNAIRE_LIMITS.services; i += 1)
       fireEvent.click(add);
     expect((add as HTMLButtonElement).disabled).toBe(true);
@@ -273,7 +284,7 @@ describe("Questionnaire: services", () => {
 
   it("reports an empty service name at that service", () => {
     goToServices();
-    fireEvent.click(screen.getByRole("button", { name: "Add a service" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a Service" }));
     next();
     expect(screen.getByRole("alert").textContent).toContain(
       "Service 4 nameEnter the name of the service.",
@@ -326,7 +337,7 @@ describe("Questionnaire: brand style", () => {
     const warning = document.querySelector('[data-feedback="adjusted"]');
     expect(warning?.textContent).toContain("too light to read");
     expect(warning?.textContent).toContain("We will use #");
-    expect(screen.getByRole("button", { name: "Clear colour" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clear Colour" })).toBeTruthy();
   });
 
   it("the colour picker and the text field stay in step", () => {
@@ -341,7 +352,7 @@ describe("Questionnaire: brand style", () => {
     expect(
       (screen.getByLabelText("Pick a colour") as HTMLInputElement).value,
     ).toBe("#aabbcc");
-    fireEvent.click(screen.getByRole("button", { name: "Clear colour" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear Colour" }));
     expect(
       (screen.getByLabelText(/^Brand colour/) as HTMLInputElement).value,
     ).toBe("");
@@ -357,6 +368,90 @@ describe("Questionnaire: brand style", () => {
     expect(screen.getByRole("alert").textContent).toContain(
       "Brand colourEnter a colour as #",
     );
+  });
+
+  it("asks for a secondary, a background and a text colour too, each optional", () => {
+    goToBrand();
+    for (const label of [
+      /^Secondary colour/,
+      /^Background colour/,
+      /^Text colour/,
+    ]) {
+      const field = screen.getByLabelText(label) as HTMLInputElement;
+      expect(field.value).toBe("");
+      expect(
+        document.querySelector(`label[for="${field.id}"]`)?.textContent,
+      ).toContain("(optional)");
+    }
+    expect(screen.getByLabelText("Pick a secondary colour")).toBeTruthy();
+    expect(screen.getByLabelText("Pick a background colour")).toBeTruthy();
+    expect(screen.getByLabelText("Pick a text colour")).toBeTruthy();
+  });
+
+  it("gives each colour its own feedback and its own Clear Colour button", () => {
+    goToBrand();
+    type(/^Secondary colour/, "#cccccc");
+    type(/^Text colour/, "#1c1917");
+    const secondary = screen
+      .getByLabelText(/^Secondary colour/)
+      .closest("div[class*='field']") as HTMLElement;
+    const text = screen
+      .getByLabelText(/^Text colour/)
+      .closest("div[class*='field']") as HTMLElement;
+    expect(within(secondary).getByRole("status").textContent).toContain(
+      "We will use #",
+    );
+    expect(within(text).getByRole("status").textContent).toContain("#1c1917");
+    fireEvent.click(
+      within(secondary).getByRole("button", { name: "Clear Colour" }),
+    );
+    expect(
+      (screen.getByLabelText(/^Secondary colour/) as HTMLInputElement).value,
+    ).toBe("");
+    expect(
+      (screen.getByLabelText(/^Text colour/) as HTMLInputElement).value,
+    ).toBe("#1c1917");
+  });
+
+  it("keeps each picker in step with its own field", () => {
+    goToBrand();
+    fireEvent.change(screen.getByLabelText("Pick a background colour"), {
+      target: { value: "#fffbe6" },
+    });
+    expect(
+      (screen.getByLabelText(/^Background colour/) as HTMLInputElement).value,
+    ).toBe("#fffbe6");
+    expect(
+      (screen.getByLabelText(/^Secondary colour/) as HTMLInputElement).value,
+    ).toBe("");
+  });
+
+  it("refuses a malformed secondary colour at its own field, in the summary", () => {
+    goToBrand();
+    type(/^Secondary colour/, "grey");
+    next();
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Secondary colourEnter a colour as #",
+    );
+  });
+
+  it("sends the four colours with the answers", () => {
+    const { onComplete } = setup(true);
+    for (let i = 0; i < 5; i += 1) next();
+    type(/^Brand colour/, "#b45309");
+    type(/^Secondary colour/, "#4b5563");
+    type(/^Background colour/, "#fffbe6");
+    type(/^Text colour/, "#1c1917");
+    next();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Finish Questionnaire" }),
+    );
+    expect(onComplete.mock.calls[0]?.[0].brand).toMatchObject({
+      brandColor: "#b45309",
+      secondaryColor: "#4b5563",
+      backgroundColor: "#fffbe6",
+      textColor: "#1c1917",
+    });
   });
 
   it("says what is used when the typed font is not on the list", () => {
@@ -416,7 +511,7 @@ describe("Questionnaire: review and finish", () => {
   it("calls onComplete once with the answers the schema accepts", () => {
     const { onComplete } = toReview();
     fireEvent.click(
-      screen.getByRole("button", { name: "Finish questionnaire" }),
+      screen.getByRole("button", { name: "Finish Questionnaire" }),
     );
     expect(onComplete).toHaveBeenCalledTimes(1);
     expect(onComplete).toHaveBeenCalledWith(
@@ -442,8 +537,12 @@ describe("QuestionnaireScreen", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("shows the completion note after the review, and Edit answers returns with the values kept", () => {
-    render(<QuestionnaireScreen generate={generate} />);
+  it("saves the finished answers at once, and when that fails Edit answers returns with the values kept", async () => {
+    generate.mockResolvedValueOnce({
+      ok: false,
+      code: "not_signed_in",
+    } as never);
+    render(<QuestionnaireScreen generate={generate} autoSave />);
     // Fill in the whole questionnaire through the UI.
     type(/^Business name/, "Ash Plumbing");
     type(/^What does the business do/, "Plumbing for homes.");
@@ -459,13 +558,14 @@ describe("QuestionnaireScreen", () => {
     fireEvent.click(screen.getByLabelText(/^Modern/));
     next();
     fireEvent.click(
-      screen.getByRole("button", { name: "Finish questionnaire" }),
+      screen.getByRole("button", { name: "Finish Questionnaire" }),
     );
     expect(
-      screen.getByRole("heading", { name: "Your answers are complete" }),
+      screen.getByRole("heading", { name: "Saving your answers…" }),
     ).toBeTruthy();
     expect(screen.queryByRole("form")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Edit answers" }));
+    await act(async () => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Answers" }));
     expect(
       (screen.getByLabelText(/^Business name/) as HTMLInputElement).value,
     ).toBe("Ash Plumbing");
@@ -574,8 +674,8 @@ describe("Questionnaire: going back", () => {
     next();
     next();
     next();
-    expect(heading().textContent).toBe("Tone of voice");
-    for (const name of ["Audience", "Services", "Your business"]) {
+    expect(heading().textContent).toBe("Tone of Voice");
+    for (const name of ["Audience", "Services", "Your Business"]) {
       await act(async () => {
         window.history.back();
         await new Promise((r) => setTimeout(r, 20));
@@ -593,13 +693,438 @@ describe("Questionnaire: going back", () => {
     next();
     next();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Your business/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Your Business/ }));
       await new Promise((r) => setTimeout(r, 20));
     });
-    expect(heading().textContent).toBe("Your business");
+    expect(heading().textContent).toBe("Your Business");
     expect(
       (screen.getByLabelText(/business name/i) as HTMLInputElement).value,
     ).toBe(full().business.name);
-    expect(screen.queryByRole("button", { name: /Brand style/ })).toBeNull();
+  });
+});
+
+describe("Questionnaire: going forward again through the progress list", () => {
+  /**
+   * Click a step in the progress list, then wait until the browser has
+   * finished the move too: going back is `history.go`, whose `popstate`
+   * arrives later, and a late one must not undo the next click.
+   */
+  const go = async (name: RegExp) => {
+    fireEvent.click(screen.getByRole("button", { name }));
+    const shown =
+      Number(/Step (\d) of/.exec(document.body.textContent ?? "")?.[1]) - 1;
+    await waitFor(() => expect(window.history.state?.qStep).toBe(shown));
+  };
+  /** Reach "Pages" (step 5) by Next, then go back to the first step. */
+  const reachPagesThenBack = async () => {
+    setup(true);
+    for (let i = 0; i < 4; i += 1) next();
+    expect(heading().textContent).toBe("Pages");
+    await go(/Your Business/);
+    expect(heading().textContent).toBe("Your Business");
+  };
+
+  const progress = () =>
+    within(screen.getByRole("navigation", { name: /progress/i }));
+
+  it("makes no step a button on a new form, where nothing has been reached", () => {
+    setup();
+    expect(progress().queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("opens with every step a button when it starts from saved answers (Edit answers)", () => {
+    setup(true);
+    expect(progress().getAllByRole("button")).toHaveLength(6);
+    for (const name of [/Services/, /Review/, /Brand Style/]) {
+      expect(progress().getByRole("button", { name })).toBeTruthy();
+    }
+    expect(
+      progress().queryByRole("button", { name: /Your Business/ }),
+    ).toBeNull();
+  });
+
+  it("jumps from a saved form straight to the last step, keeping the answers", async () => {
+    setup(true);
+    await go(/Brand Style/);
+    expect(heading().textContent).toBe("Brand Style");
+    await go(/Your Business/);
+    expect(
+      (screen.getByLabelText(/business name/i) as HTMLInputElement).value,
+    ).toBe(full().business.name);
+  });
+
+  it("stops on the first invalid step when jumping from a saved form", async () => {
+    setup(true);
+    await go(/Services/);
+    type(/^Service 1 name/, "");
+    await go(/Your Business/);
+    await go(/Brand Style/);
+    expect(heading().textContent).toBe("Services");
+    expect(screen.getByRole("alert")).toBeTruthy();
+  });
+
+  it("makes the steps already reached buttons", async () => {
+    await reachPagesThenBack();
+    for (const name of [/Services/, /Audience/, /Tone of Voice/, /Pages/]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
+  });
+
+  it("jumps straight to step 5, keeping every answer, and moves focus to its heading", async () => {
+    await reachPagesThenBack();
+    type(/business name/i, "Edited bakery");
+    await go(/Pages/);
+    expect(heading().textContent).toBe("Pages");
+    expect(screen.getByText("Step 5 of 7")).toBeTruthy();
+    expect(document.activeElement).toBe(heading());
+    await go(/Your Business/);
+    expect(
+      (screen.getByLabelText(/business name/i) as HTMLInputElement).value,
+    ).toBe("Edited bakery");
+  });
+
+  it("stops on the current step, with its errors, when it is no longer valid", async () => {
+    await reachPagesThenBack();
+    type(/business name/i, "");
+    await go(/Pages/);
+    expect(heading().textContent).toBe("Your Business");
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Enter the business name.",
+    );
+  });
+
+  it("stops on the first invalid step in between, with its errors", async () => {
+    await reachPagesThenBack();
+    await go(/Services/);
+    type(/^Service 1 name/, "");
+    await go(/Your Business/);
+    await go(/Pages/);
+    expect(heading().textContent).toBe("Services");
+    expect(screen.getByRole("alert")).toBeTruthy();
+  });
+
+  it("keeps working with the browser's Back button after a jump", async () => {
+    await reachPagesThenBack();
+    await go(/Pages/);
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    // One step back, as after pressing Next four times.
+    expect(heading().textContent).toBe("Tone of Voice");
+  });
+
+  it("has no accessibility violations with the reached steps as buttons", async () => {
+    await reachPagesThenBack();
+    await expectNoA11yViolations(document.body);
+  });
+});
+
+describe("Questionnaire: the four colours in review and accessibility", () => {
+  const withColours = () => {
+    const draft = full();
+    draft.brand.brandColor = "#b45309";
+    draft.brand.secondaryColor = "#cccccc"; // too faint: gets a warning
+    draft.brand.backgroundColor = "#fffbe6";
+    draft.brand.textColor = "#1c1917";
+    return draft;
+  };
+
+  it("lists each chosen colour in the review, and 'not provided' for the others", () => {
+    const draft = withColours();
+    draft.brand.textColor = "";
+    render(<Questionnaire onComplete={vi.fn()} initialDraft={draft} />);
+    for (let i = 0; i < 6; i += 1) next();
+    const row = (label: string) =>
+      screen.getByText(label).closest("div")?.textContent ?? "";
+    expect(row("Brand colour")).toContain("#b45309");
+    expect(row("Secondary colour")).toContain("#cccccc");
+    expect(row("Background colour")).toContain("#fffbe6");
+    expect(row("Text colour")).toContain("Not provided");
+  });
+
+  it("has no accessibility violations on the brand step with four colours and a warning", async () => {
+    const { container } = render(
+      <Questionnaire onComplete={vi.fn()} initialDraft={withColours()} />,
+    );
+    for (let i = 0; i < 5; i += 1) next();
+    expect(screen.getAllByRole("status").length).toBeGreaterThanOrEqual(4);
+    await expectNoA11yViolations(container);
+  });
+});
+
+describe("Questionnaire: the theme question", () => {
+  const goToBrand = (draft = full()) => {
+    const onComplete = vi.fn();
+    render(<Questionnaire onComplete={onComplete} initialDraft={draft} />);
+    for (let i = 0; i < 5; i += 1) next();
+    return onComplete;
+  };
+  const group = () =>
+    screen.getByRole("group", { name: /Which theme should the site have/ });
+
+  it("asks which theme the site should have, as Light, Dark or Light and Dark, with Light chosen", () => {
+    goToBrand();
+    const radios = within(group()).getAllByRole("radio");
+    expect(radios.map((r) => (r as HTMLInputElement).value)).toEqual([
+      "light",
+      "dark",
+      "both",
+    ]);
+    expect(
+      radios.map(
+        (r) =>
+          document
+            .querySelector(`label[for="${r.id}"]`)
+            ?.textContent?.split(/[A-Z][a-z]+ /)[0],
+      ),
+    ).toBeTruthy();
+    expect(within(group()).getByLabelText(/^Light(?! and)/)).toBeTruthy();
+    expect(within(group()).getByLabelText(/^Dark/)).toBeTruthy();
+    expect(within(group()).getByLabelText(/^Light and Dark/)).toBeTruthy();
+    expect(
+      (within(group()).getByLabelText(/^Light(?! and)/) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+  });
+
+  it("sits with the colours, directly before the Background colour", () => {
+    goToBrand();
+    const theme = group();
+    const background = screen.getByLabelText(/^Background colour/);
+    const secondary = screen.getByLabelText(/^Secondary colour/);
+    expect(
+      secondary.compareDocumentPosition(theme) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      theme.compareDocumentPosition(background) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("explains that the Light and Dark choice adds a switch to the top bar", () => {
+    goToBrand();
+    expect(group().textContent).toMatch(/Dark Theme button in the top bar/);
+  });
+
+  it("leaves the theme out of the answers for Light, and sends dark or both when chosen", () => {
+    for (const [label, expected] of [
+      [/^Light(?! and)/, undefined],
+      [/^Dark/, "dark"],
+      [/^Light and Dark/, "both"],
+    ] as const) {
+      const { unmount } = render(<></>);
+      unmount();
+      document.body.innerHTML = "";
+      const onComplete = goToBrand();
+      fireEvent.click(within(group()).getByLabelText(label));
+      next();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Finish Questionnaire" }),
+      );
+      const brand = onComplete.mock.calls[0]?.[0].brand;
+      expect(brand?.theme, String(label)).toBe(expected);
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("keeps the choice when going back and forth", () => {
+    goToBrand();
+    fireEvent.click(within(group()).getByLabelText(/^Dark/));
+    next();
+    back();
+    expect(
+      (within(group()).getByLabelText(/^Dark/) as HTMLInputElement).checked,
+    ).toBe(true);
+  });
+
+  it("starts from the stored theme when answers are edited, and from Light for old answers", () => {
+    const draft = full();
+    expect(draft.brand.theme).toBe("light");
+    draft.brand.theme = "both";
+    goToBrand(draft);
+    expect(
+      (within(group()).getByLabelText(/^Light and Dark/) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+  });
+
+  it("judges the colours against a dark page when Dark is chosen", () => {
+    goToBrand();
+    type(/^Secondary colour/, "#4b5563");
+    expect(document.querySelector('[data-feedback="ok"]')).toBeTruthy();
+    fireEvent.click(within(group()).getByLabelText(/^Dark/));
+    expect(
+      screen
+        .getByLabelText(/^Secondary colour/)
+        .closest("div[class*='field']")
+        ?.querySelector('[data-feedback="adjusted"]'),
+    ).toBeTruthy();
+  });
+
+  it("lists the theme in the review", () => {
+    const draft = full();
+    draft.brand.theme = "both";
+    render(<Questionnaire onComplete={vi.fn()} initialDraft={draft} />);
+    for (let i = 0; i < 6; i += 1) next();
+    expect(screen.getByText("Theme").closest("div")?.textContent).toContain(
+      "Light and Dark",
+    );
+  });
+
+  it("has no accessibility violations", async () => {
+    const onComplete = vi.fn();
+    const { container } = render(
+      <Questionnaire onComplete={onComplete} initialDraft={full()} />,
+    );
+    for (let i = 0; i < 5; i += 1) next();
+    await expectNoA11yViolations(container);
+  });
+});
+
+describe("Questionnaire: the logo upload", () => {
+  const pngFile = (name = "logo.png", type = "image/png", size = 1000) =>
+    new File([new Uint8Array(size)], name, { type });
+
+  const fakeHost = (overrides: Partial<LogoHost> = {}): LogoHost => ({
+    prepare: (async (request: { files: { name: string }[] }) => ({
+      ok: true,
+      limitBytes: 50 * 1024 * 1024,
+      uploads: request.files.map((f) => ({
+        path: "p",
+        signedUrl: "https://sign.example/x",
+        publicUrl: `https://files.example/${f.name}`,
+      })),
+    })) as unknown as LogoHost["prepare"],
+    send: async () => ({ ok: true }),
+    readImage: async () => ({ width: 640, height: 200 }),
+    makeIcon: async () =>
+      new File([new Uint8Array(10)], "icon.png", { type: "image/png" }),
+    ...overrides,
+  });
+
+  const toBrand = (logoHost: LogoHost | null, draft = full()) => {
+    const onComplete = vi.fn();
+    const view = render(
+      <Questionnaire
+        onComplete={onComplete}
+        initialDraft={draft}
+        {...(logoHost ? { logoHost } : {})}
+      />,
+    );
+    for (let i = 0; i < 5; i += 1) next();
+    return { onComplete, ...view };
+  };
+  const choose = async (file: File) => {
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Logo file"), {
+        target: { files: [file] },
+      });
+    });
+  };
+
+  it("offers an Upload Logo button, next to the web address, which stays", () => {
+    toBrand(fakeHost());
+    expect(screen.getByRole("button", { name: "Upload Logo" })).toBeTruthy();
+    expect(screen.getByLabelText(/^Logo web address/)).toBeTruthy();
+    const input = screen.getByLabelText("Logo file") as HTMLInputElement;
+    expect(input.type).toBe("file");
+    expect(input.accept).toBe("image/png,image/jpeg,image/webp");
+  });
+
+  it("says plainly that uploading is not available when there is no host", () => {
+    toBrand(null);
+    expect(screen.queryByRole("button", { name: "Upload Logo" })).toBeNull();
+    expect(screen.getByText(/Uploading is not available here/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Logo web address/)).toBeTruthy();
+  });
+
+  it("uploads the file, shows the picture with Remove Logo, and sends it with the answers", async () => {
+    const { onComplete } = toBrand(fakeHost());
+    await choose(pngFile());
+    const img = (await screen.findByAltText(
+      "Your uploaded logo",
+    )) as HTMLImageElement;
+    expect(img.src).toBe("https://files.example/logo.png");
+    expect(screen.getByRole("button", { name: "Remove Logo" })).toBeTruthy();
+    expect(document.body.textContent).toContain("Logo uploaded.");
+    next();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Finish Questionnaire" }),
+    );
+    expect(onComplete.mock.calls[0]?.[0].brand.logo).toEqual({
+      url: "https://files.example/logo.png",
+      width: 640,
+      height: 200,
+      icon: { url: "https://files.example/icon.png", width: 192, height: 192 },
+    });
+  });
+
+  it("removes the logo from the answers with Remove Logo", async () => {
+    const { onComplete } = toBrand(fakeHost());
+    await choose(pngFile());
+    await screen.findByAltText("Your uploaded logo");
+    fireEvent.click(screen.getByRole("button", { name: "Remove Logo" }));
+    expect(screen.queryByAltText("Your uploaded logo")).toBeNull();
+    expect(screen.getByRole("button", { name: "Upload Logo" })).toBeTruthy();
+    next();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Finish Questionnaire" }),
+    );
+    expect(onComplete.mock.calls[0]?.[0].brand).not.toHaveProperty("logo");
+  });
+
+  it("keeps the logo when going back and forward", async () => {
+    toBrand(fakeHost());
+    await choose(pngFile());
+    await screen.findByAltText("Your uploaded logo");
+    next();
+    back();
+    expect(screen.getByAltText("Your uploaded logo")).toBeTruthy();
+  });
+
+  it("says in words why a file was refused, and keeps what was there", async () => {
+    toBrand(fakeHost());
+    await choose(pngFile("a.svg", "image/svg+xml"));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Use a PNG, JPEG or WebP picture.",
+    );
+    await choose(pngFile("big.png", "image/png", 3 * 1024 * 1024));
+    expect((await screen.findByRole("alert")).textContent).toContain("2 MB");
+    expect(screen.queryByAltText("Your uploaded logo")).toBeNull();
+  });
+
+  it("says when the upload failed on the way", async () => {
+    toBrand(fakeHost({ send: async () => ({ ok: false }) }));
+    await choose(pngFile());
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "could not be uploaded",
+    );
+  });
+
+  it("starts from a stored logo when answers are edited, and lists it in the review", () => {
+    const draft = full();
+    draft.brand.logo = {
+      url: "https://files.example/stored.png",
+      width: 100,
+      height: 50,
+    };
+    toBrand(fakeHost(), draft);
+    expect(
+      (screen.getByAltText("Your uploaded logo") as HTMLImageElement).src,
+    ).toBe("https://files.example/stored.png");
+    next();
+    expect(screen.getByText("Logo").closest("div")?.textContent).toContain(
+      "Uploaded",
+    );
+  });
+
+  it("has no accessibility violations, with and without a logo", async () => {
+    const { container } = toBrand(fakeHost());
+    await expectNoA11yViolations(container);
+    await choose(pngFile());
+    await screen.findByAltText("Your uploaded logo");
+    await expectNoA11yViolations(container);
   });
 });

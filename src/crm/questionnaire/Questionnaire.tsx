@@ -20,6 +20,7 @@ import {
   type QuestionnaireDraft,
 } from "./draft";
 import { controlId } from "./fields";
+import type { LogoHost } from "./logo";
 import styles from "./questionnaire.module.css";
 import {
   AudienceStep,
@@ -42,12 +43,18 @@ export interface QuestionnaireProps {
   initialDraft?: QuestionnaireDraft;
   /** The review step's button text (P4.11 says "Save answers" when editing a stored site). */
   submitLabel?: string;
+  /**
+   * How a logo is uploaded (P3.14). Without it the Brand Style step says
+   * uploading is not available and offers the web address only.
+   */
+  logoHost?: LogoHost | null;
 }
 
 /**
  * The questionnaire (P3.1): six steps and a review. Each step is checked with
  * its schema from `@/spec` when the person moves forward; going back never
- * blocks. After a failed check an error summary takes focus and links to the
+ * blocks. A step already reached can be opened again from the progress list,
+ * also one ahead of the current step (checked on the way). After a failed check an error summary takes focus and links to the
  * fields; after a move the step heading takes focus, so a screen reader hears
  * where it is. Nothing is stored here: the answers leave through `onComplete`
  * (saving is P3.2).
@@ -56,11 +63,19 @@ export function Questionnaire({
   onComplete,
   initialDraft,
   submitLabel,
+  logoHost = null,
 }: QuestionnaireProps) {
   const [draft, setDraft] = useState<QuestionnaireDraft>(
     () => initialDraft ?? emptyDraft(),
   );
   const [index, setIndex] = useState(0);
+  // The furthest step reached by moving forward (each step passed its check).
+  // Every step up to it can be opened again from the progress list. Saved
+  // answers are complete, so a form that starts from them has reached every
+  // step; a jump still checks the steps it passes.
+  const [furthest, setFurthest] = useState(
+    initialDraft ? POSITIONS.length - 1 : 0,
+  );
   const [errors, setErrors] = useState<FieldErrors>({});
   const position = POSITIONS[index] ?? "business";
 
@@ -76,8 +91,8 @@ export function Questionnaire({
     if (summaryToken > 0) summaryRef.current?.focus();
   }, [summaryToken]);
 
-  // One history entry per step reached going forward, so the browser's Back
-  // button walks back through the steps one at a time. The answers live in
+  // One history entry per step reached going forward (also through a jump), so
+  // the browser's Back button walks back through the steps one at a time. The answers live in
   // `draft`, which is not touched by a move, so they are kept.
   useEffect(() => {
     window.history.replaceState({ ...window.history.state, qStep: 0 }, "");
@@ -95,7 +110,11 @@ export function Questionnaire({
   function go(next: number) {
     if (next === index) return;
     if (next > index) {
-      window.history.pushState({ ...window.history.state, qStep: next }, "");
+      // One entry per step passed, also when a jump skips some, so the
+      // history stays as deep as the step number.
+      for (let step = index + 1; step <= next; step += 1) {
+        window.history.pushState({ ...window.history.state, qStep: step }, "");
+      }
     } else {
       // Backwards: also step back through the history entries, so the
       // browser's Back and Forward stay in line with the screen. The popstate
@@ -105,6 +124,26 @@ export function Questionnaire({
     moved.current = true;
     setErrors({});
     setIndex(next);
+    setFurthest((value) => Math.max(value, next));
+  }
+
+  /**
+   * A step in the progress list. Going back never blocks. Going forward
+   * checks the current step and every step in between, and stops on the first
+   * one that is not valid, showing its errors. The answers are in `draft`,
+   * which a move does not touch, so they are kept.
+   */
+  function jump(target: number) {
+    if (target <= index) return go(target);
+    for (let i = index; i < target; i += 1) {
+      const step = POSITIONS[i];
+      if (!step || step === "review") continue;
+      const result = validateStep(step, draft);
+      if (result.ok) continue;
+      go(i);
+      return fail(result.errors);
+    }
+    go(target);
   }
 
   function fail(found: FieldErrors) {
@@ -176,6 +215,7 @@ export function Questionnaire({
             value={draft.brand}
             onChange={(brand) => setDraft({ ...draft, brand })}
             errors={errors}
+            logoHost={logoHost}
           />
         );
       case "review":
@@ -198,14 +238,16 @@ export function Questionnaire({
             <li
               key={item}
               className={styles.progressItem}
-              data-state={i < index ? "done" : i === index ? "current" : "todo"}
+              data-state={
+                i === index ? "current" : i <= furthest ? "done" : "todo"
+              }
               aria-current={i === index ? "step" : undefined}
             >
-              {i < index ? (
+              {i !== index && i <= furthest ? (
                 <button
                   type="button"
                   className={styles.progressLink}
-                  onClick={() => go(i)}
+                  onClick={() => jump(i)}
                 >
                   <span className={styles.progressNumber} aria-hidden="true">
                     {i + 1}

@@ -4,8 +4,10 @@ import {
   type MediaItem,
   siteSpecSchema,
   type Section,
+  type SectionStyle,
   type SectionType,
   type SiteSpec,
+  type TextStyles,
 } from "@/spec";
 import type { ContentIssue } from "./content-form";
 import {
@@ -382,6 +384,87 @@ export function setSectionVisible(
   );
   if (!next) return refuse("invalid");
   return { ok: true, spec: next, visible };
+}
+
+/**
+ * A part of a section's look to change, or `undefined` to take it back to the
+ * site's (P3.16).
+ */
+export type SectionStylePatch = {
+  [Key in keyof SectionStyle]?: SectionStyle[Key] | undefined;
+};
+
+/**
+ * Change a section's own look: the parts in `patch` are set, a part set to
+ * `undefined` is taken away, and when no part is left the section has no
+ * `style` at all (the missing key means "as the site"). Nothing else about the
+ * section changes. Parsed with `siteSpecSchema`: a colour that is not a hex
+ * colour, a font that is not on the list or a step that is not offered is
+ * refused (`invalid`), and a patch that changes nothing is `unchanged`.
+ */
+export function setSectionStyle(
+  spec: SiteSpec,
+  sectionId: string,
+  patch: SectionStylePatch,
+): EditResult {
+  const found = locate(spec, sectionId);
+  if (!found) return refuse("unknown-section");
+  const merged: Record<string, unknown> = { ...found.section.style };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete merged[key];
+    else merged[key] = value;
+  }
+  const style = Object.keys(merged).length > 0 ? merged : undefined;
+  if (
+    JSON.stringify(style ?? null) ===
+    JSON.stringify(found.section.style ?? null)
+  ) {
+    return refuse("unchanged");
+  }
+  const next = withSections(
+    spec,
+    found.page.id,
+    found.page.sections.map((candidate) => {
+      if (candidate.id !== sectionId) return candidate;
+      // The old style goes; the new one (if any) takes its place.
+      const rest: Record<string, unknown> = { ...candidate };
+      delete rest.style;
+      return style ? { ...rest, style } : rest;
+    }),
+  );
+  if (!next) return refuse("invalid");
+  return { ok: true, spec: next };
+}
+
+/**
+ * Set a section's `textStyles` (P3.17), or take them all away with
+ * `undefined`. Parsed with `siteSpecSchema`; no change is `unchanged`.
+ */
+export function setTextStyles(
+  spec: SiteSpec,
+  sectionId: string,
+  styles: TextStyles | undefined,
+): EditResult {
+  const found = locate(spec, sectionId);
+  if (!found) return refuse("unknown-section");
+  if (
+    JSON.stringify(styles ?? null) ===
+    JSON.stringify(found.section.textStyles ?? null)
+  ) {
+    return refuse("unchanged");
+  }
+  const next = withSections(
+    spec,
+    found.page.id,
+    found.page.sections.map((candidate) => {
+      if (candidate.id !== sectionId) return candidate;
+      const rest: Record<string, unknown> = { ...candidate };
+      delete rest.textStyles;
+      return styles ? { ...rest, textStyles: styles } : rest;
+    }),
+  );
+  if (!next) return refuse("invalid");
+  return { ok: true, spec: next };
 }
 
 /** What can change about a library item after it was added. */

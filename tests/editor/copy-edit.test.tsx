@@ -86,7 +86,7 @@ describe("the panel", () => {
       within(form).queryByRole("textbox", { name: /Image or video/ }),
     ).toBeNull();
     expect(
-      within(form).getByRole("button", { name: "Replace image or video" }),
+      within(form).getByRole("button", { name: "Replace Image or Video" }),
     ).toBeTruthy();
   });
 
@@ -284,7 +284,7 @@ describe("lists", () => {
     const form = openServices();
     const before = srcdoc();
     fireEvent.click(
-      within(form).getByRole("button", { name: "Add another service" }),
+      within(form).getByRole("button", { name: "Add Another Service" }),
     );
     const entry = within(form).getByRole("group", { name: "Service 4" });
     const title = within(entry).getByRole("textbox", {
@@ -313,7 +313,7 @@ describe("lists", () => {
     expect(shown()).not.toContain("Fast, accessible, easy to edit.");
     expect(status()).toBe("Service 2 removed.");
     expect(document.activeElement).toBe(
-      within(form).getByRole("button", { name: "Add another service" }),
+      within(form).getByRole("button", { name: "Add Another Service" }),
     );
   });
 
@@ -365,10 +365,10 @@ describe("buttons and links", () => {
     fireEvent.click(select(0));
     const form = panel(HERO);
     fireEvent.click(
-      within(form).getByRole("button", { name: "Remove Second button" }),
+      within(form).getByRole("button", { name: "Remove Second Button" }),
     );
     expect(shown()).not.toContain("Get in touch");
-    const add = within(form).getByRole("button", { name: "Add second button" });
+    const add = within(form).getByRole("button", { name: "Add Second Button" });
     expect(document.activeElement).toBe(add);
     expect(status()).toBe("Second button removed.");
     fireEvent.click(add);

@@ -30,7 +30,7 @@ export const UI = {
       "Writing the whole site again keeps your team's own work where the new site has a place for it: pictures, hidden sections and sections added by hand. The list before you confirm says what is replaced and what stays.",
     noWrite:
       "Writing the text again is not available here, so the site's text stays as it is.",
-    editAgain: "Edit the answers again",
+    editAgain: "Edit the Answers Again",
   },
 
   conflict: {
@@ -39,7 +39,7 @@ export const UI = {
       current === null
         ? "Someone else saved a newer version first. Your changes are still here and nothing was overwritten."
         : `Someone else saved version ${current} first. Your changes are still here and nothing was overwritten.`,
-    load: "Load the newest answers",
+    load: "Load the Newest Answers",
     loadHint: "This replaces what you typed here with the saved answers.",
     status: "Not saved: someone else saved a newer version first.",
     loadFailed:

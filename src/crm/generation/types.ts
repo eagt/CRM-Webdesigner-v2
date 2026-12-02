@@ -15,6 +15,24 @@ export const generationRequestSchema = z.discriminatedUnion("kind", [
     kind: z.literal("create"),
     answers: questionnaireAnswersSchema,
   }),
+  /**
+   * Save the answers as a site (version 1) and nothing else: no AI, no limit,
+   * no key needed (P3.15). The questionnaire sends this when it is finished.
+   */
+  z.strictObject({
+    kind: z.literal("save"),
+    answers: questionnaireAnswersSchema,
+  }),
+  /**
+   * Write the text of a site that has only its saved answers: the first write
+   * (version 2), from the stored answers. Like `all`, but it is the first
+   * time, so nothing is replaced.
+   */
+  z.strictObject({
+    kind: z.literal("write"),
+    siteId: z.uuid(),
+    baseVersion: z.number().int().min(1),
+  }),
   /** Write the whole site again from the stored answers: a new version. */
   z.strictObject({
     kind: z.literal("all"),

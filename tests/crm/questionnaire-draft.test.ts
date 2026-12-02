@@ -7,7 +7,11 @@ import {
   validateStep,
   type QuestionnaireDraft,
 } from "@/crm/questionnaire/draft";
-import { colorFeedback, fontFeedback } from "@/crm/questionnaire/feedback";
+import {
+  colorFeedback,
+  colorsFeedback,
+  fontFeedback,
+} from "@/crm/questionnaire/feedback";
 import {
   DEFAULT_ERRORS,
   fieldLabel,
@@ -307,5 +311,194 @@ describe("types", () => {
   it("the answers type is what the schema infers", () => {
     const value: QuestionnaireAnswers = answers(minimal);
     expect(value.business.name).toBe("Ash Plumbing");
+  });
+});
+
+describe("the four brand colours in the draft", () => {
+  it("starts empty, and leaves an empty colour out of the answers", () => {
+    const brand = emptyDraft().brand;
+    expect([
+      brand.secondaryColor,
+      brand.backgroundColor,
+      brand.textColor,
+    ]).toEqual(["", "", ""]);
+    const result = draftToAnswers(draftOf(minimal));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      for (const key of ["secondaryColor", "backgroundColor", "textColor"]) {
+        expect(result.answers.brand).not.toHaveProperty(key);
+      }
+    }
+  });
+
+  it("trims and lower-cases each colour, and reads them back into the draft", () => {
+    const draft = draftOf(minimal);
+    draft.brand.secondaryColor = " #4B5563 ";
+    draft.brand.backgroundColor = "#FFFBE6";
+    draft.brand.textColor = "#1C1917 ";
+    const result = draftToAnswers(draft);
+    expect(result.ok && result.answers.brand).toMatchObject({
+      secondaryColor: "#4b5563",
+      backgroundColor: "#fffbe6",
+      textColor: "#1c1917",
+    });
+    if (result.ok) {
+      const back = answersToDraft(result.answers);
+      expect(back.brand.secondaryColor).toBe("#4b5563");
+      expect(back.brand.backgroundColor).toBe("#fffbe6");
+      expect(back.brand.textColor).toBe("#1c1917");
+    }
+  });
+
+  it("puts a malformed colour at its own field, in words", () => {
+    const draft = draftOf(minimal);
+    draft.brand.secondaryColor = "grey";
+    draft.brand.backgroundColor = "#fff";
+    draft.brand.textColor = "black";
+    expect(validateStep("brand", draft)).toEqual({
+      ok: false,
+      errors: {
+        "brand.secondaryColor": FIELD_ERRORS["brand.secondaryColor"]?.invalid,
+        "brand.backgroundColor": FIELD_ERRORS["brand.backgroundColor"]?.invalid,
+        "brand.textColor": FIELD_ERRORS["brand.textColor"]?.invalid,
+      },
+    });
+    expect(fieldLabel("brand.secondaryColor")).toBe("Secondary colour");
+    expect(fieldLabel("brand.backgroundColor")).toBe("Background colour");
+    expect(fieldLabel("brand.textColor")).toBe("Text colour");
+  });
+});
+
+describe("feedback on the four colours", () => {
+  const none = {
+    brandColor: "",
+    secondaryColor: "",
+    backgroundColor: "",
+    textColor: "",
+  };
+
+  it("says nothing for an empty field and flags a malformed one, per colour", () => {
+    const result = colorsFeedback({ ...none, secondaryColor: "grey" });
+    expect(result.brandColor).toEqual({ kind: "empty" });
+    expect(result.secondaryColor).toEqual({ kind: "invalid" });
+  });
+
+  it("accepts a secondary and a text colour that read well, and says so", () => {
+    const result = colorsFeedback({
+      ...none,
+      secondaryColor: "#4b5563",
+      textColor: "#1c1917",
+    });
+    expect(result.secondaryColor.kind).toBe("ok");
+    expect(result.textColor.kind).toBe("ok");
+  });
+
+  it("warns about a secondary that is too faint and names the shade that will be used", () => {
+    const result = colorsFeedback({ ...none, secondaryColor: "#cccccc" });
+    const feedback = result.secondaryColor;
+    expect(feedback.kind).toBe("adjusted");
+    if (feedback.kind === "adjusted") {
+      expect(feedback.message).toContain("#cccccc");
+      expect(feedback.message).toContain(feedback.suggestion);
+      expect(feedback.message).toContain("4.5:1");
+    }
+  });
+
+  it("judges the text colour against the chosen background", () => {
+    const onWhite = colorsFeedback({ ...none, textColor: "#bbbbbb" });
+    expect(onWhite.textColor.kind).toBe("adjusted");
+    const onDark = colorsFeedback({
+      ...none,
+      backgroundColor: "#101820",
+      textColor: "#f5f5f5",
+    });
+    expect(onDark.textColor.kind).toBe("ok");
+  });
+
+  it("confirms a background, and never changes it", () => {
+    for (const bg of ["#fffbe6", "#101820", "#777777"]) {
+      const result = colorsFeedback({ ...none, backgroundColor: bg });
+      expect(result.backgroundColor.kind, bg).toBe("ok");
+    }
+  });
+
+  it("agrees with colorFeedback for the primary alone", () => {
+    for (const hex of ["#1d4ed8", "#ffeb3b", "red", ""]) {
+      expect(colorsFeedback({ ...none, brandColor: hex }).brandColor).toEqual(
+        colorFeedback(hex),
+      );
+    }
+  });
+});
+
+describe("the theme in the draft", () => {
+  it("starts as light, and reads old answers (no theme) as light", () => {
+    expect(emptyDraft().brand.theme).toBe("light");
+    expect(draftOf(minimal).brand.theme).toBe("light");
+  });
+
+  it("leaves light out of the answers, and keeps dark and both", () => {
+    const draft = draftOf(minimal);
+    const light = draftToAnswers(draft);
+    expect(light.ok && light.answers.brand).not.toHaveProperty("theme");
+    for (const theme of ["dark", "both"] as const) {
+      draft.brand.theme = theme;
+      const result = draftToAnswers(draft);
+      expect(result.ok && result.answers.brand.theme).toBe(theme);
+      expect(result.ok && answersToDraft(result.answers).brand.theme).toBe(
+        theme,
+      );
+    }
+  });
+
+  it("labels the field for the error summary", () => {
+    expect(fieldLabel("brand.theme")).toBe("Theme");
+  });
+});
+
+describe("feedback follows the theme", () => {
+  const none = {
+    brandColor: "",
+    secondaryColor: "",
+    backgroundColor: "",
+    textColor: "",
+  };
+  it("judges a dark grey as readable on light and as hard to read on dark", () => {
+    const input = { ...none, secondaryColor: "#4b5563" };
+    expect(colorsFeedback(input).secondaryColor.kind).toBe("ok");
+    expect(colorsFeedback(input, "light").secondaryColor.kind).toBe("ok");
+    expect(colorsFeedback(input, "dark").secondaryColor.kind).toBe("adjusted");
+  });
+
+  it("judges the colours for the light theme when the theme is both", () => {
+    const input = { ...none, secondaryColor: "#4b5563" };
+    expect(colorsFeedback(input, "both")).toEqual(
+      colorsFeedback(input, "light"),
+    );
+  });
+});
+
+describe("the uploaded logo in the draft", () => {
+  const logo = {
+    url: "https://files.example/logo.png",
+    width: 640,
+    height: 200,
+    icon: { url: "https://files.example/icon.png", width: 192, height: 192 },
+  };
+
+  it("starts with none, and leaves it out of the answers", () => {
+    expect(emptyDraft().brand.logo).toBeNull();
+    const result = draftToAnswers(draftOf(minimal));
+    expect(result.ok && result.answers.brand).not.toHaveProperty("logo");
+  });
+
+  it("goes into the answers and back into the draft", () => {
+    const draft = draftOf(minimal);
+    draft.brand.logo = logo;
+    const result = draftToAnswers(draft);
+    expect(result.ok && result.answers.brand.logo).toEqual(logo);
+    expect(result.ok && answersToDraft(result.answers).brand.logo).toEqual(
+      logo,
+    );
   });
 });

@@ -267,7 +267,7 @@ describe("the words", () => {
   });
 
   it("says plainly that AI is not set up, and that nothing was saved without a sign-in", () => {
-    expect(FAILURE.ai_not_set_up.title).toBe("AI is not set up");
+    expect(FAILURE.ai_not_set_up.title).toBe("The AI is not set up yet");
     expect(FAILURE.not_signed_in.body).toContain("nothing was saved");
   });
 
@@ -287,5 +287,41 @@ describe("the words", () => {
     expect(SUMMARY.section("services")).toBe(
       "Wrote the services section again with AI",
     );
+  });
+});
+
+describe("retryRequest for the save and the first write (P3.15)", () => {
+  const error = (
+    request: GenerationRequest,
+    code: (typeof FAILURE_CODES)[number],
+    withSite?: SiteView,
+  ) =>
+    ({
+      phase: "error",
+      request,
+      code,
+      ...(withSite ? { site: withSite } : {}),
+    }) as Extract<FlowState, { phase: "error" }>;
+  const save: GenerationRequest = {
+    kind: "save",
+    answers: (create as Extract<GenerationRequest, { kind: "create" }>).answers,
+  };
+  const write: GenerationRequest = {
+    kind: "write",
+    siteId: SITE_ID,
+    baseVersion: 1,
+  };
+
+  it("saves again as the same request when nothing was saved", () => {
+    expect(retryRequest(error(save, "not_signed_in"))).toBe(save);
+    expect(retryRequest(error(save, "unexpected"))).toBe(save);
+    expect(retryRequest(error(save, "not_allowed"))).toBeNull();
+  });
+
+  it("writes again as the same request on the same saved site (no AI yet is retryable)", () => {
+    for (const code of ["ai_not_set_up", "api_error", "no_response"] as const) {
+      expect(retryRequest(error(write, code, site(1)))).toBe(write);
+    }
+    expect(retryRequest(error(write, "conflict", site(1)))).toBeNull();
   });
 });

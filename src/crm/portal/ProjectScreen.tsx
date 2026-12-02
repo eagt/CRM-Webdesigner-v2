@@ -3,6 +3,7 @@ import authStyles from "../auth/auth.module.css";
 import styles from "./portal.module.css";
 import { projectHref } from "./links";
 import type { ProjectViewOutcome } from "./projects";
+import { siteIsWritten } from "../generation/outcome";
 import { SiteReview } from "../review/SiteReview";
 import type { ReviewActions } from "../review/CommentsPanel";
 import type { CommentThread } from "../review/comments";
@@ -25,6 +26,11 @@ export interface ProjectScreenProps {
   sectionCss: readonly string[];
   /** Whether the viewer can open the questionnaire (a project with no site yet). */
   questionnaireHref?: string;
+  /**
+   * For the team, never a client (P3.15): links to the site's editor and
+   * answers, and, while it has only its saved answers, to write it.
+   */
+  teamTools?: boolean;
   /** With this, the preview takes comments (P6.2); without, it only shows. */
   review?: {
     threads: CommentThread[];
@@ -67,6 +73,7 @@ export function ProjectScreen({
   page,
   sectionCss,
   questionnaireHref,
+  teamTools = false,
   review,
   reviewState,
   notes,
@@ -124,6 +131,34 @@ export function ProjectScreen({
   const isOld = site.shownVersion !== site.latestVersion;
   return (
     <>
+      {teamTools ? (
+        <section aria-label={PORTAL.tools.title} className={styles.tools}>
+          <p>
+            {siteIsWritten(site.spec)
+              ? PORTAL.tools.written
+              : PORTAL.tools.answersOnly}
+          </p>
+          <div className={styles.toolLinks}>
+            {siteIsWritten(site.spec) ? null : (
+              <Link
+                href={`/sites/${site.id}/continue`}
+                className={authStyles.link}
+              >
+                {PORTAL.tools.writeSite}
+              </Link>
+            )}
+            <Link href={`/sites/${site.id}/editor`} className={authStyles.link}>
+              {PORTAL.tools.openEditor}
+            </Link>
+            <Link
+              href={`/sites/${site.id}/answers`}
+              className={authStyles.link}
+            >
+              {PORTAL.tools.editAnswers}
+            </Link>
+          </div>
+        </section>
+      ) : null}
       <p className={styles.readOnly}>{PORTAL.readOnly}</p>
       {outcome.versionMissing ? (
         <p role="status" className={authStyles.hint}>

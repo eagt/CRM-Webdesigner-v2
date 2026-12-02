@@ -5,6 +5,7 @@ import {
   saveAnswersAction,
 } from "@/crm/edit-answers-action";
 import { EditAnswersScreen } from "@/crm/edit-answers/EditAnswersScreen";
+import { prepareMediaUploadAction } from "@/crm/media/actions";
 import { generateSiteAction } from "@/crm/generation/actions";
 import styles from "@/crm/questionnaire/questionnaire.module.css";
 import { loadStoredAnswers } from "@/app/(app)/(signed-in)/sites/load";
@@ -37,6 +38,7 @@ async function StoredAnswers({
       answers={answers}
       host={{ read: readAnswersAction, save: saveAnswersAction }}
       generate={generateSiteAction}
+      prepareUpload={prepareMediaUploadAction}
     />
   );
 }

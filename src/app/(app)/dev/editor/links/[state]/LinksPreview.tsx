@@ -44,8 +44,6 @@ export function LinksPreview({
   }, [siteId, state]);
   const siteLinks: SiteLinksHost = {
     answersHref: "#answers",
-    accountHref: "#account",
-    signOut: () => {},
   };
   return (
     <EditorShell

@@ -39,6 +39,7 @@ import {
   warningsFor,
 } from "./token-warnings";
 import { UI } from "./strings";
+import { FoldPanel } from "./FoldPanel";
 import styles from "./editor.module.css";
 
 export interface TokenPanelProps {
@@ -106,10 +107,7 @@ export function TokenPanel({ spec, onSpec, announce }: TokenPanelProps) {
     )?.id ?? "";
 
   return (
-    <section aria-labelledby={headingId} className={styles.panel}>
-      <h2 id={headingId} className={styles.heading}>
-        {UI.tokens.heading}
-      </h2>
+    <FoldPanel headingId={headingId} heading={UI.tokens.heading}>
       <p className={styles.help}>{UI.tokens.help}</p>
       <p className={styles.help}>{UI.tokens.template(templateName)}</p>
 
@@ -374,7 +372,7 @@ export function TokenPanel({ spec, onSpec, announce }: TokenPanelProps) {
           }
         />
       </fieldset>
-    </section>
+    </FoldPanel>
   );
 }
 

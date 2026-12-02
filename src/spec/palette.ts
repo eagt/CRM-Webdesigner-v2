@@ -114,6 +114,96 @@ function tune(
   return toHex([0, 0, 0]);
 }
 
+/** Where the dark background sits: very dark, with a trace of the brand hue. */
+const DARK_BACKGROUND_LIGHTNESS = 0.17;
+/** Where the walk up from the background starts, for colours that need only AA. */
+const DARK_WALK_START = 0.3;
+
+/**
+ * The mirror of `tune` for a dark background: the darkest colour of the given
+ * hue and chroma that has at least `target` contrast on `background`, found
+ * by walking lightness up from `DARK_WALK_START`. White passes any target
+ * here, so the walk always ends.
+ */
+function tuneOnDark(
+  hue: number,
+  chroma: number,
+  background: string,
+  target: number,
+): string {
+  const steps = Math.round((1 - DARK_WALK_START) / LIGHTNESS_STEP);
+  for (let step = 0; step <= steps; step++) {
+    const candidate = oklchToHex({
+      l: Math.min(1, DARK_WALK_START + step * LIGHTNESS_STEP),
+      c: chroma,
+      h: hue,
+    });
+    if (contrastRatio(candidate, background) >= target) return candidate;
+  }
+  return toHex([255, 255, 255]);
+}
+
+/**
+ * The dark palette for one primary colour (P3.13): the same idea as
+ * `generatePalette`, turned over. The background is very dark with a trace of
+ * the brand hue, the text is nearly white (above `PALETTE_CONTRAST.text`), and
+ * the secondary and the four states are the darkest shades that still reach
+ * their targets. The primary is returned as chosen, like in `generatePalette`;
+ * `adjustColors` moves it when it cannot be read on the dark background.
+ * Pure and deterministic; throws a `RangeError` for anything but a 6-digit hex.
+ */
+export function generateDarkPalette(primary: string): Palette {
+  parseHex(primary);
+  const brand = hexToOklch(primary);
+  const background = oklchToHex({
+    l: DARK_BACKGROUND_LIGHTNESS,
+    c: Math.min(0.02, brand.c * 0.15),
+    h: brand.h,
+  });
+  return {
+    primary: primary.toLowerCase(),
+    secondary: tuneOnDark(
+      brand.h,
+      Math.min(0.04, brand.c * 0.3),
+      background,
+      PALETTE_CONTRAST.secondary,
+    ),
+    background,
+    text: tuneOnDark(
+      brand.h,
+      Math.min(0.015, brand.c * 0.08),
+      background,
+      Math.max(PALETTE_CONTRAST.text, 14),
+    ),
+    states: {
+      success: tuneOnDark(
+        STATE_COLOURS.success.h,
+        STATE_COLOURS.success.c,
+        background,
+        PALETTE_CONTRAST.state,
+      ),
+      warning: tuneOnDark(
+        STATE_COLOURS.warning.h,
+        STATE_COLOURS.warning.c,
+        background,
+        PALETTE_CONTRAST.state,
+      ),
+      error: tuneOnDark(
+        STATE_COLOURS.error.h,
+        STATE_COLOURS.error.c,
+        background,
+        PALETTE_CONTRAST.state,
+      ),
+      info: tuneOnDark(
+        STATE_COLOURS.info.h,
+        STATE_COLOURS.info.c,
+        background,
+        PALETTE_CONTRAST.state,
+      ),
+    },
+  };
+}
+
 /** `DesignTokens["colors"]`: what `generatePalette` returns. */
 export type Palette = DesignTokens["colors"];
 

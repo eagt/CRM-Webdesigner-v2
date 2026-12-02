@@ -16,6 +16,21 @@ export function pageSlugOfHref(href: string | null): string | null {
 }
 
 /**
+ * The footers: a `<footer>` straight in the body, or the wrapper of a footer
+ * that has its own look (P3.16). Only footers sit in the body outside `<main>`.
+ */
+/**
+ * The sections in `<main>`: its children, or, on a one-page site, the children
+ * of each group.
+ */
+const mainSections = (doc: Document, plan: PagePlan) =>
+  doc.querySelectorAll(
+    plan.groups ? "main > [data-page-group] > *" : "main > *",
+  );
+
+const FOOTERS = "body > footer, body > [data-section-style]";
+
+/**
  * The element a section was drawn as. Sections carry no marker of their own,
  * so this uses the order the plan drew them in: the children of `<main>` are
  * `plan.main`, the footers after it are `plan.footers`. When what is on the
@@ -27,8 +42,8 @@ export function findSectionElement(
   plan: PagePlan,
   sectionId: string,
 ): Element | null {
-  const inMain = doc.querySelectorAll("main > *");
-  const footers = doc.querySelectorAll("body > footer");
+  const inMain = mainSections(doc, plan);
+  const footers = doc.querySelectorAll(FOOTERS);
   if (
     inMain.length !== plan.main.length ||
     footers.length !== plan.footers.length
@@ -41,6 +56,33 @@ export function findSectionElement(
     (section) => section.id === sectionId,
   );
   return footerIndex >= 0 ? footers[footerIndex] : null;
+}
+
+/**
+ * The section a click landed in: the id of the section whose element contains
+ * `element`, or `null` for anything outside the sections (the header, the skip
+ * link, the page itself) and when the page no longer matches the plan (a stale
+ * match would select the wrong section).
+ */
+export function sectionIdOf(
+  doc: Document,
+  plan: PagePlan,
+  element: Element | null,
+): string | null {
+  if (!element) return null;
+  const inMain = [...mainSections(doc, plan)];
+  const footers = [...doc.querySelectorAll(FOOTERS)];
+  if (
+    inMain.length !== plan.main.length ||
+    footers.length !== plan.footers.length
+  ) {
+    return null;
+  }
+  const hit = (list: Element[]) => list.findIndex((el) => el.contains(element));
+  const mainIndex = hit(inMain);
+  if (mainIndex >= 0) return plan.main[mainIndex]?.id ?? null;
+  const footerIndex = hit(footers);
+  return footerIndex >= 0 ? (plan.footers[footerIndex]?.id ?? null) : null;
 }
 
 const SELECTED_ATTRIBUTE = "data-editor-selected";

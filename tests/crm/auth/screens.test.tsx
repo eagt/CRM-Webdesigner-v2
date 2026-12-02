@@ -39,7 +39,7 @@ describe("SignInForm", () => {
     fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "secret-password" },
     });
-    await submit("Sign in");
+    await submit("Sign In");
     const data = action.mock.calls[0][1];
     expect(data.get("email")).toBe("a@x.test");
     expect(data.get("password")).toBe("secret-password");
@@ -54,7 +54,7 @@ describe("SignInForm", () => {
     const { container } = render(
       <SignInForm next="/account" action={action} />,
     );
-    await submit("Sign in");
+    await submit("Sign In");
     expect(screen.getByRole("alert").textContent).toBe(
       "The email or the password is not right.",
     );
@@ -85,7 +85,7 @@ describe("SetPasswordForm", () => {
   it("shows what the server says, in an alert", async () => {
     const action = async () => ({ error: "Use at least 10 characters." });
     const { container } = render(<SetPasswordForm action={action} />);
-    await submit("Save password");
+    await submit("Save Password");
     expect(screen.getByRole("alert").textContent).toBe(
       "Use at least 10 characters.",
     );
@@ -118,7 +118,7 @@ describe("InviteForm", () => {
         })}
       />,
     );
-    await submit("Make invitation link");
+    await submit("Make Invitation Link");
     expect(screen.getByRole("status").textContent).toContain(
       "Invitation ready for n@x.test.",
     );
@@ -142,8 +142,8 @@ describe("InviteForm", () => {
         action={link({ ok: true, email: "n@x.test", role: "team", path: "/p" })}
       />,
     );
-    await submit("Make invitation link");
-    await submit("Copy the link");
+    await submit("Make Invitation Link");
+    await submit("Copy the Link");
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p`);
     expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
   });
@@ -159,7 +159,7 @@ describe("InviteForm", () => {
           })}
         />,
       );
-      await submit("Make invitation link");
+      await submit("Make Invitation Link");
       expect(screen.getByRole("alert").textContent).toBe(message);
       expect(screen.queryByLabelText("Invitation link")).toBeNull();
     },

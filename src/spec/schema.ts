@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   externalTargetSchema,
+  hexColorSchema,
   httpUrlSchema,
   idSchema,
   isoDateTimeSchema,
@@ -48,6 +49,25 @@ const seoDefaultsSchema = z.strictObject({
   ogImage: mediaIdSchema.optional(),
 });
 
+/** The sizes of the header logo (its height): `md` is the default. */
+export const LOGO_SIZES = ["sm", "md", "lg"] as const;
+export type LogoSize = (typeof LOGO_SIZES)[number];
+
+/**
+ * How the header logo looks (P3.19): a colour behind the picture and a size,
+ * each a choice (a hex colour, a step), never raw CSS. Absent means as it is.
+ */
+export const logoStyleSchema = z
+  .strictObject({
+    backgroundColor: hexColorSchema.optional(),
+    size: z.enum(LOGO_SIZES).optional(),
+  })
+  .refine(
+    (style) => Object.keys(style).length > 0,
+    "A logo style has at least one part; leave it out for none",
+  );
+export type LogoStyle = z.infer<typeof logoStyleSchema>;
+
 const metaSchema = z.strictObject({
   id: idSchema,
   name: z.string().min(1),
@@ -63,7 +83,19 @@ const metaSchema = z.strictObject({
     )
     .optional(),
   favicon: mediaIdSchema.optional(),
+  /** The logo shown in the header: an image of the media library (P3.14). */
+  logo: mediaIdSchema.optional(),
+  /** The look of the header logo (P3.19). Optional: no `schemaVersion` bump. */
+  logoStyle: logoStyleSchema.optional(),
   seo: seoDefaultsSchema,
+  /**
+   * `single`: the published site is one page, every page of the spec a group
+   * on it, and the top menu shows one group at a time. `pages` (also when
+   * absent): one address for each page.
+   */
+  layout: z.enum(["single", "pages"]).optional(),
+  /** The header stays at the top of the window while the page scrolls. Absent: it does not. */
+  stickyHeader: z.boolean().optional(),
   /** Spec revision counter. Not the schema version (that is top-level `schemaVersion`). */
   version: z.number().int().min(1),
   updatedAt: isoDateTimeSchema,
@@ -368,6 +400,7 @@ export const siteSpecSchema = z
     });
 
     checkMedia(spec.meta.favicon, ["meta", "favicon"]);
+    checkMedia(spec.meta.logo, ["meta", "logo"]);
     checkMedia(spec.meta.seo.ogImage, ["meta", "seo", "ogImage"]);
     const pageIds = new Set(spec.pages.map((p) => p.id));
     const formIds = new Set(spec.forms.map((f) => f.id));

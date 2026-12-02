@@ -132,8 +132,11 @@ export default defineConfig({
       env: {
         ENABLE_DEV_PREVIEWS: "true",
         AI_ALLOW_LOCAL_SERVICE: "true",
-        // Whatever .env.local holds, this server can never reach the real AI.
+        // Whatever .env.local holds, this server can never reach the real AI,
+        // and it has no encryption secret of the owner's (the admin spec checks
+        // what happens when keys cannot be stored).
         ANTHROPIC_API_KEY: "",
+        AI_KEY_ENCRYPTION_SECRET: "",
         // The address and keys of this machine's stack, whatever .env.local
         // holds, so a run can never sign in against or write to a hosted project.
         NEXT_PUBLIC_SUPABASE_URL: stack?.apiUrl ?? "",
@@ -149,6 +152,7 @@ export default defineConfig({
       env: {
         ENABLE_DEV_PREVIEWS: "",
         ANTHROPIC_API_KEY: "",
+        AI_KEY_ENCRYPTION_SECRET: "",
         NEXT_PUBLIC_SUPABASE_URL: stack?.apiUrl ?? "",
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: stack?.publishableKey ?? "",
         SUPABASE_SECRET_KEY: stack?.secretKey ?? "",

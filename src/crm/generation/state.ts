@@ -117,7 +117,7 @@ const RETRYABLE: Record<FailureCode, boolean> = {
 };
 
 /**
- * What "Try again" sends, or `null` when asking again cannot help (a conflict
+ * What "Try Again" sends, or `null` when asking again cannot help (a conflict
  * needs a look at the newer version first). A first write that failed after the
  * answers were saved retries as "write the whole site again" on that site, so a
  * retry never makes a second site.

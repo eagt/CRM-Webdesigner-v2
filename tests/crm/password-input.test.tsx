@@ -16,9 +16,9 @@ describe("PasswordInput", () => {
     expect(input.type).toBe("password");
     await expectNoA11yViolations(container);
 
-    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Password" }));
     expect(input.type).toBe("text");
-    const hide = screen.getByRole("button", { name: "Hide password" });
+    const hide = screen.getByRole("button", { name: "Hide Password" });
     expect(hide.getAttribute("aria-pressed")).toBe("true");
     await expectNoA11yViolations(container);
 
@@ -28,10 +28,10 @@ describe("PasswordInput", () => {
 
   it("is on the sign-in form, and the toggle does not submit it", () => {
     render(<SignInForm next="/" />);
-    expect(screen.getByRole("button", { name: "Show password" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show Password" })).toBeTruthy();
     expect(
       screen
-        .getByRole("button", { name: "Show password" })
+        .getByRole("button", { name: "Show Password" })
         .getAttribute("type"),
     ).toBe("button");
   });

@@ -201,13 +201,13 @@ describe("colours", () => {
     expect(status()).toContain("too little contrast");
     await expectNoA11yViolations(container, { page: true, iframes: false });
     const apply = within(panel()).getByRole("button", {
-      name: /^Set Primary colour to #[0-9a-f]{6}$/,
+      name: /^Set Primary Colour to #[0-9a-f]{6}$/,
     });
     fireEvent.click(apply);
     expect(hex("Primary colour").value).not.toBe("#ffeb99");
     expect(hex("Primary colour").getAttribute("aria-describedby")).toBeNull();
     expect(
-      within(panel()).queryByRole("button", { name: /^Set Primary colour to/ }),
+      within(panel()).queryByRole("button", { name: /^Set Primary Colour to/ }),
     ).toBeNull();
   });
 
@@ -220,7 +220,7 @@ describe("colours", () => {
     ).toBeTruthy();
     fireEvent.click(
       within(panel()).getByRole("button", {
-        name: "Fix every colour that is too faint",
+        name: "Fix Every Colour That Is Too Faint",
       }),
     );
     expect(status()).toBe("2 colours fixed.");
@@ -229,7 +229,7 @@ describe("colours", () => {
     ).toBeTruthy();
     expect(
       within(panel()).queryByRole("button", {
-        name: "Fix every colour that is too faint",
+        name: "Fix Every Colour That Is Too Faint",
       }),
     ).toBeNull();
   });
@@ -239,7 +239,7 @@ describe("colours", () => {
     fireEvent.change(hex("Primary colour"), { target: { value: "#ffeb99" } });
     fireEvent.click(
       within(panel()).getByRole("button", {
-        name: "Make a palette from the primary colour",
+        name: "Make a Palette from the Primary Colour",
       }),
     );
     expect(status()).toContain("Palette made from the primary colour.");
@@ -265,7 +265,7 @@ describe("a large type scale that does not grow", () => {
     ).toBe(warning.id);
     await expectNoA11yViolations(container, { page: true, iframes: false });
     fireEvent.click(
-      within(panel()).getByRole("button", { name: "Turn on growing headings" }),
+      within(panel()).getByRole("button", { name: "Turn On Growing Headings" }),
     );
     expect(within(panel()).queryByText(/on every screen/)).toBeNull();
     expect(

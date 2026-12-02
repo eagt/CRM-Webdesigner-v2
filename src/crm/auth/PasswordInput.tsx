@@ -18,7 +18,7 @@ export function PasswordInput(
       <button
         type="button"
         className={styles.eyeButton}
-        aria-label={shown ? "Hide password" : "Show password"}
+        aria-label={shown ? "Hide Password" : "Show Password"}
         aria-pressed={shown}
         onClick={() => setShown((value) => !value)}
       >

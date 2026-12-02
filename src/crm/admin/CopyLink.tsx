@@ -35,7 +35,7 @@ export function CopyLink({ label, path }: { label: string; path: string }) {
             .catch(() => setCopied(false));
         }}
       >
-        {copied ? "Copied" : "Copy the link"}
+        {copied ? "Copied" : "Copy the Link"}
       </button>
     </div>
   );
