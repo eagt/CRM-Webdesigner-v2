@@ -1,0 +1,173 @@
+/* The site import screen (P7.10). Only the CRM tokens (globals.css), no raw values. */
+
+.panel,
+.stack {
+  display: grid;
+  gap: var(--crm-space-4);
+  min-width: 0;
+}
+
+.panel {
+  justify-items: start;
+}
+
+.panel p {
+  margin: 0;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--crm-text-large);
+  line-height: 1.3;
+}
+
+.heading:focus {
+  outline: none;
+}
+
+.subheading {
+  margin: 0;
+  font-size: var(--crm-text-base);
+}
+
+.form {
+  display: grid;
+  gap: var(--crm-space-4);
+  width: 100%;
+  min-width: 0;
+}
+
+.field {
+  display: grid;
+  gap: var(--crm-space-1);
+  min-width: 0;
+  max-width: 36rem;
+}
+
+.label {
+  font-weight: 700;
+}
+
+.hint {
+  color: var(--crm-color-muted);
+  font-size: var(--crm-text-small);
+}
+
+.fieldError {
+  color: var(--crm-color-error);
+  font-weight: 700;
+}
+
+.control {
+  width: 100%;
+  min-height: var(--crm-target);
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 2px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.control[aria-invalid="true"] {
+  border-color: var(--crm-color-error);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-3);
+}
+
+.primaryButton,
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--crm-target);
+  min-height: var(--crm-target);
+  padding: var(--crm-space-2) var(--crm-space-4);
+  border: 2px solid var(--crm-color-primary);
+  border-radius: var(--crm-radius);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primaryButton {
+  background: var(--crm-color-primary);
+  color: var(--crm-color-on-primary);
+}
+
+.secondaryButton {
+  background: var(--crm-color-surface);
+  color: var(--crm-color-primary);
+}
+
+/* A bar that moves without a percentage: the length of the wait is not known. */
+.progress {
+  position: relative;
+  width: 100%;
+  max-width: 24rem;
+  height: var(--crm-space-2);
+  overflow: hidden;
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-divider);
+}
+
+.progress::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 40%;
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-primary);
+  animation: sweep 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes sweep {
+  to {
+    inset-inline-start: 60%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress::after {
+    animation: none;
+    width: 100%;
+  }
+}
+
+.error {
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-error);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-error-bg);
+}
+
+.error .heading {
+  color: var(--crm-color-error);
+}
+
+.notes {
+  display: grid;
+  gap: var(--crm-space-2);
+  width: 100%;
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-divider);
+  border-radius: var(--crm-radius);
+}
+
+.notes ul {
+  margin: 0;
+  padding-left: var(--crm-space-4);
+}
+
+/* Focus: one visible ring on everything that can take focus. */
+.panel :is(button, a, input, [tabindex]):focus-visible,
+.stack :is(button, a):focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}

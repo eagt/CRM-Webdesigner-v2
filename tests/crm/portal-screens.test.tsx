@@ -102,9 +102,17 @@ describe("ProjectList: New site", () => {
     expect(screen.getByRole("link", { name: "New Site" })).toBeTruthy();
   });
 
+  it("links to the site import beside it (P7.10)", () => {
+    render(<ProjectList outcome={some} canCreate />);
+    expect(
+      screen.getByRole("link", { name: "Import a Site" }).getAttribute("href"),
+    ).toBe("/import");
+  });
+
   it("hides it from a client (writing a site is the team's)", () => {
     render(<ProjectList outcome={some} canCreate={false} />);
     expect(screen.queryByRole("link", { name: "New Site" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Import a Site" })).toBeNull();
   });
 
   it("hides it when not told the person may start a site", () => {

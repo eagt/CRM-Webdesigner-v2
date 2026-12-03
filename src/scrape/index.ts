@@ -73,3 +73,8 @@ export {
   type SiteTextCheck,
   type TextStatus,
 } from "./text-check";
+export {
+  clipExtract,
+  EXTRACT_LIMITS,
+  siteExtractSchema,
+} from "./extract-schema";

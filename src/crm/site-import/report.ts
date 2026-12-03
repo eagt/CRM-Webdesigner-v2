@@ -37,6 +37,16 @@ export const IMPORT_FAILURE_CODES = [
   "too_many_redirects",
   "no_text",
   "ai_failed",
+  // P7.10: the import route's own reasons (`ImportStop`).
+  "invalid_request",
+  "not_signed_in",
+  "not_allowed",
+  "ai_not_set_up",
+  "limit_month",
+  "limit_day",
+  "limit_site",
+  "busy",
+  "save_failed",
   "unknown",
 ] as const;
 
@@ -50,7 +60,22 @@ function httpCode(status: number | undefined): ImportFailureCode {
   return "http_error";
 }
 
+/**
+ * A reason the import route itself stops (P7.10): the request, who is asking,
+ * the AI settings, the organisation's limits (P3.7) or the save. The steps of
+ * the import throw their own errors; this is for what the route decides.
+ */
+export class ImportStop extends Error {
+  readonly code: ImportFailureCode;
+  constructor(code: ImportFailureCode) {
+    super(code);
+    this.name = "ImportStop";
+    this.code = code;
+  }
+}
+
 export function importFailureCode(error: unknown): ImportFailureCode {
+  if (error instanceof ImportStop) return error.code;
   if (error instanceof ScrapeError) {
     switch (error.kind) {
       case "invalid-url":

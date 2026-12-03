@@ -1,0 +1,177 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  DEFAULT_TEMPLATE,
+  scrapedStyleTokens,
+  siteSpecSchema,
+} from "../src/spec";
+import {
+  readSites,
+  readUsage,
+  removeTestOrganisation,
+  requireLocalStack,
+  seedTestOrganisation,
+  startFakeAi,
+  type FakeAi,
+  type LocalStack,
+} from "./support/e2e-stack";
+import { startFakeSite, type FakeSite } from "./support/fake-site";
+import { blockOtherHosts } from "./support/questionnaire";
+import { signInOnce } from "./support/sign-in";
+
+/**
+ * P7.10, Phase 7's "Done when": paste a URL, confirm the colours and fonts,
+ * and get an editable, versioned site with its colours, content and redirects.
+ *
+ * Real browser, real server, real local database and bucket. The site is the
+ * synthetic bakery served on this machine (`support/fake-site.ts`): the test
+ * server sends the importer's requests there (`IMPORT_TEST_SITE_SERVER`), and
+ * the address guard of P7.8 still checks every address, so a private address
+ * is still refused. The AI is the fake service with the recorded mapping
+ * fixture: no real site and no real AI are reached. Shares the seeded
+ * organisation with the other specs that write sites, so it runs last in that
+ * chain (`playwright.config.ts`).
+ */
+
+const SERVER = "http://localhost:3100";
+const STATE = "test-results/e2e-state-import.json";
+const BRAND = "#0f766e";
+
+test.use({ storageState: STATE });
+// Reading, then writing: two server steps, each well under a minute here.
+test.setTimeout(120_000);
+
+let stack: LocalStack;
+let fakeAi: FakeAi;
+let site: FakeSite;
+
+test.beforeAll(async ({ browser }) => {
+  stack = requireLocalStack();
+  fakeAi = await startFakeAi("scrape-mapping-bakery");
+  site = await startFakeSite();
+  await seedTestOrganisation(stack, {
+    baseUrl: fakeAi.baseUrl,
+    model: "e2e-recorded",
+  });
+  await signInOnce(browser, SERVER, STATE);
+});
+
+test.afterAll(async () => {
+  await fakeAi?.close();
+  await site?.close();
+  if (stack) await removeTestOrganisation(stack);
+});
+
+async function axeViolations(page: Page) {
+  await page.addScriptTag({ path: require.resolve("axe-core") });
+  return page.evaluate(async () => {
+    const axe = (window as unknown as { axe: typeof import("axe-core") }).axe;
+    const results = await axe.run(document, {
+      runOnly: {
+        type: "tag",
+        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+      },
+    });
+    return results.violations.map((v) => v.id);
+  });
+}
+
+test.describe.configure({ mode: "serial" });
+
+test("a private address is refused before any request", async ({ page }) => {
+  await blockOtherHosts(page);
+  await page.goto(`${SERVER}/projects`);
+  await page.getByRole("link", { name: "Import a Site" }).click();
+  await expect(page).toHaveURL(`${SERVER}/import`);
+  expect(await axeViolations(page)).toEqual([]);
+
+  await page.getByLabel("Site address").fill("http://127.0.0.1:3190/");
+  await page.getByRole("button", { name: "Read the Site" }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "That address points to a private network",
+    }),
+  ).toBeFocused();
+  expect(site.requests).toEqual([]);
+  expect(fakeAi.requests).toHaveLength(0);
+  expect(await axeViolations(page)).toEqual([]);
+});
+
+test("paste a URL, confirm the colours, get an editable, versioned site", async ({
+  page,
+}) => {
+  const attempts = await blockOtherHosts(page);
+  await page.goto(`${SERVER}/import`);
+  await page.getByLabel("Site address").fill("http://fennel.example/");
+  await page.getByRole("button", { name: "Read the Site" }).click();
+
+  // The confirm step: the site was read, nothing written yet.
+  const confirm = page.getByRole("heading", {
+    name: "Check the colours and fonts",
+  });
+  await expect(confirm).toBeFocused({ timeout: 60_000 });
+  expect(site.requests).toEqual(
+    expect.arrayContaining([
+      "http://fennel.example/",
+      "https://www.fennel.example/",
+      "https://www.fennel.example/about-us",
+      "https://www.fennel.example/menu",
+      "https://www.fennel.example/contact",
+    ]),
+  );
+  expect(fakeAi.requests).toHaveLength(0);
+  expect(await readSites(stack)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+
+  await page.getByLabel("Another colour").check();
+  await page.getByLabel("Colour code").fill(BRAND);
+  const headingFont = await page.getByLabel("Heading font").inputValue();
+  const bodyFont = await page.getByLabel("Body font").inputValue();
+  await page.getByRole("button", { name: "Accept and Generate" }).click();
+
+  const done = page.getByRole("heading", { name: "The site is imported" });
+  await expect(done).toBeFocused({ timeout: 90_000 });
+  await expect(page.getByText(/It is saved as version 1\./)).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+  // One AI request (the mapping; the pictures' own alt text was usable).
+  expect(fakeAi.requests).toHaveLength(1);
+  expect(await readUsage(stack)).toEqual([
+    expect.objectContaining({ kind: "create", calls: 1 }),
+  ]);
+
+  // Versioned: one site, version 1, with the source, colours, content and redirects.
+  const sites = await readSites(stack);
+  expect(sites).toHaveLength(1);
+  const [stored] = sites;
+  expect(stored!.versions.map((v) => v.version)).toEqual([1]);
+  const spec = siteSpecSchema.parse(stored!.versions[0]!.spec);
+  expect(spec.source).toEqual({
+    origin: "url",
+    sourceUrl: "http://fennel.example/",
+  });
+  expect(spec.design.tokens).toEqual(
+    scrapedStyleTokens(
+      { brandColor: BRAND, headingFont, bodyFont },
+      DEFAULT_TEMPLATE,
+    ).tokens,
+  );
+  expect(spec.redirects).toEqual([
+    { from: "/about-us", to: "/about" },
+    { from: "/menu", to: "/services" },
+  ]);
+  expect(spec.mediaLibrary).toHaveLength(3);
+
+  // Editable: the editor opens on it and shows the imported text.
+  await page.getByRole("link", { name: "Open the Editor" }).click();
+  await expect(page).toHaveURL(`${SERVER}/sites/${stored!.siteId}/editor`);
+  const preview = page.frameLocator('iframe[title^="Preview of the"]');
+  await expect(preview.getByRole("heading", { level: 1 })).toHaveText(
+    "Bread worth getting up for",
+  );
+
+  // Nothing but this machine and the curated fonts was asked for.
+  for (const url of attempts) {
+    expect(new URL(url).hostname, url).toMatch(
+      /^fonts\.(googleapis|gstatic)\.com$/,
+    );
+  }
+});

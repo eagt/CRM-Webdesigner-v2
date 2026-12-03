@@ -29,3 +29,29 @@ for (const state of ["suggested", "adjusted", "nothing-found"]) {
     expect(attempts).toEqual([]);
   });
 }
+
+/**
+ * P7.10: the import screen around the confirm step, in each state, at every
+ * width: the address (empty, and refused), reading, the confirm step with
+ * notes on what was not read, a failure, and the imported site. Fixed data on
+ * `/dev/import-screen/<state>`: no site is read, no server, no AI.
+ */
+for (const state of [
+  "address",
+  "address-error",
+  "reading",
+  "confirm-notes",
+  "failed",
+  "done",
+]) {
+  test(`import screen ${state}`, async ({ page }) => {
+    const attempts = await blockOtherHosts(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`/dev/import-screen/${state}`);
+    await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+    await expect(page).toHaveScreenshot(`import-screen-${state}.png`, {
+      fullPage: true,
+    });
+    expect(attempts).toEqual([]);
+  });
+}

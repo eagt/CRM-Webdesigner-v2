@@ -48,6 +48,13 @@ describe(".env.example", () => {
     expect(example).toMatch(/^# AI_ALLOW_LOCAL_SERVICE=true$/m);
   });
 
+  it("leaves the import's test site off by default (P7.10)", () => {
+    expect(vars.has("IMPORT_TEST_SITE_SERVER")).toBe(false);
+    expect(example).toMatch(
+      /^# IMPORT_TEST_SITE_SERVER=http:\/\/127\.0\.0\.1:3190$/m,
+    );
+  });
+
   it("leaves the /dev preview pages off by default (P3.8)", () => {
     expect(vars.has("ENABLE_DEV_PREVIEWS")).toBe(false);
     expect(example).toMatch(/^# ENABLE_DEV_PREVIEWS=true$/m);
