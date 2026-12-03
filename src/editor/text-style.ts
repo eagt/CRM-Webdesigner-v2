@@ -1,5 +1,13 @@
 import { stringLeaves } from "./inline-edit";
-import type { TextRun, TextStyles } from "@/spec";
+import {
+  adjustShade,
+  contrastRatio,
+  CONTRAST_REQUIREMENTS,
+  type DesignTokens,
+  type SectionStyle,
+  type TextRun,
+  type TextStyles,
+} from "@/spec";
 
 /**
  * The runs of a text (P3.17) as pure functions: change the look of a stretch,
@@ -154,4 +162,51 @@ export function reconcileTextStyles(
     if (kept.length > 0) next[path] = kept;
   }
   return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/** A styled stretch whose colour is hard to read on what is behind it (P3.20b). */
+export interface RunContrast {
+  /** The words' colour: their own, else the section's text, else the site's. */
+  foreground: string;
+  /** Behind them: their highlight, else the section's background, else the site's. */
+  background: string;
+  ratio: number;
+  required: number;
+  /** The nearest shade of `foreground` that reads on `background`. */
+  suggestion: string;
+}
+
+/**
+ * The contrast of styled words, or `null` when they read well or have no
+ * colour or highlight of their own (then the section's own check applies).
+ * Always 4.5:1: the panel cannot tell how large the words are drawn, so it
+ * asks for what body text needs. In the dark theme the words' colour is moved
+ * when the page is drawn (P3.20a), so the light theme is what is checked.
+ */
+export function runContrast(
+  look: Partial<Look>,
+  sectionStyle: SectionStyle | undefined,
+  siteColors: DesignTokens["colors"],
+): RunContrast | null {
+  if (!look.color && !look.highlight) return null;
+  const foreground = (
+    look.color ??
+    sectionStyle?.textColor ??
+    siteColors.text
+  ).toLowerCase();
+  const background = (
+    look.highlight ??
+    sectionStyle?.backgroundColor ??
+    siteColors.background
+  ).toLowerCase();
+  const required = CONTRAST_REQUIREMENTS.text;
+  const ratio = contrastRatio(foreground, background);
+  if (ratio >= required) return null;
+  return {
+    foreground,
+    background,
+    ratio,
+    required,
+    suggestion: adjustShade(foreground, background, required).hex,
+  };
 }

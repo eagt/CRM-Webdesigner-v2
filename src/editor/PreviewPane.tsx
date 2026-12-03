@@ -10,7 +10,13 @@ import {
   sectionIdOf,
   showSelection,
 } from "./preview-dom";
-import { findEditableText, type Path, type TextTarget } from "./inline-edit";
+import {
+  findEditableText,
+  readEditedText,
+  textMode,
+  type Path,
+  type TextTarget,
+} from "./inline-edit";
 import { renderPreviewDocument } from "./preview-document";
 import styles from "./editor.module.css";
 
@@ -165,16 +171,28 @@ export function PreviewPane({
         links,
       });
       if (!hit) return;
-      const { element, path } = hit;
-      const original = element.textContent ?? "";
+      const { element, path, value, paragraph } = hit;
+      // P3.20b: the text is read back by paragraphs (or lines), so Enter can
+      // start a new one; one paragraph of a long text is edited on its own and
+      // replaces only its stretch of the stored text.
+      const mode = paragraph ? "paragraphs" : textMode(path);
+      const base = paragraph?.start ?? 0;
+      const stored = (typed: string) =>
+        paragraph
+          ? value.slice(0, paragraph.start) + typed + value.slice(paragraph.end)
+          : typed;
+      const originalHtml = element.innerHTML;
+      const before = readEditedText(element, mode).text;
+      const html = element as HTMLElement;
+      const whiteSpace = html.style.whiteSpace;
       let finished = false;
       const dotted = path.join(".");
-      // The chosen words, as offsets into the text: the selection inside this
-      // element, or the whole text when nothing is selected.
+      // The chosen words, as offsets into the stored text: the selection
+      // inside this element, or the whole text when nothing is selected.
       const report = () => {
-        const text = element.textContent ?? "";
+        const read = readEditedText(element, mode);
         let start = 0;
-        let end = text.length;
+        let end = read.text.length;
         const range = doc.getSelection()?.rangeCount
           ? doc.getSelection()!.getRangeAt(0)
           : null;
@@ -184,18 +202,15 @@ export function PreviewPane({
           element.contains(range.startContainer) &&
           element.contains(range.endContainer)
         ) {
-          const before = doc.createRange();
-          before.selectNodeContents(element);
-          before.setEnd(range.startContainer, range.startOffset);
-          start = before.toString().length;
-          end = start + range.toString().length;
+          start = read.offsetOf(range.startContainer, range.startOffset);
+          end = read.offsetOf(range.endContainer, range.endOffset);
         }
         latest.current.onTextTarget?.({
           sectionId,
           path: dotted,
-          start,
-          end,
-          text: text.slice(start, end),
+          start: base + start,
+          end: base + end,
+          text: read.text.slice(start, end),
         });
       };
       const onSelection = () => {
@@ -205,6 +220,7 @@ export function PreviewPane({
       const finish = () => {
         finished = true;
         element.removeAttribute("contenteditable");
+        html.style.whiteSpace = whiteSpace;
         element.removeEventListener("focusout", onBlur);
         element.removeEventListener("keydown", onKey);
         doc.removeEventListener("selectionchange", onSelection);
@@ -212,20 +228,25 @@ export function PreviewPane({
       function onBlur() {
         if (finished) return;
         finish();
-        const next = (element.textContent ?? "")
-          .replace(/\s*\n\s*/g, " ")
-          .trim();
-        if (next === original.trim()) return;
-        if (!commit?.(sectionId, path, next)) element.textContent = original;
+        const next = readEditedText(element, mode).text;
+        if (next === before) return;
+        if (!commit?.(sectionId, path, stored(next))) {
+          element.innerHTML = originalHtml;
+        }
       }
       function onKey(event: Event) {
-        const key = (event as KeyboardEvent).key;
+        const { key, ctrlKey, metaKey } = event as KeyboardEvent;
         if (key === "Escape") {
           finish();
-          element.textContent = original;
-        } else if (key === "Enter") {
+          element.innerHTML = originalHtml;
+        } else if (
+          key === "Enter" &&
+          (mode === "single" || ctrlKey || metaKey)
+        ) {
+          // A one-line text, or Ctrl/Cmd+Enter: done. In a long text or an
+          // address a plain Enter starts a new paragraph or line.
           event.preventDefault();
-          (element as HTMLElement).blur();
+          html.blur();
         }
       }
       // Words selected by dragging, before this click made the text editable:
@@ -236,6 +257,8 @@ export function PreviewPane({
           ? picked.getRangeAt(0).cloneRange()
           : null;
       element.setAttribute("contenteditable", "plaintext-only");
+      // A new line typed in a long text shows as one while typing.
+      if (mode !== "single") html.style.whiteSpace = "pre-wrap";
       element.addEventListener("focusout", onBlur);
       element.addEventListener("keydown", onKey);
       (element as HTMLElement).focus();
