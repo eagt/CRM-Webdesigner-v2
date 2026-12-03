@@ -25,7 +25,106 @@ import {
  * of reaching the database.
  */
 
-const idOf = (slug: string, type: string) => `sec_${slug || "home"}_${type}`;
+/** The id of a written section: `sec_<page slug or home>_<type>`. */
+export const sectionIdOf = (slug: string, type: string) =>
+  `sec_${slug || "home"}_${type}`;
+const idOf = sectionIdOf;
+
+/** Contact details placed by code (from the answers, or from a scraped site). */
+export interface ContactDetails {
+  email?: string;
+  phone?: string;
+  address?: string;
+}
+
+/**
+ * The section of one slot on a page, from the written text, or `undefined`
+ * when the text was not written. The id, type, variant (the plan's template's),
+ * hero button target and contact details come from code; only the text from
+ * `content`. Not parsed here: the caller parses the whole spec.
+ */
+export function slotSection(
+  slug: string,
+  slot: Slot,
+  content: GeneratedContent,
+  plan: Pick<ContentPlan, "template" | "heroButton">,
+  details: ContactDetails,
+): Record<string, unknown> | undefined {
+  const { variants } = plan.template;
+  const base = {
+    id: idOf(slug, slot),
+    media: [],
+    visible: true,
+    anchorId: slot,
+  };
+  switch (slot) {
+    case "hero": {
+      const hero = content.hero;
+      if (!hero) return undefined;
+      const button =
+        plan.heroButton && hero.buttonLabel
+          ? {
+              label: hero.buttonLabel,
+              target:
+                plan.heroButton.kind === "page"
+                  ? { kind: "page", pageId: plan.heroButton.pageId }
+                  : { kind: "anchor", anchorId: "contact" },
+            }
+          : undefined;
+      return {
+        ...base,
+        type: "hero",
+        variant: variants.hero,
+        content: {
+          heading: hero.heading,
+          subheading: hero.subheading,
+          ...(button ? { primaryButton: button } : {}),
+        },
+      };
+    }
+    case "about":
+      return content.about
+        ? {
+            ...base,
+            type: "about",
+            variant: variants.about,
+            content: {
+              heading: content.about.heading,
+              body: content.about.body,
+            },
+          }
+        : undefined;
+    case "services":
+      return content.services
+        ? {
+            ...base,
+            type: "services",
+            variant: variants.services,
+            content: {
+              heading: content.services.heading,
+              intro: content.services.intro,
+              items: content.services.items.map((item) => ({
+                title: item.title,
+                description: item.description,
+              })),
+            },
+          }
+        : undefined;
+    case "contact":
+      return content.contact
+        ? {
+            ...base,
+            type: "contact",
+            variant: variants.contact,
+            content: {
+              heading: content.contact.heading,
+              intro: content.contact.intro,
+              ...details,
+            },
+          }
+        : undefined;
+  }
+}
 
 export function applyContent(
   starter: SiteSpec,
@@ -38,74 +137,8 @@ export function applyContent(
   const year = new Date(starter.meta.updatedAt).getUTCFullYear();
   const name = answers.business.name;
 
-  const section = (
-    slug: string,
-    slot: Slot,
-  ): Record<string, unknown> | undefined => {
-    const base = {
-      id: idOf(slug, slot),
-      media: [],
-      visible: true,
-      anchorId: slot,
-    };
-    switch (slot) {
-      case "hero": {
-        const hero = content.hero;
-        if (!hero) return undefined;
-        const button =
-          plan.heroButton && hero.buttonLabel
-            ? {
-                label: hero.buttonLabel,
-                target:
-                  plan.heroButton.kind === "page"
-                    ? { kind: "page", pageId: plan.heroButton.pageId }
-                    : { kind: "anchor", anchorId: "contact" },
-              }
-            : undefined;
-        return {
-          ...base,
-          type: "hero",
-          variant: variants.hero,
-          content: {
-            heading: hero.heading,
-            subheading: hero.subheading,
-            ...(button ? { primaryButton: button } : {}),
-          },
-        };
-      }
-      case "about":
-        return content.about
-          ? {
-              ...base,
-              type: "about",
-              variant: variants.about,
-              content: { ...content.about },
-            }
-          : undefined;
-      case "services":
-        return content.services
-          ? {
-              ...base,
-              type: "services",
-              variant: variants.services,
-              content: {
-                heading: content.services.heading,
-                intro: content.services.intro,
-                items: content.services.items.map((item) => ({ ...item })),
-              },
-            }
-          : undefined;
-      case "contact":
-        return content.contact
-          ? {
-              ...base,
-              type: "contact",
-              variant: variants.contact,
-              content: { ...content.contact, ...details },
-            }
-          : undefined;
-    }
-  };
+  const section = (slug: string, slot: Slot) =>
+    slotSection(slug, slot, content, plan, details);
 
   const footer = (slug: string) => ({
     id: idOf(slug, "footer"),

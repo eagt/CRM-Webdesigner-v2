@@ -156,7 +156,7 @@ export function planSection(
  * the renderer escapes it, but markup from a model is a sign it ignored the
  * instructions, so it is sent back for repair), at most `max` characters.
  */
-const text = (max: number) =>
+export const plainText = (max: number) =>
   z
     .string()
     .trim()
@@ -166,7 +166,9 @@ const text = (max: number) =>
       message: "Use plain text: no HTML tags",
     });
 
-const seoSchema = z.strictObject({
+const text = plainText;
+
+export const seoSchema = z.strictObject({
   description: text(TEXT_LIMITS.seoDescription),
 });
 

@@ -369,7 +369,7 @@ await claude.messages.create({ ... });
 claude.calls;                           // assert on the prompts sent
 ```
 
-Calls past the end of the script throw, so an unplanned AI call fails the test. Fixtures are JSON in `tests/fixtures/claude/`. A fixture's `response` can hold `text`, `toolUses: [{ name, input }]` (the structured answer is the tool input) and `usage`. The mock's types are the real client's (`src/ai/client.ts`). `hero-copy.json` is the old placeholder. **`site-content-*.json` (P3.3) are synthetic**: written by hand in the shape of a real `tool_use` response, because no API key was available to record one. Replace them with a recording once the owner has a key (see "Recording new fixtures"); the tests that use them check the shape (schema, plan), not the wording.
+Calls past the end of the script throw, so an unplanned AI call fails the test. Fixtures are JSON in `tests/fixtures/claude/`. A fixture's `response` can hold `text`, `toolUses: [{ name, input }]` (the structured answer is the tool input) and `usage`. The mock's types are the real client's (`src/ai/client.ts`). `hero-copy.json` is the old placeholder. **`site-content-*.json` (P3.3) are synthetic**: written by hand in the shape of a real `tool_use` response, because no API key was available to record one. Replace them with a recording once the owner has a key (see "Recording new fixtures"); the tests that use them check the shape (schema, plan), not the wording. **`scrape-mapping-bakery*.json` (P7.3) are synthetic too**: the answer (valid, and deliberately invalid) for the hand-written four-page site in `tests/ai/scrape-helpers.ts`, which the tests turn into a `SiteExtract` with the real `extractSite`.
 
 **Scraper** (`tests/mocks/scraper.ts`):
 

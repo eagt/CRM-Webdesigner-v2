@@ -6,3 +6,7 @@ export * from "./generate";
 export * from "./openai-compatible";
 export * from "./prompt";
 export * from "./providers";
+export * from "./scrape-apply";
+export * from "./scrape-generate";
+export * from "./scrape-plan";
+export * from "./scrape-prompt";

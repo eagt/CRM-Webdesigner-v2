@@ -90,6 +90,35 @@ describe("extractStructure", () => {
     expect(all).not.toContain("©");
     expect(result.footer).toEqual(["© 2026 Fennel & Flour"]);
   });
+
+  // P7.3: the mapping writes contact details only from the source, never from
+  // the model. Links keep http(s) only, so mailto: and tel: are read here.
+  it("reads the page's language and its contact details: mailto:, tel: and <address>, anywhere on the page, once each", () => {
+    const html = `<html lang=" en-GB "><head><title>Contact</title></head><body>
+<header><a href="tel:+44%20117%20496%200000">Call us</a></header>
+<main>
+  <h2>Get in touch</h2>
+  <p><a href="mailto:Hello@Bakery.example?subject=Order">Email us</a></p>
+  <p><a href="mailto:not-an-address">broken</a> <a href="tel:call-me">broken</a></p>
+  <address>12 Mill Lane<br>  Bristol<br>BS1 4AA</address>
+</main>
+<footer><a href="mailto:hello@bakery.example">hello@bakery.example</a>
+<a href="tel:+44 117 496 0000">+44 117 496 0000</a></footer>
+</body></html>`;
+    const result = extractStructure(page("https://bakery.example/c", html));
+    expect(result.language).toBe("en-GB");
+    expect(result.contact).toEqual({
+      emails: ["hello@bakery.example"],
+      phones: ["+44 117 496 0000"],
+      addresses: ["12 Mill Lane\nBristol\nBS1 4AA"],
+    });
+  });
+
+  it("gives an empty language and no contact details when the page has none", () => {
+    const result = extractStructure(page("https://bakery.example/", HOME));
+    expect(result.language).toBe("");
+    expect(result.contact).toEqual({ emails: [], phones: [], addresses: [] });
+  });
 });
 
 describe("extractSite", () => {
