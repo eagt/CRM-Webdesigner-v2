@@ -1,5 +1,5 @@
 import { indexMedia, isImplemented, type SectionContext } from "@/sections";
-import type { Page, Section, SiteSpec } from "@/spec";
+import type { DesignTokens, Page, Section, SiteSpec } from "@/spec";
 import { pageHead, type HeadOptions, type PageHead } from "./head";
 import {
   createHrefOf,
@@ -80,6 +80,17 @@ export interface PagePlan {
   /** Where the page is written in an export: `index.html`, `about/index.html`. */
   filePath: string;
   context: SectionContext;
+  /**
+   * The site's colours, for a section's and a word's own colours in both
+   * themes (P3.20a). `dark` is `design.tokens.darkColors`, `null` when the
+   * site has no dark theme.
+   */
+  palette: SitePalette;
+}
+
+export interface SitePalette {
+  light: DesignTokens["colors"];
+  dark: DesignTokens["colors"] | null;
 }
 
 /** The home page is the one with the empty slug; the schema requires a page for it only by convention. */
@@ -161,6 +172,10 @@ export function planPage(
     navigation,
     homeHref: pageHref(page.slug, "", options),
     filePath: pageFilePath(page.slug),
+    palette: {
+      light: spec.design.tokens.colors,
+      dark: spec.design.tokens.darkColors ?? null,
+    },
     context: {
       media: indexMedia(spec.mediaLibrary),
       forms: spec.forms,

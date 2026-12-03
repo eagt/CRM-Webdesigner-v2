@@ -33,18 +33,24 @@ export interface PreviewDocument {
  * hands the text to the browser; everything else here is pure and runs in the
  * browser, so a change to the spec can be shown without asking the server.
  *
+ * `theme` (P3.20a) shows a site with a dark theme in that theme: the frame runs
+ * no script, so it is written on the page.
+ *
  * Throws a `RangeError` for a slug the spec has no page for.
  */
 export function renderPreviewDocument(
   spec: SiteSpec,
   slug: string,
   sectionCss: readonly string[],
+  options: { theme?: "light" | "dark" } = {},
 ): PreviewDocument {
   const plan = planPage(spec, slug, {
     includeHidden: true,
     basePath: PREVIEW_BASE,
   });
   const css = siteCss(spec.design.tokens, sectionCss);
-  const markup = renderToStaticMarkup(<PageDocument plan={plan} css={css} />);
+  const markup = renderToStaticMarkup(
+    <PageDocument plan={plan} css={css} theme={options.theme} />,
+  );
   return { html: `<!DOCTYPE html>${finishMarkup(markup)}`, plan };
 }

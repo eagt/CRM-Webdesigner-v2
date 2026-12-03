@@ -45,6 +45,8 @@ export interface PreviewPaneProps {
   onOpenPage: (slug: string) => void;
   /** The device size (P4.6): the frame's width. Default: as wide as the pane. */
   device?: DeviceId;
+  /** The theme to show a site with a dark theme in (P3.20a). */
+  theme?: "light" | "dark";
 }
 
 /** The editor's own highlight colour: read from its token, never from the site. */
@@ -82,6 +84,7 @@ export function PreviewPane({
   onEditText,
   onTextTarget,
   device = "desktop",
+  theme,
 }: PreviewPaneProps) {
   const width = deviceWidth(device);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -96,8 +99,8 @@ export function PreviewPane({
   });
 
   const preview = useMemo(
-    () => renderPreviewDocument(spec, slug, sectionCss),
-    [spec, slug, sectionCss],
+    () => renderPreviewDocument(spec, slug, sectionCss, { theme }),
+    [spec, slug, sectionCss, theme],
   );
 
   // The same page drawn again from a changed spec is an edit (P4.2).

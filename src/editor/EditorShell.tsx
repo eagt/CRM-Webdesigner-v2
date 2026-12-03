@@ -238,6 +238,9 @@ export function EditorShell({
   }, [focusUndo]);
   // View state, not part of the spec: it never touches the draft (P4.6).
   const [device, setDevice] = useState<DeviceId>(DEFAULT_DEVICE);
+  // P3.20a: which theme the preview shows, for a site with a dark theme.
+  const [previewDark, setPreviewDark] = useState(false);
+  const hasDarkTheme = spec.design.tokens.darkColors !== undefined;
   const ids = useId();
   const pagesId = `${ids}-pages`;
   const sectionsId = `${ids}-sections`;
@@ -949,10 +952,24 @@ export function EditorShell({
             );
           }}
         />
+        {hasDarkTheme ? (
+          <button
+            type="button"
+            className={styles.deviceButton}
+            aria-pressed={previewDark}
+            onClick={() => {
+              setPreviewDark(!previewDark);
+              setAnnouncement(UI.previewTheme.shown(!previewDark));
+            }}
+          >
+            {UI.previewTheme.toggle}
+          </button>
+        ) : null}
         <PreviewPane
           spec={spec}
           slug={spec.meta.layout === "single" ? "" : page.slug}
           pageTitle={page.title}
+          theme={hasDarkTheme ? (previewDark ? "dark" : "light") : undefined}
           sectionCss={sectionCss}
           selectedSectionId={selection.sectionId}
           // A click inside a section selects it, like choosing it in the list.

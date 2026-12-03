@@ -13,5 +13,6 @@ export * from "./schema";
 export * from "./sections";
 export * from "./starter";
 export * from "./templates";
+export * from "./theme-colours";
 export * from "./tokens";
 export * from "./version";

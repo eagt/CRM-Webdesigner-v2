@@ -5,6 +5,7 @@ import {
   BASE_SIZE_MAX,
   BASE_SIZE_MIN,
   BUTTON_STYLES,
+  contrastRatio,
   CURATED_FONTS,
   FONT_PAIRINGS,
   findTemplate,
@@ -30,6 +31,9 @@ import {
   setRadius,
   setShadows,
   setTypeRatio,
+  addDarkTheme,
+  removeDarkTheme,
+  type PaletteTheme,
   type TokenColorKey,
   type TokenEditResult,
 } from "./token-transforms";
@@ -63,6 +67,202 @@ const COLOUR_KEYS: readonly TokenColorKey[] = [
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
+/** Run a token edit, announce it; `theme` is the palette whose warnings are counted. */
+type Run = (
+  result: TokenEditResult,
+  what: string,
+  to: string,
+  theme?: PaletteTheme,
+) => boolean;
+
+interface ColourSetProps {
+  spec: SiteSpec;
+  run: Run;
+  announce: (message: string) => void;
+  onSpec: (spec: SiteSpec) => void;
+}
+
+/**
+ * The colour fields of one palette (P4.5; the dark one P3.20a): each colour
+ * with its contrast warnings and suggested shade, the count, the fixes and the
+ * palette made from the primary. The dark palette's fields are named
+ * "… (dark theme)" and its warnings are measured on its own background.
+ */
+function ColourSet({
+  spec,
+  theme,
+  run,
+  announce,
+  onSpec,
+}: ColourSetProps & { theme: PaletteTheme }) {
+  const { tokens } = spec.design;
+  const colors = theme === "dark" ? tokens.darkColors : tokens.colors;
+  if (!colors) return null;
+  const dark = theme === "dark";
+  const warnings = colourWarnings(tokens, theme);
+  const failing = new Set(warnings.map((warning) => warning.path)).size;
+  const D = UI.tokens.dark;
+  return (
+    <fieldset className={styles.group}>
+      <legend className={styles.legend}>
+        {dark ? D.legend : UI.tokens.colours}
+      </legend>
+      {dark ? <p className={styles.help}>{D.help}</p> : null}
+      {COLOUR_KEYS.map((key) => {
+        const plain = UI.tokens.colourNames[key];
+        const name = dark ? D.name(plain) : plain;
+        const value =
+          key === "primary" ||
+          key === "secondary" ||
+          key === "background" ||
+          key === "text"
+            ? colors[key]
+            : colors.states[key];
+        const own = warningsFor(warnings, key);
+        const suggestion = own[0]?.suggestion;
+        return (
+          <ColourField
+            key={key}
+            name={name}
+            value={value}
+            warnings={own.map((warning) => warning.message)}
+            onChange={(hex) =>
+              run(setColor(spec, key, hex, theme), name, hex, theme)
+            }
+          >
+            {suggestion ? (
+              <button
+                type="button"
+                className={styles.add}
+                onClick={() =>
+                  run(
+                    setColor(spec, key, suggestion.hex, theme),
+                    name,
+                    suggestion.hex,
+                    theme,
+                  )
+                }
+              >
+                {UI.tokens.useSuggestion(name, suggestion.hex)}
+              </button>
+            ) : null}
+          </ColourField>
+        );
+      })}
+      <p className={styles.help}>{UI.tokens.warningCount(failing)}</p>
+      {failing > 0 ? (
+        <>
+          <button
+            type="button"
+            className={styles.add}
+            onClick={() => {
+              const result = applyContrastFixes(spec, theme);
+              if (!result.ok) {
+                announce(UI.tokens.nothingToFix);
+                return;
+              }
+              onSpec(result.spec);
+              announce(UI.tokens.fixed(result.adjustments.length));
+            }}
+          >
+            {dark ? D.fixAll : UI.tokens.fixAll}
+          </button>
+          <p className={styles.help}>{UI.tokens.fixAllHelp}</p>
+        </>
+      ) : null}
+      {dark ? (
+        <>
+          <button
+            type="button"
+            className={styles.add}
+            onClick={() => {
+              const result = addDarkTheme(spec);
+              if (!result.ok) {
+                announce(UI.tokens.notChanged(D.legend));
+                return;
+              }
+              onSpec(result.spec);
+              announce(D.remade);
+            }}
+          >
+            {D.remake}
+          </button>
+          <p className={styles.help}>{D.remakeHelp}</p>
+          <button
+            type="button"
+            className={styles.add}
+            onClick={() => {
+              const result = removeDarkTheme(spec);
+              if (!result.ok) return;
+              onSpec(result.spec);
+              announce(D.removed);
+            }}
+          >
+            {D.remove}
+          </button>
+          <p className={styles.help}>{D.removeHelp}</p>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            className={styles.add}
+            onClick={() => {
+              const result = applyPalette(spec, tokens.colors.primary);
+              if (!result.ok) {
+                announce(
+                  result.reason === "unchanged"
+                    ? UI.tokens.notChanged(UI.tokens.colours)
+                    : UI.tokens.notAllowed(UI.tokens.colours),
+                );
+                return;
+              }
+              onSpec(result.spec);
+              announce(UI.tokens.paletteMade(result.adjustments.length));
+            }}
+          >
+            {UI.tokens.palette}
+          </button>
+          <p className={styles.help}>{UI.tokens.paletteHelp}</p>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+/**
+ * The dark theme (P3.20a): its colours when the site has one; otherwise a
+ * button that adds one. A site whose main colours are already dark (the
+ * questionnaire's "Dark") is dark only, and says so.
+ */
+function DarkTheme(props: ColourSetProps) {
+  const { spec, announce, onSpec } = props;
+  const { tokens } = spec.design;
+  const D = UI.tokens.dark;
+  if (tokens.darkColors) return <ColourSet {...props} theme="dark" />;
+  const background = tokens.colors.background;
+  const darkOnly =
+    contrastRatio(background, "#ffffff") > contrastRatio(background, "#000000");
+  if (darkOnly) return <p className={styles.help}>{D.darkOnly}</p>;
+  return (
+    <div className={styles.group}>
+      <button
+        type="button"
+        className={styles.add}
+        onClick={() => {
+          const result = addDarkTheme(spec);
+          if (!result.ok) return;
+          onSpec(result.spec);
+          announce(D.added);
+        }}
+      >
+        {D.add}
+      </button>
+      <p className={styles.help}>{D.addHelp}</p>
+    </div>
+  );
+}
+
 /**
  * The design token editor (P4.5). Nothing here takes a free-form value: the
  * type ratio, body size, radius, shadow, button style and motion are chosen
@@ -74,13 +274,11 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 export function TokenPanel({ spec, onSpec, announce }: TokenPanelProps) {
   const { tokens, template } = spec.design;
   const headingId = useId();
-  const warnings = colourWarnings(tokens);
-  const failing = new Set(warnings.map((warning) => warning.path)).size;
   const large = largeFixedHeading(tokens.typeScale);
   const templateName = findTemplate(template)?.name ?? null;
 
   /** Run an edit; say what happened and whether the colours still read well. */
-  const run = (result: TokenEditResult, what: string, to: string): boolean => {
+  const run: Run = (result, what, to, theme = "light") => {
     if (!result.ok) {
       announce(
         result.reason === "unchanged"
@@ -90,7 +288,7 @@ export function TokenPanel({ spec, onSpec, announce }: TokenPanelProps) {
       return false;
     }
     onSpec(result.spec);
-    const left = colourWarnings(result.spec.design.tokens);
+    const left = colourWarnings(result.spec.design.tokens, theme);
     const count = new Set(left.map((warning) => warning.path)).size;
     const parts = [UI.tokens.changed(what, to)];
     if (template !== "custom") parts.push(UI.tokens.customised);
@@ -111,87 +309,14 @@ export function TokenPanel({ spec, onSpec, announce }: TokenPanelProps) {
       <p className={styles.help}>{UI.tokens.help}</p>
       <p className={styles.help}>{UI.tokens.template(templateName)}</p>
 
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{UI.tokens.colours}</legend>
-        {COLOUR_KEYS.map((key) => {
-          const name = UI.tokens.colourNames[key];
-          const value =
-            key === "primary" ||
-            key === "secondary" ||
-            key === "background" ||
-            key === "text"
-              ? tokens.colors[key]
-              : tokens.colors.states[key];
-          const own = warningsFor(warnings, key);
-          const suggestion = own[0]?.suggestion;
-          return (
-            <ColourField
-              key={key}
-              name={name}
-              value={value}
-              warnings={own.map((warning) => warning.message)}
-              onChange={(hex) => run(setColor(spec, key, hex), name, hex)}
-            >
-              {suggestion ? (
-                <button
-                  type="button"
-                  className={styles.add}
-                  onClick={() =>
-                    run(
-                      setColor(spec, key, suggestion.hex),
-                      name,
-                      suggestion.hex,
-                    )
-                  }
-                >
-                  {UI.tokens.useSuggestion(name, suggestion.hex)}
-                </button>
-              ) : null}
-            </ColourField>
-          );
-        })}
-        <p className={styles.help}>{UI.tokens.warningCount(failing)}</p>
-        {failing > 0 ? (
-          <>
-            <button
-              type="button"
-              className={styles.add}
-              onClick={() => {
-                const result = applyContrastFixes(spec);
-                if (!result.ok) {
-                  announce(UI.tokens.nothingToFix);
-                  return;
-                }
-                onSpec(result.spec);
-                announce(UI.tokens.fixed(result.adjustments.length));
-              }}
-            >
-              {UI.tokens.fixAll}
-            </button>
-            <p className={styles.help}>{UI.tokens.fixAllHelp}</p>
-          </>
-        ) : null}
-        <button
-          type="button"
-          className={styles.add}
-          onClick={() => {
-            const result = applyPalette(spec, tokens.colors.primary);
-            if (!result.ok) {
-              announce(
-                result.reason === "unchanged"
-                  ? UI.tokens.notChanged(UI.tokens.colours)
-                  : UI.tokens.notAllowed(UI.tokens.colours),
-              );
-              return;
-            }
-            onSpec(result.spec);
-            announce(UI.tokens.paletteMade(result.adjustments.length));
-          }}
-        >
-          {UI.tokens.palette}
-        </button>
-        <p className={styles.help}>{UI.tokens.paletteHelp}</p>
-      </fieldset>
+      <ColourSet
+        spec={spec}
+        theme="light"
+        run={run}
+        announce={announce}
+        onSpec={onSpec}
+      />
+      <DarkTheme spec={spec} run={run} announce={announce} onSpec={onSpec} />
 
       <fieldset className={styles.group}>
         <legend className={styles.legend}>{UI.tokens.fonts}</legend>

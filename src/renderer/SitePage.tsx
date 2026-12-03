@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
 import { SectionView } from "@/sections";
 import { markSection } from "./text-runs";
-import type { Section } from "@/spec";
+import { sectionThemeColours, type Section } from "@/spec";
 import type { PageHead } from "./head";
-import type { PagePlan } from "./page";
+import type { PagePlan, SitePalette } from "./page";
 import { pageText } from "./strings";
 import { ONE_PAGE_SCRIPT } from "./one-page";
 import { THEME_SCRIPT } from "./theme";
@@ -23,10 +23,19 @@ export const MAIN_ID = "main";
  * on the server and in the editor preview alike; it reads only the plan.
  */
 export function PageBody({ plan }: { plan: PagePlan }) {
-  const { navigation, head, homeHref, main, groups, footers, context } = plan;
+  const {
+    navigation,
+    head,
+    homeHref,
+    main,
+    groups,
+    footers,
+    context,
+    palette,
+  } = plan;
   const drawn = (section: Section) => (
-    <StyledSection key={section.id} section={section}>
-      <SectionView section={markSection(section)} context={context} />
+    <StyledSection key={section.id} section={section} palette={palette}>
+      <SectionView section={markSection(section, palette)} context={context} />
     </StyledSection>
   );
   return (
@@ -107,8 +116,11 @@ export function PageBody({ plan }: { plan: PagePlan }) {
           : main.map(drawn)}
       </main>
       {footers.map((section) => (
-        <StyledSection key={section.id} section={section}>
-          <SectionView section={markSection(section)} context={context} />
+        <StyledSection key={section.id} section={section} palette={palette}>
+          <SectionView
+            section={markSection(section, palette)}
+            context={context}
+          />
         </StyledSection>
       ))}
     </>
@@ -127,19 +139,42 @@ export function PageBody({ plan }: { plan: PagePlan }) {
  */
 function StyledSection({
   section,
+  palette,
   children,
 }: {
   section: Section;
+  palette: SitePalette;
   children: React.ReactNode;
 }) {
   const style = section.style;
   if (!style) return <>{children}</>;
   const vars: Record<string, string> = {};
-  if (style.backgroundColor)
-    vars["--color-background"] = style.backgroundColor.toLowerCase();
-  if (style.textColor) vars["--color-text"] = style.textColor.toLowerCase();
-  if (style.buttonColor)
-    vars["--color-primary"] = style.buttonColor.toLowerCase();
+  if (palette.dark) {
+    // A site with a dark theme (P3.20a): a colour that differs between the
+    // themes is written as `var(--if-dark-…, light)`; the stylesheet fills
+    // `--if-dark-…` from `--dark-…` only in the dark theme.
+    const themed = sectionThemeColours(style, palette.light, palette.dark);
+    const parts = [
+      ["--color-background", "background", themed.background],
+      ["--color-text", "text", themed.text],
+      ["--color-primary", "button", themed.button],
+    ] as const;
+    for (const [name, part, colour] of parts) {
+      if (!colour) continue;
+      if (colour.dark === colour.light) {
+        vars[name] = colour.light;
+      } else {
+        vars[name] = `var(--if-dark-${part},${colour.light})`;
+        vars[`--dark-${part}`] = colour.dark;
+      }
+    }
+  } else {
+    if (style.backgroundColor)
+      vars["--color-background"] = style.backgroundColor.toLowerCase();
+    if (style.textColor) vars["--color-text"] = style.textColor.toLowerCase();
+    if (style.buttonColor)
+      vars["--color-primary"] = style.buttonColor.toLowerCase();
+  }
   if (style.headingFont) vars["--font-heading"] = fontStack(style.headingFont);
   if (style.bodyFont) vars["--font-body"] = fontStack(style.bodyFont);
   const classes = [
@@ -244,13 +279,24 @@ export interface DocumentProps {
    */
   css: string;
   stylesheetHref?: string;
+  /**
+   * The theme the page is shown in, written as `data-theme` on `<html>`, as
+   * `THEME_SCRIPT` would (P3.20a: the editor preview runs no script). Leave it
+   * out for a real page: the visitor's choice decides.
+   */
+  theme?: "light" | "dark";
 }
 
 /** The full page: `<html>` with its head and body. Add `<!DOCTYPE html>` in front when writing it out. */
-export function PageDocument({ plan, css, stylesheetHref }: DocumentProps) {
+export function PageDocument({
+  plan,
+  css,
+  stylesheetHref,
+  theme,
+}: DocumentProps) {
   const { head } = plan;
   return (
-    <html lang={head.lang}>
+    <html lang={head.lang} data-theme={theme}>
       {/* Our own document (the export writes it to a file), not a Next page. */}
       {/* eslint-disable-next-line @next/next/no-head-element */}
       <head>

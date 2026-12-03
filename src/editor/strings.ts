@@ -147,6 +147,14 @@ export const UI = {
   previewFrame: (pageTitle: string) => `Preview of the ${pageTitle} page`,
   previewHelp:
     "This is the site as visitors see it. Click a section to edit it, and click its text to type on the page. Links and forms do nothing here.",
+  // P3.20a: the preview of a site with a dark theme.
+  previewTheme: {
+    toggle: "Show the Dark Theme",
+    shown: (dark: boolean) =>
+      dark
+        ? "The preview shows the dark theme."
+        : "The preview shows the light theme.",
+  },
   device: {
     group: "Preview size",
     phone: "Phone",
@@ -527,6 +535,28 @@ export const UI = {
         : `Palette made from the primary colour. ${n === 1 ? "1 colour was" : `${n} colours were`} darkened so text stays readable.`,
     fixed: (n: number) => (n === 1 ? "1 colour fixed." : `${n} colours fixed.`),
     nothingToFix: "Every colour already has enough contrast.",
+    // P3.20a: the dark theme's own colours.
+    dark: {
+      legend: "Dark theme colours",
+      help: "Visitors can switch between the light and the dark theme. These colours are the dark theme's; the colours above are the light theme's.",
+      name: (name: string) => `${name} (dark theme)`,
+      fixAll: "Fix Every Dark Colour That Is Too Faint",
+      remake: "Make the Dark Colours from the Primary Colour",
+      remakeHelp:
+        "Replaces every dark colour with a set made from the light theme's primary colour.",
+      remove: "Remove the Dark Theme",
+      removeHelp:
+        "The site goes back to one theme and the switch is taken away. Undo brings it back.",
+      add: "Add a Dark Theme",
+      addHelp:
+        "Adds a dark set of colours made from the primary colour, and a switch on the site so visitors can choose.",
+      darkOnly:
+        "This site is dark only: its colours above are the dark ones, and it has no switch.",
+      added:
+        "Dark theme added. Visitors can now switch between light and dark.",
+      remade: "Dark colours made from the primary colour.",
+      removed: "Dark theme removed. The site has one theme again.",
+    },
   },
 
   // P4.3: the copy forms.

@@ -147,6 +147,31 @@ main[data-single] .page-group:not([data-active]) {
   font-size: var(--text-4xl);
 }
 
+/* A section's and a word's own colours in the dark theme (P3.20a). On a site
+   with a dark theme a colour that differs between the themes is written as
+   var(--if-dark-…, light colour) with its dark shade in --dark-…; these rules
+   fill --if-dark-… only in the dark theme, chosen or (with no saved choice)
+   the device's. Elsewhere it stays unset and the light colour is used. */
+:root[data-theme="dark"] .section-style {
+  --if-dark-text: var(--dark-text);
+  --if-dark-button: var(--dark-button);
+}
+
+:root[data-theme="dark"] .text-run {
+  --if-dark-color: var(--dark-color);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .section-style {
+    --if-dark-text: var(--dark-text);
+    --if-dark-button: var(--dark-button);
+  }
+
+  :root:not([data-theme="light"]) .text-run {
+    --if-dark-color: var(--dark-color);
+  }
+}
+
 .site-header {
   box-sizing: border-box;
   display: flex;
