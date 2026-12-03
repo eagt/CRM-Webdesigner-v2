@@ -76,11 +76,16 @@ export interface ScrapePlan extends ContentPlan {
   servicesMax: number;
 }
 
-/** Why a scraped site cannot be mapped. */
-export class ScrapeMappingError extends Error {
-  readonly code: "no_text";
+/**
+ * Why a scraped site cannot be mapped: no text to write from, or (P7.7) a
+ * source address that cannot be stored (`normaliseSourceUrl`).
+ */
+export type ScrapeMappingErrorCode = "no_text" | "invalid_url";
 
-  constructor(code: "no_text", message: string) {
+export class ScrapeMappingError extends Error {
+  readonly code: ScrapeMappingErrorCode;
+
+  constructor(code: ScrapeMappingErrorCode, message: string) {
     super(message);
     this.name = "ScrapeMappingError";
     this.code = code;

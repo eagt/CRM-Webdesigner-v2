@@ -1,5 +1,6 @@
 import {
   CURRENT_SCHEMA_VERSION,
+  normaliseSourceUrl,
   siteSpecSchema,
   templateTokens,
   type DesignTokens,
@@ -8,7 +9,11 @@ import {
 import type { ScrapedImage } from "@/scrape";
 import { sectionIdOf, slotSection } from "./apply";
 import type { Slot } from "./content";
-import type { ScrapedContent, ScrapePlan } from "./scrape-plan";
+import {
+  ScrapeMappingError,
+  type ScrapedContent,
+  type ScrapePlan,
+} from "./scrape-plan";
 import { scrapedRedirects } from "./scrape-redirects";
 
 /**
@@ -34,7 +39,10 @@ const PAGE_TITLES: Record<"" | Exclude<Slot, "hero">, string> = {
 };
 
 export interface ScrapeApplyOptions {
-  /** The address the site was read from (`source.sourceUrl`). */
+  /**
+   * The address the person asked to import (`source.sourceUrl`), tidied by
+   * `storedSourceUrl` (P7.7).
+   */
   sourceUrl: string;
   /** An id that passes the spec's id rule; the repository replaces it. */
   siteId: string;
@@ -47,6 +55,23 @@ export interface ScrapeApplyOptions {
    * `scrapedStyleTokens`). Default: the plan's template's tokens.
    */
   tokens?: DesignTokens;
+}
+
+/**
+ * The address kept in `source.sourceUrl` for importing the site again (P7.7):
+ * `normaliseSourceUrl` of the address the person gave, or
+ * `ScrapeMappingError("invalid_url")` when it cannot be stored (not http(s),
+ * or it holds a login).
+ */
+export function storedSourceUrl(raw: string): string {
+  const url = normaliseSourceUrl(raw);
+  if (!url) {
+    throw new ScrapeMappingError(
+      "invalid_url",
+      "The source address is not an http(s) address that can be stored.",
+    );
+  }
+  return url;
 }
 
 /** The pictures of a section's source, for P7.4 to import. */
@@ -65,6 +90,7 @@ export function applyScrapedContent(
   logo: ScrapedImage | null;
 } {
   const { content, plan } = generated;
+  const sourceUrl = storedSourceUrl(options.sourceUrl);
   const name = content.siteName;
   const year = new Date(options.now).getUTCFullYear();
   const { variants } = plan.template;
@@ -125,7 +151,7 @@ export function applyScrapedContent(
       updatedAt: options.now,
       updatedBy: options.updatedBy,
     },
-    source: { origin: "url", sourceUrl: options.sourceUrl },
+    source: { origin: "url", sourceUrl },
     design: {
       template: plan.template.id,
       tokens: options.tokens ?? templateTokens(plan.template),

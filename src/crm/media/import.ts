@@ -47,8 +47,12 @@ import { orgStorageUsage } from "./uploads";
  * Library code: no route or screen calls it until P7.8 (address checks). The
  * caller gives the store (`supabaseMediaStore` with the actor's client, so
  * the storage policies apply), the organisation's file limit, `fetch` and the
- * AI client, and saves the returned spec. Files stored before a failed save
- * stay in storage (P7.7 handles failures of the whole import).
+ * AI client, and saves the returned spec.
+ *
+ * Files and failures (P7.7): the result lists every file written (`stored`).
+ * If the import throws part-way, it removes what it had written, then throws.
+ * If the caller's save fails, it calls `discardImportedMedia(store, stored)`,
+ * so no file is left that no saved spec points at.
  */
 
 /** Where pictures are written. The seam tests replace. */
@@ -61,6 +65,11 @@ export interface MediaStore {
     bytes: Uint8Array<ArrayBuffer>,
     contentType: string,
   ): Promise<boolean>;
+  /**
+   * Removes files (P7.7); gives the paths that went. A path the store's
+   * policies keep, or that is not there, is left out. May throw.
+   */
+  remove(paths: readonly string[]): Promise<string[]>;
   publicUrl(path: string): string;
 }
 
@@ -85,6 +94,14 @@ export function supabaseMediaStore(
       } catch {
         return false;
       }
+    },
+    async remove(paths) {
+      const own = paths.filter((path) => isOrgPath(organisationId, path));
+      if (own.length === 0) return [];
+      const { data, error } = await db.storage.from(MEDIA_BUCKET).remove(own);
+      if (error) throw error;
+      const gone = new Set((data ?? []).map((file) => file.name));
+      return own.filter((path) => gone.has(path));
     },
     publicUrl: (path) => publicUrl(apiUrl, path),
   };
@@ -143,6 +160,8 @@ export interface ImportedMediaItem {
 
 export interface MediaImportResult {
   spec: SiteSpec;
+  /** Every file written, as store paths: what a failed save must remove (P7.7). */
+  stored: string[];
   imported: ImportedMediaItem[];
   skipped: SkippedPicture[];
   /** Tokens of the alt text call, for the cost log. */
@@ -167,11 +186,26 @@ type Attempt =
 export async function importScrapedMedia(
   options: ImportMediaOptions,
 ): Promise<MediaImportResult> {
+  const written: string[] = [];
+  try {
+    return await importInto(options, written);
+  } catch (error) {
+    await discardImportedMedia(options.store, written);
+    throw error;
+  }
+}
+
+/** The import itself; each file written is added to `written` at once. */
+async function importInto(
+  options: ImportMediaOptions,
+  written: string[],
+): Promise<MediaImportResult> {
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, calls: 0 };
   const targets = pictureTargets(options.spec, options.pictures, options.logo);
   if (targets.length === 0) {
     return {
       spec: options.spec,
+      stored: [],
       imported: [],
       skipped: [],
       usage,
@@ -236,13 +270,14 @@ export async function importScrapedMedia(
       unique: unique(),
     });
     if (!path) return { ok: false, reason: "store-failed" };
-    let written = false;
+    let stored = false;
     try {
-      written = await options.store.put(path, picture.bytes, picture.type);
+      stored = await options.store.put(path, picture.bytes, picture.type);
     } catch {
-      written = false;
+      stored = false;
     }
-    if (!written) return { ok: false, reason: "store-failed" };
+    if (!stored) return { ok: false, reason: "store-failed" };
+    written.push(path);
     quota.used += size;
     return {
       ok: true,
@@ -318,7 +353,7 @@ export async function importScrapedMedia(
   }
 
   const warnings: string[] = [];
-  let written: Record<string, string> = {};
+  let aiAlts: Record<string, string> = {};
   if (pending.length > 0 && options.ai) {
     const { client, ...rest } = options.ai;
     try {
@@ -331,7 +366,7 @@ export async function importScrapedMedia(
         },
         ...rest,
       });
-      written = result.alts;
+      aiAlts = result.alts;
       addUsage(usage, result.usage);
     } catch (error) {
       if (error instanceof AiGenerationError) addUsage(usage, error.usage);
@@ -339,7 +374,7 @@ export async function importScrapedMedia(
   }
   let fallbacks = 0;
   for (const { index, context } of pending) {
-    const alt = written[context.key];
+    const alt = aiAlts[context.key];
     if (alt) {
       alts[index] = { alt, from: "ai" };
     } else {
@@ -366,6 +401,7 @@ export async function importScrapedMedia(
   const attached = attachImportedMedia(options.spec, images);
   return {
     spec: attached.spec,
+    stored: [...written],
     imported: entries.map((entry, index) => ({
       id: attached.ids[index]!,
       src: entry.src,
@@ -382,4 +418,25 @@ function addUsage(total: TokenUsage, more: TokenUsage): void {
   total.inputTokens += more.inputTokens;
   total.outputTokens += more.outputTokens;
   total.calls += more.calls;
+}
+
+/**
+ * Removes the files an import stored (P7.7), for a save that failed. Never
+ * throws: what could not be removed is listed in `left` (for the log), and
+ * still counts against the organisation's storage.
+ */
+export async function discardImportedMedia(
+  store: MediaStore,
+  paths: readonly string[],
+): Promise<{ removed: string[]; left: string[] }> {
+  if (paths.length === 0) return { removed: [], left: [] };
+  let removed: string[] = [];
+  try {
+    const gone = new Set(await store.remove(paths));
+    removed = paths.filter((path) => gone.has(path));
+  } catch {
+    removed = [];
+  }
+  const went = new Set(removed);
+  return { removed, left: paths.filter((path) => !went.has(path)) };
 }

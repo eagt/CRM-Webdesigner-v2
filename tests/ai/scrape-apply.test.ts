@@ -3,6 +3,7 @@ import {
   applyScrapedContent,
   planScrapedSite,
   scrapedContentSchema,
+  ScrapeMappingError,
   type ScrapedContent,
 } from "@/ai";
 import {
@@ -23,6 +24,36 @@ const options = {
   now: "2026-12-03T10:00:00.000Z",
   updatedBy: "user_1",
 };
+
+// P7.7: the address is kept for importing the site again, tidied the way
+// `normaliseSourceUrl` tidies it, and never with a login.
+describe("applyScrapedContent: source.sourceUrl", () => {
+  it("stores the address tidied: scheme added, no fragment", () => {
+    const { spec } = applyScrapedContent(bakery(), {
+      ...options,
+      sourceUrl: " fennel.example/#top ",
+    });
+    expect(spec.source).toEqual({
+      origin: "url",
+      sourceUrl: "https://fennel.example/",
+    });
+    expect(siteSpecSchema.parse(spec)).toEqual(spec);
+  });
+
+  it.each(["https://user:secret@fennel.example/", "ftp://fennel.example/", ""])(
+    "refuses %j with ScrapeMappingError invalid_url",
+    (sourceUrl) => {
+      expect(() =>
+        applyScrapedContent(bakery(), { ...options, sourceUrl }),
+      ).toThrow(
+        expect.objectContaining({
+          name: "ScrapeMappingError",
+          code: "invalid_url",
+        }) as unknown as ScrapeMappingError,
+      );
+    },
+  );
+});
 
 function bakery() {
   const plan = planScrapedSite(bakerySite());

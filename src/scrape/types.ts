@@ -37,7 +37,8 @@ export type ScrapeErrorKind =
   | "not-image" // not a picture we accept (P7.4: SVG, HTML, a broken file...)
   | "too-large" // over the size limit
   | "timeout" // no answer in time
-  | "network"; // no answer at all
+  | "network" // no answer at all
+  | "needs-javascript"; // P7.7: nearly empty, its text is written by a script (`requireReadableText`)
 
 export class ScrapeError extends Error {
   readonly kind: ScrapeErrorKind;

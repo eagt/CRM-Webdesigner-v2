@@ -223,6 +223,24 @@ describe("mapScrapedSite", () => {
     expect(siteSpecSchema.safeParse(result.spec).success).toBe(true);
   });
 
+  // P7.7: a bad address is refused before anything is billed.
+  it("refuses an address with a login before any AI call", async () => {
+    const claude = createMockClaude([good()]);
+    await expect(
+      mapScrapedSite({
+        client: claude,
+        site: bakerySite(),
+        sourceUrl: "https://user:secret@fennel.example/",
+        updatedBy: "user_1",
+        sleep: noSleep,
+      }),
+    ).rejects.toMatchObject({
+      name: "ScrapeMappingError",
+      code: "invalid_url",
+    });
+    expect(claude.calls).toHaveLength(0);
+  });
+
   it("refuses a confirmed choice with an unlisted font before any AI call", async () => {
     const claude = createMockClaude([good()]);
     await expect(
