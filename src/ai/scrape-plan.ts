@@ -47,7 +47,17 @@ export interface SourceBlock {
   paragraphs: string[];
 }
 
+/** A page read from the source and the slots its text fed (P7.6: the redirects). */
+export interface SourcePageUse {
+  /** The address it was read from, after the old site's redirects. */
+  url: string;
+  /** In the order found; empty when the page was not used. */
+  slots: Slot[];
+}
+
 export interface ScrapePlan extends ContentPlan {
+  /** Every page read, in crawl order (the first is the home page). Not sent to the AI. */
+  sourcePages: SourcePageUse[];
   /** The source text each slot is written from (what the prompt sends). */
   sources: Partial<Record<Slot, SourceBlock[]>>;
   /** The picture addresses of each slot's source, kept for P7.4 (no media is added here). */
@@ -214,13 +224,21 @@ export function planScrapedSite(
   };
   const hadPage = new Set<Kind>();
   const homeRest: ExtractedBlock[] = [];
+  const sourcePages: SourcePageUse[] = [];
+  /** The slots a page's blocks fed, once each, in order. */
+  const fed = (url: string, slots: Slot[]) =>
+    sourcePages.push({ url, slots: [...new Set(slots)] });
 
   if (home) {
+    const kinds: Slot[] = ["hero"];
     for (const block of home.blocks.filter(hasText)) {
       const kind = kindOf(block.heading);
-      if (kind) material[kind].push(block);
-      else homeRest.push(block);
+      if (kind) {
+        material[kind].push(block);
+        kinds.push(kind);
+      } else homeRest.push(block);
     }
+    fed(home.url, kinds);
   }
   for (const page of others) {
     const blocks = page.blocks.filter(hasText);
@@ -228,13 +246,19 @@ export function planScrapedSite(
     if (kind) {
       hadPage.add(kind);
       material[kind].push(...blocks);
+      fed(page.url, [kind]);
       continue;
     }
+    const kinds: Slot[] = [];
     const used = blocks.filter((block) => {
       const blockKind = kindOf(block.heading);
-      if (blockKind) material[blockKind].push(block);
+      if (blockKind) {
+        material[blockKind].push(block);
+        kinds.push(blockKind);
+      }
       return blockKind !== undefined;
     });
+    fed(page.url, kinds);
     if (used.length === 0) {
       warnings.push(
         `Not used: ${page.url} (no part of the new site matches it).`,
@@ -259,6 +283,7 @@ export function planScrapedSite(
     if (material.about.length === 0 && heroBlock) {
       if (heroBlock.paragraphs.length > 1) material.about = [heroBlock];
     }
+    if (material.about.length > 0) sourcePages[0]?.slots.push("about");
   }
 
   // Contact details: from the source only, the first of each kind.
@@ -344,6 +369,7 @@ export function planScrapedSite(
     heroButton,
     warnings,
     writeSeo: seoDescription === undefined,
+    sourcePages,
     sources,
     pictures,
     logo: site.logo ? { ...site.logo } : null,

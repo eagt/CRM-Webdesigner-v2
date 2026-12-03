@@ -9,6 +9,7 @@ import type { ScrapedImage } from "@/scrape";
 import { sectionIdOf, slotSection } from "./apply";
 import type { Slot } from "./content";
 import type { ScrapedContent, ScrapePlan } from "./scrape-plan";
+import { scrapedRedirects } from "./scrape-redirects";
 
 /**
  * Puts the AI's text for a scraped site into a new spec (P7.3). Pure: no API,
@@ -18,7 +19,8 @@ import type { ScrapedContent, ScrapePlan } from "./scrape-plan";
  * the pages, section ids, types and variants (the plan's template's), the
  * order (the plan's, which follows the template), the hero button target, the
  * contact details (scraped, never written by the model), the SEO description
- * when the source had one, and the copyright line. No media is added: the
+ * when the source had one, the copyright line, and the redirects from the old
+ * site's addresses (P7.6, `scrapedRedirects`). No media is added: the
  * picture addresses are returned for P7.4, which imports them. The result is
  * parsed with `siteSpecSchema`, so a mistake throws instead of reaching the
  * database.
@@ -140,7 +142,7 @@ export function applyScrapedContent(
       footer: [],
     },
     forms: [],
-    redirects: [],
+    redirects: scrapedRedirects(plan),
   });
   return {
     spec,
