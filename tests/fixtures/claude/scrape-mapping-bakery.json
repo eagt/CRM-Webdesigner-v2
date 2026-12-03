@@ -1,0 +1,49 @@
+{
+  "name": "scrape-mapping-bakery",
+  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). P7.3: the answer for bakerySite() in tests/ai/scrape-helpers.ts. Replace with a recording once the owner has a key; see docs/testing.md.",
+  "response": {
+    "toolUses": [
+      {
+        "name": "write_site_from_source",
+        "input": {
+          "siteName": "Fennel & Flour",
+          "hero": {
+            "heading": "Bread worth getting up for",
+            "subheading": "Sourdough, pastries and cakes from a family bakery in Bristol, baked before sunrise.",
+            "buttonLabel": "Visit Us"
+          },
+          "about": {
+            "heading": "Our story",
+            "body": "We started baking in a small kitchen in 2014 and opened the shop two years later.\n\nGet in touch to book a tour of the bakery."
+          },
+          "services": {
+            "heading": "Our menu",
+            "intro": "Baked fresh every morning.",
+            "items": [
+              {
+                "title": "Bread",
+                "description": "Sourdough, rye and seeded loaves."
+              },
+              {
+                "title": "Pastries",
+                "description": "Croissants and cinnamon buns."
+              },
+              {
+                "title": "Cakes",
+                "description": "Celebration cakes made to order."
+              }
+            ]
+          },
+          "contact": {
+            "heading": "Visit us",
+            "intro": "We are open every day from 7am. Come in, call or send us an email."
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1430,
+      "output_tokens": 512
+    }
+  }
+}

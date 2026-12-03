@@ -24,13 +24,27 @@ export interface ExtractedBlock {
   links: ExtractedLink[];
 }
 
+/** Contact details the page itself gives, anywhere on it (header and footer too). */
+export interface ExtractedContact {
+  /** From `mailto:` links: the address only, lower case. */
+  emails: string[];
+  /** From `tel:` links, as written (digits, spaces and + ( ) - . only). */
+  phones: string[];
+  /** The text of each `<address>`, one line per line. */
+  addresses: string[];
+}
+
 export interface ExtractedPage {
   url: string;
   title: string;
   description: string;
+  /** `<html lang>`, or "" when the page does not say. */
+  language: string;
   blocks: ExtractedBlock[];
   /** The lines of the footer. */
   footer: string[];
+  /** P7.3: the mapping takes contact details from here, never from the model. */
+  contact: ExtractedContact;
 }
 
 export interface ColourUse {
@@ -245,13 +259,68 @@ export function extractStructure(page: ScrapedPage): ExtractedPage {
     footer.push(...(lines.length ? lines : [textOf(node)].filter(Boolean)));
   }
 
+  const html = [...walk(root)].find((n) => tag(n) === "html");
   return {
     url: page.url,
     title: titleNode ? textOf(titleNode) : page.title,
     description: metaContent(root, "description"),
+    language: (html && attr(html, "lang")?.trim()) || "",
     blocks,
     footer,
+    contact: contactOf(root),
   };
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The same rule as the contact section's `phone` in the spec. */
+const PHONE = /^\+?[0-9 ().-]{5,25}$/;
+
+function decoded(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/** A node's text with its line breaks (`<br>` and block elements) kept. */
+function linesOf(node: Node): string {
+  let out = "";
+  const visit = (n: Node) => {
+    if (n.nodeName === "#text") out += n.value ?? "";
+    else if (!HIDDEN.has(tag(n))) {
+      const breaks = tag(n) === "br" || BLOCK.has(tag(n)) || tag(n) === "p";
+      if (breaks) out += "\n";
+      for (const child of n.childNodes ?? []) visit(child);
+      if (breaks) out += "\n";
+    }
+  };
+  visit(node);
+  return out
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
+function contactOf(root: Node): ExtractedContact {
+  const contact: ExtractedContact = { emails: [], phones: [], addresses: [] };
+  const add = (list: string[], value: string) => {
+    if (value && !list.includes(value)) list.push(value);
+  };
+  for (const node of walk(root)) {
+    if (tag(node) === "address") add(contact.addresses, linesOf(node));
+    if (tag(node) !== "a") continue;
+    const href = attr(node, "href")?.trim() ?? "";
+    const scheme = href.slice(0, href.indexOf(":") + 1).toLowerCase();
+    const rest = decoded(href.slice(scheme.length).split("?")[0] ?? "").trim();
+    if (scheme === "mailto:" && EMAIL.test(rest)) {
+      add(contact.emails, rest.toLowerCase());
+    } else if (scheme === "tel:" && PHONE.test(rest)) {
+      add(contact.phones, rest.replace(/\s+/g, " "));
+    }
+  }
+  return contact;
 }
 
 /** The first page's menu: its `<nav>` (else `<header>`) links on the same site. */

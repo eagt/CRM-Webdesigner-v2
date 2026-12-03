@@ -1,0 +1,45 @@
+{
+  "name": "scrape-mapping-bakery-invalid",
+  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). P7.3, deliberately invalid for bakerySite(): HTML in the about body, a phone number the model invented in the contact slot, a slot that was not asked for (pricing), and four menu items where the source has three.",
+  "response": {
+    "toolUses": [
+      {
+        "name": "write_site_from_source",
+        "input": {
+          "siteName": "Fennel & Flour",
+          "hero": {
+            "heading": "Bread worth getting up for",
+            "subheading": "Sourdough, pastries and cakes from a family bakery in Bristol.",
+            "buttonLabel": "Visit Us"
+          },
+          "about": {
+            "heading": "Our story",
+            "body": "<p>We started baking in <b>2014</b>.</p>"
+          },
+          "services": {
+            "heading": "Our menu",
+            "intro": "Baked fresh every morning.",
+            "items": [
+              { "title": "Bread", "description": "Loaves." },
+              { "title": "Pastries", "description": "Croissants." },
+              { "title": "Cakes", "description": "Celebration cakes." },
+              { "title": "Coffee", "description": "Fresh coffee." }
+            ]
+          },
+          "contact": {
+            "heading": "Visit us",
+            "intro": "Come and see us.",
+            "phone": "+44 20 7946 0000"
+          },
+          "pricing": {
+            "heading": "Prices"
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1430,
+      "output_tokens": 498
+    }
+  }
+}

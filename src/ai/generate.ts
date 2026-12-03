@@ -139,24 +139,36 @@ async function callWithRetries(
   }
 }
 
-export async function generateContent(
-  options: GenerateOptions,
-): Promise<GeneratedResult> {
-  const answers = questionnaireAnswersSchema.parse(options.answers);
-  const plan = options.plan ?? planContent(answers, options.template);
-  const schema = generatedContentSchema(plan, answers);
-  const model = options.model ?? DEFAULT_CLAUDE_MODEL;
+/** How a forced tool call is repaired and retried (shared by the questionnaire and the URL path). */
+export interface ForcedToolOptions<T> {
+  client: ClaudeClient;
+  /** The request; its `tool_choice` must force `toolName`. */
+  request: ClaudeMessageParams;
+  toolName: string;
+  /** The schema the tool's input must pass. */
+  schema: z.ZodType<T>;
+  maxRepairs?: number;
+  maxRetries?: number;
+  retryDelayMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/**
+ * One forced tool call, its input validated with `schema`; an invalid input is
+ * sent back as a `tool_result` error listing the issues (up to `maxRepairs`),
+ * and a transient API failure is retried with a backoff (up to `maxRetries`).
+ * The usage of every answered call is summed, also on the error.
+ */
+export async function runForcedTool<T>(
+  options: ForcedToolOptions<T>,
+): Promise<{ data: T; usage: TokenUsage; model: string; attempts: number }> {
+  const { request, toolName, schema } = options;
   const maxRepairs = options.maxRepairs ?? 2;
   const retry = {
     maxRetries: options.maxRetries ?? 2,
     retryDelayMs: options.retryDelayMs ?? 1000,
     sleep: options.sleep ?? realSleep,
   };
-
-  const request = buildRequest(plan, answers, {
-    model,
-    maxTokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,
-  });
   const messages = [...request.messages];
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, calls: 0 };
   let lastIssues: readonly z.core.$ZodIssue[] = [];
@@ -191,7 +203,7 @@ export async function generateContent(
       (block): block is Extract<ClaudeContentBlock, { type: "tool_use" }> =>
         block.type === "tool_use",
     );
-    const call = toolCalls.find((block) => block.name === TOOL_NAME);
+    const call = toolCalls.find((block) => block.name === toolName);
     if (!call) {
       throw new AiGenerationError(
         "no_output",
@@ -205,8 +217,7 @@ export async function generateContent(
     const parsed = schema.safeParse(call.input);
     if (parsed.success) {
       return {
-        content: parsed.data as GeneratedContent,
-        plan,
+        data: parsed.data,
         usage,
         model: reply.model,
         attempts: usage.calls,
@@ -226,7 +237,7 @@ export async function generateContent(
                 type: "tool_result" as const,
                 tool_use_id: block.id,
                 is_error: true,
-                content: `The content is not valid. Fix these problems and call ${TOOL_NAME} again with the complete corrected content:\n${describeIssues(lastIssues)}`,
+                content: `The content is not valid. Fix these problems and call ${toolName} again with the complete corrected content:\n${describeIssues(lastIssues)}`,
               }
             : {
                 type: "tool_result" as const,
@@ -244,6 +255,30 @@ export async function generateContent(
     `The AI content was still not valid after ${maxRepairs} repair${maxRepairs === 1 ? "" : "s"}`,
     { issues: lastIssues, usage },
   );
+}
+
+export async function generateContent(
+  options: GenerateOptions,
+): Promise<GeneratedResult> {
+  const answers = questionnaireAnswersSchema.parse(options.answers);
+  const plan = options.plan ?? planContent(answers, options.template);
+  const request = buildRequest(plan, answers, {
+    model: options.model ?? DEFAULT_CLAUDE_MODEL,
+    maxTokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,
+  });
+  const result = await runForcedTool({
+    ...options,
+    request,
+    toolName: TOOL_NAME,
+    schema: generatedContentSchema(plan, answers),
+  });
+  return {
+    content: result.data,
+    plan,
+    usage: result.usage,
+    model: result.model,
+    attempts: result.attempts,
+  };
 }
 
 /**

@@ -27,6 +27,7 @@ export {
   type ColourUse,
   type ExtractedBlock,
   type ExtractedColours,
+  type ExtractedContact,
   type ExtractedFont,
   type ExtractedLink,
   type ExtractedPage,

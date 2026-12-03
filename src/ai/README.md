@@ -24,6 +24,16 @@ Answers in, a valid spec out, with the Claude API behind a narrow interface. Ser
 - **Not here:** saving (the generation flow in `src/crm/generation` calls `saveSite`), the rate and cost limits and the usage log (P3.7, in `src/crm`), the brand style to tokens (P3.4), images (the AI never writes media; sections have none yet).
 - **A real call needs the owner's key** and is billed per token by Anthropic. No free tier is confirmed, so nothing in the repo or in the tests calls the API. Tests use `createMockClaude` and the synthetic fixtures in `tests/fixtures/claude/`.
 
+## Scraped site to content (P7.3)
+
+The URL path's mapping: what `src/scrape` extracted (`SiteExtract`, P7.2) in, a valid spec out. The same rules as the questionnaire path: the AI writes text for fixed slots only, every answer is checked with Zod and repaired, token usage is summed. Library code: no route or screen calls it until P7.8.
+
+- `scrape-plan.ts`: `planScrapedSite(site, template?)` decides the pages and slots (hero, about, services, contact; the footer is code's) from the pages' addresses and the blocks' headings, takes the contact details from the source (`mailto:`, `tel:`, `<address>`; contact is left out when there are none), the SEO description from the home page's, and the language from `<html lang>`. Each slot's source text is capped (`SCRAPE_LIMITS`) and has emails, phone numbers and addresses replaced. Picture addresses and the logo are kept for P7.4. A site with no text throws `ScrapeMappingError("no_text")`. `scrapedContentSchema(plan)` is the answer: `siteName`, one key per slot, `seo` only when the source had no description, plain text and strict objects.
+- `scrape-prompt.ts`: the system prompt, the user prompt (the source text in a fenced block declared to be data), and the forced tool `write_site_from_source` whose input schema is the Zod schema as JSON Schema. No page, link or picture address and no contact detail is sent.
+- `scrape-generate.ts`: `generateScrapedContent` (one forced tool call through `runForcedTool`, the loop shared with `generateContent`) and `mapScrapedSite`, the whole step, which also returns the warnings, the usage and the picture addresses per section id.
+- `scrape-apply.ts`: `applyScrapedContent` builds the new spec: ids, types, variants, the template's order, hero button target, navigation, footer and contact details from code and the source; `source` is `{ origin: "url", sourceUrl }`; no media.
+- **Not here:** importing pictures (P7.4), choosing colours and fonts (P7.5; the tokens are the template's), redirects (P7.6), storing the source for re-generation and failure handling (P7.7), address checks (P7.8).
+
 ## Other AI services (P3.7a)
 
 `ClaudeClient` (`client.ts`) is the provider-neutral interface; only its name is Claude's. A second implementation lets an organisation use another service without touching the prompts, repair or usage count.
