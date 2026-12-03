@@ -1,4 +1,10 @@
-import { DEFAULT_TEMPLATE, type SiteSpec, type SiteTemplate } from "@/spec";
+import {
+  DEFAULT_TEMPLATE,
+  scrapedStyleTokens,
+  type ScrapedStyleChoice,
+  type SiteSpec,
+  type SiteTemplate,
+} from "@/spec";
 import type { ScrapedImage, SiteExtract } from "@/scrape";
 import { DEFAULT_CLAUDE_MODEL, type ClaudeClient } from "./client";
 import { DEFAULT_MAX_TOKENS, runForcedTool, type TokenUsage } from "./generate";
@@ -85,12 +91,19 @@ export interface MapScrapedSiteOptions extends ScrapeGenerateOptions {
   siteId?: string;
   now?: Date;
   updatedBy: string;
+  /**
+   * The colours and fonts the person confirmed (P7.5). Checked with
+   * `scrapedStyleChoiceSchema` before any AI call; a refused choice throws a
+   * `ZodError`. Without it the template's tokens are used.
+   */
+  style?: ScrapedStyleChoice;
 }
 
 /**
- * The whole step: the plan, the AI text, and the text placed in a new spec.
- * The result is a valid `SiteSpec`, plus the warnings, the token usage for the
- * cost log, and the picture addresses (per section, and the logo) for P7.4.
+ * The whole step: the plan, the AI text, and the text placed in a new spec,
+ * with the confirmed colours and fonts as its tokens (P7.5). The result is a
+ * valid `SiteSpec`, plus the warnings, the token usage for the cost log, and
+ * the picture addresses (per section, and the logo) for P7.4.
  */
 export async function mapScrapedSite(options: MapScrapedSiteOptions): Promise<{
   spec: SiteSpec;
@@ -102,12 +115,16 @@ export async function mapScrapedSite(options: MapScrapedSiteOptions): Promise<{
   attempts: number;
 }> {
   const template = options.template ?? DEFAULT_TEMPLATE;
+  const tokens = options.style
+    ? scrapedStyleTokens(options.style, template).tokens
+    : undefined;
   const result = await generateScrapedContent({ ...options, template });
   const applied = applyScrapedContent(result, {
     sourceUrl: options.sourceUrl,
     siteId: options.siteId ?? "pending",
     now: (options.now ?? new Date()).toISOString(),
     updatedBy: options.updatedBy,
+    ...(tokens ? { tokens } : {}),
   });
   return {
     ...applied,

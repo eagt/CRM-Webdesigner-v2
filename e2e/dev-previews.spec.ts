@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * P3.8: the /dev preview pages (`/dev/generation/<state>`, `/dev/site/...`)
- * exist only with ENABLE_DEV_PREVIEWS=true.
+ * P3.8: the /dev preview pages (`/dev/generation/<state>`, `/dev/site/...`,
+ * and since P7.5 `/dev/site-import/<state>`) exist only with
+ * ENABLE_DEV_PREVIEWS=true.
  *
  * One build, two servers (`playwright.config.ts`): the default server has the
  * flag on, so every other e2e and screenshot test can open the previews; the
@@ -20,6 +21,7 @@ const PREVIEWS = [
   "/dev/generation/working",
   "/dev/site/valid-studio",
   "/dev/site/valid-studio/services",
+  "/dev/site-import/suggested",
 ];
 
 test.describe("with the flag on", () => {

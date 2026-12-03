@@ -24,6 +24,7 @@ The site spec: Zod schemas, the TypeScript types inferred from them, spec versio
 - `migrate.ts`: `migrateSpec(input) -> SiteSpec`, the runner `createMigrator`, the step types and `SpecMigrationError`. See "Schema version and migrations" below.
 - `migrations.ts`: `specMigrations`, the real history: one pure step per version (today `1`, the move to version 2).
 - `diff.ts`: `diffSpecs(before, after) -> SpecDiff`, `isSpecDiffEmpty`, `REVISION_META_KEYS` and the result types (`ValueChange`, `CollectionDiff`, `SectionsDiff`...). See "Version diff" below.
+- `scraped-style.ts` (P7.5): the confirm step of the URL path. `suggestScrapedStyle` (brand colour candidates and matched fonts from what the scraper counted), `scrapedStyleChoiceSchema`, `scrapedStyleTokens`. See "Scraped colours and fonts" below.
 - `templates.ts` (P3.5): `SiteTemplate` (tokens, one variant per section type, a section order per kind of page), `TEMPLATES`, `DEFAULT_TEMPLATE` (`essential`), `findTemplate`, `templateTokens`, `orderSections`, `CUSTOM_TEMPLATE_ID`. See "Templates" below.
 - `primitives.ts`: ids, slugs, URLs, colours and link targets shared by the two files above. Internal; not exported from `@/spec`.
 
@@ -191,6 +192,17 @@ A form may only post to a third-party service, so an exported site never depends
 - **`brandToTokens(brand, template?)`**: the template's tokens (P3.5; `DEFAULT_TOKENS` when there is none) with the brand's `fonts` and, when a colour was given, its `colors` (`brandPalette`; `adjustedColors` says what was moved). Nothing else is touched, so a large ratio is never paired with `fluid: false` unless a template does it (its tokens are tested). `brandColors(colour, template?)` returns the template's palette when no colour was given. `starterSpec` calls it with `DEFAULT_TEMPLATE`. See "Templates".
 - The logo is not mapped (a media item needs dimensions and alt text: P4.4). No schema change, no `schemaVersion` bump.
 - Tests: `tests/spec/brand.test.ts`.
+
+## Scraped colours and fonts (P7.5)
+
+`scraped-style.ts` turns the colours and fonts the scraper counted (P7.2) into tokens, through a choice the person confirms. Pure and deterministic, browser-safe (the confirm screen runs it live). Its input types (`ScrapedStyleInput`) are declared here, because this folder imports nothing; `SiteExtract`'s `colours` and `fonts` fit them.
+
+- **`brandColourCandidates(colours)`**: only chromatic colours (OKLCH chroma at least `MIN_BRAND_CHROMA`, 0.04): white, black and greys are never offered. The `theme-color` first when it is chromatic (the site declared it), then the rest by uses added up over backgrounds, text and accents, ties by code; at most `MAX_COLOUR_CANDIDATES` (6). Anything that is not `#rrggbb` is skipped.
+- **`matchScrapedFonts(fonts, template?)`**: the most used family is the body, the next the headings (one family for both when there is one). A listed family offered for its role is kept (`kind: "source"`). Any other (`nearest`, `why: "unlisted"` or `"role"`) takes the family of the listed pairing that fits best by category (`scrapedFontCategory`: listed category, else "Sans" in the name, else serif words or well-known serifs, else sans-serif). No font: the template's (`template`).
+- **`suggestScrapedStyle(input, template?)`**: the candidates, the font matches, and `choice` (the first candidate or `null`, and the two families).
+- **`scrapedStyleChoiceSchema`**: `brandColor` (hex or `null`) and two listed families, each offered for its role, spelled as listed. Strict.
+- **`scrapedStyleTokens(choice, template?)`**: the template's tokens with `brandPalette({ brandColor })` (light theme: generated palette, the primary moved by `adjustColors` when too light; `null` keeps the template's palette) and the two Google fonts; no `darkColors`. Returns `adjusted` (`{ from, to }` or `null`) and the `checkContrast` report (always passes). Throws on a refused choice.
+- Tests: `tests/spec/scraped-style.test.ts`.
 
 ## Templates
 

@@ -133,6 +133,13 @@ Which AI service an organisation uses: Claude, or any OpenAI-compatible service 
 - **Storage seam:** `MediaStore` (`used`, `put`, `publicUrl`). `supabaseMediaStore(db, organisationId, apiUrl)` writes the `media` bucket with the client it is given and refuses a path outside the organisation. Give it a signed-in person's client and the storage policies decide (admin and team write; a client, another organisation and nobody signed in cannot: `tests/integration/media-import.test.ts`).
 - **Not yet called:** no route or screen uses it until P7.8 (address checks). The caller reads the organisation's `maxUploadMb` (`uploadLimitBytes`), passes `fetch` and the AI client, meters the usage (P3.7) and saves the spec. Files written before a failed save stay in storage (P7.7).
 
+## Site import: confirm colours and fonts (P7.5)
+
+`site-import/StyleConfirm.tsx`: the step between reading a site and generating it. It takes what the scraper counted (`site`: `SiteExtract`'s `colours` and `fonts`) and the template, shows `suggestScrapedStyle`'s suggestion and lets the person change it: the brand colour (the source's chromatic colours, the template's colours, or another code), the palette that will be stored (`scrapedStyleTokens`: generated, contrast-checked, with a note when the brand colour was moved), and the heading and body fonts (listed families only, each with a note on where the suggestion came from). "Accept and Generate" calls `onAccept` with a choice that passes `scrapedStyleChoiceSchema`; "Reset to Suggestions" goes back. Words in `site-import/strings.ts`; styles use the CRM tokens only.
+
+- **Not yet reachable:** a pure component with no server call. Until P7.8 opens the import route it is shown only at `/dev/site-import/<state>` (fixed data, `ENABLE_DEV_PREVIEWS=true`). P7.8 passes the extract and runs `mapScrapedSite({ style })`, which checks the choice again.
+- Tests: `tests/crm/style-confirm.test.tsx` (with axe), `screenshots/site-import.spec.ts`.
+
 ## Edit the answers of a stored site (P4.11)
 
 `edit-answers.ts` reads and saves a stored site's questionnaire answers (plain functions over the actor; outcomes, never throws) and `edit-answers-action.ts` are the server actions. `edit-answers/EditAnswersScreen.tsx` reuses `Questionnaire`, saves through an `AnswersHost`, then shows the generation flow so the team can write a section or the whole site again. Saving never calls the AI; the rewrite is the generation flow's own request.

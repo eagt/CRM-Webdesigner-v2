@@ -19,7 +19,7 @@ Run only one Playwright invocation at a time on this machine.
 
 ### The /dev preview pages and `ENABLE_DEV_PREVIEWS` (P3.8)
 
-`/dev/generation/<state>` and `/dev/site/<fixture>/<page>` are fixed-data views for the screenshot and e2e tests, not part of the product. They are served only when `ENABLE_DEV_PREVIEWS=true`; without it every `/dev/*` address is a 404 (a Vercel preview, production, a plain `pnpm build && pnpm start`).
+`/dev/generation/<state>`, `/dev/site-import/<state>` (P7.5) and `/dev/site/<fixture>/<page>` are fixed-data views for the screenshot and e2e tests, not part of the product. They are served only when `ENABLE_DEV_PREVIEWS=true`; without it every `/dev/*` address is a 404 (a Vercel preview, production, a plain `pnpm build && pnpm start`).
 
 - **It must hold at build time and at serve time.** The pages are generated at `pnpm build` (`generateStaticParams`). Built without the flag, nothing is prerendered (the build lists only `/dev/generation/off` and `/dev/site/off`, placeholders that render as a 404, because Cache Components needs at least one param). Built with the flag and served without it, `src/proxy.ts` still answers 404, because it reads the flag on every request.
 - `playwright.config.ts` sets it for the build and the server; `.github/workflows/ci.yml` and `linux-screenshot-baselines.yml` set it for the build step and the Playwright step. `.env.example` has it commented out. Never set it on Vercel.
@@ -299,6 +299,12 @@ No test makes an AI call: the unit and integration tests use `createMockClaude` 
 - `tests/crm/generation-flow.test.tsx` (component): ready, working (focus, no buttons, a double click cannot send twice, the slow-wait message with fake timers), done (version, warnings in the plan's words, sections, the confirmation and Cancel), every failure (plain words, focus, retry sends the same request or "again" on the saved site, a conflict offers the newer version and then rewrites from it, a request that throws says no answer came back and shows none of its text), the questionnaire screen handing the answers over, and **axe on every state and on every failure code**.
 - `e2e/questionnaire.spec.ts`: the real server action in the production build answers "You are not signed in" with nobody signed in, keeps the answers and contacts no other host; every preview state at 320, 390 and 1280px has no horizontal scroll, buttons of at least 44px and no axe violations with colour contrast (this found a real one: a button's accessible name must contain its visible text).
 - `screenshots/generation.spec.ts`: working, failed three ways, done, done with a warning and the confirmation, at seven widths (`generation-<state>-screenshot-<width>-<platform>.png`). The questionnaire's completion page (`questionnaire-done`) changed too. The `-darwin` files are committed; the `-linux` files come from the workflow in "Linux screenshot baselines".
+
+### Site import confirm step (P7.5)
+
+- `tests/spec/scraped-style.test.ts` (unit): brand colour candidates (none, theme colour only, neutrals skipped, uses added up, ties, limit, bad codes), font category and matching (none, listed, unlisted sans and serif, wrong role, heading over body, determinism), the choice schema, and the tokens (template fallback, generated palette, a too-light brand colour adjusted and passing `checkContrast`).
+- `tests/crm/style-confirm.test.tsx` (component, axe): the suggestion, changing the colour (another candidate, the template's, a typed code and a bad one), the fonts offered per role, accept, reset, a site that gave nothing, and the button labels.
+- `screenshots/site-import.spec.ts`: `/dev/site-import/<state>` (`suggested`, `adjusted`, `nothing-found`) at every width (3 images x 7 widths), no other host. `-linux` baselines from the workflow only.
 
 ## Continuous integration (P0.5)
 

@@ -8,7 +8,12 @@ import {
   SCRAPE_TOOL_NAME,
   ScrapeMappingError,
 } from "@/ai";
-import { DEFAULT_TEMPLATE, siteSpecSchema } from "@/spec";
+import {
+  DEFAULT_TEMPLATE,
+  scrapedStyleTokens,
+  siteSpecSchema,
+  templateTokens,
+} from "@/spec";
 import { createMockClaude, loadClaudeFixture } from "../mocks/claude";
 import { noSleep } from "./helpers";
 import { bakerySite, ORIGIN, siteOf } from "./scrape-helpers";
@@ -182,5 +187,58 @@ describe("mapScrapedSite", () => {
       src: `${ORIGIN}/img/logo.png`,
       alt: "Fennel & Flour logo",
     });
+  });
+
+  it("keeps the template's tokens when no colours and fonts were confirmed", async () => {
+    const result = await mapScrapedSite({
+      client: createMockClaude([good()]),
+      site: bakerySite(),
+      sourceUrl: `${ORIGIN}/`,
+      updatedBy: "user_1",
+      sleep: noSleep,
+    });
+    expect(result.spec.design.tokens).toEqual(templateTokens(DEFAULT_TEMPLATE));
+  });
+
+  // P7.5: the confirmed colours and fonts become the spec's tokens.
+  it("uses the confirmed colours and fonts, contrast-adjusted", async () => {
+    const style = {
+      brandColor: "#facc15",
+      headingFont: "Playfair Display",
+      bodyFont: "Source Sans 3",
+    };
+    const result = await mapScrapedSite({
+      client: createMockClaude([good()]),
+      site: bakerySite(),
+      sourceUrl: `${ORIGIN}/`,
+      updatedBy: "user_1",
+      sleep: noSleep,
+      style,
+    });
+    expect(result.spec.design.tokens).toEqual(scrapedStyleTokens(style).tokens);
+    expect(result.spec.design.tokens.colors.primary).not.toBe("#facc15");
+    expect(result.spec.design.tokens.fonts.heading.family).toBe(
+      "Playfair Display",
+    );
+    expect(siteSpecSchema.safeParse(result.spec).success).toBe(true);
+  });
+
+  it("refuses a confirmed choice with an unlisted font before any AI call", async () => {
+    const claude = createMockClaude([good()]);
+    await expect(
+      mapScrapedSite({
+        client: claude,
+        site: bakerySite(),
+        sourceUrl: `${ORIGIN}/`,
+        updatedBy: "user_1",
+        sleep: noSleep,
+        style: {
+          brandColor: null,
+          headingFont: "Open Sans",
+          bodyFont: "Inter",
+        },
+      }),
+    ).rejects.toThrow();
+    expect(claude.calls).toHaveLength(0);
   });
 });

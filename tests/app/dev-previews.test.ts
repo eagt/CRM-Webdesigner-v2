@@ -6,6 +6,11 @@ import {
   isPreviewState,
   PREVIEW_STATES,
 } from "@/app/(app)/dev/generation/states";
+import { requireImportPreviewState } from "@/app/(app)/dev/site-import/guard";
+import {
+  IMPORT_PREVIEW_STATES,
+  importPreviewParams,
+} from "@/app/(app)/dev/site-import/states";
 import { allParams, planFor } from "@/app/(site)/dev/site/plan";
 import { proxy } from "@/proxy";
 
@@ -76,6 +81,27 @@ describe("the generation preview page guard", () => {
     expect(requirePreviewState("working")).toBe("working");
     for (const name of ["constructor", "toString", "nope"]) {
       expect(() => requirePreviewState(name), name).toThrow(NOT_FOUND);
+    }
+  });
+});
+
+describe("the site import preview page guard (P7.5)", () => {
+  it("is a 404 for everything, and builds only a placeholder, while the flag is off", () => {
+    off();
+    expect(importPreviewParams()).toEqual([{ state: "off" }]);
+    for (const name of Object.keys(IMPORT_PREVIEW_STATES)) {
+      expect(() => requireImportPreviewState(name), name).toThrow(NOT_FOUND);
+    }
+  });
+
+  it("returns a real state, and 404s a prototype name, while the flag is on", () => {
+    on();
+    expect(importPreviewParams()).toEqual(
+      Object.keys(IMPORT_PREVIEW_STATES).map((state) => ({ state })),
+    );
+    expect(requireImportPreviewState("suggested")).toBe("suggested");
+    for (const name of ["constructor", "toString", "nope"]) {
+      expect(() => requireImportPreviewState(name), name).toThrow(NOT_FOUND);
     }
   });
 });
