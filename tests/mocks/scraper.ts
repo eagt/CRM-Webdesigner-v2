@@ -1,26 +1,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import type { ScrapedPage, Scraper } from "@/scrape";
+
+export type { ScrapedPage, Scraper };
+
 /**
- * Stand-in for the URL scraper in tests (Playwright or Firecrawl, chosen in
- * P7.1). Serves recorded pages from tests/fixtures/scraper/ and never touches
- * the network. When the real scraper lands, move `Scraper` and `ScrapedPage`
- * to its module and have this mock import them.
+ * Stand-in for the URL scraper in tests (`src/scrape`, P7.1). Serves recorded
+ * pages from tests/fixtures/scraper/ and never touches the network. The types
+ * come from the scraper's own module, so the two cannot drift apart.
  */
-
-export interface ScrapedPage {
-  url: string;
-  status: number;
-  title: string;
-  html: string;
-  text: string;
-  links: string[];
-  images: { src: string; alt: string }[];
-}
-
-export interface Scraper {
-  scrape(url: string): Promise<ScrapedPage>;
-}
 
 export interface MockScraper extends Scraper {
   /** URLs requested, in order. */

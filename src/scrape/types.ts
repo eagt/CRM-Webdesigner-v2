@@ -1,0 +1,58 @@
+/**
+ * What the scraper reads from a page (P7.1). Plain data, so the AI mapping
+ * (P7.3) and the tests can use it without the scraper itself.
+ */
+
+export interface ScrapedImage {
+  /** Absolute address. */
+  src: string;
+  /** The `alt` text, or "" when the page gave none. */
+  alt: string;
+}
+
+export interface ScrapedPage {
+  /** The address the page was read from, after redirects. */
+  url: string;
+  status: number;
+  title: string;
+  /** The page's HTML as served (for P7.2's deeper extraction). */
+  html: string;
+  /** The visible text: no script, style or hidden template; one block per line. */
+  text: string;
+  /** Absolute http(s) addresses of the links, in page order, once each, without `#…`. */
+  links: string[];
+  images: ScrapedImage[];
+}
+
+export interface Scraper {
+  scrape(url: string): Promise<ScrapedPage>;
+}
+
+/** Why a page could not be read. */
+export type ScrapeErrorKind =
+  | "invalid-url" // not an http(s) address
+  | "blocked" // robots.txt does not allow it
+  | "http" // the server answered with an error status
+  | "not-html" // not a web page (a PDF, an image...)
+  | "too-large" // over the size limit
+  | "timeout" // no answer in time
+  | "network"; // no answer at all
+
+export class ScrapeError extends Error {
+  readonly kind: ScrapeErrorKind;
+  readonly url: string;
+  readonly status: number | undefined;
+
+  constructor(
+    kind: ScrapeErrorKind,
+    url: string,
+    message: string,
+    status?: number,
+  ) {
+    super(message);
+    this.name = "ScrapeError";
+    this.kind = kind;
+    this.url = url;
+    this.status = status;
+  }
+}

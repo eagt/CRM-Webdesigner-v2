@@ -315,7 +315,7 @@ Each part of the `stack` job runs only when the pull request's files can affect 
 | --- | --- |
 | Integration | docs and `*.md`, `.githooks/`, `tools/`, `e2e/`, `screenshots/`, `src/sections/`, `src/renderer/` |
 | e2e | docs and `*.md`, `.githooks/`, `tools/`, `tests/`, `screenshots/` |
-| Screenshots | docs and `*.md`, `.githooks/`, `tools/`, `tests/`, `e2e/`, `supabase/`, `src/ai/`, `src/export/` |
+| Screenshots | docs and `*.md`, `.githooks/`, `tools/`, `tests/`, `e2e/`, `supabase/`, `src/ai/`, `src/export/`, `src/scrape/` |
 
 A change to a workflow, `package.json`, the lockfile or any config file is on no skip list, so it runs everything. If you add a folder whose change should not trigger a part, add it to the matching skip list in `ci.yml` and to this table.
 
@@ -384,7 +384,7 @@ Unknown URLs throw. Fixtures are JSON in `tests/fixtures/scraper/`.
 
 **Recording new fixtures:** do it by hand, once, outside the test run: make the real call in a throwaway script, save the response as a fixture JSON, review it for personal or secret data, and commit it. Tests only ever replay.
 
-The Claude mock already imports the `ClaudeClient` types from `src/ai/client.ts` (P3.3). When the scraper (P7.1) exists, move the `Scraper` interface into its module and have the mock import it, so it cannot drift from the real shape.
+The Claude mock imports the `ClaudeClient` types from `src/ai/client.ts` (P3.3), and the scraper mock imports `Scraper` and `ScrapedPage` from `src/scrape` (P7.1), so neither can drift from the real shape.
 
 ## Curated fonts (P2.5)
 
