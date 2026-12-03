@@ -56,7 +56,11 @@ describe("applyScrapedContent", () => {
       tokens: templateTokens(DEFAULT_TEMPLATE),
     });
     expect(spec.mediaLibrary).toEqual([]);
-    expect(spec.redirects).toEqual([]);
+    // P7.6: the old addresses that are not the new pages' own.
+    expect(spec.redirects).toEqual([
+      { from: "/about-us", to: "/about" },
+      { from: "/menu", to: "/services" },
+    ]);
   });
 
   it("sets the pages, section ids, types, variants and order from code, and a footer on every page", () => {

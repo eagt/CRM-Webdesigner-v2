@@ -12,3 +12,4 @@ export * from "./scrape-generate";
 export * from "./scrape-media";
 export * from "./scrape-plan";
 export * from "./scrape-prompt";
+export * from "./scrape-redirects";
