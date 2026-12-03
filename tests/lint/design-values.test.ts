@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { ESLint } from "eslint";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BREAKPOINTS, DEFAULT_TOKENS, OPTIONAL_BREAKPOINTS } from "@/spec";
 import { tokensToCss, tokensToCssVariables } from "@/renderer";
 import {
@@ -543,6 +543,13 @@ describe("section style files", () => {
 
 const eslint = new ESLint();
 const RULE = "design/no-hardcoded-design-values";
+
+// The first lint loads the whole config and TypeScript (about 2 s on an idle
+// machine, over 5 s on a busy one); later ones take milliseconds. Pay that
+// once here, under its own limit, so it is never charged to the first case.
+beforeAll(async () => {
+  await eslint.lintText("", { filePath: "src/sections/warm-up.tsx" });
+}, 60_000);
 
 async function designMessages(
   filePath: string,

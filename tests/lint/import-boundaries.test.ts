@@ -1,11 +1,18 @@
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 // P0.7: the import boundaries between src/ folders are enforced by ESLint
 // (`importBoundaries` in eslint.config.mjs). These tests lint snippets as if
 // they lived at the given path, so a missing or loosened rule fails here.
 
 const eslint = new ESLint();
+
+// The first lint loads the whole config and TypeScript (about 2 s on an idle
+// machine, over 5 s on a busy one); later ones take milliseconds. Pay that
+// once here, under its own limit, so it is never charged to the first case.
+beforeAll(async () => {
+  await eslint.lintText("", { filePath: "src/spec/warm-up.ts" });
+}, 60_000);
 
 // Only the boundary rule matters here; snippets may also trigger unrelated
 // rules such as unused imports.

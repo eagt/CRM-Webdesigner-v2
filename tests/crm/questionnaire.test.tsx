@@ -678,9 +678,10 @@ describe("Questionnaire: going back", () => {
     for (const name of ["Audience", "Services", "Your Business"]) {
       await act(async () => {
         window.history.back();
-        await new Promise((r) => setTimeout(r, 20));
       });
-      expect(heading().textContent).toBe(name);
+      // Back is asynchronous (popstate): wait for the step, not a fixed time,
+      // which a busy machine can overrun.
+      await waitFor(() => expect(heading().textContent).toBe(name));
     }
     expect(
       (screen.getByLabelText(/business name/i) as HTMLInputElement).value,
