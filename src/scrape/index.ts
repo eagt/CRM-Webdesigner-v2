@@ -8,6 +8,19 @@ export {
   DEFAULT_PAGE_TIMEOUT_MS,
   type FetchScraperOptions,
 } from "./fetch-scraper";
+export {
+  imageSize,
+  PICTURE_TYPES,
+  type ImageSize,
+  type PictureType,
+} from "./image-size";
+export {
+  fetchPicture,
+  DEFAULT_PICTURE_MAX_BYTES,
+  DEFAULT_PICTURE_TIMEOUT_MS,
+  type FetchedPicture,
+  type PictureOptions,
+} from "./picture";
 export { fetchRobots, type Robots, type RobotsOptions } from "./robots";
 export {
   crawlSite,

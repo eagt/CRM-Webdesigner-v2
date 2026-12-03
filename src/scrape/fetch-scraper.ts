@@ -1,4 +1,5 @@
 import { extractPage } from "./parse";
+import { isTimeout, readLimited } from "./read";
 import { ScrapeError, type Scraper, type ScrapedPage } from "./types";
 
 /**
@@ -51,36 +52,17 @@ export function httpUrl(raw: string): URL {
   return url;
 }
 
-async function readLimited(
+async function readText(
   response: Response,
   url: string,
   maxBytes: number,
 ): Promise<string> {
-  const declared = Number(response.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    await response.body?.cancel();
-    throw new ScrapeError("too-large", url, "The page is too large to read.");
-  }
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxBytes) {
-      await reader.cancel();
-      throw new ScrapeError("too-large", url, "The page is too large to read.");
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.byteLength;
-  }
+  const bytes = await readLimited(
+    response,
+    url,
+    maxBytes,
+    "The page is too large to read.",
+  );
   const charset = /charset=([^;]+)/i
     .exec(response.headers.get("content-type") ?? "")?.[1]
     ?.trim();
@@ -111,8 +93,7 @@ export function createFetchScraper(options: FetchScraperOptions = {}): Scraper {
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (error) {
-        const name = (error as { name?: string } | null)?.name;
-        if (name === "TimeoutError" || name === "AbortError") {
+        if (isTimeout(error)) {
           throw new ScrapeError(
             "timeout",
             url,
@@ -141,14 +122,11 @@ export function createFetchScraper(options: FetchScraperOptions = {}): Scraper {
       }
       let html: string;
       try {
-        html = await readLimited(response, finalUrl, maxBytes);
+        html = await readText(response, finalUrl, maxBytes);
       } catch (error) {
         if (error instanceof ScrapeError) throw error;
-        const name = (error as { name?: string } | null)?.name;
         throw new ScrapeError(
-          name === "TimeoutError" || name === "AbortError"
-            ? "timeout"
-            : "network",
+          isTimeout(error) ? "timeout" : "network",
           finalUrl,
           "The page could not be read in full.",
         );
