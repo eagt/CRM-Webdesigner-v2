@@ -9,13 +9,15 @@ import designLint from "./tools/design-lint/eslint-plugin.mjs";
 // Only the imports we can match by text are covered: the "@/" alias and
 // relative paths that climb ("../crm"). Tested in tests/lint/.
 export const importBoundaries = {
-  spec: ["sections", "renderer", "editor", "crm", "ai", "export"],
-  sections: ["renderer", "editor", "crm", "ai", "export"],
-  renderer: ["editor", "crm", "ai", "export"],
+  spec: ["sections", "renderer", "editor", "crm", "ai", "export", "scrape"],
+  sections: ["renderer", "editor", "crm", "ai", "export", "scrape"],
+  renderer: ["editor", "crm", "ai", "export", "scrape"],
   editor: [],
   crm: [],
   ai: ["sections", "renderer", "editor", "crm", "export"],
-  export: ["editor", "crm", "ai"],
+  export: ["editor", "crm", "ai", "scrape"],
+  // P7.1: reads other sites on our servers; knows the spec at most.
+  scrape: ["sections", "renderer", "editor", "crm", "ai", "export"],
 };
 
 const boundaryConfigs = Object.entries(importBoundaries)

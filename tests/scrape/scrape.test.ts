@@ -1,0 +1,283 @@
+import { describe, expect, it } from "vitest";
+import {
+  crawlSite,
+  createFetchScraper,
+  extractPage,
+  fetchRobots,
+  ScrapeError,
+  SCRAPER_USER_AGENT,
+  type Scraper,
+} from "@/scrape";
+
+// P7.1: the URL scraper. Plain fetch and an HTML parser on our own server (no
+// paid service, no account), behind the `Scraper` interface. No test touches
+// the network: every request goes to a fake `fetch`.
+
+type Routes = Record<
+  string,
+  { status?: number; type?: string; body: string; url?: string } | Error
+>;
+
+function fakeFetch(routes: Routes) {
+  const calls: { url: string; headers: Headers }[] = [];
+  const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    calls.push({ url, headers: new Headers(init?.headers) });
+    const route = routes[url];
+    if (route instanceof Error) throw route;
+    if (!route) return new Response("not found", { status: 404 });
+    const response = new Response(route.body, {
+      status: route.status ?? 200,
+      headers: { "content-type": route.type ?? "text/html; charset=utf-8" },
+    });
+    if (route.url) Object.defineProperty(response, "url", { value: route.url });
+    else Object.defineProperty(response, "url", { value: url });
+    return response;
+  };
+  return { fetch: fetch as typeof globalThis.fetch, calls };
+}
+
+const page = (body: string, head = "<title>Home</title>") =>
+  `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
+
+describe("extractPage", () => {
+  it("reads the title, the visible text, the links and the pictures, with addresses made absolute", () => {
+    const html = page(
+      `<header><nav><a href="/about">About</a> <a href="services#top">Services</a></nav></header>
+       <main><h1>Fresh   bread</h1><p>Every <b>morning</b>.</p>
+       <img src="/img/loaf.jpg" alt="A loaf"><img src="https://cdn.example.org/x.png">
+       <script>var hidden = 1;</script><style>p{}</style>
+       <a href="mailto:hi@example.com">Mail</a><a href="https://other.example.org/">Elsewhere</a>
+       <a href="/about">About again</a></main>`,
+    );
+    const result = extractPage(html, "https://bakery.example.com/home/");
+    expect(result.title).toBe("Home");
+    expect(result.text).toContain("Fresh bread");
+    expect(result.text).toContain("Every morning.");
+    expect(result.text).not.toContain("hidden");
+    expect(result.links).toEqual([
+      "https://bakery.example.com/about",
+      "https://bakery.example.com/home/services",
+      "https://other.example.org/",
+    ]);
+    expect(result.images).toEqual([
+      { src: "https://bakery.example.com/img/loaf.jpg", alt: "A loaf" },
+      { src: "https://cdn.example.org/x.png", alt: "" },
+    ]);
+  });
+
+  it("follows the page's <base> address", () => {
+    const html = page(`<a href="team">Team</a>`, `<base href="/site/">`);
+    expect(extractPage(html, "https://a.example/x/y").links).toEqual([
+      "https://a.example/site/team",
+    ]);
+  });
+});
+
+describe("createFetchScraper", () => {
+  it("fetches a page with a plain user agent and returns what it found", async () => {
+    const { fetch, calls } = fakeFetch({
+      "https://bakery.example.com/": { body: page("<h1>Hello</h1>") },
+    });
+    const scraped = await createFetchScraper({ fetch }).scrape(
+      "https://bakery.example.com/",
+    );
+    expect(scraped.status).toBe(200);
+    expect(scraped.title).toBe("Home");
+    expect(scraped.text).toContain("Hello");
+    expect(calls[0]!.headers.get("user-agent")).toBe(SCRAPER_USER_AGENT);
+    expect(SCRAPER_USER_AGENT).not.toMatch(/@|webdesigner|crm/i);
+  });
+
+  it("refuses an address that is not http or https", async () => {
+    const { fetch } = fakeFetch({});
+    for (const url of [
+      "ftp://a.example/",
+      "javascript:alert(1)",
+      "not a url",
+    ]) {
+      await expect(
+        createFetchScraper({ fetch }).scrape(url),
+      ).rejects.toMatchObject({ kind: "invalid-url" });
+    }
+  });
+
+  it("says why a page could not be read: an error status, not a web page, too large, no answer", async () => {
+    const { fetch } = fakeFetch({
+      "https://a.example/missing": { status: 404, body: "" },
+      "https://a.example/file.pdf": { type: "application/pdf", body: "%PDF" },
+      "https://a.example/big": { body: "x".repeat(2_000) },
+      "https://a.example/down": new TypeError("fetch failed"),
+    });
+    const scraper = createFetchScraper({ fetch, maxBytes: 1_000 });
+    const kind = (url: string) =>
+      scraper.scrape(url).then(
+        () => "ok",
+        (error: ScrapeError) => error.kind,
+      );
+    expect(await kind("https://a.example/missing")).toBe("http");
+    expect(await kind("https://a.example/file.pdf")).toBe("not-html");
+    expect(await kind("https://a.example/big")).toBe("too-large");
+    expect(await kind("https://a.example/down")).toBe("network");
+  });
+
+  it("gives up on a page that takes too long", async () => {
+    const slow = (async (_input: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("aborted", "TimeoutError")),
+        );
+      })) as typeof globalThis.fetch;
+    await expect(
+      createFetchScraper({ fetch: slow, timeoutMs: 20 }).scrape(
+        "https://a.example/",
+      ),
+    ).rejects.toMatchObject({ kind: "timeout" });
+  });
+});
+
+describe("fetchRobots", () => {
+  it("follows robots.txt for our user agent and for everyone", async () => {
+    const { fetch } = fakeFetch({
+      "https://a.example/robots.txt": {
+        type: "text/plain",
+        body: "User-agent: *\nDisallow: /private/\n",
+      },
+    });
+    const robots = await fetchRobots("https://a.example", { fetch });
+    expect(robots.isAllowed("https://a.example/about")).toBe(true);
+    expect(robots.isAllowed("https://a.example/private/x")).toBe(false);
+  });
+
+  it("allows everything when there is no robots.txt, and nothing when the server fails (RFC 9309)", async () => {
+    const missing = await fetchRobots("https://a.example", {
+      fetch: fakeFetch({}).fetch,
+    });
+    expect(missing.isAllowed("https://a.example/any")).toBe(true);
+    const failing = await fetchRobots("https://a.example", {
+      fetch: fakeFetch({
+        "https://a.example/robots.txt": { status: 503, body: "" },
+      }).fetch,
+    });
+    expect(failing.isAllowed("https://a.example/any")).toBe(false);
+  });
+});
+
+describe("crawlSite", () => {
+  const site: Routes = {
+    "https://a.example/robots.txt": {
+      type: "text/plain",
+      body: "User-agent: *\nDisallow: /secret\n",
+    },
+    "https://a.example/": {
+      body: page(
+        `<a href="/about">About</a><a href="/secret">Secret</a>
+         <a href="/menu.pdf">Menu</a><a href="https://b.example/">B</a>
+         <a href="/about#team">Team</a><a href="/contact">Contact</a>`,
+      ),
+    },
+    "https://a.example/about": {
+      body: page(`<a href="/">Home</a>`, "<title>About</title>"),
+    },
+    "https://a.example/contact": { body: page("", "<title>Contact</title>") },
+  };
+
+  const options = (routes: Routes, extra = {}) => {
+    const { fetch, calls } = fakeFetch(routes);
+    return {
+      calls,
+      options: {
+        scraper: createFetchScraper({ fetch }),
+        robots: (origin: string) => fetchRobots(origin, { fetch }),
+        ...extra,
+      },
+    };
+  };
+
+  it("reads the pages of one site, once each, in link order, and keeps to robots.txt", async () => {
+    const { options: o, calls } = options(site);
+    const result = await crawlSite("https://a.example/", o);
+    expect(result.pages.map((p) => p.url)).toEqual([
+      "https://a.example/",
+      "https://a.example/about",
+      "https://a.example/contact",
+    ]);
+    expect(result.skipped).toContainEqual({
+      url: "https://a.example/secret",
+      reason: "robots",
+    });
+    // Another host and a file that is not a page are never asked for.
+    const asked = calls.map((c) => c.url);
+    expect(asked).not.toContain("https://b.example/");
+    expect(asked).not.toContain("https://a.example/menu.pdf");
+    expect(asked).not.toContain("https://a.example/secret");
+    expect(result.stoppedBy).toBeNull();
+  });
+
+  it("stops at the page limit and at the time limit, and says so", async () => {
+    const byPages = await crawlSite(
+      "https://a.example/",
+      options(site, { maxPages: 2 }).options,
+    );
+    expect(byPages.pages).toHaveLength(2);
+    expect(byPages.stoppedBy).toBe("pages");
+
+    let clock = 0;
+    const byTime = await crawlSite(
+      "https://a.example/",
+      options(site, {
+        timeBudgetMs: 1_000,
+        now: () => {
+          clock += 600;
+          return clock;
+        },
+      }).options,
+    );
+    expect(byTime.pages.length).toBeLessThan(3);
+    expect(byTime.stoppedBy).toBe("time");
+  });
+
+  it("fails with a reason when the first page cannot be read or is not allowed, and skips a later page that fails", async () => {
+    await expect(
+      crawlSite("https://a.example/secret", options(site).options),
+    ).rejects.toMatchObject({ kind: "blocked" });
+    await expect(
+      crawlSite("https://nothing.example/", options(site).options),
+    ).rejects.toMatchObject({ kind: "http" });
+
+    const broken = { ...site, "https://a.example/about": new TypeError("x") };
+    const result = await crawlSite(
+      "https://a.example/",
+      options(broken).options,
+    );
+    expect(result.pages.map((p) => p.url)).toEqual([
+      "https://a.example/",
+      "https://a.example/contact",
+    ]);
+    expect(result.skipped).toContainEqual(
+      expect.objectContaining({
+        url: "https://a.example/about",
+        reason: "error",
+      }),
+    );
+  });
+
+  it("accepts any Scraper, such as the test mock", async () => {
+    const scraper: Scraper = {
+      scrape: async (url) => ({
+        url,
+        status: 200,
+        title: "T",
+        html: "",
+        text: "",
+        links: [],
+        images: [],
+      }),
+    };
+    const result = await crawlSite("https://c.example/", {
+      scraper,
+      robots: async () => ({ isAllowed: () => true }),
+    });
+    expect(result.pages).toHaveLength(1);
+  });
+});

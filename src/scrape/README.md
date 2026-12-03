@@ -1,0 +1,18 @@
+# src/scrape
+
+Reading an existing website for the URL path (Phase 7): fetch its pages, parse them, keep to its robots.txt and to our limits.
+
+**Principle:** an exported site must run without our servers. The scraper runs only on our servers, when a site is imported; nothing an export needs (`spec`, `sections`, `renderer`) may import it (enforced by lint).
+
+**Belongs here:** fetching and parsing pages (`fetch-scraper.ts`, `parse.ts`), robots.txt (`robots.ts`), the crawl and its limits (`crawl.ts`), and the plain types they return (`types.ts`). Later: the deeper extraction of P7.2 (structure, navigation, colours, fonts) and the address checks of P7.8.
+
+**Must not:** import from `sections`, `renderer`, `editor`, `crm`, `ai` or `export` (enforced by lint); call the AI (mapping is `src/ai`, P7.3); touch the database or storage (importing media is `src/crm`, P7.4); run in the browser; be called by tests (tests pass a fake `fetch`, or use `tests/mocks/scraper.ts`).
+
+## How it reads a site (P7.1)
+
+- **Choice:** plain `fetch` and an HTML parser on our server (`parse5`, MIT; robots.txt with `robots-parser`, MIT). Free, no account, no browser. A page whose text is written by JavaScript after it loads comes back nearly empty; P7.7 tells the person. Firecrawl (1,000 free pages a month, needs an account; AGPL if self-hosted) or a browser can be added later as another `Scraper` behind the same interface. Vercel Hobby runs a function for up to 300 s with Fluid compute (on by default), so a crawl's time budget must stay well under that.
+- `createFetchScraper({ fetch?, userAgent?, timeoutMs?, maxBytes? })`: one page. http(s) only; a plain user agent (`SCRAPER_USER_AGENT`, names no person or product); 10 s and 2 MB per page by default; HTML only. Errors are `ScrapeError` with a `kind`: `invalid-url`, `blocked`, `http`, `not-html`, `too-large`, `timeout`, `network`.
+- `extractPage(html, url)`: title, visible text (no script, style or template; one block per line), links and pictures, made absolute (with `<base href>`), links without `#…`, each once.
+- `fetchRobots(origin)`: RFC 9309: no robots.txt (4xx) allows everything; a server error or no answer allows nothing.
+- `crawlSite(url, { scraper, robots, maxPages = 10, timeBudgetMs = 60 s })`: breadth first, the same origin only, each page once (no `#…`, no trailing slash), links to files (PDF, pictures, archives) not followed. The first page must be readable and allowed (else it throws); a later page that fails or is not allowed is listed in `skipped`. `stoppedBy` says which limit ended it.
+- **Not yet:** private and internal addresses are not blocked (P7.8). No route or screen calls the scraper until then.

@@ -39,6 +39,14 @@ const forbidden: [string, string][] = [
   ["src/ai/map.ts", `import { x } from "../crm/projects";`],
   ["src/export/build.ts", `import { x } from "@/crm/audit";`],
   ["src/export/build.ts", `import { x } from "../ai/client";`],
+  // P7.1: the scraper runs on our servers only; what an export needs never uses it.
+  ["src/scrape/crawl.ts", `import { x } from "@/crm/db";`],
+  ["src/scrape/crawl.ts", `import { x } from "../ai/client";`],
+  ["src/scrape/crawl.ts", `import { x } from "@/renderer/page";`],
+  ["src/spec/a.ts", `import { x } from "@/scrape";`],
+  ["src/sections/hero/Hero.tsx", `import { x } from "@/scrape";`],
+  ["src/renderer/page.tsx", `import { x } from "../scrape/crawl";`],
+  ["src/export/build.ts", `import { x } from "@/scrape";`],
 ];
 
 const allowed: [string, string][] = [
@@ -54,6 +62,9 @@ const allowed: [string, string][] = [
   ["src/ai/map.ts", `import { Spec } from "@/spec";`],
   ["src/export/build.ts", `import { render } from "@/renderer/page";`],
   ["src/app/page.tsx", `import { x } from "@/crm/db";`],
+  ["src/scrape/crawl.ts", `import { x } from "@/spec";`],
+  ["src/ai/map.ts", `import type { ScrapedPage } from "@/scrape";`],
+  ["src/crm/import.ts", `import { crawlSite } from "@/scrape";`],
 ];
 
 describe("src import boundaries", () => {

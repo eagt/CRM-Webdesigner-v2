@@ -94,6 +94,14 @@ describe("the CI skip lists", () => {
     });
   });
 
+  it("skip the screenshots for the scraper, which cannot change how a page looks (P7.1)", () => {
+    expect(plan(["src/scrape/crawl.ts"])).toEqual({
+      integration: true,
+      e2e: true,
+      shots: false,
+    });
+  });
+
   it("run the screenshots when src/crm changes (#39)", () => {
     expect(plan(["src/crm/portal/ProjectScreen.tsx"]).shots).toBe(true);
   });
