@@ -739,6 +739,18 @@ export const UI = {
     footerOn: "The logo now shows in the footer.",
     footerOff: "The logo no longer shows in the footer.",
     notAllowed: "That change to the logo was not allowed.",
+    // P3.21: a second logo for the dark theme. The box's name is the owner's.
+    darkToggle: "Logo Dark site",
+    darkHelp:
+      "Shown in the header instead of the logo while the site is in the dark theme. Use a light version, such as white on a transparent background.",
+    darkUpload: "Upload Dark Logo",
+    darkUploadReplace: "Upload New Dark Logo",
+    darkFileLabel: "Dark logo file",
+    darkUploading: "Uploading the dark logo. Please wait.",
+    darkCurrent: (alt: string) => `Dark logo: ${alt}`,
+    darkUploaded: (alt: string) =>
+      `The dark logo ${alt} is in the header in the dark theme.`,
+    darkRemoved: "Dark logo no longer used. The file stays in the library.",
   },
   // P4.9: navigation and search/sharing details.
   nav: {

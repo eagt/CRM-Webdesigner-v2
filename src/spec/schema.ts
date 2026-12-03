@@ -87,6 +87,13 @@ const metaSchema = z.strictObject({
   logo: mediaIdSchema.optional(),
   /** The look of the header logo (P3.19). Optional: no `schemaVersion` bump. */
   logoStyle: logoStyleSchema.optional(),
+  /**
+   * A second logo for the dark theme (P3.21): an image of the media library,
+   * shown in the header instead of `logo` while the site is dark. Used only on
+   * a site with a dark theme (`design.tokens.darkColors`). Optional, additive:
+   * no `schemaVersion` bump.
+   */
+  darkLogo: mediaIdSchema.optional(),
   seo: seoDefaultsSchema,
   /**
    * `single`: the published site is one page, every page of the spec a group
@@ -401,6 +408,7 @@ export const siteSpecSchema = z
 
     checkMedia(spec.meta.favicon, ["meta", "favicon"]);
     checkMedia(spec.meta.logo, ["meta", "logo"]);
+    checkMedia(spec.meta.darkLogo, ["meta", "darkLogo"]);
     checkMedia(spec.meta.seo.ogImage, ["meta", "seo", "ogImage"]);
     const pageIds = new Set(spec.pages.map((p) => p.id));
     const formIds = new Set(spec.forms.map((f) => f.id));

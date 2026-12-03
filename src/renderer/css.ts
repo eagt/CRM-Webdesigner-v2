@@ -216,6 +216,32 @@ main[data-single] .page-group:not([data-active]) {
   height: var(--space-48);
 }
 
+/* The logo for the dark theme (P3.21, meta.darkLogo): the header holds both
+   pictures and shows one, by theme: the switch's choice, or (with no saved
+   choice) the device's. No script, so the export carries it. Only a site with
+   a dark logo has these classes. */
+.site-header__logo--dark {
+  display: none;
+}
+
+:root[data-theme="dark"] .site-header__logo--light {
+  display: none;
+}
+
+:root[data-theme="dark"] .site-header__logo--dark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .site-header__logo--light {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .site-header__logo--dark {
+    display: block;
+  }
+}
+
 .site-header__name {
   gap: var(--space-8);
   font-family: var(--font-heading);

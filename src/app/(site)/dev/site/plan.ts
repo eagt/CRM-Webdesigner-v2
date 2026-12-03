@@ -2,19 +2,25 @@ import { notFound } from "next/navigation";
 import { devPreviewsEnabled } from "@/app/dev-previews";
 import { planPage, siteCss, type PagePlan } from "@/renderer";
 import { readSectionCss } from "@/renderer/section-css";
+import { DARK_LOGO_FIXTURE } from "./dark-logo-site";
 import { fixtureNames, loadFixture } from "./fixtures";
 import { ONE_PAGE_FIXTURE } from "./one-page-site";
 import { STYLED_FIXTURE } from "./styled-site";
 
 /**
- * The fixtures the dev site draws: all but two, which need the finished
+ * The fixtures the dev site draws: all but three, which need the finished
  * document of `renderPageHtml`. This route renders through React (a Server
  * Component may not import `react-dom/server`) and writes no page script.
  * `styled-themes` has styled words, marks in the text until `finishMarkup`
- * turns them into spans; `one-page` needs `ONE_PAGE_SCRIPT` for its menu. Their
- * tests serve `renderPageHtml` instead, and the editor shows both.
+ * turns them into spans; `one-page` needs `ONE_PAGE_SCRIPT` for its menu;
+ * `dark-logo` needs `THEME_SCRIPT` for its switch. Their tests serve
+ * `renderPageHtml` instead, and the editor shows all three.
  */
-const EDITOR_ONLY = new Set([STYLED_FIXTURE, ONE_PAGE_FIXTURE]);
+const EDITOR_ONLY = new Set([
+  STYLED_FIXTURE,
+  ONE_PAGE_FIXTURE,
+  DARK_LOGO_FIXTURE,
+]);
 const siteFixtureNames = () =>
   fixtureNames().filter((fixture) => !EDITOR_ONLY.has(fixture));
 

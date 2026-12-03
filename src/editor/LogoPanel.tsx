@@ -7,8 +7,10 @@ import { failureText, MediaField } from "./MediaField";
 import { uploadLogoFile } from "./logo-upload";
 import { ColourPart } from "./SectionStylePanel";
 import {
+  clearDarkLogo,
   clearLogo,
   footerLogoState,
+  setDarkLogo,
   setFooterLogo,
   setLogo,
   setLogoIcon,
@@ -205,6 +207,15 @@ export function LogoPanel({ spec, onSpec, announce, media }: LogoPanelProps) {
           <p className={styles.help}>{T.removeHelp}</p>
         </>
       ) : null}
+
+      {spec.design.tokens.darkColors !== undefined ? (
+        <DarkLogo
+          spec={spec}
+          onSpec={onSpec}
+          announce={announce}
+          media={media}
+        />
+      ) : null}
     </FoldPanel>
   );
 
@@ -252,5 +263,125 @@ export function LogoPanel({ spec, onSpec, announce, media }: LogoPanelProps) {
         announce(T.iconFallback);
       }
     });
+  }
+}
+
+type UploadState =
+  { kind: "idle" } | { kind: "busy" } | { kind: "error"; message: string };
+
+/**
+ * The "Logo Dark site" box (P3.21), on a site with a dark theme only.
+ * Unticked, it is all there is. Ticked, an upload button: the chosen file is
+ * uploaded, named from its file name and used at once as `meta.darkLogo`, the
+ * header's logo in the dark theme. Unticking stops using it (the file stays in
+ * the library); undo brings it back. A site that has a dark logo starts ticked.
+ */
+function DarkLogo({ spec, onSpec, announce, media }: LogoPanelProps) {
+  const [ticked, setTicked] = useState(false);
+  const [upload, setUpload] = useState<UploadState>({ kind: "idle" });
+  const fileInput = useRef<HTMLInputElement>(null);
+  // The newest spec, and how often the box was unticked, for an upload that
+  // finishes after a render (an untick in the meantime wins).
+  const latest = useRef(spec);
+  const unticks = useRef(0);
+  useEffect(() => {
+    latest.current = spec;
+  });
+  const item =
+    spec.meta.darkLogo === undefined
+      ? undefined
+      : spec.mediaLibrary.find((m) => m.id === spec.meta.darkLogo);
+  const on = ticked || item !== undefined;
+
+  const toggle = (checked: boolean) => {
+    setTicked(checked);
+    if (checked) return;
+    unticks.current += 1;
+    setUpload({ kind: "idle" });
+    const result = clearDarkLogo(spec);
+    if (result.ok) {
+      onSpec(result.spec);
+      announce(T.darkRemoved);
+    }
+  };
+
+  return (
+    <>
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(event) => toggle(event.target.checked)}
+        />
+        <span>{T.darkToggle}</span>
+      </label>
+      {on ? (
+        <>
+          <p className={styles.help}>{T.darkHelp}</p>
+          {item?.kind === "image" ? (
+            <p className={styles.help}>{T.darkCurrent(item.alt)}</p>
+          ) : null}
+          {media.host ? (
+            <div className={styles.field}>
+              <input
+                ref={fileInput}
+                type="file"
+                className={styles.visuallyHidden}
+                aria-label={T.darkFileLabel}
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                tabIndex={-1}
+                onChange={(event) => {
+                  void onFile(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                className={styles.add}
+                aria-disabled={upload.kind === "busy"}
+                onClick={() => {
+                  if (upload.kind !== "busy") fileInput.current?.click();
+                }}
+              >
+                {item ? T.darkUploadReplace : T.darkUpload}
+              </button>
+              {upload.kind === "busy" ? (
+                <p className={styles.help}>{T.darkUploading}</p>
+              ) : null}
+              {upload.kind === "error" ? (
+                <p role="alert" className={styles.errorText}>
+                  {upload.message}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </>
+  );
+
+  /** A file was chosen: upload it, name it from the file, and use it. */
+  async function onFile(file: File | undefined) {
+    const host = media.host;
+    if (!file || !host) return;
+    const at = unticks.current;
+    setUpload({ kind: "busy" });
+    const result = await uploadLogoFile(host, file, media.newId("image"));
+    if (unticks.current !== at) return;
+    if (!result.ok) {
+      setUpload({
+        kind: "error",
+        message: failureText(result.reason, result.limitBytes),
+      });
+      return;
+    }
+    setUpload({ kind: "idle" });
+    const next = setDarkLogo(latest.current, result.item.id, result.item);
+    if (!next.ok) {
+      announce(T.notAllowed);
+      return;
+    }
+    onSpec(next.spec);
+    announce(T.darkUploaded(result.item.alt));
   }
 }

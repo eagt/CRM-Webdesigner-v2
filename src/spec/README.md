@@ -32,6 +32,7 @@ The site spec: Zod schemas, the TypeScript types inferred from them, spec versio
 - **Strict objects.** An unknown key is an error, never silently dropped. Stripping on write would lose data without anyone noticing, and a typo in a field name would pass. When the shape changes, add a migration (see below) instead of loosening the schema.
 - **No defaults.** Every key is required unless marked `.optional()`, so what is parsed is exactly what is stored.
 - **Cross-block rules** live in the `superRefine` on `siteSpecSchema`: ids and slugs are unique, and references (media ids, navigation page ids) resolve. Issues carry the path of the offending item.
+- **Optional additions without a version bump:** `meta.logo` (P3.14), `meta.logoStyle` (P3.19), `meta.layout` (P3.18) and `meta.darkLogo` (P3.21: the header's logo in the dark theme, an image of the library, checked like `meta.logo`; used only on a site with `design.tokens.darkColors`). A spec without them parses and renders as before.
 - Types are inferred (`z.infer`), never written by hand. `tests/spec/types.test.ts` pins them; `pnpm typecheck` runs it.
 - Tests put sample specs in `tests/fixtures/spec/` (see "Fixtures" below). To test one rule, edit a copy of a valid one (see `tests/spec/helpers.ts`).
 
