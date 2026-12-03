@@ -655,6 +655,53 @@ test("upload an image: alt text is required, the file is stored, and the preview
   expect(await axeViolations(page), "axe on the editor with media").toEqual([]);
 });
 
+test("upload a logo in the Logo panel: the header shows it, and the tab icon becomes a square copy fetched across origins", async ({
+  page,
+}) => {
+  // P3.20d: the logo's one-step upload in the real editor. The square tab icon
+  // is made in the browser from the logo's address on the storage host (a
+  // different origin from the app), so this also checks that storage answers
+  // that fetch (CORS); the hosted project is checked separately.
+  await openEditor(page);
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 600;
+    canvas.height = 300;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#aa3355";
+    context.fillRect(0, 0, 600, 300);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const logo = page.getByRole("region", { name: "Logo" });
+  const chooser = page.waitForEvent("filechooser");
+  await logo.getByRole("button", { name: /^Upload (New )?Logo$/ }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "Studio Mark.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(base64, "base64"),
+  });
+
+  await expect(page.getByRole("status")).toContainText(
+    "The tab icon now matches the logo",
+    { timeout: 20_000 },
+  );
+  const header = previewFrame(page).locator("img.site-header__logo");
+  await expect(header).toHaveAttribute(
+    "src",
+    new RegExp(`/storage/v1/object/public/media/org/${E2E_ORGANISATION_ID}/`),
+  );
+  const icon = previewFrame(page).locator('link[rel="icon"]');
+  const iconUrl = await icon.getAttribute("href");
+  expect(iconUrl).not.toBe(await header.getAttribute("src"));
+  const served = await page.request.get(iconUrl!);
+  expect(served.status()).toBe(200);
+  expect(await axeViolations(page), "axe on the editor with a logo").toEqual(
+    [],
+  );
+});
+
 test("add a YouTube link: only the video id is kept", async ({ page }) => {
   await openEditor(page);
   await sectionsRegion(page)
