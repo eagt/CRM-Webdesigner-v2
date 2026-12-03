@@ -17,6 +17,7 @@ Turns a spec into pages: spec → pages → sections. Used by the live preview, 
 
 - `tokensToCss` writes the `dark` palette of `design.tokens.darkColors` as `:root[data-theme="dark"]`, and again under `@media (prefers-color-scheme: dark)` for a visitor with no saved choice. A site with no `darkColors` gets nothing new.
 - `THEME_SCRIPT` (`theme.ts`) is one plain ES5 script in the `<head>` of a page that has a switch: it applies the saved choice before the first paint, shows the hidden button and keeps `aria-pressed` right. It needs no server, so the export carries it as it is. The button is `.theme-toggle` in the header, named "Dark Theme".
+- A section's and a word's own colours follow the switch (P3.20a). `PagePlan.palette` carries `light` and `dark` (`null` without a dark theme). On a site with a dark theme, `StyledSection` and the word spans write a colour that differs between the themes as `var(--if-dark-text, <light>)` with the dark shade in `--dark-text` (`--if-dark-button`/`--dark-button`, `--if-dark-color`/`--dark-color` for words); `SITE_CSS` fills `--if-dark-…` only in the dark theme. The colours come from `sectionThemeColours` and `runThemeColour` (`@/spec`). A site without a dark theme is written as before. `PageDocument` takes an optional `theme` (written as `data-theme`) for a host that runs no script, such as the editor preview.
 - `meta.logo` shows as a picture before the site name in the header link (empty alt text: the name is the link's name). `meta.favicon` is the browser-tab icon.
 
 ## Current contents

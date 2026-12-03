@@ -6,6 +6,7 @@ import {
   CUSTOM_TEMPLATE_ID,
   findCuratedFont,
   FONT_PAIRINGS,
+  generateDarkPalette,
   generatePalette,
   MOTION_STEPS,
   pairingToFonts,
@@ -50,6 +51,13 @@ export type TokenColorKey =
   | "error"
   | "info";
 
+/**
+ * Which palette an edit is for (P3.20a): `light` is `design.tokens.colors`,
+ * the site's main palette (dark already on a dark-only site); `dark` is
+ * `design.tokens.darkColors`, the second palette of a site with a theme switch.
+ */
+export type PaletteTheme = "light" | "dark";
+
 export type TokenEditResult<Extra = object> =
   ({ ok: true; spec: SiteSpec } & Extra) | { ok: false; reason: EditRefusal };
 
@@ -75,15 +83,23 @@ function withTokens(
   return parsed.success ? { ok: true, spec: parsed.data } : refuse("invalid");
 }
 
-/** Set one colour. `hex` is any case; it is stored in lower case. */
+/**
+ * Set one colour. `hex` is any case; it is stored in lower case. With `dark`
+ * the colour is set in the dark palette, which the site must have.
+ */
 export function setColor(
   spec: SiteSpec,
   key: TokenColorKey,
   hex: string,
+  theme: PaletteTheme = "light",
 ): TokenEditResult {
   if (!hexColorSchema.safeParse(hex).success) return refuse("invalid");
+  if (theme === "dark" && !spec.design.tokens.darkColors) {
+    return refuse("invalid");
+  }
   const value = hex.toLowerCase();
-  return withTokens(spec, ({ colors }) => {
+  return withTokens(spec, (tokens) => {
+    const colors = theme === "dark" ? tokens.darkColors! : tokens.colors;
     if (key === "primary" || key === "secondary") colors[key] = value;
     else if (key === "background" || key === "text") colors[key] = value;
     else colors.states[key] = value;
@@ -115,17 +131,49 @@ export function applyPalette(
 
 /**
  * Take the contrast checker's suggested shade for every colour that fails
- * (`adjustColors`). The background and every passing colour stay as they are.
- * `unchanged` when nothing fails.
+ * (`adjustColors`), in the main palette or, with `dark`, the dark one. The
+ * background and every passing colour stay as they are. `unchanged` when
+ * nothing fails.
  */
 export function applyContrastFixes(
   spec: SiteSpec,
+  theme: PaletteTheme = "light",
 ): TokenEditResult<PaletteInfo> {
-  const { colors, adjustments } = adjustColors(spec.design.tokens.colors);
+  const current =
+    theme === "dark"
+      ? spec.design.tokens.darkColors
+      : spec.design.tokens.colors;
+  if (!current) return refuse("invalid");
+  const { colors, adjustments } = adjustColors(current);
   const result = withTokens(spec, (tokens) => {
-    tokens.colors = colors;
+    if (theme === "dark") tokens.darkColors = colors;
+    else tokens.colors = colors;
   });
   return result.ok ? { ...result, adjustments } : result;
+}
+
+/**
+ * A dark theme for the site (P3.20a): a dark palette made from the main
+ * primary, `adjustColors(generateDarkPalette(primary))`, the questionnaire's
+ * "Light and Dark" palette, so it passes every check. Replaces a dark palette
+ * that is there (`unchanged` when it is already that one). The site then gets
+ * the switch.
+ */
+export function addDarkTheme(spec: SiteSpec): TokenEditResult<PaletteInfo> {
+  const { colors, adjustments } = adjustColors(
+    generateDarkPalette(spec.design.tokens.colors.primary),
+  );
+  const result = withTokens(spec, (tokens) => {
+    tokens.darkColors = colors;
+  });
+  return result.ok ? { ...result, adjustments } : result;
+}
+
+/** Take the dark palette away: the site has one theme again, and no switch. */
+export function removeDarkTheme(spec: SiteSpec): TokenEditResult {
+  return withTokens(spec, (tokens) => {
+    delete tokens.darkColors;
+  });
 }
 
 /** One family for the heading or the body font: it must be on the curated list. */

@@ -68,6 +68,8 @@ The page list, the section list and a live preview. P4.2 added reorder, add from
 
 **Rules.** Nothing takes a free-form value: steps come from the scales in `src/spec/tokens.ts`, fonts from the curated list, colours are hex and go through the contrast checker. Any change sets `design.template` to `custom`. Warnings are shown, never a gate. Add a token control by adding a transform, a test and its words in `UI.tokens`.
 
+**Dark theme (P3.20a).** `setColor`, `applyContrastFixes` and `colourWarnings` take a `theme` (`light`, the default, is `colors`; `dark` is `darkColors`). `addDarkTheme` makes `darkColors` from the main primary (the questionnaire's "Light and Dark" palette) and `removeDarkTheme` takes it away. The panel draws one `ColourSet` per palette; the dark one's fields are named "… (dark theme)". The preview's "Show the Dark Theme" toggle passes `theme` to `renderPreviewDocument`, which writes `data-theme` on the page (the frame runs no script).
+
 ## Device previews (P4.6)
 
 | Path               | What                                                                                           |

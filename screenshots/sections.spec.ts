@@ -2,6 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { sectionVariants } from "../src/spec";
 import { TEMPLATE_FIXTURE } from "../src/app/(site)/dev/site/essential-site";
 import {
+  loadStyledSite,
+  STYLED_FIXTURE,
+} from "../src/app/(site)/dev/site/styled-site";
+import { renderPageHtml } from "../src/renderer/html";
+import { readSectionCss } from "../src/renderer/section-css";
+import {
   loadVariants,
   VARIANTS_FIXTURE,
 } from "../src/app/(site)/dev/site/variants";
@@ -22,6 +28,10 @@ import {
  * - `template`: the home page of a questionnaire site built with the first
  *   template (P3.5): its palette (no brand colour), corners, shadows, type
  *   scale and section order, as the generation flow makes them.
+ * - `styled-themes` (P3.20a): styled sections and words on a site with a dark
+ *   theme, in the light theme and in the dark one (the device's preference,
+ *   with no saved choice). Drawn by `renderPageHtml` (as the export does) and
+ *   served from a route of the test: the dev site cannot draw styled words.
  *
  * Stable by construction: the page is served by our own production build and
  * nothing else is reachable. Requests to other hosts (Google Fonts, photos,
@@ -108,3 +118,18 @@ test("template essential", async ({ page }) => {
   await openStable(page, `/dev/site/${TEMPLATE_FIXTURE}`);
   await shot(page, TEMPLATE_FIXTURE);
 });
+
+const STYLED_HTML = renderPageHtml(loadStyledSite(), "", {
+  sectionCss: readSectionCss(),
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`styled sections and words, ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.route("**/styled-themes-test", (route) =>
+      route.fulfill({ contentType: "text/html", body: STYLED_HTML }),
+    );
+    await openStable(page, "/styled-themes-test");
+    await shot(page, `${STYLED_FIXTURE}-${theme}`);
+  });
+}

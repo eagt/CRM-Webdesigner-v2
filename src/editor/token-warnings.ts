@@ -4,7 +4,7 @@ import {
   type DesignTokens,
 } from "@/spec";
 import { typeScaleSteps } from "@/renderer/type-scale";
-import type { TokenColorKey } from "./token-transforms";
+import type { PaletteTheme, TokenColorKey } from "./token-transforms";
 
 /**
  * What the token panel warns about (P4.5). A list to show, never a gate: the
@@ -32,8 +32,19 @@ export function warningsFor(
   return own.filter((warning) => warning.required === strictest);
 }
 
-/** Every contrast warning of a token set, with its suggested shade. */
-export function colourWarnings(tokens: DesignTokens): ContrastWarning[] {
+/**
+ * Every contrast warning of a token set, with its suggested shade: of the main
+ * palette, or with `dark` of the dark one (none when the site has none). The
+ * paths are the same in both (`design.tokens.colors.…`), so `warningsFor`
+ * works for either.
+ */
+export function colourWarnings(
+  tokens: DesignTokens,
+  theme: PaletteTheme = "light",
+): ContrastWarning[] {
+  if (theme === "dark") {
+    return tokens.darkColors ? contrastWarnings(tokens.darkColors) : [];
+  }
   return contrastWarnings(tokens.colors);
 }
 

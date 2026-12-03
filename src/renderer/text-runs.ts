@@ -1,9 +1,13 @@
 import {
+  runThemeColour,
   textRunSchema,
   type Section,
+  type SectionStyle,
   type TextRun,
   type TextStyles,
 } from "@/spec";
+import { hexColorSchema } from "@/spec/primitives";
+import type { SitePalette } from "./page";
 import { fontStack } from "./tokens-css";
 
 /**
@@ -39,14 +43,40 @@ function setAt(content: unknown, steps: string[], value: string): unknown {
   return { ...record, [head!]: setAt(record[head!], rest, value) };
 }
 
-function mark(text: string, runs: readonly TextRun[]): string {
+/**
+ * What a run looks like on the page. On a site with a dark theme (P3.20a) its
+ * colour is the light one, and `darkColor` is added when the dark theme needs
+ * another (`runThemeColour`): a highlighted run gets its colour pinned.
+ */
+function lookOf(
+  run: TextRun,
+  style: SectionStyle | undefined,
+  palette: SitePalette | undefined,
+): Record<string, unknown> {
+  const { start, end, ...look } = run;
+  void start;
+  void end;
+  if (!palette?.dark) return look;
+  const themed = runThemeColour(run, style, palette.light, palette.dark);
+  if (!themed) return look;
+  return {
+    ...look,
+    color: themed.light,
+    ...(themed.dark !== themed.light ? { darkColor: themed.dark } : {}),
+  };
+}
+
+function mark(
+  text: string,
+  runs: readonly TextRun[],
+  style: SectionStyle | undefined,
+  palette: SitePalette | undefined,
+): string {
   let out = "";
   let at = 0;
   for (const run of runs) {
     if (run.start < at || run.end > text.length) continue;
-    const { start, end, ...look } = run;
-    void start;
-    void end;
+    const look = lookOf(run, style, palette);
     out += text.slice(at, run.start);
     out += `${OPEN}${encodeURIComponent(JSON.stringify(look))}${SEP}`;
     out += text.slice(run.start, run.end) + CLOSE;
@@ -55,15 +85,26 @@ function mark(text: string, runs: readonly TextRun[]): string {
   return out + text.slice(at);
 }
 
-/** The section with its styled texts marked; the section itself when it has none. */
-export function markSection<S extends Section>(section: S): S {
+/**
+ * The section with its styled texts marked; the section itself when it has
+ * none. `palette` is the site's colours (`PagePlan.palette`): with a dark
+ * theme, a run's colour follows the switch.
+ */
+export function markSection<S extends Section>(
+  section: S,
+  palette?: SitePalette,
+): S {
   const styles = section.textStyles as TextStyles | undefined;
   if (!styles) return section;
   let content: unknown = section.content;
   for (const [path, runs] of Object.entries(styles)) {
     const text = getAt(content, path);
     if (typeof text !== "string") continue;
-    content = setAt(content, path.split("."), mark(text, runs));
+    content = setAt(
+      content,
+      path.split("."),
+      mark(text, runs, section.style, palette),
+    );
   }
   return { ...section, content };
 }
@@ -79,18 +120,22 @@ function spanOf(encoded: string): string {
   } catch {
     return "";
   }
-  const parsed = textRunSchema.safeParse({
-    ...(look as object),
-    start: 0,
-    end: 1,
-  });
+  const { darkColor, ...rest } = (look ?? {}) as { darkColor?: unknown };
+  const parsed = textRunSchema.safeParse({ ...rest, start: 0, end: 1 });
   if (!parsed.success) return "";
   const run = parsed.data;
+  const dark = hexColorSchema.safeParse(darkColor);
   const classes = ["text-run"];
   if (run.bold) classes.push("text-run--bold");
   if (run.size) classes.push(`text-run--size-${run.size}`);
   const css: string[] = [];
-  if (run.color) css.push(`color:${run.color.toLowerCase()}`);
+  if (run.color && dark.success) {
+    // The stylesheet fills `--if-dark-color` only in the dark theme (P3.20a).
+    css.push(`color:var(--if-dark-color,${run.color.toLowerCase()})`);
+    css.push(`--dark-color:${dark.data.toLowerCase()}`);
+  } else if (run.color) {
+    css.push(`color:${run.color.toLowerCase()}`);
+  }
   if (run.highlight)
     css.push(`background-color:${run.highlight.toLowerCase()}`);
   if (run.font)
