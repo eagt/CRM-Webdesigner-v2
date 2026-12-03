@@ -14,7 +14,7 @@ export function Preview({ state }: { state: ImportPreviewState }) {
       <StyleConfirm
         site={IMPORT_PREVIEW_STATES[state]}
         template={DEFAULT_TEMPLATE}
-        // Nothing to generate here: the import route (P7.8) wires this.
+        // Nothing to generate here: the import route (P7.10) wires this.
         onAccept={() => undefined}
       />
     </main>

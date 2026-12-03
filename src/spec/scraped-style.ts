@@ -319,7 +319,7 @@ const offeredFor = (role: FontRole) =>
 /**
  * What the person confirmed: a brand colour (`null` keeps the template's
  * palette) and two listed families, each offered for its role, spelled as
- * listed. Check it where it crosses into the server (P7.8).
+ * listed. Check it where it crosses into the server (P7.10).
  */
 export const scrapedStyleChoiceSchema = z.strictObject({
   brandColor: hexColorSchema.nullable(),

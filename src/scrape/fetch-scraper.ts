@@ -1,3 +1,4 @@
+import { guardedFetch, type NetworkOptions } from "./guard";
 import { extractPage } from "./parse";
 import { isTimeout, readLimited } from "./read";
 import { ScrapeError, type Scraper, type ScrapedPage } from "./types";
@@ -9,8 +10,8 @@ import { ScrapeError, type Scraper, type ScrapedPage } from "./types";
  * Another scraper (for example Firecrawl, which needs an account) can take its
  * place behind the same `Scraper` interface.
  *
- * Not here yet: blocking private and internal addresses (P7.8). Until then no
- * route or screen calls it.
+ * Every request and redirect hop goes through `guardedFetch` (P7.8): no
+ * private, internal or reserved address, at most `MAX_REDIRECTS` hops.
  */
 
 /**
@@ -20,8 +21,7 @@ import { ScrapeError, type Scraper, type ScrapedPage } from "./types";
 export const SCRAPER_USER_AGENT =
   "Mozilla/5.0 (compatible; SiteImporter/1.0; +https://example.invalid/bot)";
 
-export interface FetchScraperOptions {
-  fetch?: typeof globalThis.fetch;
+export interface FetchScraperOptions extends NetworkOptions {
   userAgent?: string;
   /** Per page, in ms. */
   timeoutMs?: number;
@@ -74,7 +74,10 @@ async function readText(
 }
 
 export function createFetchScraper(options: FetchScraperOptions = {}): Scraper {
-  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const fetchImpl = guardedFetch({
+    fetch: options.fetch,
+    resolve: options.resolve,
+  });
   const userAgent = options.userAgent ?? SCRAPER_USER_AGENT;
   const timeoutMs = options.timeoutMs ?? DEFAULT_PAGE_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? DEFAULT_PAGE_MAX_BYTES;
@@ -89,10 +92,10 @@ export function createFetchScraper(options: FetchScraperOptions = {}): Scraper {
             "user-agent": userAgent,
             accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
           },
-          redirect: "follow",
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (error) {
+        if (error instanceof ScrapeError) throw error;
         if (isTimeout(error)) {
           throw new ScrapeError(
             "timeout",

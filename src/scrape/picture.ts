@@ -1,4 +1,5 @@
 import { httpUrl, SCRAPER_USER_AGENT } from "./fetch-scraper";
+import { guardedFetch, type NetworkOptions } from "./guard";
 import { imageSize, PICTURE_TYPES, type PictureType } from "./image-size";
 import { isTimeout, readLimited } from "./read";
 import { ScrapeError } from "./types";
@@ -11,15 +12,14 @@ import { ScrapeError } from "./types";
  * stored is the one the bytes show). SVG is refused, as in the media library
  * (it can carry script). `fetch` is passed in, so tests use a fake.
  *
- * Not here: storing it (`src/crm`), and blocking private and internal
- * addresses (P7.8). Until P7.8 no route or screen calls this.
+ * The request and every redirect hop go through `guardedFetch` (P7.8): no
+ * private, internal or reserved address. Storing it is `src/crm`.
  */
 
 export const DEFAULT_PICTURE_TIMEOUT_MS = 10_000;
 export const DEFAULT_PICTURE_MAX_BYTES = 5_000_000;
 
-export interface PictureOptions {
-  fetch?: typeof globalThis.fetch;
+export interface PictureOptions extends NetworkOptions {
   userAgent?: string;
   timeoutMs?: number;
   maxBytes?: number;
@@ -37,13 +37,16 @@ export interface FetchedPicture {
 
 const ACCEPTED: ReadonlySet<string> = new Set(PICTURE_TYPES);
 
-/** Throws a `ScrapeError` (`invalid-url`, `http`, `not-image`, `too-large`, `timeout`, `network`). */
+/** Throws a `ScrapeError` (`invalid-url`, `unsafe-address`, `too-many-redirects`, `http`, `not-image`, `too-large`, `timeout`, `network`). */
 export async function fetchPicture(
   raw: string,
   options: PictureOptions = {},
 ): Promise<FetchedPicture> {
   const url = httpUrl(raw).href;
-  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const fetchImpl = guardedFetch({
+    fetch: options.fetch,
+    resolve: options.resolve,
+  });
   const maxBytes = options.maxBytes ?? DEFAULT_PICTURE_MAX_BYTES;
   let response: Response;
   try {
@@ -52,12 +55,12 @@ export async function fetchPicture(
         "user-agent": options.userAgent ?? SCRAPER_USER_AGENT,
         accept: PICTURE_TYPES.join(","),
       },
-      redirect: "follow",
       signal: AbortSignal.timeout(
         options.timeoutMs ?? DEFAULT_PICTURE_TIMEOUT_MS,
       ),
     });
   } catch (error) {
+    if (error instanceof ScrapeError) throw error;
     throw isTimeout(error)
       ? new ScrapeError("timeout", url, "The picture did not arrive in time.")
       : new ScrapeError("network", url, "The picture could not be reached.");

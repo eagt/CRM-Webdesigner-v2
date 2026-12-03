@@ -11,6 +11,7 @@ export * from "./palette";
 export * from "./questionnaire";
 export * from "./schema";
 export * from "./source-url";
+export * from "./address";
 export * from "./scraped-style";
 export * from "./sections";
 export * from "./starter";

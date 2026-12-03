@@ -28,7 +28,7 @@ import { buildScrapeRequest, SCRAPE_TOOL_NAME } from "./scrape-prompt";
  * `AiGenerationError` (with the summed usage), or `ScrapeMappingError` when
  * the site has no text or the source address cannot be stored, before any
  * call. Library code only: no route calls it
- * until P7.8 (address checks) is done.
+ * until P7.10 (the import route; the address checks are P7.8).
  */
 
 export interface ScrapeGenerateOptions {

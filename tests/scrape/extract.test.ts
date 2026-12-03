@@ -7,6 +7,7 @@ import {
   fetchStylesheets,
   type ScrapedPage,
 } from "@/scrape";
+import { publicResolver } from "./net";
 
 // P7.2: from the pages read in P7.1 to what the mapping (P7.3) and the
 // confirm step (P7.5) need: each page's blocks of content, the navigation, the
@@ -191,10 +192,35 @@ describe("fetchStylesheets", () => {
       return new Response("nope", { status: 500 });
     }) as typeof globalThis.fetch;
     const css = await fetchStylesheets(page("https://bakery.example/", HOME), {
+      resolve: publicResolver,
       fetch,
     });
     expect(css).toEqual(["body { color: #123456 }"]);
     // Google's font CSS is not a colour source and is not asked for.
     expect(asked).toEqual(["https://bakery.example/css/site.css"]);
+  });
+
+  it("goes through the address guard (P7.8): a stylesheet at a private address is never asked for", async () => {
+    const asked: string[] = [];
+    const fetch = (async (input: string | URL | Request) => {
+      asked.push(String(input));
+      return new Response("body { color: #654321 }", {
+        status: 301,
+        headers: {
+          "content-type": "text/css",
+          location: "http://10.0.0.2/site.css",
+        },
+      });
+    }) as typeof globalThis.fetch;
+    const html = `<!doctype html><html><head>
+      <link rel="stylesheet" href="http://127.0.0.1/a.css">
+      <link rel="stylesheet" href="https://cdn.example/b.css">
+    </head><body></body></html>`;
+    const css = await fetchStylesheets(page("https://bakery.example/", html), {
+      resolve: publicResolver,
+      fetch,
+    });
+    expect(css).toEqual([]);
+    expect(asked).toEqual(["https://cdn.example/b.css"]);
   });
 });

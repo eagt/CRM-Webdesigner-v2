@@ -8,6 +8,7 @@ import {
   SCRAPER_USER_AGENT,
   type Scraper,
 } from "@/scrape";
+import { fakeResolver, publicResolver } from "./net";
 
 // P7.1: the URL scraper. Plain fetch and an HTML parser on our own server (no
 // paid service, no account), behind the `Scraper` interface. No test touches
@@ -15,24 +16,30 @@ import {
 
 type Routes = Record<
   string,
-  { status?: number; type?: string; body: string; url?: string } | Error
+  { status?: number; type?: string; body: string; location?: string } | Error
 >;
 
 function fakeFetch(routes: Routes) {
-  const calls: { url: string; headers: Headers }[] = [];
+  const calls: { url: string; headers: Headers; redirect?: RequestRedirect }[] =
+    [];
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
-    calls.push({ url, headers: new Headers(init?.headers) });
+    calls.push({
+      url,
+      headers: new Headers(init?.headers),
+      ...(init?.redirect ? { redirect: init.redirect } : {}),
+    });
     const route = routes[url];
     if (route instanceof Error) throw route;
     if (!route) return new Response("not found", { status: 404 });
-    const response = new Response(route.body, {
-      status: route.status ?? 200,
-      headers: { "content-type": route.type ?? "text/html; charset=utf-8" },
+    const headers = new Headers({
+      "content-type": route.type ?? "text/html; charset=utf-8",
     });
-    if (route.url) Object.defineProperty(response, "url", { value: route.url });
-    else Object.defineProperty(response, "url", { value: url });
-    return response;
+    if (route.location) headers.set("location", route.location);
+    return new Response(route.body, {
+      status: route.status ?? 200,
+      headers,
+    });
   };
   return { fetch: fetch as typeof globalThis.fetch, calls };
 }
@@ -79,9 +86,10 @@ describe("createFetchScraper", () => {
     const { fetch, calls } = fakeFetch({
       "https://bakery.example.com/": { body: page("<h1>Hello</h1>") },
     });
-    const scraped = await createFetchScraper({ fetch }).scrape(
-      "https://bakery.example.com/",
-    );
+    const scraped = await createFetchScraper({
+      resolve: publicResolver,
+      fetch,
+    }).scrape("https://bakery.example.com/");
     expect(scraped.status).toBe(200);
     expect(scraped.title).toBe("Home");
     expect(scraped.text).toContain("Hello");
@@ -97,7 +105,7 @@ describe("createFetchScraper", () => {
       "not a url",
     ]) {
       await expect(
-        createFetchScraper({ fetch }).scrape(url),
+        createFetchScraper({ resolve: publicResolver, fetch }).scrape(url),
       ).rejects.toMatchObject({ kind: "invalid-url" });
     }
   });
@@ -109,7 +117,11 @@ describe("createFetchScraper", () => {
       "https://a.example/big": { body: "x".repeat(2_000) },
       "https://a.example/down": new TypeError("fetch failed"),
     });
-    const scraper = createFetchScraper({ fetch, maxBytes: 1_000 });
+    const scraper = createFetchScraper({
+      resolve: publicResolver,
+      fetch,
+      maxBytes: 1_000,
+    });
     const kind = (url: string) =>
       scraper.scrape(url).then(
         () => "ok",
@@ -129,10 +141,125 @@ describe("createFetchScraper", () => {
         );
       })) as typeof globalThis.fetch;
     await expect(
-      createFetchScraper({ fetch: slow, timeoutMs: 20 }).scrape(
+      createFetchScraper({
+        resolve: publicResolver,
+        fetch: slow,
+        timeoutMs: 20,
+      }).scrape("https://a.example/"),
+    ).rejects.toMatchObject({ kind: "timeout" });
+  });
+});
+
+describe("the address guard in every request (P7.8)", () => {
+  it("never asks for a page at a private address, at the start or after a redirect", async () => {
+    const { fetch, calls } = fakeFetch({
+      "https://a.example/": {
+        status: 302,
+        body: "",
+        location: "http://169.254.169.254/latest/meta-data/",
+      },
+    });
+    const scraper = createFetchScraper({ resolve: publicResolver, fetch });
+    await expect(scraper.scrape("http://127.0.0.1/")).rejects.toMatchObject({
+      kind: "unsafe-address",
+    });
+    expect(calls).toHaveLength(0);
+    await expect(scraper.scrape("https://a.example/")).rejects.toMatchObject({
+      kind: "unsafe-address",
+      url: "http://169.254.169.254/latest/meta-data/",
+    });
+    expect(calls.map((c) => c.url)).toEqual(["https://a.example/"]);
+  });
+
+  it("refuses a name that resolves inside the network", async () => {
+    const { fetch, calls } = fakeFetch({
+      "https://a.example/": { body: page("<h1>Hi</h1>") },
+    });
+    const dns = fakeResolver({ "a.example": ["10.0.0.3"] });
+    await expect(
+      createFetchScraper({ resolve: dns.resolve, fetch }).scrape(
         "https://a.example/",
       ),
-    ).rejects.toMatchObject({ kind: "timeout" });
+    ).rejects.toMatchObject({ kind: "unsafe-address" });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("follows a safe redirect itself and keeps the address it ended on", async () => {
+    const { fetch, calls } = fakeFetch({
+      "http://a.example/": {
+        status: 301,
+        body: "",
+        location: "https://www.a.example/",
+      },
+      "https://www.a.example/": { body: page("<h1>Hi</h1>") },
+    });
+    const scraped = await createFetchScraper({
+      resolve: publicResolver,
+      fetch,
+    }).scrape("http://a.example/");
+    expect(scraped.url).toBe("https://www.a.example/");
+    expect(calls.every((c) => c.redirect === "manual")).toBe(true);
+  });
+
+  it("tells a redirect loop apart from a network failure", async () => {
+    const { fetch } = fakeFetch({
+      "https://a.example/": { status: 302, body: "", location: "/" },
+    });
+    await expect(
+      createFetchScraper({ resolve: publicResolver, fetch }).scrape(
+        "https://a.example/",
+      ),
+    ).rejects.toMatchObject({ kind: "too-many-redirects" });
+  });
+
+  it("fails the import when robots.txt redirects to a private address, instead of reading it as the site's wish", async () => {
+    const { fetch } = fakeFetch({
+      "https://a.example/robots.txt": {
+        status: 301,
+        body: "",
+        location: "http://localhost/robots.txt",
+      },
+    });
+    await expect(
+      fetchRobots("https://a.example", { resolve: publicResolver, fetch }),
+    ).rejects.toMatchObject({ kind: "unsafe-address" });
+  });
+
+  it("refuses to start a crawl at a private address, and skips a page that redirects inside", async () => {
+    const routes: Routes = {
+      "https://a.example/": {
+        body: page(`<a href="/inside">Inside</a><a href="/about">About</a>`),
+      },
+      "https://a.example/inside": {
+        status: 302,
+        body: "",
+        location: "http://192.168.0.1/",
+      },
+      "https://a.example/about": { body: page("", "<title>About</title>") },
+    };
+    const { fetch, calls } = fakeFetch(routes);
+    const options = {
+      scraper: createFetchScraper({ resolve: publicResolver, fetch }),
+      robots: (origin: string) =>
+        fetchRobots(origin, { resolve: publicResolver, fetch }),
+    };
+    await expect(
+      crawlSite("http://[::ffff:7f00:1]/", options),
+    ).rejects.toMatchObject({ kind: "unsafe-address" });
+    expect(calls).toHaveLength(0);
+
+    const result = await crawlSite("https://a.example/", options);
+    expect(result.pages.map((p) => p.url)).toEqual([
+      "https://a.example/",
+      "https://a.example/about",
+    ]);
+    expect(result.skipped).toContainEqual(
+      expect.objectContaining({
+        url: "https://a.example/inside",
+        error: expect.objectContaining({ kind: "unsafe-address" }),
+      }),
+    );
+    expect(calls.map((c) => c.url)).not.toContain("http://192.168.0.1/");
   });
 });
 
@@ -144,17 +271,22 @@ describe("fetchRobots", () => {
         body: "User-agent: *\nDisallow: /private/\n",
       },
     });
-    const robots = await fetchRobots("https://a.example", { fetch });
+    const robots = await fetchRobots("https://a.example", {
+      resolve: publicResolver,
+      fetch,
+    });
     expect(robots.isAllowed("https://a.example/about")).toBe(true);
     expect(robots.isAllowed("https://a.example/private/x")).toBe(false);
   });
 
   it("allows everything when there is no robots.txt, and nothing when the server fails (RFC 9309)", async () => {
     const missing = await fetchRobots("https://a.example", {
+      resolve: publicResolver,
       fetch: fakeFetch({}).fetch,
     });
     expect(missing.isAllowed("https://a.example/any")).toBe(true);
     const failing = await fetchRobots("https://a.example", {
+      resolve: publicResolver,
       fetch: fakeFetch({
         "https://a.example/robots.txt": { status: 503, body: "" },
       }).fetch,
@@ -187,8 +319,9 @@ describe("crawlSite", () => {
     return {
       calls,
       options: {
-        scraper: createFetchScraper({ fetch }),
-        robots: (origin: string) => fetchRobots(origin, { fetch }),
+        scraper: createFetchScraper({ resolve: publicResolver, fetch }),
+        robots: (origin: string) =>
+          fetchRobots(origin, { resolve: publicResolver, fetch }),
         ...extra,
       },
     };

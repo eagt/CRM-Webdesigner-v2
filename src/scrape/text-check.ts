@@ -1,5 +1,6 @@
 import { normaliseSourceUrl } from "@/spec";
 import { parse } from "parse5";
+import { assertSafeUrl } from "./address";
 import type { ExtractedPage, SiteExtract } from "./extract";
 import { walk, type Node } from "./parse";
 import { ScrapeError, type ScrapedPage } from "./types";
@@ -131,8 +132,10 @@ export function requireReadableText(check: SiteTextCheck): void {
 
 /**
  * The address the crawl starts from, from what the person typed
- * (`normaliseSourceUrl`), or a `ScrapeError` of kind `invalid-url`. Store
- * its `href` as `source.sourceUrl`.
+ * (`normaliseSourceUrl`), or a `ScrapeError`: `invalid-url` when it is not a
+ * web address, `unsafe-address` when it points inside a private network or at
+ * a port other than 80 and 443 (P7.8, `assertSafeUrl`; names are resolved and
+ * checked when each request is made). Store its `href` as `source.sourceUrl`.
  */
 export function importAddress(raw: string): URL {
   const href = normaliseSourceUrl(raw);
@@ -143,5 +146,7 @@ export function importAddress(raw: string): URL {
       "Not a web address that can be imported.",
     );
   }
-  return new URL(href);
+  const url = new URL(href);
+  assertSafeUrl(url);
+  return url;
 }

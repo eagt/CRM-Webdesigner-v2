@@ -1,4 +1,19 @@
 export * from "./types";
+export {
+  assertSafeUrl,
+  checkAddress,
+  publicAddresses,
+  systemResolver,
+  type Resolver,
+} from "./address";
+export {
+  checkedLookup,
+  guardedFetch,
+  MAX_REDIRECTS,
+  pinnedFetch,
+  type GuardOptions,
+  type NetworkOptions,
+} from "./guard";
 export { extractPage, absoluteHttp } from "./parse";
 export {
   createFetchScraper,

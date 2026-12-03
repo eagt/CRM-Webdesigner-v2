@@ -124,6 +124,14 @@ export const FAILURE: Record<
     title: "The site's text is written by JavaScript",
     body: "Its pages are built in the browser after they load, and the importer does not run JavaScript, so it found almost no text. Start from the questionnaire instead, and copy the text across in the editor.",
   },
+  unsafe_address: {
+    title: "That address points to a private network",
+    body: "The importer reads public websites only. It does not read addresses inside a private network or on our own servers, or a site on an unusual port. Enter the site's public address, such as https://example.com.",
+  },
+  too_many_redirects: {
+    title: "The site kept sending us to other addresses",
+    body: "Its address redirected more than 5 times without reaching a page, so we stopped. Open it in a browser to see where it ends up, then enter that address.",
+  },
   no_text: {
     title: "The site has no text to import",
     body: "We read its pages but found no headings or paragraphs to write from. Start from the questionnaire instead.",

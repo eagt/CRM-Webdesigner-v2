@@ -25,6 +25,7 @@ import {
   withPg,
 } from "../helpers/supabase";
 import { jpeg, png } from "../scrape/image-bytes";
+import { publicResolver } from "../scrape/net";
 
 // P7.4: imported pictures written to the real `media` bucket through
 // `supabaseMediaStore`, with a signed-in person's client, so the storage
@@ -205,6 +206,7 @@ describe("supabaseMediaStore.remove against the real bucket", () => {
       store: s,
       limitBytes: 50 * 1024 * 1024,
       fetch: picturesFetch,
+      resolve: publicResolver,
       ai: null,
       spec: mapped.spec,
       pictures: mapped.pictures,
@@ -228,6 +230,7 @@ describe("importScrapedMedia with the real bucket", () => {
       store: store(await signInAs("admin")),
       limitBytes: 50 * 1024 * 1024,
       fetch: fakeFetch,
+      resolve: publicResolver,
       ai: null,
       spec: mapped.spec,
       pictures: mapped.pictures,
@@ -252,6 +255,7 @@ describe("importScrapedMedia with the real bucket", () => {
       store: store(await signInAs("client")),
       limitBytes: 50 * 1024 * 1024,
       fetch: fakeFetch,
+      resolve: publicResolver,
       ai: null,
       spec: mapped.spec,
       pictures: mapped.pictures,
