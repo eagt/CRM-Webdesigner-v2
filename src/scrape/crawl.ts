@@ -9,6 +9,13 @@ import { ScrapeError, type ScrapedPage, type Scraper } from "./types";
  * pages: links to files (PDF, pictures, archives) are not followed. The first
  * page must be readable and allowed; a later page that fails is listed and
  * skipped.
+ *
+ * The site is the origin the first page LANDS on (P7.9): when the address
+ * given redirects (`http://` to `https://`, `example.com` to `www.`, or to
+ * another site), the rest of the crawl keeps to that final origin and its
+ * robots.txt, which must also allow the page landed on. Still one origin:
+ * links back to the address given are on another origin and are not
+ * followed. A page whose final address was already read is not kept twice.
  */
 
 export interface CrawlOptions {
@@ -61,17 +68,19 @@ export async function crawlSite(
   // P7.8: the scraper and robots.txt check every request; refusing here too
   // means nothing at all is asked of an unsafe start.
   assertSafeUrl(first);
-  const origin = first.origin;
+  let origin = first.origin;
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
   const budget = options.timeBudgetMs ?? DEFAULT_TIME_BUDGET_MS;
   const now = options.now ?? Date.now;
   const began = now();
-  const robots = await options.robots(origin);
+  let robots = await options.robots(origin);
 
   const pages: ScrapedPage[] = [];
   const skipped: SkippedPage[] = [];
   const queue = [first.href];
   const seen = new Set([key(first.href)]);
+  /** The final addresses of the pages kept. */
+  const read = new Set<string>();
   let stoppedBy: CrawlResult["stoppedBy"] = null;
 
   while (queue.length > 0) {
@@ -108,6 +117,25 @@ export async function crawlSite(
       });
       continue;
     }
+    if (isFirst) {
+      // P7.9: the site is where the first page landed.
+      const landed = new URL(page.url);
+      if (landed.origin !== origin) {
+        origin = landed.origin;
+        robots = await options.robots(origin);
+      }
+      if (!robots.isAllowed(page.url)) {
+        throw new ScrapeError(
+          "blocked",
+          page.url,
+          "The site's robots.txt does not allow this page to be read.",
+        );
+      }
+    }
+    const landedKey = key(page.url);
+    if (read.has(landedKey)) continue;
+    read.add(landedKey);
+    seen.add(landedKey);
     pages.push(page);
     for (const link of page.links) {
       let target: URL;

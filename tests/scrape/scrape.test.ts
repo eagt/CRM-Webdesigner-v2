@@ -414,3 +414,161 @@ describe("crawlSite", () => {
     expect(result.pages).toHaveLength(1);
   });
 });
+
+describe("crawlSite: the site the first address lands on (P7.9)", () => {
+  // The start redirects; every later page is on the origin it ended on, and
+  // that origin's robots.txt applies.
+  const crawl = (start: string, routes: Routes) => {
+    const { fetch, calls } = fakeFetch(routes);
+    const robotsAsked: string[] = [];
+    const run = crawlSite(start, {
+      scraper: createFetchScraper({ resolve: publicResolver, fetch }),
+      robots: (origin: string) => {
+        robotsAsked.push(origin);
+        return fetchRobots(origin, { resolve: publicResolver, fetch });
+      },
+    });
+    return { run, calls, robotsAsked };
+  };
+  const asked = (calls: { url: string }[], url: string) =>
+    calls.filter((c) => c.url === url).length;
+
+  it("reads the whole site when http:// sends to https://, and never reads the start again", async () => {
+    const { run, calls, robotsAsked } = crawl("http://a.example/", {
+      "http://a.example/": {
+        status: 301,
+        body: "",
+        location: "https://a.example/",
+      },
+      "https://a.example/": {
+        body: page(
+          `<a href="/">Home</a><a href="http://a.example/">Home (old)</a>
+           <a href="/about">About</a><a href="https://a.example/contact">Contact</a>`,
+        ),
+      },
+      "https://a.example/about": {
+        body: page(`<a href="/">Home</a>`, "<title>About</title>"),
+      },
+      "https://a.example/contact": {
+        body: page("", "<title>Contact</title>"),
+      },
+    });
+    const result = await run;
+    expect(result.pages.map((p) => p.url)).toEqual([
+      "https://a.example/",
+      "https://a.example/about",
+      "https://a.example/contact",
+    ]);
+    expect(result.skipped).toEqual([]);
+    // The start origin's robots.txt for the first request, the final one's
+    // for the rest.
+    expect(robotsAsked).toEqual(["http://a.example", "https://a.example"]);
+    // The home page and the start address are each asked for once.
+    expect(asked(calls, "https://a.example/")).toBe(1);
+    expect(asked(calls, "http://a.example/")).toBe(1);
+  });
+
+  it("reads the whole site when example.com sends to www, and keeps to the www robots.txt", async () => {
+    const { run, calls } = crawl("https://a.example/", {
+      // The bare name's robots.txt would keep /about out; it is not the
+      // site that is read.
+      "https://a.example/robots.txt": {
+        type: "text/plain",
+        body: "User-agent: *\nDisallow: /about\n",
+      },
+      "https://a.example/": {
+        status: 301,
+        body: "",
+        location: "https://www.a.example/",
+      },
+      "https://www.a.example/robots.txt": {
+        type: "text/plain",
+        body: "User-agent: *\nDisallow: /secret\n",
+      },
+      "https://www.a.example/": {
+        body: page(
+          `<a href="/about">About</a><a href="/secret">Secret</a>
+           <a href="https://a.example/contact">Contact (bare)</a>`,
+        ),
+      },
+      "https://www.a.example/about": {
+        body: page("", "<title>About</title>"),
+      },
+    });
+    const result = await run;
+    expect(result.pages.map((p) => p.url)).toEqual([
+      "https://www.a.example/",
+      "https://www.a.example/about",
+    ]);
+    expect(result.skipped).toEqual([
+      { url: "https://www.a.example/secret", reason: "robots" },
+    ]);
+    // Still one origin: a link back to the bare name is not followed.
+    expect(asked(calls, "https://a.example/contact")).toBe(0);
+    expect(asked(calls, "https://www.a.example/secret")).toBe(0);
+  });
+
+  it("fails when the final origin's robots.txt does not allow the page it landed on", async () => {
+    const { run } = crawl("http://a.example/", {
+      "http://a.example/": {
+        status: 301,
+        body: "",
+        location: "https://a.example/",
+      },
+      "https://a.example/robots.txt": {
+        type: "text/plain",
+        body: "User-agent: *\nDisallow: /\n",
+      },
+      "https://a.example/": { body: page(`<a href="/about">About</a>`) },
+    });
+    await expect(run).rejects.toMatchObject({
+      kind: "blocked",
+      url: "https://a.example/",
+    });
+  });
+
+  it("crawls another site's origin only, when the first page lands there", async () => {
+    const { run, calls } = crawl("https://old.example/", {
+      "https://old.example/": {
+        status: 302,
+        body: "",
+        location: "https://new.example/welcome",
+      },
+      "https://new.example/welcome": {
+        body: page(
+          `<a href="/about">About</a><a href="https://old.example/about">Old about</a>`,
+        ),
+      },
+      "https://new.example/about": {
+        body: page(`<a href="/welcome">Home</a>`, "<title>About</title>"),
+      },
+      "https://old.example/about": { body: page("", "<title>Old</title>") },
+    });
+    const result = await run;
+    expect(result.pages.map((p) => p.url)).toEqual([
+      "https://new.example/welcome",
+      "https://new.example/about",
+    ]);
+    expect(asked(calls, "https://old.example/about")).toBe(0);
+    expect(asked(calls, "https://new.example/welcome")).toBe(1);
+  });
+
+  it("reads a page once when a later link redirects to a page already read", async () => {
+    const { run } = crawl("https://a.example/", {
+      "https://a.example/": {
+        body: page(`<a href="/about">About</a><a href="/old-about">Old</a>`),
+      },
+      "https://a.example/about": { body: page("", "<title>About</title>") },
+      "https://a.example/old-about": {
+        status: 301,
+        body: "",
+        location: "https://a.example/about",
+      },
+    });
+    const result = await run;
+    expect(result.pages.map((p) => p.url)).toEqual([
+      "https://a.example/",
+      "https://a.example/about",
+    ]);
+  });
+});
