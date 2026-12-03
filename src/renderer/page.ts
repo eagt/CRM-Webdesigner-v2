@@ -149,8 +149,15 @@ export function planPage(
     sort(page, main, footers);
   }
 
-  const hrefOf = createHrefOf(spec, page, options);
   const groupOf = new Map(spec.pages.map((p) => [p.id, groupId(p.slug)]));
+  const pageHrefOf = createHrefOf(spec, page, options);
+  // A one-page site is one file: a link to a page goes to its group (P3.20c),
+  // like the menu. Following it changes the address, and the one-page script
+  // then shows that group (`popstate`).
+  const hrefOf: typeof pageHrefOf = (target) =>
+    groups && target.kind === "page" && groupOf.has(target.pageId)
+      ? `#${groupOf.get(target.pageId)}`
+      : pageHrefOf(target);
   const navigation = spec.navigation.header.map((link): NavItem => ({
     label: link.label,
     href:

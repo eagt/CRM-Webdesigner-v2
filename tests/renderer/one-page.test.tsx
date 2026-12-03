@@ -50,6 +50,24 @@ describe("planPage of a one-page site", () => {
     expect(plan.main.length).toBeGreaterThan(0);
   });
 
+  it("points links to pages inside sections at the groups too (P3.20c: the site is one file)", () => {
+    const spec = one();
+    const plan = planPage(spec, "");
+    const contact = spec.pages.find((p) => p.slug === "contact")!;
+    expect(plan.context.hrefOf({ kind: "page", pageId: contact.id })).toBe(
+      "#contact",
+    );
+    expect(
+      plan.context.hrefOf({ kind: "external", url: "https://example.com/" }),
+    ).toBe("https://example.com/");
+    const html = renderPageHtml(spec, "", { sectionCss });
+    const links = [...parse(html).querySelectorAll("main a, footer a")].map(
+      (a) => a.getAttribute("href") ?? "",
+    );
+    expect(links.filter((href) => href.startsWith("/"))).toEqual([]);
+    expect(links).toContain("#contact");
+  });
+
   it("points the menu's page links at the groups", () => {
     const spec = one();
     const plan = planPage(spec, "");

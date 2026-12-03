@@ -161,7 +161,12 @@ describe("applyContent", () => {
     const home = pages.find((p) => p.slug === "")!.html;
     expect(home).toContain("Bread worth getting up early for");
     expect(home).toContain("© 2026 Fennel &amp; Flour Bakery");
-    expect(home).toContain('href="/contact"');
+    // New sites start as one page (P3.18), so the home page holds every page
+    // as a group and its link to the contact page goes to that group
+    // (P3.20c); the other pages are still written as their own documents.
+    expect(spec.meta.layout).toBe("single");
+    expect(home).toContain('href="#contact"');
+    expect(home).not.toContain('href="/contact"');
     const contact = pages.find((p) => p.slug === "contact")!.html;
     expect(contact).toContain("hello@fennelandflour.example");
     const services = pages.find((p) => p.slug === "services")!.html;

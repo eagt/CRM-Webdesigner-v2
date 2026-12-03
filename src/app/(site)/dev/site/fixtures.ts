@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { siteSpecSchema, type SiteSpec } from "@/spec";
 import { loadTemplateSite, TEMPLATE_FIXTURE } from "./essential-site";
+import { loadOnePageSite, ONE_PAGE_FIXTURE } from "./one-page-site";
 import { loadStyledSite, STYLED_FIXTURE } from "./styled-site";
 import { loadVariants, VARIANTS_FIXTURE } from "./variants";
 
@@ -17,8 +18,9 @@ const DIR = join(process.cwd(), "tests", "fixtures", "spec");
  * Names such as `valid-studio`, sorted, then `variants` (P2.10): one page per
  * section variant, made in `variants.ts`, not a file; and `template-essential`
  * (P3.5): a questionnaire site made with the first template, in `essential-site.ts`;
- * and `styled-themes` (P3.20a): styled sections and words with a dark theme,
- * in `styled-site.ts`.
+ * `styled-themes` (P3.20a): styled sections and words with a dark theme, in
+ * `styled-site.ts`; and `one-page` (P3.20c): the studio site as one page, in
+ * `one-page-site.ts`.
  */
 export function fixtureNames(): string[] {
   return [
@@ -29,6 +31,7 @@ export function fixtureNames(): string[] {
     VARIANTS_FIXTURE,
     TEMPLATE_FIXTURE,
     STYLED_FIXTURE,
+    ONE_PAGE_FIXTURE,
   ];
 }
 
@@ -37,6 +40,7 @@ export function loadFixture(name: string): SiteSpec | undefined {
   if (name === VARIANTS_FIXTURE) return loadVariants();
   if (name === TEMPLATE_FIXTURE) return loadTemplateSite();
   if (name === STYLED_FIXTURE) return loadStyledSite();
+  if (name === ONE_PAGE_FIXTURE) return loadOnePageSite();
   if (!fixtureNames().includes(name)) return undefined;
   return siteSpecSchema.parse(
     JSON.parse(readFileSync(join(DIR, `${name}.json`), "utf8")),
