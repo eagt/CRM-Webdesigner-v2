@@ -5,7 +5,13 @@ import {
   scrapedRedirects,
   type ScrapePlan,
 } from "@/ai";
-import { extractSite, type SiteExtract } from "@/scrape";
+import {
+  crawlSite,
+  createFetchScraper,
+  extractSite,
+  fetchRobots,
+  type SiteExtract,
+} from "@/scrape";
 import { siteSpecSchema, type Redirect } from "@/spec";
 import {
   ABOUT,
@@ -19,6 +25,7 @@ import {
   page,
   siteOf,
 } from "./scrape-helpers";
+import { publicResolver, routeFetch } from "../scrape/net";
 
 // P7.6: the old site's addresses redirect to the new site's pages. Built in
 // code from the crawl (the pages read) and the plan (which page fed which
@@ -220,5 +227,36 @@ describe("applyScrapedContent: redirects in the spec", () => {
       { from: "/menu", to: "/services" },
     ]);
     expect(siteSpecSchema.parse(spec)).toEqual(spec);
+  });
+});
+
+describe("scrapedRedirects after a crawl that was redirected (P7.9)", () => {
+  // The person typed the bare http address; the site lives on https://www.
+  // The pages read are all on the final origin, so their paths redirect.
+  it("gives the old site's paths on the origin the crawl landed on", async () => {
+    const WWW = "https://www.fennel.example";
+    const html = (body: string) => ({ type: "text/html", body });
+    const { fetch } = routeFetch({
+      "http://fennel.example/": { status: 301, location: `${WWW}/` },
+      [`${WWW}/`]: html(HOME),
+      [`${WWW}/about-us`]: html(ABOUT),
+      [`${WWW}/menu`]: html(MENU),
+      [`${WWW}/contact`]: html(CONTACT),
+    });
+    const crawl = await crawlSite("http://fennel.example/", {
+      scraper: createFetchScraper({ fetch, resolve: publicResolver }),
+      robots: (origin) =>
+        fetchRobots(origin, { fetch, resolve: publicResolver }),
+    });
+    expect(crawl.pages.map((p) => p.url)).toEqual([
+      `${WWW}/`,
+      `${WWW}/about-us`,
+      `${WWW}/menu`,
+      `${WWW}/contact`,
+    ]);
+    expect(redirectsOf(extractSite(crawl.pages, []))).toEqual([
+      { from: "/about-us", to: "/about" },
+      { from: "/menu", to: "/services" },
+    ]);
   });
 });
