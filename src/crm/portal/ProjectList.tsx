@@ -6,8 +6,9 @@ import type { ProjectListOutcome } from "./projects";
 import { PORTAL } from "./strings";
 
 /**
- * The projects a person may look at (P6.1), with a link to start a new site
- * for anyone who may (`canCreate`: the team, never a client).
+ * The projects a person may look at (P6.1), with links to start a new site
+ * from the questionnaire or import one from its address (P7.10) for anyone
+ * who may (`canCreate`: the team, never a client).
  */
 export function ProjectList({
   outcome,
@@ -17,9 +18,12 @@ export function ProjectList({
   canCreate?: boolean;
 }) {
   const newSite = canCreate ? (
-    <p>
+    <p className={styles.toolLinks}>
       <Link href="/questionnaire" className={authStyles.link}>
         {PORTAL.newSite}
+      </Link>
+      <Link href="/import" className={authStyles.link}>
+        {PORTAL.importSite}
       </Link>
     </p>
   ) : null;

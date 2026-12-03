@@ -1,6 +1,13 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type Ref,
+} from "react";
 import {
   contrastRatio,
   CURATED_FONTS,
@@ -58,9 +65,16 @@ export interface StyleConfirmProps {
   template: SiteTemplate;
   /** Called with a choice that passes `scrapedStyleChoiceSchema`. */
   onAccept: (choice: ScrapedStyleChoice) => void;
+  /** P7.10: the import screen moves focus to this step's heading. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
-export function StyleConfirm({ site, template, onAccept }: StyleConfirmProps) {
+export function StyleConfirm({
+  site,
+  template,
+  onAccept,
+  headingRef,
+}: StyleConfirmProps) {
   const id = useId();
   const suggestion = useMemo(
     () => suggestScrapedStyle(site, template),
@@ -122,7 +136,12 @@ export function StyleConfirm({ site, template, onAccept }: StyleConfirmProps) {
 
   return (
     <section className={styles.panel} aria-labelledby={ids.title}>
-      <h2 id={ids.title} className={styles.heading}>
+      <h2
+        id={ids.title}
+        ref={headingRef}
+        tabIndex={-1}
+        className={styles.heading}
+      >
         {UI.title}
       </h2>
       <p className={styles.muted}>{UI.intro}</p>

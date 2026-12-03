@@ -10,6 +10,7 @@ export const PORTAL = {
   },
   listTitle: "Your projects",
   newSite: "New Site",
+  importSite: "Import a Site",
   listIntro: "The projects you can look at and give feedback on.",
   listEmpty:
     "You have no projects yet. When the agency adds you to a project, it appears here.",

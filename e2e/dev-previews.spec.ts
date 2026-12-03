@@ -22,6 +22,7 @@ const PREVIEWS = [
   "/dev/site/valid-studio",
   "/dev/site/valid-studio/services",
   "/dev/site-import/suggested",
+  "/dev/import-screen/done",
 ];
 
 test.describe("with the flag on", () => {

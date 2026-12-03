@@ -66,6 +66,43 @@ export const UI = {
 
   accept: "Accept and Generate",
   reset: "Reset to Suggestions",
+
+  /** P7.10: the import screen around the confirm step. */
+  address: {
+    title: "Which site should we import?",
+    intro:
+      "Enter the address of the site's home page. We read up to 10 of its pages, then you check its colours and fonts before the AI writes the new site.",
+    label: "Site address",
+    hint: "Such as https://example.com",
+    empty: "Enter the site's address.",
+    invalid:
+      "Enter a web address that starts with http or https, such as https://example.com.",
+    submit: "Read the Site",
+  },
+  reading: {
+    title: "Reading the site",
+    status: "Reading the site's pages. This can take up to a minute.",
+  },
+  readNotesTitle: "Not everything was read",
+  importing: {
+    title: "Writing the site",
+    status:
+      "The AI is writing the new site and its pictures are being copied. This can take a few minutes; keep this page open.",
+  },
+  done: {
+    title: "The site is imported",
+    body: (version: number) =>
+      `It is saved as version ${version}. The AI wrote the text from the old site, so read it through in the editor.`,
+    notesTitle: "Check these",
+    openEditor: "Open the Editor",
+    another: "Import Another Site",
+  },
+  noResponse: {
+    title: "The server did not answer",
+    body: "The connection may have dropped, or the import took too long. Nothing may have been saved; look at the project before you try again.",
+  },
+  tryAgain: "Try Again",
+  startAgain: "Start Again",
 } as const;
 
 /**
@@ -140,6 +177,42 @@ export const FAILURE: Record<
     title: "The AI could not write the site",
     body: "The site was read, but the text could not be written from it. Nothing was saved. Try again in a few minutes.",
   },
+  invalid_request: {
+    title: "Something is missing from the request",
+    body: "What this page sent could not be checked. Start again from the address; nothing was read or saved.",
+  },
+  not_signed_in: {
+    title: "You are not signed in",
+    body: "Importing a site needs a signed-in member of the team. Sign in (in another tab, so this page stays as it is) and try again. Nothing was read or saved.",
+  },
+  not_allowed: {
+    title: "You may not import a site here",
+    body: "Importing a site is for administrators and the team on this project. Nothing was read or saved. Ask an administrator.",
+  },
+  ai_not_set_up: {
+    title: "The AI is not set up yet",
+    body: "The site would be read but could not be written, so nothing was read. Ask the owner to set up the AI, or start from the questionnaire.",
+  },
+  limit_month: {
+    title: "This month's AI allowance is used up",
+    body: "To keep the cost under control, the team can use the AI a limited amount each month. Nothing was saved. The allowance starts again on the first of next month (UTC), or the owner can raise it.",
+  },
+  limit_day: {
+    title: "Today's AI limit is reached",
+    body: "To keep the cost under control, the team can ask the AI only so many times a day. Nothing was saved. The count starts again at midnight UTC, or the owner can raise the limit.",
+  },
+  limit_site: {
+    title: "This site was written again too often",
+    body: "It has been written several times in the last hour, so the AI is resting for this site. Nothing was saved. Try again in about an hour.",
+  },
+  busy: {
+    title: "This site is already being written",
+    body: "Another request for it is still running, perhaps in another tab. Nothing was saved here. Wait for it to finish, then try again.",
+  },
+  save_failed: {
+    title: "The site could not be saved",
+    body: "It was read and written, but storing it failed, and the pictures copied for it were removed again. Nothing was saved. Try again.",
+  },
   unknown: {
     title: "The import did not finish",
     body: "Something went wrong and nothing was saved. Try again; if it keeps happening, tell the team.",
@@ -167,4 +240,15 @@ export const NOTES = {
     `${pages(count)} ${count === 1 ? "seems" : "seem"} to be written by JavaScript, so ${count === 1 ? "its" : "their"} text could not be read: ${list}.`,
   littleText:
     "The site has very little text, so the new site will say little too. Add text in the editor.",
+  /** P7.10: pages dropped so the read site fits in one request. */
+  tooLong: (count: number) =>
+    `${pages(count)} at the end ${count === 1 ? "was" : "were"} left out because the site has too much text to import at once. Add ${count === 1 ? "it" : "them"} in the editor.`,
+  /** P7.10: pictures the media import skipped (P7.4). */
+  picturesSkipped: (count: number) =>
+    `${count === 1 ? "One picture" : `${count} pictures`} could not be copied from the site. Add pictures in the editor.`,
+} as const;
+
+/** The change summary in the history of a site made by an import (P7.10). */
+export const SUMMARY = {
+  imported: (host: string) => `Imported from ${host}`,
 } as const;

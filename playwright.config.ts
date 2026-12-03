@@ -24,6 +24,7 @@ const ORG_SPECS = [
   /auth\.spec\.ts$/, // P5.1
   /admin\.spec\.ts$/, // P5.6
   /review\.spec\.ts$/, // P6.1 to P6.6
+  /site-import\.spec\.ts$/, // P7.10
 ];
 
 export default defineConfig({
@@ -96,6 +97,13 @@ export default defineConfig({
       dependencies: ["e2e-admin"],
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      name: "e2e-import",
+      testDir: "./e2e",
+      testMatch: ORG_SPECS[7],
+      dependencies: ["e2e-review"],
+      use: { ...devices["Desktop Chrome"] },
+    },
     // Screenshot tests, one project per width: `pnpm test:screenshots`.
     // Baselines are stored per project and platform next to each spec.
     ...SCREENSHOT_WIDTHS.map((width) => ({
@@ -132,6 +140,10 @@ export default defineConfig({
       env: {
         ENABLE_DEV_PREVIEWS: "true",
         AI_ALLOW_LOCAL_SERVICE: "true",
+        // The site importer reads the e2e's fixture site on this machine
+        // instead of the internet (P7.10, src/crm/site-import/network.ts); the
+        // address guard still checks every address it is asked for.
+        IMPORT_TEST_SITE_SERVER: "http://127.0.0.1:3190",
         // Whatever .env.local holds, this server can never reach the real AI,
         // and it has no encryption secret of the owner's (the admin spec checks
         // what happens when keys cannot be stored).

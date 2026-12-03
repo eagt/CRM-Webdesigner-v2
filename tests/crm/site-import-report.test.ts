@@ -5,6 +5,7 @@ import {
   IMPORT_FAILURE_CODES,
   importFailure,
   importFailureCode,
+  ImportStop,
   textNotes,
 } from "@/crm/site-import/report";
 import { FAILURE } from "@/crm/site-import/strings";
@@ -54,6 +55,36 @@ describe("importFailureCode", () => {
     [undefined, "unknown"],
   ] as const)("%o → %s", (error, code) => {
     expect(importFailureCode(error)).toBe(code);
+  });
+});
+
+describe("ImportStop (P7.10)", () => {
+  it("carries the import route's own reasons: who may, the AI, the limits, the save", () => {
+    for (const code of [
+      "invalid_request",
+      "not_signed_in",
+      "not_allowed",
+      "ai_not_set_up",
+      "limit_month",
+      "limit_day",
+      "limit_site",
+      "busy",
+      "save_failed",
+    ] as const) {
+      expect(IMPORT_FAILURE_CODES).toContain(code);
+      expect(importFailure(new ImportStop(code))).toEqual({
+        code,
+        ...FAILURE[code],
+      });
+    }
+  });
+
+  it("a person over a limit is told nothing was saved and when to try again", () => {
+    expect(FAILURE.limit_day.body).toMatch(/midnight UTC/);
+    expect(FAILURE.limit_month.body).toMatch(/first of next month/);
+    for (const code of ["limit_day", "limit_month", "save_failed"] as const) {
+      expect(FAILURE[code].body).toMatch(/Nothing was saved/);
+    }
   });
 });
 

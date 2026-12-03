@@ -7,6 +7,11 @@ import {
   PREVIEW_STATES,
 } from "@/app/(app)/dev/generation/states";
 import { requireImportPreviewState } from "@/app/(app)/dev/site-import/guard";
+import { requireImportScreenState } from "@/app/(app)/dev/import-screen/guard";
+import {
+  IMPORT_SCREEN_STATES,
+  importScreenParams,
+} from "@/app/(app)/dev/import-screen/states";
 import {
   IMPORT_PREVIEW_STATES,
   importPreviewParams,
@@ -102,6 +107,35 @@ describe("the site import preview page guard (P7.5)", () => {
     expect(requireImportPreviewState("suggested")).toBe("suggested");
     for (const name of ["constructor", "toString", "nope"]) {
       expect(() => requireImportPreviewState(name), name).toThrow(NOT_FOUND);
+    }
+  });
+});
+
+describe("the import screen preview page guard (P7.10)", () => {
+  it("is a 404 for everything, and builds only a placeholder, while the flag is off", () => {
+    off();
+    expect(importScreenParams()).toEqual([{ state: "off" }]);
+    for (const name of Object.keys(IMPORT_SCREEN_STATES)) {
+      expect(() => requireImportScreenState(name), name).toThrow(NOT_FOUND);
+    }
+  });
+
+  it("returns a real state, and 404s a prototype name, while the flag is on", () => {
+    on();
+    expect(importScreenParams()).toEqual(
+      Object.keys(IMPORT_SCREEN_STATES).map((state) => ({ state })),
+    );
+    expect(Object.keys(IMPORT_SCREEN_STATES)).toEqual([
+      "address",
+      "address-error",
+      "reading",
+      "confirm-notes",
+      "failed",
+      "done",
+    ]);
+    expect(requireImportScreenState("done")).toBe("done");
+    for (const name of ["constructor", "toString", "nope"]) {
+      expect(() => requireImportScreenState(name), name).toThrow(NOT_FOUND);
     }
   });
 });
