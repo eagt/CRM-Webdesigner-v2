@@ -183,3 +183,28 @@ export function setLogoStyle(
   else meta.logoStyle = merged;
   return accept(spec, { ...spec, meta });
 }
+
+/**
+ * Use a library image as the logo for the dark theme (P3.21, `meta.darkLogo`).
+ * `add` is a file uploaded just now. Only on a site with a dark theme. The
+ * main logo, its look and the tab icon are left as they are.
+ */
+export function setDarkLogo(
+  spec: SiteSpec,
+  id: string,
+  add?: MediaItem,
+): LogoResult {
+  if (spec.design.tokens.darkColors === undefined) return refuse("invalid");
+  const raw = draft(spec);
+  if (add) raw.mediaLibrary.push(add);
+  raw.meta.darkLogo = id;
+  return accept(spec, raw);
+}
+
+/** Stop using a dark-theme logo (the box is unticked). The file stays in the library. */
+export function clearDarkLogo(spec: SiteSpec): LogoResult {
+  if (spec.meta.darkLogo === undefined) return refuse("unchanged");
+  const raw = draft(spec);
+  delete raw.meta.darkLogo;
+  return accept(spec, raw);
+}

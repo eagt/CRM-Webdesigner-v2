@@ -39,6 +39,13 @@ export interface PageHead {
     size?: "sm" | "md" | "lg";
   } | null;
   /**
+   * The logo for the dark theme (`meta.darkLogo`, P3.21), or none. Only on a
+   * site with a dark theme: the header writes it next to `logo` and the
+   * stylesheet shows one of the two per theme. It takes the logo's size, not
+   * its background colour.
+   */
+  darkLogo: { url: string; width: number; height: number } | null;
+  /**
    * The Google Fonts CSS address for the live site and the preview; `null`
    * for the export form (`fonts: "none"`), when no font is a Google font, or
    * when a family is not in the curated list (see `uncuratedFonts`).
@@ -101,6 +108,16 @@ function logoOf(spec: SiteSpec): PageHead["logo"] {
   };
 }
 
+function darkLogoOf(spec: SiteSpec): PageHead["darkLogo"] {
+  if (spec.design.tokens.darkColors === undefined) return null;
+  const item =
+    spec.meta.darkLogo === undefined
+      ? undefined
+      : spec.mediaLibrary.find((m) => m.id === spec.meta.darkLogo);
+  if (item?.kind !== "image") return null;
+  return { url: item.url, width: item.width, height: item.height };
+}
+
 export function pageHead(
   spec: SiteSpec,
   page: Page,
@@ -151,6 +168,7 @@ export function pageHead(
     themeSwitch: spec.design.tokens.darkColors !== undefined,
     stickyHeader: spec.meta.stickyHeader === true,
     logo: logoOf(spec),
+    darkLogo: darkLogoOf(spec),
     fontsHref,
     uncuratedFonts: uncurated,
   };

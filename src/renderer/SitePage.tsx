@@ -15,6 +15,10 @@ import { fontStack } from "./tokens-css";
  */
 export const MAIN_ID = "main";
 
+/** The class of a logo size (P3.19); `md`, the default, has none. */
+const logoSizeClass = (size: "sm" | "md" | "lg" | undefined) =>
+  size && size !== "md" ? `site-header__logo--${size}` : "";
+
 /**
  * The body of a page: the skip link (always the first focusable element), the
  * header navigation (when the spec has one), the sections in `<main>`, then the
@@ -59,10 +63,11 @@ export function PageBody({ plan }: { plan: PagePlan }) {
               <img
                 className={[
                   "site-header__logo",
+                  // With a dark logo (P3.21) the stylesheet hides this one in
+                  // the dark theme; without one the class is not written.
+                  head.darkLogo ? "site-header__logo--light" : "",
                   head.logo.backgroundColor ? "site-header__logo--filled" : "",
-                  head.logo.size && head.logo.size !== "md"
-                    ? `site-header__logo--${head.logo.size}`
-                    : "",
+                  logoSizeClass(head.logo.size),
                 ]
                   .filter(Boolean)
                   .join(" ")}
@@ -77,6 +82,25 @@ export function PageBody({ plan }: { plan: PagePlan }) {
                 alt=""
                 width={head.logo.width}
                 height={head.logo.height}
+              />
+            ) : null}
+            {head.darkLogo ? (
+              // The logo for the dark theme (P3.21): shown instead of the one
+              // above while the site is dark, by the stylesheet alone, so it
+              // needs no script. The logo's size, not its background colour.
+              // eslint-disable-next-line @next/next/no-img-element -- plain <img>: the export has no image server
+              <img
+                className={[
+                  "site-header__logo",
+                  "site-header__logo--dark",
+                  logoSizeClass(head.logo?.size),
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                src={head.darkLogo.url}
+                alt=""
+                width={head.darkLogo.width}
+                height={head.darkLogo.height}
               />
             ) : null}
             {head.siteName}

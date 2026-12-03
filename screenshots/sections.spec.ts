@@ -9,6 +9,11 @@ import {
   loadOnePageSite,
   ONE_PAGE_FIXTURE,
 } from "../src/app/(site)/dev/site/one-page-site";
+import {
+  DARK_LOGO_FIXTURE,
+  DARK_LOGO_URLS,
+  loadDarkLogoSite,
+} from "../src/app/(site)/dev/site/dark-logo-site";
 import { renderPageHtml } from "../src/renderer/html";
 import { readSectionCss } from "../src/renderer/section-css";
 import {
@@ -39,6 +44,10 @@ import {
  * - `one-page` (P3.20c): the studio site as one page (P3.18), whole, and with
  *   one group shown after a click on the menu. Served the same way: the menu
  *   needs the page's script.
+ * - `dark-logo` (P3.21): the header of a site with a logo for each theme, in
+ *   the light theme and in the dark one (the device's preference). Served the
+ *   same way; the two logos are fixed pictures of their own, dark ink and
+ *   white, so each theme's shot shows which one is drawn.
  *
  * Stable by construction: the page is served by our own production build and
  * nothing else is reachable. Requests to other hosts (Google Fonts, photos,
@@ -165,3 +174,42 @@ test("one-page site, one group shown from the menu", async ({ page }) => {
   await expect(page.locator("main")).toHaveAttribute("data-single", "");
   await shot(page, `${ONE_PAGE_FIXTURE}-group`);
 });
+
+const DARK_LOGO_HTML = renderPageHtml(loadDarkLogoSite(), "", {
+  sectionCss: readSectionCss(),
+});
+
+/** A stand-in logo: a word mark in one colour on a transparent background. */
+const logoPicture = (fill: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 160">` +
+  `<circle cx="80" cy="80" r="56" fill="none" stroke="${fill}" stroke-width="16"/>` +
+  `<rect x="170" y="52" width="270" height="56" rx="12" fill="${fill}"/>` +
+  `</svg>`;
+
+for (const theme of ["light", "dark"] as const) {
+  test(`header with a dark-theme logo, ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.route("**/dark-logo-test", (route) =>
+      route.fulfill({ contentType: "text/html", body: DARK_LOGO_HTML }),
+    );
+    await openStable(page, "/dark-logo-test");
+    // After openStable's own handler, so this one answers the two logos.
+    await page.route("https://images.studionorth.example/**", (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: logoPicture(
+          route.request().url() === DARK_LOGO_URLS.dark ? "#ffffff" : "#1f2937",
+        ),
+      }),
+    );
+    await page.reload();
+    await page.evaluate(async () => {
+      await Promise.all(
+        [...document.images].map((image) => image.decode().catch(() => {})),
+      );
+    });
+    await expect(page.locator(".site-header")).toHaveScreenshot(
+      `${DARK_LOGO_FIXTURE}-header-${theme}.png`,
+    );
+  });
+}
