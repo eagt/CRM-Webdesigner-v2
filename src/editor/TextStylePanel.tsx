@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import type { DesignTokens, TextRun } from "@/spec";
+import type { DesignTokens, SectionStyle, TextRun } from "@/spec";
 import { TEXT_RUN_SIZES } from "@/spec";
 import { ColourPart, FontPart, SizePart } from "./SectionStylePanel";
-import type { TextTarget } from "./inline-edit";
-import { runsAt, type TextRunPatch } from "./text-style";
+import { textMode, type TextTarget } from "./inline-edit";
+import { runContrast, runsAt, type TextRunPatch } from "./text-style";
 import { UI } from "./strings";
 import styles from "./editor.module.css";
 
@@ -18,6 +18,8 @@ export interface TextStylePanelProps {
   /** Length of the chosen text, to tell "the whole text" from some words. */
   textLength: number;
   siteColors: DesignTokens["colors"];
+  /** The section's own look: its background and text are what the words sit on. */
+  sectionStyle?: SectionStyle | undefined;
   onPatch: (patch: TextRunPatch) => void;
 }
 
@@ -31,6 +33,7 @@ export function TextStylePanel({
   runs,
   textLength,
   siteColors,
+  sectionStyle,
   onPatch,
 }: TextStylePanelProps) {
   const boldId = useId();
@@ -50,10 +53,15 @@ export function TextStylePanel({
   const has = runsAt(runs, target.start, target.end);
   const whole = target.start === 0 && target.end >= textLength;
   const any = Object.keys(has).length > 0;
+  // P3.20b: the words' colour against what is behind them.
+  const hard = runContrast(has, sectionStyle, siteColors);
   return (
     <fieldset ref={box} className={styles.group}>
       <legend className={styles.legend}>{T.legend}</legend>
       <p className={styles.help}>{T.chosen(target.text, whole)}</p>
+      <p className={styles.help}>
+        {T.typing[textMode(target.path.split("."))]}
+      </p>
 
       <ColourPart
         name={T.colour}
@@ -83,6 +91,22 @@ export function TextStylePanel({
           onPatch({ size: (size || undefined) as TextRun["size"] })
         }
       />
+      {/* A live region, but not role="status": the editor's own announcements are the page's one status. */}
+      <div aria-live="polite" className={styles.help}>
+        {hard ? <p>{T.hard(shownRatio(hard.ratio), hard.required)}</p> : null}
+      </div>
+      {hard ? (
+        <>
+          <button
+            type="button"
+            className={styles.add}
+            onClick={() => onPatch({ color: hard.suggestion })}
+          >
+            {T.shadeButton(hard.suggestion)}
+          </button>
+          <p className={styles.help}>{T.shadeButtonHelp}</p>
+        </>
+      ) : null}
       <div className={styles.field}>
         <label htmlFor={boldId} className={styles.check}>
           <input
@@ -119,6 +143,10 @@ export function TextStylePanel({
     </fieldset>
   );
 }
+
+/** A ratio as shown to people: floored, so a fail never reads as a pass. */
+const shownRatio = (ratio: number) =>
+  (Math.floor(ratio * 100) / 100).toFixed(2);
 
 /** The nearest element above `element` that scrolls by itself, not the page. */
 function scrollingAncestor(element: HTMLElement): HTMLElement | null {

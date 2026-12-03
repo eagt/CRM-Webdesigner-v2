@@ -103,7 +103,7 @@ const mediaAccepts = (key: string): "image" | "video" | "any" =>
   key === "visual" ? "any" : key === "video" ? "video" : "image";
 
 /** Texts that run to a paragraph, so they get a text area. */
-const MULTILINE_KEYS = new Set([
+export const MULTILINE_KEYS: ReadonlySet<string> = new Set([
   "intro",
   "body",
   "description",

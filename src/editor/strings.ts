@@ -450,6 +450,19 @@ export const UI = {
       "Takes the colour, highlight, font, size and bold off the selected text.",
     changed: "Style of the selected text changed.",
     cleared: "Style of the selected text cleared.",
+    // P3.20b: contrast of styled words.
+    hard: (ratio: string, required: number) =>
+      `The selected text is hard to read on its background: ${ratio}:1, and text needs ${required}:1.`,
+    shadeButton: (hex: string) => `Use ${hex} for the Text`,
+    shadeButtonHelp:
+      "The nearest shade of the text's colour that reads well on its background.",
+    typing: {
+      paragraphs:
+        "Typing on the page: Enter starts a new paragraph; Ctrl+Enter, Cmd+Enter or clicking away finishes.",
+      lines:
+        "Typing on the page: Enter starts a new line; Ctrl+Enter, Cmd+Enter or clicking away finishes.",
+      single: "Typing on the page: Enter or clicking away finishes.",
+    },
   },
   tokens: {
     heading: "Design",

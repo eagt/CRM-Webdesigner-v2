@@ -107,3 +107,9 @@ History is append-only: a restore writes a **new** version on top of the one the
 ## Logo panel (P3.19)
 
 `LogoPanel.tsx` is the first panel on the left, before Pages. It picks the header logo with the media library's picker (`MediaField`), sets a background colour and a size (`meta.logoStyle`) and removes the logo. The tab icon follows it (`logo-icon.ts` makes a 192px square copy in the browser) and a tick box shows it small in the footers. Edits are pure functions in `logo-transforms.ts` (`setLogo`, `setLogoIcon`, `clearLogo`, `setLogoStyle`, `setFooterLogo`); the header is drawn by `src/renderer`. Closed without the site-wide right.
+
+## Typing on the page and word contrast (P3.20b)
+
+- `inline-edit.ts`: `textMode(path)` (`paragraphs` for the text-area keys of `MULTILINE_KEYS`, `lines` for `address`, `single` otherwise); `readEditedText(element, mode)` reads typed text by blocks, `<br>` and new lines, and maps a DOM position to an offset in the stored string (`offsetOf`); `paragraphSpans(value)`. `findEditableText` falls back to one paragraph of a long text (`paragraph: { start, end }`), because sections draw paragraphs with no element of their own.
+- `PreviewPane.tsx`: Enter finishes a one-line text; in a long text or an address it starts a new paragraph or line, and Ctrl/Cmd+Enter finishes. A paragraph edit replaces only its stretch of the stored text.
+- `text-style.ts` `runContrast(look, sectionStyle, siteColors)`: the words' colour against their highlight, else the section's background, else the site's (4.5:1), with the nearest readable shade. Shown in `TextStylePanel`.

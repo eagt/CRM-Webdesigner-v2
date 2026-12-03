@@ -1010,6 +1010,7 @@ export function EditorShell({
               runs={targetSection.textStyles?.[textTarget.path] ?? []}
               textLength={targetText.length}
               siteColors={spec.design.tokens.colors}
+              sectionStyle={targetSection.style}
               onPatch={styleText}
             />
           </Gate>
