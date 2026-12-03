@@ -5,6 +5,10 @@ import {
   loadStyledSite,
   STYLED_FIXTURE,
 } from "../src/app/(site)/dev/site/styled-site";
+import {
+  loadOnePageSite,
+  ONE_PAGE_FIXTURE,
+} from "../src/app/(site)/dev/site/one-page-site";
 import { renderPageHtml } from "../src/renderer/html";
 import { readSectionCss } from "../src/renderer/section-css";
 import {
@@ -32,6 +36,9 @@ import {
  *   theme, in the light theme and in the dark one (the device's preference,
  *   with no saved choice). Drawn by `renderPageHtml` (as the export does) and
  *   served from a route of the test: the dev site cannot draw styled words.
+ * - `one-page` (P3.20c): the studio site as one page (P3.18), whole, and with
+ *   one group shown after a click on the menu. Served the same way: the menu
+ *   needs the page's script.
  *
  * Stable by construction: the page is served by our own production build and
  * nothing else is reachable. Requests to other hosts (Google Fonts, photos,
@@ -133,3 +140,28 @@ for (const theme of ["light", "dark"] as const) {
     await shot(page, `${STYLED_FIXTURE}-${theme}`);
   });
 }
+
+const ONE_PAGE_HTML = renderPageHtml(loadOnePageSite(), "", {
+  sectionCss: readSectionCss(),
+});
+
+test("one-page site, whole", async ({ page }) => {
+  await page.route("**/one-page-test", (route) =>
+    route.fulfill({ contentType: "text/html", body: ONE_PAGE_HTML }),
+  );
+  await openStable(page, "/one-page-test");
+  await shot(page, `${ONE_PAGE_FIXTURE}-whole`);
+});
+
+test("one-page site, one group shown from the menu", async ({ page }) => {
+  await page.route("**/one-page-test", (route) =>
+    route.fulfill({ contentType: "text/html", body: ONE_PAGE_HTML }),
+  );
+  await openStable(page, "/one-page-test");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Services" })
+    .click();
+  await expect(page.locator("main")).toHaveAttribute("data-single", "");
+  await shot(page, `${ONE_PAGE_FIXTURE}-group`);
+});
