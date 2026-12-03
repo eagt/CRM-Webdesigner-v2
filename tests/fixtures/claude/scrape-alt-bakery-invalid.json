@@ -1,0 +1,19 @@
+{
+  "name": "scrape-alt-bakery-invalid",
+  "description": "Synthetic and deliberately invalid (P7.4): HTML in the first alt text, the second missing, and a key that was not asked for. Used to test the repair loop.",
+  "response": {
+    "toolUses": [
+      {
+        "name": "write_alt_text",
+        "input": {
+          "images": {
+            "image1": "<b>Fresh bread</b>",
+            "image9": "An invented picture"
+          }
+        }
+      }
+    ],
+    "stop_reason": "tool_use",
+    "usage": { "input_tokens": 400, "output_tokens": 30 }
+  }
+}

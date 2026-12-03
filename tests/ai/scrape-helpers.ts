@@ -1,4 +1,11 @@
+import {
+  applyScrapedContent,
+  planScrapedSite,
+  scrapedContentSchema,
+  type ScrapedContent,
+} from "@/ai";
 import { extractSite, type ScrapedPage, type SiteExtract } from "@/scrape";
+import { loadClaudeFixture } from "../mocks/claude";
 
 /**
  * Synthetic scraped sites for the mapping tests (P7.3). Written by hand, not
@@ -81,3 +88,23 @@ export function siteOf(pages: Record<string, string>): SiteExtract {
 
 export const body = (inner: string, lang = "en") =>
   `<html lang="${lang}"><head><title>Test site</title></head><body>${inner}</body></html>`;
+
+/**
+ * The bakery site mapped with the synthetic answer (P7.3), as P7.4 receives
+ * it: the spec, the picture addresses per section id and the logo.
+ */
+export function bakeryMapped() {
+  const plan = planScrapedSite(bakerySite());
+  const content = scrapedContentSchema(plan).parse(
+    loadClaudeFixture("scrape-mapping-bakery").response.toolUses![0]!.input,
+  ) as ScrapedContent;
+  return applyScrapedContent(
+    { plan, content },
+    {
+      sourceUrl: `${ORIGIN}/`,
+      siteId: "pending",
+      now: "2026-12-03T10:00:00.000Z",
+      updatedBy: "user_1",
+    },
+  );
+}

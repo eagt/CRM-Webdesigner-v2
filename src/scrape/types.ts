@@ -34,6 +34,7 @@ export type ScrapeErrorKind =
   | "blocked" // robots.txt does not allow it
   | "http" // the server answered with an error status
   | "not-html" // not a web page (a PDF, an image...)
+  | "not-image" // not a picture we accept (P7.4: SVG, HTML, a broken file...)
   | "too-large" // over the size limit
   | "timeout" // no answer in time
   | "network"; // no answer at all
