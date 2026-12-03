@@ -15,6 +15,7 @@ import { createMockClaude, loadClaudeFixture } from "../mocks/claude";
 import { noSleep } from "../ai/helpers";
 import { bakeryMapped, ORIGIN } from "../ai/scrape-helpers";
 import { jpeg, png, svg } from "../scrape/image-bytes";
+import { fakeResolver, publicResolver } from "../scrape/net";
 
 // P7.4: the scraped site's pictures fetched, stored as the media library
 // stores uploads, added to the library with the licence note, attached to the
@@ -91,6 +92,7 @@ function options(
     store: memory.store,
     limitBytes: 50 * 1024 * 1024,
     fetch: fetched.fetch,
+    resolve: publicResolver,
     ai: null,
     spec: mapped.spec,
     pictures: mapped.pictures,
@@ -360,6 +362,29 @@ describe("importScrapedMedia", () => {
       "store-failed",
     ]);
     expect(result.spec.mediaLibrary).toEqual([]);
+  });
+
+  it("never fetches a picture at a private address, and lists it as unsafe (P7.8)", async () => {
+    const inside = "http://10.0.0.9/img/logo.png";
+    const { logo, pictures } = bakeryMapped();
+    const { opts, calls } = options({
+      logo: { ...logo!, src: inside },
+      pictures,
+    });
+    const result = await importScrapedMedia(opts);
+    expect(calls).not.toContain(inside);
+    expect(result.skipped).toContainEqual(
+      expect.objectContaining({ src: inside, reason: "unsafe-address" }),
+    );
+
+    const rebound = options({
+      resolve: fakeResolver({ "fennel.example": ["127.0.0.1"] }).resolve,
+    });
+    const none = await importScrapedMedia(rebound.opts);
+    expect(rebound.calls).toEqual([]);
+    expect(new Set(none.skipped.map((s) => s.reason))).toEqual(
+      new Set(["unsafe-address"]),
+    );
   });
 
   it("stops fetching when its time budget is spent, and reports the rest", async () => {

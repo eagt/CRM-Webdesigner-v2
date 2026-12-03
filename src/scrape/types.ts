@@ -38,7 +38,9 @@ export type ScrapeErrorKind =
   | "too-large" // over the size limit
   | "timeout" // no answer in time
   | "network" // no answer at all
-  | "needs-javascript"; // P7.7: nearly empty, its text is written by a script (`requireReadableText`)
+  | "needs-javascript" // P7.7: nearly empty, its text is written by a script (`requireReadableText`)
+  | "unsafe-address" // P7.8: a private, internal or reserved address, or a port other than 80 and 443
+  | "too-many-redirects"; // P7.8: more than `MAX_REDIRECTS` hops
 
 export class ScrapeError extends Error {
   readonly kind: ScrapeErrorKind;

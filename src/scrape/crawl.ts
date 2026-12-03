@@ -1,3 +1,4 @@
+import { assertSafeUrl } from "./address";
 import { httpUrl } from "./fetch-scraper";
 import type { Robots } from "./robots";
 import { ScrapeError, type ScrapedPage, type Scraper } from "./types";
@@ -57,6 +58,9 @@ export async function crawlSite(
   options: CrawlOptions,
 ): Promise<CrawlResult> {
   const first = httpUrl(start);
+  // P7.8: the scraper and robots.txt check every request; refusing here too
+  // means nothing at all is asked of an unsafe start.
+  assertSafeUrl(first);
   const origin = first.origin;
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
   const budget = options.timeBudgetMs ?? DEFAULT_TIME_BUDGET_MS;

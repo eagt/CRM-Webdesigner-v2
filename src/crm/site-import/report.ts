@@ -13,7 +13,7 @@ import { FAILURE, NOTES } from "./strings";
  * parts of the site were not read. Pure; the words are in `strings.ts`.
  *
  * A failure is any error the import's steps throw: the address check
- * (`importAddress`), the crawl (`crawlSite`: the first page must be read),
+ * (`importAddress`, which also refuses a private address, P7.8), the crawl (`crawlSite`: the first page must be read),
  * the text check (`requireReadableText`), the mapping (`mapScrapedSite`:
  * no text, the AI). An HTTP error is told by what it means to the person:
  * not found, refused (a login or a block on automated readers), too many
@@ -33,6 +33,8 @@ export const IMPORT_FAILURE_CODES = [
   "timeout",
   "network",
   "needs_javascript",
+  "unsafe_address",
+  "too_many_redirects",
   "no_text",
   "ai_failed",
   "unknown",
@@ -68,6 +70,10 @@ export function importFailureCode(error: unknown): ImportFailureCode {
         return "network";
       case "needs-javascript":
         return "needs_javascript";
+      case "unsafe-address":
+        return "unsafe_address";
+      case "too-many-redirects":
+        return "too_many_redirects";
     }
   }
   if (error instanceof ScrapeMappingError) {

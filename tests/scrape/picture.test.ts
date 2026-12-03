@@ -8,6 +8,7 @@ import {
   SCRAPER_USER_AGENT,
   ScrapeError,
 } from "@/scrape";
+import { fakeResolver, publicResolver } from "./net";
 import {
   avif,
   gif,
@@ -29,7 +30,7 @@ type Route =
       status?: number;
       type?: string;
       body: Uint8Array<ArrayBuffer> | string;
-      url?: string;
+      location?: string;
       length?: string;
     }
   | Error;
@@ -45,11 +46,11 @@ function fakeFetch(routes: Record<string, Route>) {
     const headers: Record<string, string> = {};
     if (route.type !== undefined) headers["content-type"] = route.type;
     if (route.length !== undefined) headers["content-length"] = route.length;
+    if (route.location !== undefined) headers["location"] = route.location;
     const response = new Response(route.body, {
       status: route.status ?? 200,
       headers,
     });
-    Object.defineProperty(response, "url", { value: route.url ?? url });
     return response;
   };
   return { fetch: fetch as typeof globalThis.fetch, calls };
@@ -135,7 +136,7 @@ describe("fetchPicture", () => {
     const { fetch, calls } = fakeFetch({
       [SRC]: { type: "image/jpeg", body: bytes },
     });
-    const picture = await fetchPicture(SRC, { fetch });
+    const picture = await fetchPicture(SRC, { resolve: publicResolver, fetch });
     expect(picture).toEqual({
       url: SRC,
       bytes,
@@ -159,7 +160,9 @@ describe("fetchPicture", () => {
     const { fetch } = fakeFetch({
       [SRC]: { type: "image/jpeg", body: png(4, 3) },
     });
-    expect(await fetchPicture(SRC, { fetch })).toMatchObject({
+    expect(
+      await fetchPicture(SRC, { resolve: publicResolver, fetch }),
+    ).toMatchObject({
       type: "image/png",
       width: 4,
       height: 3,
@@ -168,15 +171,40 @@ describe("fetchPicture", () => {
 
   it("keeps the address after redirects", async () => {
     const { fetch } = fakeFetch({
-      [SRC]: {
-        type: "image/png",
-        body: png(4, 3),
-        url: "https://cdn.example/a.png",
-      },
+      [SRC]: { status: 301, body: "", location: "https://cdn.example/a.png" },
+      "https://cdn.example/a.png": { type: "image/png", body: png(4, 3) },
     });
-    expect((await fetchPicture(SRC, { fetch })).url).toBe(
-      "https://cdn.example/a.png",
-    );
+    expect(
+      (await fetchPicture(SRC, { resolve: publicResolver, fetch })).url,
+    ).toBe("https://cdn.example/a.png");
+  });
+
+  it("goes through the address guard (P7.8): no private address, at the start or after a redirect", async () => {
+    const { fetch, calls } = fakeFetch({
+      [SRC]: { status: 302, body: "", location: "http://10.0.0.8/a.png" },
+    });
+    expect(
+      (
+        await failure(
+          fetchPicture("http://192.168.1.4/a.png", {
+            resolve: publicResolver,
+            fetch,
+          }),
+        )
+      ).kind,
+    ).toBe("unsafe-address");
+    expect(calls).toHaveLength(0);
+    expect(
+      (await failure(fetchPicture(SRC, { resolve: publicResolver, fetch })))
+        .kind,
+    ).toBe("unsafe-address");
+    expect(calls.map((c) => c.url)).toEqual([SRC]);
+    expect(calls[0]!.init?.redirect).toBe("manual");
+    const inside = fakeResolver({ "bakery.example": ["127.0.0.1"] });
+    expect(
+      (await failure(fetchPicture(SRC, { resolve: inside.resolve, fetch })))
+        .kind,
+    ).toBe("unsafe-address");
   });
 
   it.each([
@@ -186,9 +214,10 @@ describe("fetchPicture", () => {
     "not an address",
   ])("refuses %s before any request", async (address) => {
     const { fetch, calls } = fakeFetch({});
-    expect((await failure(fetchPicture(address, { fetch }))).kind).toBe(
-      "invalid-url",
-    );
+    expect(
+      (await failure(fetchPicture(address, { resolve: publicResolver, fetch })))
+        .kind,
+    ).toBe("invalid-url");
     expect(calls).toHaveLength(0);
   });
 
@@ -201,21 +230,25 @@ describe("fetchPicture", () => {
     const { fetch } = fakeFetch({
       [SRC]: { ...(type === undefined ? {} : { type }), body },
     });
-    expect((await failure(fetchPicture(SRC, { fetch }))).kind).toBe(
-      "not-image",
-    );
+    expect(
+      (await failure(fetchPicture(SRC, { resolve: publicResolver, fetch })))
+        .kind,
+    ).toBe("not-image");
   });
 
   it("refuses a file that says it is an image but is not one", async () => {
     const { fetch } = fakeFetch({ [SRC]: { type: "image/png", body: svg() } });
-    expect((await failure(fetchPicture(SRC, { fetch }))).kind).toBe(
-      "not-image",
-    );
+    expect(
+      (await failure(fetchPicture(SRC, { resolve: publicResolver, fetch })))
+        .kind,
+    ).toBe("not-image");
   });
 
   it("refuses an error status", async () => {
     const { fetch } = fakeFetch({});
-    const error = await failure(fetchPicture(SRC, { fetch }));
+    const error = await failure(
+      fetchPicture(SRC, { resolve: publicResolver, fetch }),
+    );
     expect(error.kind).toBe("http");
     expect(error.status).toBe(404);
   });
@@ -225,27 +258,46 @@ describe("fetchPicture", () => {
       [SRC]: { type: "image/png", body: png(4, 3), length: "999999999" },
     });
     expect(
-      (await failure(fetchPicture(SRC, { fetch: declared.fetch }))).kind,
+      (
+        await failure(
+          fetchPicture(SRC, { resolve: publicResolver, fetch: declared.fetch }),
+        )
+      ).kind,
     ).toBe("too-large");
 
     const read = fakeFetch({
       [SRC]: { type: "image/png", body: png(4, 3, 200) },
     });
     expect(
-      (await failure(fetchPicture(SRC, { fetch: read.fetch, maxBytes: 100 })))
-        .kind,
+      (
+        await failure(
+          fetchPicture(SRC, {
+            resolve: publicResolver,
+            fetch: read.fetch,
+            maxBytes: 100,
+          }),
+        )
+      ).kind,
     ).toBe("too-large");
   });
 
   it("turns a timeout and a network failure into their kinds", async () => {
     const timeout = Object.assign(new Error("slow"), { name: "TimeoutError" });
     const slow = fakeFetch({ [SRC]: timeout });
-    expect((await failure(fetchPicture(SRC, { fetch: slow.fetch }))).kind).toBe(
-      "timeout",
-    );
+    expect(
+      (
+        await failure(
+          fetchPicture(SRC, { resolve: publicResolver, fetch: slow.fetch }),
+        )
+      ).kind,
+    ).toBe("timeout");
     const down = fakeFetch({ [SRC]: new TypeError("fetch failed") });
-    expect((await failure(fetchPicture(SRC, { fetch: down.fetch }))).kind).toBe(
-      "network",
-    );
+    expect(
+      (
+        await failure(
+          fetchPicture(SRC, { resolve: publicResolver, fetch: down.fetch }),
+        )
+      ).kind,
+    ).toBe("network");
   });
 });

@@ -196,6 +196,24 @@ describe("importAddress", () => {
     );
   });
 
+  it("refuses an address inside a private network before anything is fetched (P7.8)", () => {
+    for (const raw of [
+      "localhost:3000",
+      "http://127.0.0.1/",
+      "10.0.0.5",
+      "https://192.168.1.1/admin",
+      "http://[::1]/",
+      "http://169.254.169.254/latest/meta-data/",
+      "intranet/wiki",
+      "https://metadata.google.internal/",
+      "https://example.com:8080/",
+    ]) {
+      expect(() => importAddress(raw)).toThrow(
+        expect.objectContaining({ kind: "unsafe-address" }),
+      );
+    }
+  });
+
   it("refuses what is not a web address, with kind invalid-url", () => {
     for (const raw of ["", "ftp://example.com", "https://u:p@example.com"]) {
       expect(() => importAddress(raw)).toThrow(

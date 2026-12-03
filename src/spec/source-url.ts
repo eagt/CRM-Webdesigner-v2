@@ -13,7 +13,8 @@ import type { SiteSource } from "./schema";
  *
  * It is the address the person asked for, not where the site sent the
  * scraper (the crawl reads that, P7.9): importing again starts from the same
- * request. Blocking private and internal hosts is P7.8's check, not this one.
+ * request. Blocking private and internal hosts is done by `importAddress` and
+ * the scraper's address guard (`src/scrape`, P7.8), not here.
  */
 export function normaliseSourceUrl(raw: string): string | null {
   const trimmed = raw.trim();

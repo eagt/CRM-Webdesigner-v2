@@ -25,7 +25,7 @@ import { UI } from "./strings";
  *
  * A pure component: the scraped colours and fonts come in as props and the
  * choice goes out through `onAccept`. It calls no server; the import route
- * (P7.8) passes what the scraper found and runs the generation with the choice
+ * (P7.10) passes what the scraper found and runs the generation with the choice
  * (`mapScrapedSite({ style })`), which checks it again.
  */
 

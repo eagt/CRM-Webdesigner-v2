@@ -43,6 +43,8 @@ describe("importFailureCode", () => {
     [scrapeError("timeout"), "timeout"],
     [scrapeError("network"), "network"],
     [scrapeError("needs-javascript"), "needs_javascript"],
+    [scrapeError("unsafe-address"), "unsafe_address"],
+    [scrapeError("too-many-redirects"), "too_many_redirects"],
     [new ScrapeMappingError("no_text", "x"), "no_text"],
     [new ScrapeMappingError("invalid_url", "x"), "invalid_url"],
     [new AiGenerationError("invalid_output", "x", NO_USAGE), "ai_failed"],
@@ -88,6 +90,17 @@ describe("FAILURE words", () => {
 
   it("a blocked site is told it was the site's robots.txt, and nothing was read", () => {
     expect(FAILURE.blocked.body).toMatch(/robots\.txt/);
+  });
+
+  it("an address inside a private network is told why, and what to enter instead (P7.8)", () => {
+    const { title, body } = FAILURE.unsafe_address;
+    expect(title).toMatch(/private/i);
+    expect(body).toMatch(/public/);
+    expect(body).toMatch(/https:\/\/example\.com/);
+  });
+
+  it("a redirect loop says where the address ended up is unknown, and what to try (P7.8)", () => {
+    expect(FAILURE.too_many_redirects.body).toMatch(/browser/);
   });
 
   it("importFailure gives the code with its words", () => {

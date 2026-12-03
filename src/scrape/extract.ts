@@ -1,3 +1,4 @@
+import { guardedFetch, type NetworkOptions } from "./guard";
 import { parse } from "parse5";
 import { absoluteHttp, attr, HIDDEN, walk, type Node } from "./parse";
 import type { ScrapedImage, ScrapedPage } from "./types";
@@ -567,8 +568,7 @@ export function extractFonts(
     .map(({ font }) => font);
 }
 
-export interface StylesheetOptions {
-  fetch?: typeof globalThis.fetch;
+export interface StylesheetOptions extends NetworkOptions {
   maxFiles?: number;
   maxBytes?: number;
   timeoutMs?: number;
@@ -578,13 +578,17 @@ export interface StylesheetOptions {
  * The text of a page's linked stylesheets (`<link rel="stylesheet">`), for
  * its colours and fonts: at most `maxFiles` (5), each at most `maxBytes`
  * (500 kB), in page order. Google's font CSS is skipped (the family is in its
- * address). A file that fails or is not CSS is left out.
+ * address). A file that fails or is not CSS is left out, and so is one at,
+ * or redirecting to, a private address (`guardedFetch`, P7.8).
  */
 export async function fetchStylesheets(
   page: ScrapedPage,
   options: StylesheetOptions = {},
 ): Promise<string[]> {
-  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const fetchImpl = guardedFetch({
+    fetch: options.fetch,
+    resolve: options.resolve,
+  });
   const maxFiles = options.maxFiles ?? 5;
   const maxBytes = options.maxBytes ?? 500_000;
   const root = doc(page.html);

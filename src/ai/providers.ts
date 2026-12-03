@@ -8,6 +8,7 @@
  */
 
 import { z } from "zod";
+import { isInternalHostName, isIpAddress, isPublicIp } from "@/spec";
 import {
   createClaudeClient,
   DEFAULT_CLAUDE_MODEL,
@@ -34,43 +35,6 @@ function isLoopbackHost(host: string): boolean {
     name.endsWith(".localhost") ||
     name === "[::1]" ||
     /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(name)
-  );
-}
-
-/**
- * True for an IPv4 literal the server must never call: unspecified, private,
- * shared (carrier-grade NAT), link-local and cloud metadata, the IETF and
- * documentation blocks, benchmarking, multicast and reserved (including
- * broadcast). Loopback is handled apart (`isLoopbackHost`).
- */
-function isBlockedIpv4(host: string): boolean {
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (!m) return false;
-  const [a, b, c] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  return (
-    a === 0 ||
-    a === 10 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 0 && (c === 0 || c === 2)) ||
-    (a === 192 && b === 168) ||
-    (a === 198 && (b === 18 || b === 19)) ||
-    (a === 198 && b === 51 && c === 100) ||
-    (a === 203 && b === 0 && c === 113) ||
-    a >= 224
-  );
-}
-
-/**
- * Names that can only point inside a network: one label with no dot (resolved
- * through local search domains), and the suffixes kept for private use.
- */
-function isInternalName(host: string): boolean {
-  const name = host.replace(/\.$/, "");
-  return (
-    !name.includes(".") ||
-    /\.(internal|local|localdomain|lan|intranet|corp|home\.arpa)$/.test(name)
   );
 }
 
@@ -124,9 +88,11 @@ export function normaliseBaseUrl(input: string): BaseUrlResult {
       message: "The address must not have a query or a fragment.",
     };
   }
+  // P7.8: the same address rules as the site importer (`@/spec`, address.ts).
   if (
     !loopback &&
-    (isBlockedIpv4(host) || host.startsWith("[") || isInternalName(host))
+    (host.startsWith("[") ||
+      (isIpAddress(host) ? !isPublicIp(host) : isInternalHostName(host)))
   ) {
     return {
       ok: false,

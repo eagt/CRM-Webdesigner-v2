@@ -20,6 +20,7 @@ import {
   fetchPicture,
   ScrapeError,
   type ScrapedImage,
+  type Resolver,
   type ScrapeErrorKind,
 } from "@/scrape";
 import type { SiteSpec } from "@/spec";
@@ -44,10 +45,12 @@ import { orgStorageUsage } from "./uploads";
  * all; it does not see the pictures). If the AI is not set up or fails, the
  * section's heading is used and a warning says to check it.
  *
- * Library code: no route or screen calls it until P7.8 (address checks). The
- * caller gives the store (`supabaseMediaStore` with the actor's client, so
- * the storage policies apply), the organisation's file limit, `fetch` and the
- * AI client, and saves the returned spec.
+ * Library code: no route or screen calls it yet (P7.10). The caller gives
+ * the store (`supabaseMediaStore` with the actor's client, so the storage
+ * policies apply), the organisation's file limit and the AI client, and saves
+ * the returned spec. Every picture request and redirect hop is checked by the
+ * scraper's address guard (P7.8): a picture at a private address is skipped
+ * as `unsafe-address`.
  *
  * Files and failures (P7.7): the result lists every file written (`stored`).
  * If the import throws part-way, it removes what it had written, then throws.
@@ -116,7 +119,13 @@ export interface ImportMediaOptions {
   store: MediaStore;
   /** Per file, in bytes: `uploadLimitBytes` of the organisation's setting. */
   limitBytes: number;
-  fetch: typeof globalThis.fetch;
+  /**
+   * Leave both out in the app: pictures are then fetched through the
+   * scraper's guarded, pinned fetch (P7.8). Tests pass a fake `fetch` with a
+   * fake `resolve`.
+   */
+  fetch?: typeof globalThis.fetch;
+  resolve?: Resolver;
   /** `null` when the AI is not set up: missing alt text comes from the heading. */
   ai: {
     client: ClaudeClient;
@@ -236,6 +245,7 @@ async function importInto(
     try {
       picture = await fetchPicture(src, {
         fetch: options.fetch,
+        resolve: options.resolve,
         maxBytes,
         ...(options.pictureTimeoutMs === undefined
           ? {}
