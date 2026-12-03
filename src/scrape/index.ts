@@ -17,3 +17,19 @@ export {
   type CrawlResult,
   type SkippedPage,
 } from "./crawl";
+export {
+  coloursIn,
+  extractColours,
+  extractFonts,
+  extractSite,
+  extractStructure,
+  fetchStylesheets,
+  type ColourUse,
+  type ExtractedBlock,
+  type ExtractedColours,
+  type ExtractedFont,
+  type ExtractedLink,
+  type ExtractedPage,
+  type SiteExtract,
+  type StylesheetOptions,
+} from "./extract";
