@@ -1,0 +1,31 @@
+import { expect, test, type Page } from "@playwright/test";
+import { blockOtherHosts } from "../e2e/support/questionnaire";
+
+/**
+ * P7.5: the confirm step of the site import at every width (one Playwright
+ * project each, `screenshots/widths.ts`): colours and fonts read from a site
+ * (a theme colour, an unlisted font), a brand colour too light to read (moved
+ * by the contrast check), and a site that gave nothing (the template's). Fixed
+ * data on `/dev/site-import/<state>`: no site is read, no server, no AI.
+ *
+ * Stable by construction, as the other screenshot tests: our own production
+ * build, every request to another host refused, system fonts, reduced motion.
+ */
+
+async function open(page: Page, state: string) {
+  const attempts = await blockOtherHosts(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`/dev/site-import/${state}`);
+  await expect(page.getByRole("heading", { level: 2 })).toBeVisible();
+  return attempts;
+}
+
+for (const state of ["suggested", "adjusted", "nothing-found"]) {
+  test(`state ${state}`, async ({ page }) => {
+    const attempts = await open(page, state);
+    await expect(page).toHaveScreenshot(`site-import-${state}.png`, {
+      fullPage: true,
+    });
+    expect(attempts).toEqual([]);
+  });
+}

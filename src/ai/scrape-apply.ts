@@ -2,6 +2,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   siteSpecSchema,
   templateTokens,
+  type DesignTokens,
   type SiteSpec,
 } from "@/spec";
 import type { ScrapedImage } from "@/scrape";
@@ -39,6 +40,11 @@ export interface ScrapeApplyOptions {
   now: string;
   /** The user id of the author. */
   updatedBy: string;
+  /**
+   * The design tokens, when the person confirmed colours and fonts (P7.5,
+   * `scrapedStyleTokens`). Default: the plan's template's tokens.
+   */
+  tokens?: DesignTokens;
 }
 
 /** The pictures of a section's source, for P7.4 to import. */
@@ -120,7 +126,7 @@ export function applyScrapedContent(
     source: { origin: "url", sourceUrl: options.sourceUrl },
     design: {
       template: plan.template.id,
-      tokens: templateTokens(plan.template),
+      tokens: options.tokens ?? templateTokens(plan.template),
     },
     pages,
     mediaLibrary: [],
