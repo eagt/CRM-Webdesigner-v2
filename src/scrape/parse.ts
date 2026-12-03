@@ -8,7 +8,7 @@ import type { ScrapedImage, ScrapedPage } from "./types";
  * read the way a browser reads them. Nothing is run: scripts are text to skip.
  */
 
-interface Node {
+export interface Node {
   nodeName: string;
   tagName?: string;
   value?: string;
@@ -18,7 +18,7 @@ interface Node {
 }
 
 /** Elements whose content is never shown as text. */
-const HIDDEN = new Set([
+export const HIDDEN = new Set([
   "script",
   "style",
   "noscript",
@@ -63,10 +63,10 @@ const BLOCK = new Set([
   "dd",
 ]);
 
-const attr = (node: Node, name: string) =>
+export const attr = (node: Node, name: string) =>
   node.attrs?.find((a) => a.name === name)?.value;
 
-function* walk(node: Node): Generator<Node> {
+export function* walk(node: Node): Generator<Node> {
   yield node;
   for (const child of node.childNodes ?? []) yield* walk(child);
 }
