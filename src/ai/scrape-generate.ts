@@ -8,7 +8,11 @@ import {
 import type { ScrapedImage, SiteExtract } from "@/scrape";
 import { DEFAULT_CLAUDE_MODEL, type ClaudeClient } from "./client";
 import { DEFAULT_MAX_TOKENS, runForcedTool, type TokenUsage } from "./generate";
-import { applyScrapedContent, type SectionPictures } from "./scrape-apply";
+import {
+  applyScrapedContent,
+  storedSourceUrl,
+  type SectionPictures,
+} from "./scrape-apply";
 import {
   planScrapedSite,
   scrapedContentSchema,
@@ -22,7 +26,8 @@ import { buildScrapeRequest, SCRAPE_TOOL_NAME } from "./scrape-prompt";
  * check, repair and retry as the questionnaire path (`runForcedTool`), with
  * the plan and prompt of `scrape-plan.ts` and `scrape-prompt.ts`. Errors are
  * `AiGenerationError` (with the summed usage), or `ScrapeMappingError` when
- * the site has no text, before any call. Library code only: no route calls it
+ * the site has no text or the source address cannot be stored, before any
+ * call. Library code only: no route calls it
  * until P7.8 (address checks) is done.
  */
 
@@ -85,7 +90,11 @@ export async function generateScrapedContent(
 }
 
 export interface MapScrapedSiteOptions extends ScrapeGenerateOptions {
-  /** The address the site was read from (`source.sourceUrl`). */
+  /**
+   * The address the person asked to import, kept as `source.sourceUrl` for
+   * importing again (P7.7). Checked before any AI call: one that cannot be
+   * stored throws `ScrapeMappingError("invalid_url")`.
+   */
   sourceUrl: string;
   /** Passed to the spec; the repository replaces `meta.id` on write. */
   siteId?: string;
@@ -115,12 +124,13 @@ export async function mapScrapedSite(options: MapScrapedSiteOptions): Promise<{
   attempts: number;
 }> {
   const template = options.template ?? DEFAULT_TEMPLATE;
+  const sourceUrl = storedSourceUrl(options.sourceUrl);
   const tokens = options.style
     ? scrapedStyleTokens(options.style, template).tokens
     : undefined;
   const result = await generateScrapedContent({ ...options, template });
   const applied = applyScrapedContent(result, {
-    sourceUrl: options.sourceUrl,
+    sourceUrl,
     siteId: options.siteId ?? "pending",
     now: (options.now ?? new Date()).toISOString(),
     updatedBy: options.updatedBy,

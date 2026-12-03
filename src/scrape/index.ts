@@ -47,3 +47,14 @@ export {
   type SiteExtract,
   type StylesheetOptions,
 } from "./extract";
+export {
+  checkSiteText,
+  contentCharacters,
+  hasScripts,
+  importAddress,
+  MIN_CONTENT_CHARACTERS,
+  requireReadableText,
+  type PageTextCheck,
+  type SiteTextCheck,
+  type TextStatus,
+} from "./text-check";

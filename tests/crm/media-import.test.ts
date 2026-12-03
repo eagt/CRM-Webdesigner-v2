@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SectionPictures } from "@/ai";
 import {
   DEFAULT_IMPORT_TIME_BUDGET_MS,
+  discardImportedMedia,
   importScrapedMedia,
   supabaseMediaStore,
   type ImportMediaOptions,
@@ -46,6 +47,7 @@ function fakeFetch(routes: Record<string, Route>) {
 
 function memoryStore(used = 0, refuse = false) {
   const files = new Map<string, { bytes: Uint8Array; type: string }>();
+  const removed: string[][] = [];
   const store: MediaStore = {
     used: async () => used,
     put: async (path, bytes, type) => {
@@ -53,9 +55,13 @@ function memoryStore(used = 0, refuse = false) {
       files.set(path, { bytes, type });
       return true;
     },
+    remove: async (paths) => {
+      removed.push([...paths]);
+      return paths.filter((path) => files.delete(path));
+    },
     publicUrl: (path) => `${API}/storage/v1/object/public/media/${path}`,
   };
-  return { store, files };
+  return { store, files, removed };
 }
 
 const LOGO = `${ORIGIN}/img/logo.png`;
@@ -92,7 +98,12 @@ function options(
     unique,
     ...rest,
   };
-  return { opts, calls: fetched.calls, files: memory.files };
+  return {
+    opts,
+    calls: fetched.calls,
+    files: memory.files,
+    removed: memory.removed,
+  };
 }
 
 /** The bakery's pictures with the source's alt text taken away. */
@@ -379,6 +390,86 @@ describe("importScrapedMedia", () => {
   });
 });
 
+// P7.7: files stored by an import that does not end in a saved site are
+// removed again, so they do not use the organisation's storage unseen.
+describe("importScrapedMedia: what it stored", () => {
+  it("returns the paths it wrote, so a failed save can remove them", async () => {
+    const { opts, files } = options();
+    const result = await importScrapedMedia(opts);
+    expect(result.stored).toHaveLength(3);
+    expect(new Set(result.stored)).toEqual(new Set(files.keys()));
+  });
+
+  it("stores nothing and returns no paths when there is nothing to import", async () => {
+    const { opts } = options({ pictures: [], logo: null });
+    expect((await importScrapedMedia(opts)).stored).toEqual([]);
+  });
+
+  it("removes what it stored when it throws part-way, then throws the same error", async () => {
+    let made = 0;
+    const boom = new Error("no more folder names");
+    const { opts, files, removed } = options({
+      unique: () => {
+        made += 1;
+        if (made === 2) throw boom;
+        return `00000000-0000-4000-8000-${String(made).padStart(12, "0")}`;
+      },
+    });
+    await expect(importScrapedMedia(opts)).rejects.toBe(boom);
+    expect(removed).toHaveLength(1);
+    expect(removed[0]).toHaveLength(1);
+    expect(files.size).toBe(0);
+  });
+});
+
+describe("discardImportedMedia", () => {
+  it("removes every file of an import and says which", async () => {
+    const { opts, files } = options();
+    const result = await importScrapedMedia(opts);
+    const outcome = await discardImportedMedia(opts.store, result.stored);
+    expect(new Set(outcome.removed)).toEqual(new Set(result.stored));
+    expect(outcome.left).toEqual([]);
+    expect(files.size).toBe(0);
+  });
+
+  it("makes no call for no files", async () => {
+    const { store, removed } = memoryStore();
+    expect(await discardImportedMedia(store, [])).toEqual({
+      removed: [],
+      left: [],
+    });
+    expect(removed).toEqual([]);
+  });
+
+  it("never throws: files the store could not remove are listed as left", async () => {
+    const { store } = memoryStore();
+    const failing: MediaStore = {
+      ...store,
+      remove: async () => {
+        throw new Error("storage is down");
+      },
+    };
+    const paths = [`org/${ORG}/a/one.png`, `org/${ORG}/b/two.png`];
+    expect(await discardImportedMedia(failing, paths)).toEqual({
+      removed: [],
+      left: paths,
+    });
+  });
+
+  it("lists as left the files the store did not remove (refused by its policies)", async () => {
+    const { store } = memoryStore();
+    const partial: MediaStore = {
+      ...store,
+      remove: async (paths) => paths.slice(0, 1),
+    };
+    const paths = [`org/${ORG}/a/one.png`, `org/${ORG}/b/two.png`];
+    expect(await discardImportedMedia(partial, paths)).toEqual({
+      removed: [paths[0]],
+      left: [paths[1]],
+    });
+  });
+});
+
 describe("supabaseMediaStore", () => {
   function fakeDb() {
     const uploads: {
@@ -386,6 +477,7 @@ describe("supabaseMediaStore", () => {
       type: string | undefined;
       upsert: boolean | undefined;
     }[] = [];
+    const removals: string[][] = [];
     const db = {
       storage: {
         from: (bucket: string) => {
@@ -404,11 +496,15 @@ describe("supabaseMediaStore", () => {
               return { data: { path }, error: null };
             },
             list: async () => ({ data: [], error: null }),
+            remove: async (paths: string[]) => {
+              removals.push([...paths]);
+              return { data: paths.map((name) => ({ name })), error: null };
+            },
           };
         },
       },
     };
-    return { db: db as never, uploads };
+    return { db: db as never, uploads, removals };
   }
 
   it("writes inside the organisation only, never over an existing file", async () => {
@@ -429,5 +525,20 @@ describe("supabaseMediaStore", () => {
     expect(store.publicUrl(`org/${ORG}/u/a.png`)).toBe(
       `${API}/storage/v1/object/public/media/org/${ORG}/u/a.png`,
     );
+  });
+
+  it("removes inside the organisation only, and says which files went", async () => {
+    const { db, removals } = fakeDb();
+    const store = supabaseMediaStore(db, ORG, `${API}/`);
+    const other = "99999999-2222-4333-8444-555555555555";
+    const removed = await store.remove([
+      `org/${ORG}/u/a.png`,
+      `org/${other}/u/a.png`,
+      "loose.png",
+    ]);
+    expect(removals).toEqual([[`org/${ORG}/u/a.png`]]);
+    expect(removed).toEqual([`org/${ORG}/u/a.png`]);
+    expect(await store.remove([`org/${other}/u/a.png`])).toEqual([]);
+    expect(removals).toHaveLength(1);
   });
 });

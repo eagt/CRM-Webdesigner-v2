@@ -24,6 +24,7 @@ The site spec: Zod schemas, the TypeScript types inferred from them, spec versio
 - `migrate.ts`: `migrateSpec(input) -> SiteSpec`, the runner `createMigrator`, the step types and `SpecMigrationError`. See "Schema version and migrations" below.
 - `migrations.ts`: `specMigrations`, the real history: one pure step per version (today `1`, the move to version 2).
 - `diff.ts`: `diffSpecs(before, after) -> SpecDiff`, `isSpecDiffEmpty`, `REVISION_META_KEYS` and the result types (`ValueChange`, `CollectionDiff`, `SectionsDiff`...). See "Version diff" below.
+- `source-url.ts` (P7.7): `normaliseSourceUrl(raw)` (the address a URL import starts from and stores in `source.sourceUrl`: trimmed, `https://` added when no scheme, http(s) only, no login, no fragment; `null` otherwise) and `readSourceUrl(source)` (that address, or `null` for a questionnaire site). No schema change: `sourceUrl` was already an http(s) URL.
 - `scraped-style.ts` (P7.5): the confirm step of the URL path. `suggestScrapedStyle` (brand colour candidates and matched fonts from what the scraper counted), `scrapedStyleChoiceSchema`, `scrapedStyleTokens`. See "Scraped colours and fonts" below.
 - `templates.ts` (P3.5): `SiteTemplate` (tokens, one variant per section type, a section order per kind of page), `TEMPLATES`, `DEFAULT_TEMPLATE` (`essential`), `findTemplate`, `templateTokens`, `orderSections`, `CUSTOM_TEMPLATE_ID`. See "Templates" below.
 - `primitives.ts`: ids, slugs, URLs, colours and link targets shared by the two files above. Internal; not exported from `@/spec`.

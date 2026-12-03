@@ -130,8 +130,9 @@ Which AI service an organisation uses: Claude, or any OpenAI-compatible service 
 
 `media/import.ts`: `importScrapedMedia(options)` takes the spec, pictures and logo of `mapScrapedSite` (P7.3) and, for each slot (logo, hero and about visuals), tries the source's pictures in order (at most 3 a slot, 45 s in all): `fetchPicture` from `src/scrape` (its limits), `checkUpload` with the organisation's file limit, the free 1 GB, a name from `buildMediaPath`, a write that never overwrites. Then the alt text (the source's, the site's name for the logo, else `generateAltText` from `src/ai`; the section's heading and a warning when the AI is not set up or fails) and `attachImportedMedia`. It returns the new spec, what was imported (with `altFrom`), what was skipped and why, the token usage and warnings; it saves nothing.
 
-- **Storage seam:** `MediaStore` (`used`, `put`, `publicUrl`). `supabaseMediaStore(db, organisationId, apiUrl)` writes the `media` bucket with the client it is given and refuses a path outside the organisation. Give it a signed-in person's client and the storage policies decide (admin and team write; a client, another organisation and nobody signed in cannot: `tests/integration/media-import.test.ts`).
-- **Not yet called:** no route or screen uses it until P7.8 (address checks). The caller reads the organisation's `maxUploadMb` (`uploadLimitBytes`), passes `fetch` and the AI client, meters the usage (P3.7) and saves the spec. Files written before a failed save stay in storage (P7.7).
+- **Storage seam:** `MediaStore` (`used`, `put`, `remove`, `publicUrl`). `supabaseMediaStore(db, organisationId, apiUrl)` writes and removes in the `media` bucket with the client it is given and refuses a path outside the organisation. Give it a signed-in person's client and the storage policies decide (admin and team write and remove; a client, another organisation and nobody signed in cannot: `tests/integration/media-import.test.ts`).
+- **Files of a failed import (P7.7):** the result lists every file written (`stored`). If the import throws part-way, it removes what it wrote, then throws. If the caller's save fails, it calls `discardImportedMedia(store, result.stored)`, which never throws and lists what it could not remove (`left`, for the log). So no file stays that no saved spec points at, unless storage itself fails.
+- **Not yet called:** no route or screen uses it until P7.8 (address checks). The caller reads the organisation's `maxUploadMb` (`uploadLimitBytes`), passes `fetch` and the AI client, meters the usage (P3.7) and saves the spec.
 
 ## Site import: confirm colours and fonts (P7.5)
 
@@ -139,6 +140,16 @@ Which AI service an organisation uses: Claude, or any OpenAI-compatible service 
 
 - **Not yet reachable:** a pure component with no server call. Until P7.8 opens the import route it is shown only at `/dev/site-import/<state>` (fixed data, `ENABLE_DEV_PREVIEWS=true`). P7.8 passes the extract and runs `mapScrapedSite({ style })`, which checks the choice again.
 - Tests: `tests/crm/style-confirm.test.tsx` (with axe), `screenshots/site-import.spec.ts`.
+
+## Site import: failures and notes (P7.7)
+
+`site-import/report.ts`: what the person is told about an import. Pure; the words are in `site-import/strings.ts` (`FAILURE`, `NOTES`).
+
+- `importFailure(error)` / `importFailureCode(error)`: any error an import step throws, as one of `IMPORT_FAILURE_CODES` with a title and a body that say what happened and what to do. Per `ScrapeError` kind (`invalid-url`, `blocked`, `not-html`, `too-large`, `timeout`, `network`, `needs-javascript`), an HTTP error by what it means (`not_found` 404/410, `refused` 401/403, `rate_limited` 429, `server_error` 5xx, else `http_error`), `ScrapeMappingError` (`no_text`, `invalid_url`), `AiGenerationError` (`ai_failed`), anything else `unknown`.
+- `crawlNotes(crawl, { timeBudgetMs? })`: the parts of a site not read: the page or time limit (`stoppedBy`), the pages robots.txt kept out, the pages that timed out, the pages that failed (paths, at most five, then "and N more"). Empty when the whole site was read.
+- `textNotes(check)`: from `checkSiteText` (`src/scrape`): the pages that seem to be written by JavaScript on a site that had text elsewhere, and a site with very little text. A site that needs JavaScript is a failure, not a note.
+- **The order P7.8 runs:** `importAddress` → `crawlSite` → `extractSite` → `checkSiteText` + `requireReadableText` (before any AI call) → the confirm step → `mapScrapedSite` → `importScrapedMedia` → save; any throw goes through `importFailure`; a failed save calls `discardImportedMedia`. The notes are shown beside the plan's and the media import's warnings.
+- Tests: `tests/crm/site-import-report.test.ts`.
 
 ## Edit the answers of a stored site (P4.11)
 

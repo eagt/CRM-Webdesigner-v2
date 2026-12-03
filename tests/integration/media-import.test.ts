@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { importScrapedMedia, supabaseMediaStore } from "@/crm/media/import";
+import {
+  discardImportedMedia,
+  importScrapedMedia,
+  supabaseMediaStore,
+} from "@/crm/media/import";
 import { MEDIA_BUCKET } from "@/crm/media/paths";
 import { siteSpecSchema } from "@/spec";
 import type { Database } from "@/types/database.types";
@@ -127,25 +131,95 @@ describe("supabaseMediaStore against the real bucket", () => {
   });
 });
 
-describe("importScrapedMedia with the real bucket", () => {
-  const pictures: Record<
-    string,
-    { type: string; body: Uint8Array<ArrayBuffer> }
-  > = {
-    [`${ORIGIN}/img/logo.png`]: { type: "image/png", body: png(240, 80) },
-    [`${ORIGIN}/img/loaf.jpg`]: { type: "image/jpeg", body: jpeg(1600, 900) },
-    [`${ORIGIN}/img/oven.jpg`]: { type: "image/jpeg", body: jpeg(1200, 800) },
-  };
-  const fakeFetch = (async (input: string | URL | Request) => {
-    const url = String(input instanceof Request ? input.url : input);
-    const route = pictures[url];
-    if (!route) return new Response("", { status: 404 });
-    const response = new Response(route.body, {
-      headers: { "content-type": route.type },
+const pictures: Record<
+  string,
+  { type: string; body: Uint8Array<ArrayBuffer> }
+> = {
+  [`${ORIGIN}/img/logo.png`]: { type: "image/png", body: png(240, 80) },
+  [`${ORIGIN}/img/loaf.jpg`]: { type: "image/jpeg", body: jpeg(1600, 900) },
+  [`${ORIGIN}/img/oven.jpg`]: { type: "image/jpeg", body: jpeg(1200, 800) },
+};
+const picturesFetch = (async (input: string | URL | Request) => {
+  const url = String(input instanceof Request ? input.url : input);
+  const route = pictures[url];
+  if (!route) return new Response("", { status: 404 });
+  const response = new Response(route.body, {
+    headers: { "content-type": route.type },
+  });
+  Object.defineProperty(response, "url", { value: url });
+  return response;
+}) as typeof globalThis.fetch;
+
+// P7.7: the files of an import that is not saved are removed with the same
+// person's client, so the storage policies decide again: admin and team of
+// the organisation remove; a client, an admin of another organisation and
+// nobody signed in remove nothing.
+describe("supabaseMediaStore.remove against the real bucket", () => {
+  async function stored(file: string): Promise<string> {
+    const s = store(await signInAs("admin"));
+    const at = path(A, file);
+    expect(await s.put(at, png(4, 3), "image/png")).toBe(true);
+    return at;
+  }
+  const served = async (at: string) =>
+    (await fetch(store(anonClient()).publicUrl(at))).status;
+
+  it.each(["admin", "team"] as const)(
+    "%s of the organisation removes an imported file",
+    async (who) => {
+      const at = await stored(`remove-${who}.png`);
+      const s = store(await signInAs(who));
+      expect(await s.remove([at])).toEqual([at]);
+      expect(await served(at)).not.toBe(200);
+    },
+  );
+
+  it.each(["client", "outsider"] as const satisfies readonly PersonaKey[])(
+    "%s removes nothing",
+    async (who) => {
+      const at = await stored(`keep-${who}.png`);
+      const s = store(await signInAs(who));
+      expect(await s.remove([at])).toEqual([]);
+      expect(await served(at)).toBe(200);
+    },
+  );
+
+  it("an admin of another organisation's store refuses the path before asking", async () => {
+    const at = await stored("keep-other-org.png");
+    const s = store(await signInAs("outsider"), B);
+    expect(await s.remove([at])).toEqual([]);
+    expect(await served(at)).toBe(200);
+  });
+
+  it("nobody signed in removes nothing", async () => {
+    const at = await stored("keep-anon.png");
+    expect(await store(anonClient()).remove([at])).toEqual([]);
+    expect(await served(at)).toBe(200);
+  });
+
+  it("an admin's failed save: discardImportedMedia removes every file the import stored", async () => {
+    const mapped = bakeryMapped();
+    const s = store(await signInAs("admin"));
+    const result = await importScrapedMedia({
+      organisationId: A,
+      store: s,
+      limitBytes: 50 * 1024 * 1024,
+      fetch: picturesFetch,
+      ai: null,
+      spec: mapped.spec,
+      pictures: mapped.pictures,
+      logo: mapped.logo,
+      unique,
     });
-    Object.defineProperty(response, "url", { value: url });
-    return response;
-  }) as typeof globalThis.fetch;
+    expect(result.stored).toHaveLength(3);
+    const outcome = await discardImportedMedia(s, result.stored);
+    expect(outcome.left).toEqual([]);
+    for (const at of result.stored) expect(await served(at)).not.toBe(200);
+  });
+});
+
+describe("importScrapedMedia with the real bucket", () => {
+  const fakeFetch = picturesFetch;
 
   it("an admin's import stores every picture and returns a valid spec that points at them", async () => {
     const mapped = bakeryMapped();
