@@ -1,3 +1,4 @@
+import { siteSlugs } from "@/renderer";
 import { siteSpecSchema, type SiteSpec } from "@/spec";
 import { at, type Json } from "../spec/helpers";
 
@@ -32,10 +33,10 @@ export function editedSpec(name: string, edit: (spec: Json) => void): SiteSpec {
   return siteSpecSchema.parse(raw);
 }
 
-/** Every valid fixture and each of its page slugs. */
+/** Every valid fixture and each of its page slugs, post pages included (P8.4a). */
 export function allFixturePages(): { fixture: string; slug: string }[] {
   return validFixtureNames().flatMap((fixture) =>
-    fixtureSpec(fixture).pages.map((page) => ({ fixture, slug: page.slug })),
+    siteSlugs(fixtureSpec(fixture)).map((slug) => ({ fixture, slug })),
   );
 }
 

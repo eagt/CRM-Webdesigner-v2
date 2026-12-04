@@ -35,7 +35,7 @@ function withEdit(type: SectionType, edit: (section: Json) => void): Json {
 const content = (section: Json) => at(section, "content");
 
 describe("the section types", () => {
-  it("are the 12 core types of the brief, custom sections and the blogPost placeholder", () => {
+  it("are the 12 core types of the brief, the blog's post list and custom sections", () => {
     expect([...sectionTypes]).toEqual([
       "hero",
       "about",
@@ -382,7 +382,9 @@ const badContent: Record<SectionType, BadCase[]> = {
     ],
   ],
   blogPost: [
-    ["any content key (placeholder takes none)", (c) => (c.postId = "p1"), ""],
+    ["an unknown content key", (c) => (c.postId = "p1"), ""],
+    ["an empty heading", (c) => (c.heading = ""), "heading"],
+    ["an empty introduction", (c) => (c.intro = ""), "intro"],
   ],
   custom: [
     ...missing("blocks"),

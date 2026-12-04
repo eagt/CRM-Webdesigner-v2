@@ -491,9 +491,10 @@ describe("other states", () => {
     expect(srcdoc()).toContain("Kept");
   });
 
-  it("says a type that has no design yet is not shown in the preview", async () => {
-    // Since P8.3 every type but the blog post (P8.4) has a design. Before,
-    // FAQ, then Pricing, then Gallery, then Custom were the example here.
+  it("draws every type: the blog's post list has no 'no design yet' note", async () => {
+    // Since P8.4a every type has a design. Before, FAQ, then Pricing, then
+    // Gallery, then Custom, then the blog post were the example of one that
+    // has none, which this test showed was said to be missing from the preview.
     const { container } = shell(fixtureSpec("valid-restaurant"));
     fireEvent.click(
       within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
@@ -501,29 +502,31 @@ describe("other states", () => {
         { name: /^Find us|^Visit/ },
       ),
     );
-    const post = rows().findIndex((row) =>
-      /Blog post/.test(row.textContent ?? ""),
-    );
+    const post = rows().findIndex((row) => /Blog/.test(row.textContent ?? ""));
     fireEvent.click(select(post));
-    const form = panel(/^Edit Blog post/);
-    expect(within(form).getByText(/no design yet/)).toBeTruthy();
+    const form = panel(/^Edit Blog/);
+    expect(within(form).queryByText(/no design yet/)).toBeNull();
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
 
-  it("says a type with no content has nothing to edit", () => {
-    const withPost = fixtureSpec("valid-restaurant");
-    shell(withPost);
+  it("offers the post list's heading and introduction (it had no content until P8.4a)", () => {
+    shell(fixtureSpec("valid-restaurant"));
     fireEvent.click(
       within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
         "button",
         { name: /^Find us|^Visit/ },
       ),
     );
-    const post = rows().findIndex((row) =>
-      /Blog post/.test(row.textContent ?? ""),
-    );
+    const post = rows().findIndex((row) => /Blog/.test(row.textContent ?? ""));
     fireEvent.click(select(post));
-    expect(screen.getByText(/^Blog post has no text to edit yet/)).toBeTruthy();
+    const form = panel(/^Edit Blog/);
+    expect(within(form).queryByText(/has no text to edit yet/)).toBeNull();
+    expect(
+      within(form).getByRole("textbox", { name: /^Heading/ }),
+    ).toBeTruthy();
+    expect(
+      within(form).getByRole("textbox", { name: /^Introduction/ }),
+    ).toBeTruthy();
   });
 
   it("is only keyboard controls: native fields and buttons, none taken out of the tab order", () => {

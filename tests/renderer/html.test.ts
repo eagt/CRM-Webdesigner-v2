@@ -162,18 +162,17 @@ describe("renderPageHtml", () => {
     ).toContain("<footer");
   });
 
-  it("leaves a section type without a component out", () => {
+  it("draws every visible section of a page, the blog's post list too", () => {
+    // Since P8.4a every type has a design, so no section is left out for
+    // want of one; Visit holds the post list.
     const restaurant = fixtureSpec("valid-restaurant");
     const page = renderPageHtml(restaurant, "visit/find-us", options);
-    // Since P8.3 only the blog post (P8.4) has no component: Visit has one.
     expect(restaurant.pages[2].sections.map((s) => s.type)).toContain(
       "blogPost",
     );
     expect(page).toContain("<main");
     expect(page.match(/<section /g)).toHaveLength(
-      restaurant.pages[2].sections.filter(
-        (s) => s.type !== "blogPost" && s.type !== "footer",
-      ).length,
+      restaurant.pages[2].sections.filter((s) => s.type !== "footer").length,
     );
   });
 
@@ -247,7 +246,7 @@ describe("the boundary: renderPageHtml takes what it is given and validates it",
 });
 
 describe("renderSiteHtml", () => {
-  it("renders every page with its export file name, in spec order", () => {
+  it("renders every page with its export file name, in spec order, then the posts' pages", () => {
     const pages = renderSiteHtml(validFixture("valid-restaurant"), {
       ...options,
       links: "relative",
@@ -257,6 +256,9 @@ describe("renderSiteHtml", () => {
       ["", "index.html"],
       ["menu", "menu/index.html"],
       ["visit/find-us", "visit/find-us/index.html"],
+      // P8.4a: the published posts of the blog on "Find us", newest first.
+      ["visit/find-us/summer-menu", "visit/find-us/summer-menu/index.html"],
+      ["visit/find-us/new-oven", "visit/find-us/new-oven/index.html"],
     ]);
     for (const page of pages) expect(page.html).toMatch(/^<!DOCTYPE html>/);
   });

@@ -90,16 +90,19 @@ describe.each(allFixturePages())(
       if (plan.navigation.length > 0) expect(names).toContain("Main");
     });
 
-    it("has one h1 where a hero is, none otherwise, and no skipped level", () => {
+    it("has one h1 where a hero or a post is, none otherwise, and no skipped level", () => {
       render();
-      const hasHero = plan.main.some((section) => section.type === "hero");
-      expect(document.querySelectorAll("h1")).toHaveLength(hasHero ? 1 : 0);
-      if (hasHero) {
+      // A post's page (P8.4a) has no hero: the post's title is its h1.
+      const hasH1 =
+        plan.post !== null ||
+        plan.main.some((section) => section.type === "hero");
+      expect(document.querySelectorAll("h1")).toHaveLength(hasH1 ? 1 : 0);
+      if (hasH1) {
         expect(document.querySelector("h1")?.closest("main")).not.toBeNull();
       }
       const levels = headingLevels();
       // A page without a hero starts at h2; the rest never jumps down by more than one.
-      expect(levels[0] ?? 1).toBeLessThanOrEqual(hasHero ? 1 : 2);
+      expect(levels[0] ?? 1).toBeLessThanOrEqual(hasH1 ? 1 : 2);
       levels.forEach((level, i) => {
         if (i > 0) expect(level).toBeLessThanOrEqual(levels[i - 1] + 1);
       });

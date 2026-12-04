@@ -12,7 +12,12 @@ import {
   updateSectionContent,
 } from "@/editor/transforms";
 import { implementedSectionTypes } from "@/sections";
-import { sectionVariants, siteSpecSchema, type SiteSpec } from "@/spec";
+import {
+  sectionTypes,
+  sectionVariants,
+  siteSpecSchema,
+  type SiteSpec,
+} from "@/spec";
 import { at, editedSpec, fixtureSpec } from "../renderer/helpers";
 
 // P4.2: the edits are pure functions of the spec. Every result must parse with
@@ -190,8 +195,9 @@ describe("the library", () => {
     expect(isLibraryType("gallery")).toBe(true);
     expect(isLibraryType("hero")).toBe(true);
     expect(isLibraryType("custom")).toBe(true);
-    // No design until P8.4, so not offered (custom was the example until P8.3).
-    expect(isLibraryType("blogPost")).toBe(false);
+    // Since P8.4a every type has a design, so the library offers them all.
+    expect(isLibraryType("blogPost")).toBe(true);
+    expect([...LIBRARY_TYPES].sort()).toEqual([...sectionTypes].sort());
   });
 
   it.each(LIBRARY_TYPES)(
@@ -292,8 +298,9 @@ describe("addSection", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("refuses a type with no component and an unknown page", () => {
-    expect(addSection(small, "page_home", "blogPost")).toEqual({
+  it("refuses a type the library does not know and an unknown page", () => {
+    // Every type is in the library since P8.4a: a name that is not a type.
+    expect(addSection(small, "page_home", "blog")).toEqual({
       ok: false,
       reason: "not-in-library",
     });

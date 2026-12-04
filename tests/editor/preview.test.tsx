@@ -20,7 +20,7 @@ function parse(html: string): Document {
   return new DOMParser().parseFromString(html, "text/html");
 }
 
-/** Studio with a blog post section (no design until P8.4) first on Contact. */
+/** Studio with the blog's post list (drawn since P8.4a) first on Contact. */
 const withPost = editedSpec("valid-studio", (raw) => {
   (at(raw, "pages", 2).sections as unknown[]).unshift({
     id: "sec_post",
@@ -66,12 +66,14 @@ describe("renderPreviewDocument", () => {
     expect(parse(preview.html).querySelector("footer")).not.toBeNull();
   });
 
-  it("leaves out a type that has no design yet", () => {
+  it("draws every type: the blog's post list too, so nothing is left out for want of a design", () => {
+    // Until P8.4a the blog post was the type with no design, left out here.
     const preview = renderPreviewDocument(withPost, "contact", sectionCss);
-    expect(preview.plan.skipped.map((s) => [s.type, s.reason])).toContainEqual([
-      "blogPost",
-      "unimplemented",
-    ]);
+    expect(
+      preview.plan.skipped.filter((s) => s.reason === "unimplemented"),
+    ).toEqual([]);
+    expect(preview.plan.main.map((s) => s.id)).toContain("sec_post");
+    expect(parse(preview.html).querySelector(".blog")).not.toBeNull();
   });
 
   it("does not run anything: no script in the document", () => {

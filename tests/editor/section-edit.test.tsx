@@ -277,6 +277,7 @@ describe("add a section from the library", () => {
       "Add Contact",
       "Add Call to Action",
       "Add Custom Section",
+      "Add Blog",
       "Add Footer",
     ]);
   });
@@ -452,7 +453,7 @@ describe("change the layout of a section", () => {
     shell(spec);
     fireEvent.click(select(0));
     expect(picker()).toBeNull();
-    expect(screen.getByText(UI.variantOnly("Blog post"))).toBeTruthy();
+    expect(screen.getByText(UI.variantOnly("Blog"))).toBeTruthy();
   });
 });
 

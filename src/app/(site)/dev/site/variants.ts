@@ -378,6 +378,16 @@ function variantSections(): [string, Section][] {
       section("contact", variant, details),
     ]);
   }
+  // The blog's post list (P8.4a); its posts are in `VARIANT_POSTS`. The slug
+  // is the type in lowercase words: a page slug has no capital letters.
+  for (const variant of sectionVariants.blogPost)
+    out.push([
+      `blog-post-${variant}`,
+      section("blogPost", variant, {
+        heading: "Notes from the studio",
+        intro: "What we are working on, and what we learnt doing it.",
+      }),
+    ]);
   for (const variant of sectionVariants.footer)
     out.push([
       `footer-${variant}`,
@@ -395,6 +405,77 @@ function variantSections(): [string, Section][] {
   return out;
 }
 
+/**
+ * The posts of the `variants` blog (P8.4a): one with everything (a long word
+ * in the title, a cover, a category, tags and a Markdown body using every
+ * element), one with nothing optional, and a draft, which never renders.
+ */
+const VARIANT_POSTS: SiteSpec["blog"]["posts"] = [
+  {
+    id: "post_full",
+    slug: "a-rebrand-in-three-stages",
+    title: `How a ${LONG_WORD} rebrand works, in three stages`,
+    date: "2026-11-02",
+    author: "Maya Okafor",
+    category: "Process",
+    tags: ["branding", "process", LONG_WORD.toLowerCase()],
+    excerpt:
+      "Every project runs in three stages, and you see the work at the end of each one.",
+    cover: "img_work_1",
+    body: [
+      "Every project runs in three stages. Nothing goes to print until you have signed it off.",
+      "",
+      "## Listen",
+      "",
+      "A morning with your team, **no slides**. We ask about the customers you *want*, not only the ones you have.",
+      "",
+      "- Who you are for",
+      "- What you will never do",
+      "- Where the brand will live",
+      "",
+      "## Draw",
+      "",
+      "1. Three routes, each argued for in plain words",
+      "2. One route, refined",
+      "",
+      "> The best brief we ever had was one sentence long.",
+      "",
+      "### The files",
+      "",
+      "Logos come as `svg` and `png`; read more on [our process page](https://studio-north.example/process).",
+      "",
+      "```",
+      "brand/",
+      "  logo.svg",
+      "  colours.pdf",
+      "```",
+    ].join("\n"),
+    status: "published",
+  },
+  {
+    id: "post_plain",
+    slug: "we-moved",
+    title: "We moved",
+    date: "2026-10-15",
+    author: "Lena Brandt",
+    tags: [],
+    excerpt: "",
+    body: "Same street, bigger windows.",
+    status: "published",
+  },
+  {
+    id: "post_draft",
+    slug: "christmas-hours",
+    title: "Christmas hours (draft)",
+    date: "2026-12-01",
+    author: "Sam Ito",
+    tags: [],
+    excerpt: "",
+    body: "Not yet.",
+    status: "draft",
+  },
+];
+
 /** The `variants` spec: studio's media and forms, the small fixture's tokens. */
 export function loadVariants(): SiteSpec {
   const studio = read("valid-studio");
@@ -410,6 +491,10 @@ export function loadVariants(): SiteSpec {
     })),
     navigation: { header: [], footer: studio.navigation.footer },
     redirects: [],
+    blog: {
+      posts: VARIANT_POSTS,
+      settings: { ...studio.blog.settings, categories: ["Process", "News"] },
+    },
   };
   // The first page doubles as `home` for the `page` links in the buttons above.
   const first = spec.pages[0];

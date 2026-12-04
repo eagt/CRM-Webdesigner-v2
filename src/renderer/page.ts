@@ -1,5 +1,14 @@
 import { indexMedia, isImplemented, type SectionContext } from "@/sections";
-import type { DesignTokens, Page, Section, SiteSpec } from "@/spec";
+import {
+  blogPage,
+  postPageSlug,
+  publishedPosts,
+  type BlogPost,
+  type DesignTokens,
+  type Page,
+  type Section,
+  type SiteSpec,
+} from "@/spec";
 import { pageHead, type HeadOptions, type PageHead } from "./head";
 import {
   createHrefOf,
@@ -60,7 +69,17 @@ export const groupId = (slug: string) =>
  * same place.
  */
 export interface PagePlan {
+  /**
+   * The page. For a post's page (P8.4a) it is made from the post: its slug,
+   * the post's title and excerpt as the title and description, its cover as
+   * the social image, and the blog page's footers as its sections.
+   */
   page: Page;
+  /**
+   * A post's page (P8.4a): the post, drawn by `BlogPostView` in `<main>`.
+   * `null` for a page of the spec.
+   */
+  post: BlogPost | null;
   head: PageHead;
   /** Sections to render, in order, without the footers. Go inside `<main>`. */
   main: Section[];
@@ -98,14 +117,72 @@ export function findPage(spec: SiteSpec, slug: string): Page | undefined {
   return spec.pages.find((page) => page.slug === slug);
 }
 
-/** Plan one page. `slug` is `""` for the home page. */
+/**
+ * The pages of the published posts (P8.4a): under the blog's page, in the
+ * order of `publishedPosts`. None when no page shows the post list. A draft
+ * never has one.
+ */
+export function postPages(
+  spec: SiteSpec,
+): { slug: string; post: BlogPost; blog: Page }[] {
+  const blog = blogPage(spec);
+  if (!blog) return [];
+  return publishedPosts(spec.blog).map((post) => ({
+    slug: postPageSlug(blog.slug, post.slug),
+    post,
+    blog,
+  }));
+}
+
+/**
+ * Every address of the site, in order: the pages of the spec, then the posts'
+ * pages (P8.4a). What the live site and the export write, one file each.
+ */
+export function siteSlugs(spec: SiteSpec): string[] {
+  return [...pageSlugs(spec), ...postPages(spec).map((route) => route.slug)];
+}
+
+/** A post's page as a page: see `PagePlan.page`. */
+function postAsPage(
+  post: BlogPost,
+  slug: string,
+  blog: Page,
+  options: RenderOptions,
+): Page {
+  return {
+    id: `${blog.id}__${post.id}`,
+    slug,
+    title: post.title,
+    seo: {
+      ...(post.excerpt ? { description: post.excerpt } : {}),
+      ...(post.cover ? { ogImage: post.cover } : {}),
+    },
+    sections: blog.sections.filter(
+      (section) =>
+        section.type === "footer" &&
+        (section.visible || options.includeHidden === true),
+    ),
+  };
+}
+
+/**
+ * Plan one page. `slug` is `""` for the home page, or a post's page
+ * (`siteSlugs`). Throws a `RangeError` for any other slug, a draft's too.
+ */
 export function planPage(
   spec: SiteSpec,
   slug: string,
   options: RenderOptions = {},
 ): PagePlan {
-  const page = findPage(spec, slug);
-  if (!page) throw new RangeError(`The spec has no page with slug "${slug}"`);
+  let page = findPage(spec, slug);
+  let post: BlogPost | null = null;
+  if (!page) {
+    const route = postPages(spec).find((r) => r.slug === slug);
+    if (!route)
+      throw new RangeError(`The spec has no page with slug "${slug}"`);
+    post = route.post;
+    page = postAsPage(route.post, slug, route.blog, options);
+  }
 
   const single =
     (options.layout ?? spec.meta.layout) === "single" && slug === "";
@@ -169,8 +246,11 @@ export function planPage(
     external: link.target.kind === "external",
   }));
 
+  const blog = blogPage(spec);
+  const from = page.slug;
   return {
     page,
+    post,
     head: pageHead(spec, page, options),
     main,
     groups,
@@ -189,19 +269,29 @@ export function planPage(
       footerLinks: spec.navigation.footer,
       galleries: spec.galleries,
       hrefOf,
+      blog: {
+        posts: blog
+          ? publishedPosts(spec.blog).map((p) => ({
+              post: p,
+              href: pageHref(from, postPageSlug(blog.slug, p.slug), options),
+            }))
+          : [],
+        href: blog ? pageHref(from, blog.slug, options) : null,
+        language: spec.meta.language,
+      },
     },
   };
 }
 
-/** The slugs of every page, in spec order (`""` is the home page). */
+/** The slugs of every page of the spec, in spec order (`""` is the home page). Posts' pages: `siteSlugs`. */
 export function pageSlugs(spec: SiteSpec): string[] {
   return spec.pages.map((page) => page.slug);
 }
 
-/** Plan every page of the spec, in spec order. */
+/** Plan every page of the site, in `siteSlugs` order (posts' pages last). */
 export function planSite(
   spec: SiteSpec,
   options: RenderOptions = {},
 ): PagePlan[] {
-  return pageSlugs(spec).map((slug) => planPage(spec, slug, options));
+  return siteSlugs(spec).map((slug) => planPage(spec, slug, options));
 }

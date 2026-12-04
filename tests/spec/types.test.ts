@@ -181,9 +181,11 @@ describe("types inferred from the schema", () => {
     expectTypeOf<
       SectionOf<"cta">["content"]["primaryButton"]["label"]
     >().toEqualTypeOf<string>();
-    expectTypeOf<SectionOf<"blogPost">["content"]>().toEqualTypeOf<
-      Record<string, never>
-    >();
+    // P8.4a: the post list; both optional, so the `{}` stored before stays valid.
+    expectTypeOf<SectionOf<"blogPost">["content"]>().toEqualTypeOf<{
+      heading?: string | undefined;
+      intro?: string | undefined;
+    }>();
     type Block = SectionOf<"custom">["content"]["blocks"][number];
     expectTypeOf<Block["kind"]>().toEqualTypeOf<
       "heading" | "text" | "image" | "button" | "columns"

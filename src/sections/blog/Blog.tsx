@@ -1,0 +1,195 @@
+import Markdown, { type Components } from "react-markdown";
+import type { BlogPost } from "@/spec";
+import { findImage } from "../context";
+import { Frame } from "../shared/Frame";
+import { uiText } from "../shared/strings";
+import { headingId, paragraphs } from "../shared/text";
+import { Visual } from "../shared/Visual";
+import type { SectionContext, SectionProps, VariantMap } from "../types";
+
+/**
+ * The blog (P8.4a). `blogPost` is the post list: the published posts of
+ * `context.blog`, newest first, each an `article` with its title (an `h3`
+ * linking to the post's page), date, author, category, tags, excerpt and
+ * cover. `BlogPostView` is a post's own page: the title is the page's `h1`,
+ * then the same details, the cover with its alt text and the Markdown body.
+ */
+
+/** The date as the site's language writes it, e.g. "1 June 2026". UTC: a date has no time zone. */
+function longDate(date: string, language: string): string {
+  return new Intl.DateTimeFormat(language, {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** Date, author and category on one line, with a dot between them. */
+function PostMeta({ post, language }: { post: BlogPost; language: string }) {
+  const parts = [
+    <time key="date" dateTime={post.date}>
+      {longDate(post.date, language)}
+    </time>,
+    <span key="author">{uiText.byAuthor(post.author)}</span>,
+    ...(post.category
+      ? [<span key="category">{uiText.inCategory(post.category)}</span>]
+      : []),
+  ];
+  return (
+    <p className="blog__meta section-text--muted">
+      {parts.flatMap((part, i) =>
+        i === 0
+          ? [part]
+          : [
+              <span key={`dot-${i}`} aria-hidden="true">
+                {" · "}
+              </span>,
+              part,
+            ],
+      )}
+    </p>
+  );
+}
+
+function PostTags({ tags }: { tags: readonly string[] }) {
+  if (tags.length === 0) return null;
+  return (
+    <ul className="blog__tags" role="list" aria-label={uiText.tags}>
+      {tags.map((tag) => (
+        <li key={tag} className="blog__tag section-text--muted">
+          {tag}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function BlogList({ section, context }: SectionProps<"blogPost">) {
+  const { heading, intro } = section.content;
+  const { posts, language } = context.blog;
+  return (
+    <Frame
+      section={section}
+      className="blog blog--default"
+      label={heading ? undefined : uiText.blog}
+    >
+      <div className="section-container blog__inner">
+        {heading || intro ? (
+          <div className="section-stack">
+            {heading ? (
+              <h2 id={headingId(section.id)} className="section-heading">
+                {heading}
+              </h2>
+            ) : null}
+            {intro
+              ? paragraphs(intro).map((text, i) => (
+                  <p key={i} className="section-text section-text--lead">
+                    {text}
+                  </p>
+                ))
+              : null}
+          </div>
+        ) : null}
+        {posts.length === 0 ? (
+          <p className="section-text section-text--muted">{uiText.noPosts}</p>
+        ) : (
+          <ul className="blog__posts" role="list">
+            {posts.map(({ post, href }) => {
+              const cover = findImage(context, post.cover);
+              return (
+                <li key={post.id} className="blog__item">
+                  <article
+                    className={
+                      cover ? "blog__post blog__post--cover" : "blog__post"
+                    }
+                  >
+                    {cover ? (
+                      // The title beside it names the post: decoration here.
+                      <Visual
+                        item={cover}
+                        context={context}
+                        decorative
+                        className="blog__cover"
+                      />
+                    ) : null}
+                    <div className="blog__text">
+                      <h3 className="blog__title">
+                        <a className="section-link blog__link" href={href}>
+                          {post.title}
+                        </a>
+                      </h3>
+                      <PostMeta post={post} language={language} />
+                      {post.excerpt ? (
+                        <p className="section-text blog__excerpt">
+                          {post.excerpt}
+                        </p>
+                      ) : null}
+                      <PostTags tags={post.tags} />
+                    </div>
+                  </article>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </Frame>
+  );
+}
+
+export const blogVariants: VariantMap<"blogPost"> = {
+  default: BlogList,
+};
+
+/**
+ * The Markdown of a body, CommonMark only. Raw HTML is dropped (`skipHtml`),
+ * so a body can never add markup or script; link addresses go through
+ * react-markdown's own filter (no `javascript:`). A picture in the body is
+ * not drawn: pictures come from the media library (the cover), so the export
+ * carries them; how a body takes one is for the blog editor (P8.5). The
+ * title is the page's `h1`, so a `#` heading is drawn as an `h2`.
+ */
+const MARKDOWN: Components = {
+  h1: ({ children }) => <h2>{children}</h2>,
+};
+
+export function BlogPostView({
+  post,
+  context,
+}: {
+  post: BlogPost;
+  context: SectionContext;
+}) {
+  const cover = findImage(context, post.cover);
+  const { href, language } = context.blog;
+  return (
+    <article className="blog-post section-base section-block">
+      <div className="section-container blog-post__inner">
+        <div className="section-stack blog-post__header">
+          <h1 className="section-heading blog-post__title">{post.title}</h1>
+          <PostMeta post={post} language={language} />
+          <PostTags tags={post.tags} />
+        </div>
+        {cover ? (
+          <Visual
+            item={cover}
+            context={context}
+            priority
+            className="blog-post__cover"
+          />
+        ) : null}
+        <div className="blog-post__body">
+          <Markdown skipHtml disallowedElements={["img"]} components={MARKDOWN}>
+            {post.body}
+          </Markdown>
+        </div>
+        {href !== null ? (
+          <p className="blog-post__back">
+            <a className="section-link" href={href}>
+              {uiText.allPosts}
+            </a>
+          </p>
+        ) : null}
+      </div>
+    </article>
+  );
+}

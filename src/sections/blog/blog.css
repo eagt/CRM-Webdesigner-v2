@@ -1,0 +1,204 @@
+/* Blog (P8.4a): the post list (`blog`) and a post's page (`blog-post`).
+   Mobile first; tokens only. Everything sits on the page background: the
+   meta line and tags are the shared muted text, the lines are hairlines. */
+
+.blog__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-32);
+}
+
+.blog__posts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blog__item {
+  padding-block: var(--space-24);
+  border-top: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+.blog__item:last-child {
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+.blog__post {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.blog__cover {
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.blog__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.blog__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* A 44px target, like every control of the sections. */
+.blog__link,
+.blog-post__back a {
+  display: inline-flex;
+  align-items: center;
+  min-width: calc(var(--space-16) * 2.75);
+  min-height: calc(var(--space-16) * 2.75);
+}
+
+.blog__meta {
+  margin: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.blog__excerpt {
+  margin: 0;
+}
+
+.blog__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blog__tag {
+  padding: 0 var(--space-8);
+  border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* From 768px a post with a cover has the picture beside its text. */
+@media (min-width: 768px) {
+  .blog--default .blog__post--cover {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+/* A post's page: one reading column. */
+
+.blog-post__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-32);
+  max-width: calc(var(--space-96) * 8);
+}
+
+.blog-post__header {
+  gap: var(--space-8);
+}
+
+.blog-post__title {
+  font-size: var(--text-4xl);
+}
+
+.blog-post__body {
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+}
+
+.blog-post__body > * {
+  margin: 0;
+}
+
+.blog-post__body > * + * {
+  margin-top: var(--space-16);
+}
+
+.blog-post__body > h2,
+.blog-post__body > h3,
+.blog-post__body > h4,
+.blog-post__body > h5,
+.blog-post__body > h6 {
+  margin-top: var(--space-32);
+  font-family: var(--font-heading);
+  line-height: var(--leading-tight);
+}
+
+.blog-post__body > h2 {
+  font-size: var(--text-2xl);
+}
+
+.blog-post__body > h3 {
+  font-size: var(--text-xl);
+}
+
+.blog-post__body > h4,
+.blog-post__body > h5,
+.blog-post__body > h6 {
+  font-size: var(--text-lg);
+}
+
+.blog-post__body ul,
+.blog-post__body ol {
+  padding-left: var(--space-24);
+}
+
+.blog-post__body li + li {
+  margin-top: var(--space-4);
+}
+
+.blog-post__body a {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.blog-post__body a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.blog-post__body blockquote {
+  padding-left: var(--space-16);
+  border-left: 2px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+.blog-post__body code {
+  padding: 0 var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+  border-radius: var(--radius-control);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
+/* Wrapped, not scrolled: a scrolling box would need to take focus. */
+.blog-post__body pre {
+  padding: var(--space-16);
+  white-space: pre-wrap;
+  border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+  border-radius: var(--radius-surface);
+}
+
+.blog-post__body pre code {
+  padding: 0;
+  border: 0;
+}
+
+.blog-post__body hr {
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+.blog-post__back {
+  margin: 0;
+}

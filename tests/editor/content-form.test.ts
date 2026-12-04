@@ -122,9 +122,14 @@ describe("fieldsFor", () => {
     });
   });
 
-  it("is read for every type of the spec, and is empty only where the content is a placeholder", () => {
+  it("is read for every type of the spec, and none is empty", () => {
+    // The blog's post list was a placeholder with no content until P8.4a.
     const empty = sectionTypes.filter((type) => fieldsFor(type).length === 0);
-    expect(empty.sort()).toEqual(["blogPost"]);
+    expect(empty).toEqual([]);
+    expect(fieldsFor("blogPost").map((f) => f.key)).toEqual([
+      "heading",
+      "intro",
+    ]);
   });
 
   it("hero: text, long text, two optional buttons and a media reference, in schema order", () => {

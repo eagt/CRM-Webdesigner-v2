@@ -35,6 +35,9 @@ describe("pages from a spec", () => {
       "index.html",
       "menu/index.html",
       "visit/find-us/index.html",
+      // P8.4a: the published posts' pages come after the spec's pages.
+      "visit/find-us/summer-menu/index.html",
+      "visit/find-us/new-oven/index.html",
     ]);
   });
 });

@@ -1,5 +1,6 @@
 import type { Section } from "@/spec";
 import { aboutVariants } from "./about/About";
+import { blogVariants } from "./blog/Blog";
 import { contactVariants } from "./contact/Contact";
 import { ctaVariants } from "./cta/Cta";
 import { customVariants } from "./custom/Custom";
@@ -15,7 +16,10 @@ import { testimonialsVariants } from "./testimonials/Testimonials";
 import type { SectionContext } from "./types";
 
 export { indexMedia } from "./context";
+export { BlogPostView } from "./blog/Blog";
 export type {
+  BlogContext,
+  BlogEntry,
   ButtonContent,
   LinkTarget,
   MediaIndex,
@@ -25,6 +29,7 @@ export type {
 } from "./types";
 export { aboutVariants, contactVariants, footerVariants, heroVariants };
 export {
+  blogVariants,
   ctaVariants,
   customVariants,
   faqVariants,
@@ -37,9 +42,9 @@ export {
 };
 
 /**
- * Section types that have a component today. The other type of the spec
- * (blogPost) arrives with P8.4; `SectionView` renders nothing for
- * them, so the renderer should check `isImplemented` and decide what to show.
+ * Section types that have a component. Since P8.4a (the blog's post list)
+ * that is every type of the spec; the list and `isImplemented` stay so a type
+ * added to the spec later is left out until it has a design.
  */
 export const implementedSectionTypes = [
   "hero",
@@ -54,6 +59,7 @@ export const implementedSectionTypes = [
   "contact",
   "cta",
   "custom",
+  "blogPost",
   "footer",
 ] as const satisfies readonly Section["type"][];
 
@@ -82,6 +88,7 @@ export const sectionStylesheets = [
   "contact/contact.css",
   "cta/cta.css",
   "custom/custom.css",
+  "blog/blog.css",
   "footer/footer.css",
 ] as const;
 
@@ -144,6 +151,10 @@ export function SectionView({
     }
     case "custom": {
       const Variant = customVariants[section.variant];
+      return <Variant section={section} context={context} />;
+    }
+    case "blogPost": {
+      const Variant = blogVariants[section.variant];
       return <Variant section={section} context={context} />;
     }
     case "footer": {

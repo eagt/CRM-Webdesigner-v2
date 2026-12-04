@@ -28,4 +28,11 @@ export const uiText = {
   pricingIncluded: "What is included",
   pricingChoose: "Choose",
   videoFallback: "Your browser cannot play this video.",
+  /** The name of a post list with no heading (P8.4a). */
+  blog: "Blog",
+  noPosts: "No posts yet.",
+  byAuthor: (author: string) => `By ${author}`,
+  inCategory: (category: string) => `In ${category}`,
+  tags: "Tags",
+  allPosts: "All posts",
 } as const;
