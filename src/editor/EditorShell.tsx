@@ -1031,6 +1031,7 @@ export function EditorShell({
             siteColors={spec.design.tokens.colors}
             onStyle={setStyle}
             announce={setAnnouncement}
+            canRemoveBlocks={rights.delete}
           />
         </Gate>
 

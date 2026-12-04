@@ -1,5 +1,11 @@
 import { sectionSchema, type SectionType } from "@/spec";
-import { FIELD_LABEL, LIST_ITEM_NAME, OPTION_LABEL, UI } from "./strings";
+import {
+  BLOCK_LABEL,
+  FIELD_LABEL,
+  LIST_ITEM_NAME,
+  OPTION_LABEL,
+  UI,
+} from "./strings";
 
 /**
  * Forms from the content schemas (P4.3). `fieldsFor(type)` reads the Zod
@@ -57,6 +63,8 @@ export type Field =
       required: boolean;
       /** The fewest entries the schema accepts. */
       min: number;
+      /** The most entries the schema accepts, if it says. */
+      max?: number;
       /** What one entry is called: "Service". */
       itemName: string;
       /** An entry: a group, or a text for a list of plain texts. Its `key` is empty. */
@@ -69,6 +77,21 @@ export type Field =
       required: boolean;
       /** The key that says which option the value is (`kind`). */
       discriminator: string;
+      options: { value: string; label: string; fields: Field[] }[];
+    }
+  /**
+   * A list whose entries are each one of several kinds (a custom section's
+   * blocks, P8.3b): an entry's kind is chosen when it is added and never
+   * changes, entries can be moved, and removing one is a delete.
+   */
+  | {
+      kind: "blocks";
+      key: string;
+      label: string;
+      required: boolean;
+      /** The key that holds an entry's kind (`kind`). */
+      discriminator: string;
+      min: number;
       options: { value: string; label: string; fields: Field[] }[];
     };
 
@@ -97,13 +120,6 @@ const REFERENCE_KEYS: Record<string, "media" | "form" | "gallery"> = {
   formId: "form",
   galleryId: "gallery",
 };
-
-/**
- * Keys edited in a panel of their own, not in the form: a custom section's
- * blocks (P8.3), which need a kind to be chosen on adding and a way to
- * reorder (P8.3b).
- */
-const PANEL_KEYS: ReadonlySet<string> = new Set(["blocks"]);
 
 /** What a media slot takes: `visual` either, `video` a video, every other key an image. */
 const mediaAccepts = (key: string): "image" | "video" | "any" =>
@@ -150,13 +166,14 @@ interface Def {
   options?: Node[];
   discriminator?: string;
   values?: unknown[];
-  checks?: { _zod: { def: { check: string; minimum?: number } } }[];
+  checks?: {
+    _zod: { def: { check: string; minimum?: number; maximum?: number } };
+  }[];
 }
 
 const defOf = (node: Node): Def => node._zod.def;
 
 function fieldFor(type: SectionType, key: string, schema: Node): Field | null {
-  if (PANEL_KEYS.has(key)) return null;
   let node = schema;
   let required = true;
   if (defOf(node).type === "optional") {
@@ -210,13 +227,32 @@ function fieldFor(type: SectionType, key: string, schema: Node): Field | null {
     case "array": {
       const item = fieldFor(type, "", def.element as Node);
       if (!item) return null;
-      const min = def.checks?.find((c) => c._zod.def.check === "min_length");
+      const check = (name: string) =>
+        def.checks?.find((c) => c._zod.def.check === name)?._zod.def;
+      const min = check("min_length")?.minimum ?? 0;
+      if (item.kind === "choice") {
+        // Entries of several kinds: labelled by `BLOCK_LABEL`.
+        return {
+          kind: "blocks",
+          key,
+          label,
+          required,
+          discriminator: item.discriminator,
+          min,
+          options: item.options.map((option) => ({
+            ...option,
+            label: BLOCK_LABEL[option.value] ?? option.label,
+          })),
+        };
+      }
+      const max = check("max_length")?.maximum;
       return {
         kind: "list",
         key,
         label,
         required,
-        min: min?._zod.def.minimum ?? 0,
+        min,
+        ...(max === undefined ? {} : { max }),
         itemName: LIST_ITEM_NAME[`${type}.${key}`] ?? UI.form.item,
         item,
       };
@@ -261,8 +297,7 @@ const cache = new Map<SectionType, Field[]>();
 
 /**
  * The form of a section type's content, from its schema. Empty for a type
- * with nothing to edit here (blog post; custom, whose blocks have their own
- * panel). Cached: the schemas are fixed.
+ * with nothing to edit yet (blog post). Cached: the schemas are fixed.
  */
 export function fieldsFor(type: SectionType): Field[] {
   const cached = cache.get(type);
@@ -334,6 +369,14 @@ export function blankValue(field: Field, context: FormContext): unknown {
       const first = field.options[0];
       return first ? choiceBlank(field, first.value, context) : undefined;
     }
+    case "blocks": {
+      const first = field.options[0];
+      return first
+        ? Array.from({ length: field.min }, () =>
+            blockBlank(field, first.value, context),
+          )
+        : [];
+    }
   }
 }
 
@@ -349,7 +392,7 @@ function blankObject(fields: Field[], context: FormContext): Json {
 
 /** A choice set to `option`: its discriminator and the option's required fields. */
 export function choiceBlank(
-  field: Extract<Field, { kind: "choice" }>,
+  field: Extract<Field, { kind: "choice" | "blocks" }>,
   option: string,
   context: FormContext,
 ): Json {
@@ -358,6 +401,15 @@ export function choiceBlank(
     [field.discriminator]: option,
     ...blankObject(chosen?.fields ?? [], context),
   };
+}
+
+/** A new block of kind `kind`: its kind and its required fields. */
+export function blockBlank(
+  field: Extract<Field, { kind: "blocks" }>,
+  kind: string,
+  context: FormContext,
+): Json {
+  return choiceBlank(field, kind, context);
 }
 
 const isBlank = (value: unknown) =>
@@ -377,17 +429,26 @@ function pruneValue(field: Field, value: unknown): unknown {
       if (value.length === 0 && !field.required) return undefined;
       return value.map((entry) => pruneValue(field.item, entry));
     }
-    case "choice": {
-      if (typeof value !== "object" || value === null) return value;
-      const chosen = field.options.find(
-        (option) => option.value === (value as Json)[field.discriminator],
-      );
-      const pruned = pruneObject(chosen?.fields ?? [], value);
-      return pruned;
-    }
+    case "choice":
+      return pruneChoice(field, value);
+    case "blocks":
+      return Array.isArray(value)
+        ? value.map((entry) => pruneChoice(field, entry))
+        : value;
     default:
       return value;
   }
+}
+
+function pruneChoice(
+  field: Extract<Field, { kind: "choice" | "blocks" }>,
+  value: unknown,
+): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  const chosen = field.options.find(
+    (option) => option.value === (value as Json)[field.discriminator],
+  );
+  return pruneObject(chosen?.fields ?? [], value);
 }
 
 function pruneObject(fields: Field[], value: unknown): unknown {

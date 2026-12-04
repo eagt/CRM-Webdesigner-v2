@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blankValue,
+  blockBlank,
   choiceBlank,
   fieldsFor,
   getAt,
@@ -23,20 +24,107 @@ const kinds = (fields: Field[]) =>
 const context = { pages: [{ id: "page_home", title: "Home" }] };
 
 describe("fieldsFor", () => {
-  it.each(implementedSectionTypes.filter((type) => type !== "custom"))(
+  it.each(implementedSectionTypes)(
     "%s (a type with a component) has a form",
     (type) => {
       expect(fieldsFor(type).length).toBeGreaterThan(0);
     },
   );
 
-  it("leaves a custom section's blocks out: they have their own panel (P8.3b)", () => {
-    expect(fieldsFor("custom")).toEqual([]);
+  it("custom: the blocks are a list of blocks, each of a fixed kind (P8.3b)", () => {
+    const [blocks, ...rest] = fieldsFor("custom");
+    expect(rest).toEqual([]);
+    if (blocks?.kind !== "blocks") throw new Error("not blocks");
+    expect(blocks.key).toBe("blocks");
+    expect(blocks.options.map((o) => [o.value, o.label])).toEqual([
+      ["heading", "Heading"],
+      ["text", "Text"],
+      ["image", "Image"],
+      ["button", "Button"],
+      ["columns", "Columns"],
+    ]);
+    const option = (value: string) =>
+      blocks.options.find((o) => o.value === value)!.fields;
+    expect(kinds(option("heading"))).toEqual({ heading: "text" });
+    expect(find(option("text"), "body")).toMatchObject({ multiline: true });
+    expect(find(option("image"), "image")).toMatchObject({
+      kind: "reference",
+      refers: "media",
+      accepts: "image",
+      required: true,
+    });
+    expect(kinds(option("button"))).toEqual({
+      label: "text",
+      target: "choice",
+    });
+    const columns = find(option("columns"), "columns");
+    if (columns?.kind !== "list") throw new Error("not a list");
+    expect([columns.min, columns.max, columns.itemName]).toEqual([
+      2,
+      3,
+      "Column",
+    ]);
+    if (columns.item.kind !== "group") throw new Error("not a group");
+    const inner = find(columns.item.fields, "blocks");
+    if (inner?.kind !== "blocks") throw new Error("not blocks");
+    // One level of columns: a column holds every kind but columns.
+    expect(inner.options.map((o) => o.value)).toEqual([
+      "heading",
+      "text",
+      "image",
+      "button",
+    ]);
   });
 
-  it("is read for every type of the spec, and is empty only where the content is a placeholder or has its own panel", () => {
+  it("a new block has its kind and its required fields", () => {
+    const [blocks] = fieldsFor("custom");
+    if (blocks?.kind !== "blocks") throw new Error("not blocks");
+    expect(blockBlank(blocks, "heading", context)).toEqual({
+      kind: "heading",
+      heading: "",
+    });
+    expect(blockBlank(blocks, "image", context)).toEqual({ kind: "image" });
+    expect(blockBlank(blocks, "button", context)).toEqual({
+      kind: "button",
+      label: "",
+      target: { kind: "page", pageId: "page_home" },
+    });
+    expect(blockBlank(blocks, "columns", context)).toEqual({
+      kind: "columns",
+      columns: [
+        { blocks: [{ kind: "heading", heading: "" }] },
+        { blocks: [{ kind: "heading", heading: "" }] },
+      ],
+    });
+  });
+
+  it("prunes inside blocks and keeps their kind", () => {
+    const fields = fieldsFor("custom");
+    const content = {
+      blocks: [
+        { kind: "text", body: "Hi" },
+        {
+          kind: "button",
+          label: "Go",
+          target: { kind: "external", url: "https://example.com", pageId: "x" },
+        },
+      ],
+    };
+    expect(pruneContent(fields, content)).toEqual({
+      blocks: [
+        { kind: "text", body: "Hi" },
+        {
+          kind: "button",
+          label: "Go",
+          target: { kind: "external", url: "https://example.com", pageId: "x" },
+        },
+      ],
+    });
+  });
+
+  it("is read for every type of the spec, and is empty only where the content is a placeholder", () => {
     const empty = sectionTypes.filter((type) => fieldsFor(type).length === 0);
-    expect(empty.sort()).toEqual(["blogPost", "custom"]);
+    expect(empty.sort()).toEqual(["blogPost"]);
   });
 
   it("hero: text, long text, two optional buttons and a media reference, in schema order", () => {

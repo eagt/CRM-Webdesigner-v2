@@ -80,6 +80,16 @@ export const LIST_ITEM_NAME: Record<string, string> = {
   "team.members": "Team member",
   "faq.items": "Question",
   "contact.hours": "Opening hours",
+  "custom.columns": "Column",
+};
+
+/** What each kind of block of a custom section is called, by its `kind` (P8.3b). */
+export const BLOCK_LABEL: Record<string, string> = {
+  heading: "Heading",
+  text: "Text",
+  image: "Image",
+  button: "Button",
+  columns: "Columns",
 };
 
 /** What each choice of a link's target is called, by its value. */
@@ -618,6 +628,17 @@ export const UI = {
     added: (name: string) => `${name} added.`,
     removed: (name: string) => `${name} removed.`,
     entry: (name: string, position: number) => `${name} ${position}`,
+  },
+
+  // P8.3b: the blocks of a custom section.
+  blocks: {
+    name: (n: number, kind: string) => `Block ${n}: ${kind}`,
+    kindLabel: "Kind of block to add",
+    add: "Add Block",
+    remove: "Remove",
+    noRemove: "You may not remove blocks or columns.",
+    moved: (kind: string, n: number, total: number) =>
+      `${kind} block moved to position ${n} of ${total}.`,
   },
 
   // P8.2b: the items of a gallery.
