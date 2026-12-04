@@ -615,6 +615,13 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 ## Phase 8: Remaining section types
 
 - [ ] **P8.1** Remaining core sections: Features, Pricing, Testimonials, Team, Gallery, FAQ, CTA (each with variants, screenshot and axe tests).
+  - Split (2026-12-04), one branch and pull request each, in order, so each is reviewable in about 15 minutes. P8.1 is ticked when all four are.
+  - [x] **P8.1a** Features (grid, alternating) and CTA (banner, card).
+    - Decisions: the CTA `banner` shows no visual (text and buttons only; `card` shows it), as `about/text` does. The CTA card is not tinted, because an outline primary button on a 4% tint is under 4.5:1 (found by the contrast test). The library starters: Features with one item, CTA with a "Get in Touch" button to the `#contact` anchor. The screenshot check that every implemented variant has a page now reads `implementedSectionTypes`, so later parts cannot forget one.
+  - [ ] **P8.1b** Testimonials (grid, single) and FAQ (list, accordion: `details`/`summary`, no client script).
+  - [ ] **P8.1c** Pricing (cards, table) and Team (grid, list).
+  - [ ] **P8.1d** Gallery (grid, masonry): the images of the gallery the section points at, no captions (captions and gallery editing are P8.2).
+  - Each part: components and stylesheet, registry, `dev/site` variant pages (screenshots), a starter in the section library (editable), component and axe tests, css-contrast for any new surface.
 - [ ] **P8.2** Galleries: `galleries[]` with captions; responsive columns (1 → 2 at 480px, more above).
 - [ ] **P8.3** Custom sections built from an allowed block set (heading, text, image, button, columns), still tokens-only.
 - [ ] **P8.4** Blog: posts with Markdown body and frontmatter fields, post list and post pages, tags/categories, pagination, draft/published status.

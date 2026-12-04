@@ -89,7 +89,7 @@ export function renderSection<T extends SectionType>(built: Built<T>) {
 
 /** Every `[type, variant]` of the types that have components. */
 export const implementedVariants = (
-  ["hero", "about", "services", "contact", "footer"] as const
+  ["hero", "about", "services", "features", "contact", "cta", "footer"] as const
 ).flatMap((type) =>
   sectionVariants[type].map((variant) => [type, variant] as const),
 );

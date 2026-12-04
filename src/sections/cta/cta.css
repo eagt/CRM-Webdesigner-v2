@@ -1,0 +1,48 @@
+/* Call to action. Mobile first; tokens only. */
+
+/* Banner: everything centred, set off by hairlines above and below. */
+.cta--banner .cta__copy {
+  align-items: center;
+  max-width: calc(var(--space-96) * 8);
+  margin-inline: auto;
+  padding-block: var(--space-32);
+  border-block: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+  text-align: center;
+}
+
+.cta--banner .section-actions {
+  justify-content: center;
+}
+
+/* Card: copy beside the visual, on the page background (not a tint: the
+   primary button may be an outline in the primary colour, which needs the
+   page background for 4.5:1), set off by a hairline and a shadow. */
+.cta--card .cta__card {
+  display: grid;
+  gap: var(--space-32);
+  align-items: center;
+  padding: var(--space-24);
+  border-radius: var(--radius-surface);
+  border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+  background: var(--color-background);
+  box-shadow: var(--shadow-surface);
+}
+
+.cta__copy {
+  min-width: 0;
+}
+
+.cta__visual {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .cta--card .cta__card {
+    padding: var(--space-48);
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .cta--no-visual .cta__card {
+    grid-template-columns: 1fr;
+  }
+}

@@ -36,6 +36,22 @@ const STARTERS: Record<LibraryType, Starter> = {
       },
     ],
   }),
+  features: () => ({
+    heading: "Why choose us",
+    items: [
+      {
+        title: "First feature",
+        description: "Say what it does for the people who use it.",
+      },
+    ],
+  }),
+  cta: () => ({
+    heading: "Ready to start?",
+    primaryButton: {
+      label: "Get in Touch",
+      target: { kind: "anchor", anchorId: "contact" },
+    },
+  }),
   contact: () => ({
     heading: "Get in touch",
     address: "Add your address here.",

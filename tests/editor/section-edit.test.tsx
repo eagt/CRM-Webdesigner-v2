@@ -268,7 +268,9 @@ describe("add a section from the library", () => {
       "Add Top Banner",
       "Add About",
       "Add Services",
+      "Add Features",
       "Add Contact",
+      "Add Call to Action",
       "Add Footer",
     ]);
   });
