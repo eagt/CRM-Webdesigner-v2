@@ -178,6 +178,25 @@ async function openContactForm(page: Page) {
   return form;
 }
 
+test("the items of a gallery, one caption changed (P8.2b)", async ({
+  page,
+}) => {
+  await open(page);
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  await page
+    .getByRole("region", { name: /^Sections on/ })
+    .getByRole("button", { name: /^Gallery/ })
+    .click();
+  const panel = page.getByRole("region", { name: "Gallery Items" });
+  await panel
+    .getByRole("textbox", { name: "Caption of item 2" })
+    .fill("Poster for a jazz night");
+  await panel.scrollIntoViewIfNeeded();
+  await shot(page, "gallery-items");
+});
+
 test("the copy form of the selected section", async ({ page }) => {
   await openContactForm(page);
   await shot(page, "copy-form");

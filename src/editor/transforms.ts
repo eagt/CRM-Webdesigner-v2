@@ -37,6 +37,7 @@ export type EditRefusal =
   | "unknown-page"
   | "unknown-section"
   | "unknown-media"
+  | "unknown-gallery"
   | "out-of-range"
   | "unchanged"
   | "footer-last"

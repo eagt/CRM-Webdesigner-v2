@@ -620,6 +620,22 @@ export const UI = {
     entry: (name: string, position: number) => `${name} ${position}`,
   },
 
+  // P8.2b: the items of a gallery.
+  gallery: {
+    heading: "Gallery Items",
+    help: "The images and videos of this gallery, in order. A gallery belongs to the whole site: every section that shows it changes with it.",
+    empty: "This gallery is empty. Add an image or a video below.",
+    itemLabel: (n: number, name: string) => `item ${n} (${name})`,
+    captionOf: (n: number) => `Caption of item ${n}`,
+    remove: "Remove",
+    removed: (name: string) =>
+      `${name} removed from the gallery. The file stays in the library.`,
+    noRemove: "You may not remove items from a gallery.",
+    moved: (name: string, n: number, total: number) =>
+      `${name} moved to position ${n} of ${total}.`,
+    add: "Add to the gallery",
+  },
+
   // P4.4: the media library.
   media: {
     none: "None chosen",
