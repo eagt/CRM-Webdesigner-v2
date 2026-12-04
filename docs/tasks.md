@@ -649,6 +649,11 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - P8.4 is complete: the blog renders (list, post pages, pagination; drafts never) and its list is editable (heading, introduction; editing posts is P8.5).
 - [ ] **P8.5** Blog editor in the CRM (Markdown with preview).
 - [ ] **P8.6** Update AI mappings (questionnaire and URL) to use the new section types.
+- [ ] **P8.8** **(found after P8.4, owner's request 2026-12-04)** Category pages for the blog. Do it after P8.5 (categories are set up in the blog editor).
+  - Today a post's category and tags are plain text (P8.4a Decisions). Make each category clickable: a static page per category that has published posts, at `<blog page>/category/<category slug>`, listing that category's posts with the same design and pagination as the main list (P8.4b). The category on a post (list and post page) links to it.
+  - Tags stay plain labels: tag pages are mostly thin pages that search engines treat as duplicates. They stay in the spec, so clickable tags can be added later with no data change.
+  - Rules: drafts never count; a category with no published post has no page; a page of the spec may not take a category page's address (schema error, as for posts and list pages); the export carries the pages (static, no server).
+  - Tests: spec (category slugs, address clashes), renderer (slugs, posts per category, pagination, drafts left out, export files), component and axe (the link, the page's heading), screenshots at all seven widths.
 - [ ] **P8.7** **(found after P7.11, owner's request 2026-12-04)** Import every page read, not only Home, About, Services and Contact.
   - Today `planScrapedSite` (`src/ai/scrape-plan.ts`) keeps a page only when its address or headings look like about, services or contact; every other page is "Not used" and lost (seen on a real import of a directory site). The owner wants the builder to get everything.
   - Scope: each page read becomes a page of the new site (slug from its old path), its blocks mapped to the best-fitting section types of P8.1 to P8.3 (custom sections as the fallback), added to the navigation, with its own redirect (P7.6 rules). Import Again (P7.11) keeps working with the new pages (`carryOverTeamWork`). Keep the AI request within the plan's limits (P7.3) and the 300 s budget (P7.10).
