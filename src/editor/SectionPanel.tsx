@@ -39,6 +39,8 @@ export interface SectionPanelProps {
   /** Change the section's own look (P3.16). */
   onStyle: (sectionId: string, patch: SectionStylePatch) => void;
   announce: (text: string) => void;
+  /** May this person remove a custom section's blocks (the `delete` right, P8.3b)? */
+  canRemoveBlocks?: boolean;
 }
 
 interface Local {
@@ -89,6 +91,7 @@ function SectionForm({
   siteColors,
   onStyle,
   announce,
+  canRemoveBlocks,
   headingId,
 }: SectionPanelProps & {
   section: Section;
@@ -170,6 +173,7 @@ function SectionForm({
           onChange={change}
           media={media}
           announce={announce}
+          canRemoveBlocks={canRemoveBlocks}
         />
       )}
       <SectionStylePanel

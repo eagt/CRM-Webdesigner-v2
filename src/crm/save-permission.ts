@@ -22,7 +22,7 @@ import type { Role } from "./auth/membership";
  * | anything, by a team member not on the project     | not possible                       |
  * | the content of a section                          | that section, if limited           |
  * | add a section or page, reorder sections or pages  | `add_reorder`                      |
- * | remove a section, page, media item, gallery, post, form or navigation link | `delete` (and the section, if limited) |
+ * | remove a section, page, media item, gallery, post, form, navigation link or block of a custom section | `delete` (and the section, if limited) |
  * | the design (`design.*`)                           | `design_tokens`                    |
  * | `meta.status` (publish, unpublish)                | `publish`                          |
  * | add or edit a media item                          | nothing more (it is content)       |
@@ -125,13 +125,15 @@ function siteWide(spec: SiteSpec): string {
 
 /**
  * Everything a person without `delete` must not be able to drop, as 'kind:id';
- * navigation links and the items of each gallery (P8.2b) by count, since they
- * have no id of their own.
+ * navigation links, the items of each gallery (P8.2b) and the blocks of each
+ * custom section (P8.3b: its top-level blocks, its columns and the blocks in
+ * them, together) by count, since they have no id of their own.
  */
 function keptItems(spec: SiteSpec): {
   ids: Set<string>;
   nav: [number, number];
   galleryItems: Map<string, number>;
+  blocks: Map<string, number>;
 } {
   const ids = new Set<string>();
   for (const p of spec.pages) ids.add(`page:${p.id}`);
@@ -143,7 +145,34 @@ function keptItems(spec: SiteSpec): {
     ids,
     nav: [spec.navigation.header.length, spec.navigation.footer.length],
     galleryItems: new Map(spec.galleries.map((g) => [g.id, g.items.length])),
+    blocks: new Map(
+      spec.pages.flatMap((p) =>
+        p.sections.flatMap((section) =>
+          section.type === "custom"
+            ? [[section.id, blockCount(section.content.blocks)] as const]
+            : [],
+        ),
+      ),
+    ),
   };
+}
+
+/** Every block of a custom section: each top-level block, column and block in a column. */
+function blockCount(
+  blocks: Extract<
+    SiteSpec["pages"][number]["sections"][number],
+    { type: "custom" }
+  >["content"]["blocks"],
+): number {
+  return blocks.reduce(
+    (sum, block) =>
+      sum +
+      1 +
+      (block.kind === "columns"
+        ? block.columns.reduce((n, column) => n + 1 + column.blocks.length, 0)
+        : 0),
+    0,
+  );
 }
 
 /** What `rights` may not change in going from `before` to `after`. Empty when the save is allowed. */
@@ -223,7 +252,14 @@ export function denialsFor(
   const removedGalleryItem = [...kept.galleryItems].some(
     ([id, count]) => (stays.galleryItems.get(id) ?? count) < count,
   );
-  if ((removedItem || removedLink || removedGalleryItem) && !has("delete"))
+  // A custom section removed as a whole is a removed section (above).
+  const removedBlock = [...kept.blocks].some(
+    ([id, count]) => (stays.blocks.get(id) ?? count) < count,
+  );
+  if (
+    (removedItem || removedLink || removedGalleryItem || removedBlock) &&
+    !has("delete")
+  )
     denied.add("delete");
 
   // The design, and publishing.

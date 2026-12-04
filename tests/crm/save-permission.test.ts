@@ -190,6 +190,71 @@ describe("deleting", () => {
     }
   });
 
+  describe("blocks of a custom section (P8.3b)", () => {
+    const text = (body: string) => ({ kind: "text" as const, body });
+    const withCustom = (blocks: unknown[]): SiteSpec => {
+      const spec = copy();
+      spec.pages[0].sections.push({
+        id: "sec_custom",
+        type: "custom",
+        variant: "default",
+        content: { blocks },
+        media: [],
+        visible: true,
+      } as SiteSpec["pages"][number]["sections"][number]);
+      return spec;
+    };
+    const columns = (...cells: string[][]) => ({
+      kind: "columns" as const,
+      columns: cells.map((bodies) => ({ blocks: bodies.map(text) })),
+    });
+    const before = withCustom([
+      text("A"),
+      text("B"),
+      columns(["C", "E"], ["D"], ["F"]),
+    ]);
+    const check = (rights: SaveRights, after: SiteSpec) =>
+      denialsFor(rights, before, after).sort();
+
+    it("fewer blocks, at the top, in a column or a whole column, is a delete", () => {
+      const cases: [string, unknown[]][] = [
+        ["a top-level block", [text("A"), columns(["C", "E"], ["D"], ["F"])]],
+        [
+          "a block in a column",
+          [text("A"), text("B"), columns(["C"], ["D"], ["F"])],
+        ],
+        ["a column", [text("A"), text("B"), columns(["C", "E"], ["D"])]],
+      ];
+      for (const [name, blocks] of cases) {
+        const after = withCustom(blocks);
+        expect(check(team(), after), name).toEqual(["delete"]);
+        expect(check(team(["delete"]), after), name).toEqual([]);
+      }
+    });
+
+    it("adding, editing and moving blocks is section content, not a delete", () => {
+      const cases = [
+        withCustom([
+          text("A"),
+          text("B"),
+          columns(["C", "E"], ["D"], ["F"]),
+          text("New"),
+        ]),
+        withCustom([
+          text("A, edited"),
+          text("B"),
+          columns(["C", "E"], ["D"], ["F"]),
+        ]),
+        withCustom([text("B"), text("A"), columns(["D"], ["C", "E"], ["F"])]),
+      ];
+      for (const after of cases) {
+        expect(check(team(), after)).toEqual([]);
+        expect(check(team([], ["other"]), after)).toEqual(["section"]);
+        expect(check(team([], ["sec_custom"]), after)).toEqual([]);
+      }
+    });
+  });
+
   it("removing a page needs delete", () => {
     const after = copy();
     after.pages.pop();

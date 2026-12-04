@@ -178,6 +178,34 @@ async function openContactForm(page: Page) {
   return form;
 }
 
+test("a custom section's blocks: a columns block added, one text changed (P8.3b)", async ({
+  page,
+}) => {
+  await open(page);
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  const sections = sectionsRegion(page);
+  await sections.getByRole("button", { name: /^Contact/ }).click();
+  await sections.getByRole("button", { name: "Add Custom Section" }).click();
+  const form = page.getByRole("region", { name: /^Edit Custom section/ });
+  const blocks = form.getByRole("group", { name: "Blocks" }).first();
+  await blocks
+    .getByLabel("Kind of block to add")
+    .last()
+    .selectOption("columns");
+  await blocks.getByRole("button", { name: "Add Block" }).last().click();
+  await expect(page.getByRole("status")).toHaveText("Block 3: Columns added.");
+  await blocks
+    .getByRole("group", { name: "Block 2: Text" })
+    .getByLabel(/^Text/)
+    .fill("Three stages, and you see the work at the end of each one.");
+  await blocks
+    .getByRole("group", { name: "Block 3: Columns" })
+    .scrollIntoViewIfNeeded();
+  await shot(page, "custom-blocks");
+});
+
 test("the items of a gallery, one caption changed (P8.2b)", async ({
   page,
 }) => {
