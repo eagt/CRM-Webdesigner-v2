@@ -260,6 +260,51 @@ test("the blog posts panel: a new post with a title and a refused address (P8.5a
   await shot(page, "blog-posts");
 });
 
+test("a draft post's own page in the preview, its Markdown text typed (P8.5b)", async ({
+  page,
+}) => {
+  await open(page);
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  const sections = page.getByRole("region", { name: /^Sections on/ });
+  await sections.getByRole("button", { name: /^Contact/ }).click();
+  await sections.getByRole("button", { name: "Add Blog" }).click();
+  const panel = page.getByRole("region", { name: "Blog Posts" });
+  await panel.getByRole("button", { name: "New Post" }).click();
+  const post = panel.getByRole("group", { name: /^Post:/ });
+  await post.getByLabel("Title").fill("How we work with new clients");
+  await post.getByLabel("Date").fill("2026-12-04");
+  await post.getByLabel("Tags").fill("process, clients");
+  await post
+    .getByLabel(/^Text/)
+    .fill(
+      [
+        "Every project starts with **one conversation**.",
+        "",
+        "## The three stages",
+        "",
+        "- We listen",
+        "- We sketch",
+        "- We build",
+        "",
+        "Read more on [our studio page](https://studio-north.example).",
+      ].join("\n"),
+    );
+  const frame = page.frameLocator("iframe");
+  await expect(
+    frame.getByRole("heading", {
+      level: 1,
+      name: "How we work with new clients",
+    }),
+  ).toBeVisible();
+  await expect(
+    frame.getByRole("heading", { level: 2, name: "The three stages" }),
+  ).toBeVisible();
+  await post.getByLabel(/^Text/).scrollIntoViewIfNeeded();
+  await shot(page, "blog-post-preview");
+});
+
 test("the copy form of the selected section", async ({ page }) => {
   await openContactForm(page);
   await shot(page, "copy-form");

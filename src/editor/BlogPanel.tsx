@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type Ref } from "react";
-import { blogPage, postPageSlug, type BlogPost, type SiteSpec } from "@/spec";
+import {
+  BODY_MEDIA_SCHEME,
+  blogPage,
+  postPageSlug,
+  type BlogPost,
+  type SiteSpec,
+} from "@/spec";
 import {
   addCategory,
   addPost,
@@ -18,7 +24,7 @@ import {
 import { CommitField } from "./CommitField";
 import { FoldPanel } from "./FoldPanel";
 import { MediaField } from "./MediaField";
-import type { MediaEnv } from "./media-types";
+import { itemName, type MediaEnv } from "./media-types";
 import { UI } from "./strings";
 import styles from "./editor.module.css";
 
@@ -31,6 +37,9 @@ export interface BlogPanelProps {
   media: MediaEnv;
   onSpec: (spec: SiteSpec, key?: string) => void;
   announce: (message: string) => void;
+  /** The open post (P8.5b: the shell shows its page in the preview), or `null`. */
+  openId: string | null;
+  onOpen: (postId: string | null) => void;
 }
 
 /** Today in the person's own time zone, `YYYY-MM-DD`: the date of a new post. */
@@ -54,9 +63,10 @@ export function BlogPanel({
   media,
   onSpec,
   announce,
+  openId,
+  onOpen: setOpenId,
 }: BlogPanelProps) {
   const headingId = useId();
-  const [openId, setOpenId] = useState<string | null>(null);
   const titleRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const newRef = useRef<HTMLButtonElement>(null);
   const focus = useRef<"title" | "new" | null>(null);
@@ -121,6 +131,11 @@ export function BlogPanel({
             setOpenId(null);
             focus.current = "new";
           }}
+          onClose={() => {
+            setOpenId(null);
+            focus.current = "new";
+            announce(T.closed);
+          }}
         />
       ) : null}
 
@@ -139,6 +154,7 @@ function PostForm({
   titleRef,
   errorPrefix,
   onRemoved,
+  onClose,
 }: {
   spec: SiteSpec;
   post: BlogPost;
@@ -149,8 +165,10 @@ function PostForm({
   titleRef: Ref<HTMLInputElement & HTMLTextAreaElement>;
   errorPrefix: string;
   onRemoved: () => void;
+  onClose: () => void;
 }) {
   const categoryId = useId();
+  const pictureSaid = useRef<string | null>(null);
   const statusId = useId();
   const id = post.id;
 
@@ -183,6 +201,7 @@ function PostForm({
   return (
     <fieldset className={styles.group}>
       <legend className={styles.legend}>{T.postGroup(post.title)}</legend>
+      <p className={styles.help}>{T.inPreview}</p>
       <CommitField
         label={T.title}
         value={post.title}
@@ -287,6 +306,37 @@ function PostForm({
         onCommit={(text) => commit("body", { body: text })}
         onDone={done(T.body)}
       />
+      <MediaField
+        label={T.picture}
+        name={T.picture}
+        accepts="image"
+        required={false}
+        currentId={undefined}
+        env={media}
+        onPick={(mediaId, add) => {
+          const body = post.body.trimEnd();
+          const line = `![](${BODY_MEDIA_SCHEME}${mediaId})`;
+          const result = updatePost(
+            spec,
+            id,
+            { body: body === "" ? line : `${body}\n\n${line}` },
+            add,
+          );
+          if (!result.ok) return;
+          onSpec(result.spec);
+          const item = result.spec.mediaLibrary.find((m) => m.id === mediaId);
+          pictureSaid.current = T.pictureAdded(item ? itemName(item) : mediaId);
+        }}
+        onClear={() => undefined}
+        // The picker announces after `onPick`: say where the picture went instead.
+        announce={(message) => {
+          announce(pictureSaid.current ?? message);
+          pictureSaid.current = null;
+        }}
+        problems={[]}
+        errorId={`${errorPrefix}-picture-error`}
+      />
+      <p className={styles.help}>{T.pictureHelp}</p>
       <div className={styles.field}>
         <label htmlFor={statusId} className={styles.label}>
           {T.status}
@@ -332,6 +382,9 @@ function PostForm({
       ) : (
         <p className={styles.help}>{T.noRemove}</p>
       )}
+      <button type="button" className={styles.add} onClick={onClose}>
+        {T.closePost}
+      </button>
     </fieldset>
   );
 }
