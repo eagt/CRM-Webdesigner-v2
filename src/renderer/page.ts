@@ -200,18 +200,18 @@ function listAsPage(blog: Page, slug: string, n: number): Page {
 function postAsPage(
   post: BlogPost,
   slug: string,
-  blog: Page,
+  blog: Page | undefined,
   options: RenderOptions,
 ): Page {
   return {
-    id: `${blog.id}__${post.id}`,
+    id: `${blog?.id ?? "post"}__${post.id}`,
     slug,
     title: post.title,
     seo: {
       ...(post.excerpt ? { description: post.excerpt } : {}),
       ...(post.cover ? { ogImage: post.cover } : {}),
     },
-    sections: blog.sections.filter(
+    sections: (blog?.sections ?? []).filter(
       (section) =>
         section.type === "footer" &&
         (section.visible || options.includeHidden === true),
@@ -248,6 +248,46 @@ export function planPage(
       throw new RangeError(`The spec has no page with slug "${slug}"`);
     }
   }
+  return planResolved(spec, slug, page, post, listNumber, options);
+}
+
+/**
+ * A post's own page for the editor's preview (P8.5b): any post, a draft
+ * too, at the address it has (or will have once published) under the blog's
+ * page, or at the top with no list to go back to while no page shows the
+ * list. Only the editor asks for this: `siteSlugs`, `planPage` and
+ * `planSite` (the live site and the export) never plan a draft.
+ * Throws a `RangeError` for a post the spec does not have.
+ */
+export function planPostPreview(
+  spec: SiteSpec,
+  postId: string,
+  options: RenderOptions = {},
+): PagePlan {
+  const post = spec.blog.posts.find((candidate) => candidate.id === postId);
+  if (!post) throw new RangeError(`The spec has no post with id "${postId}"`);
+  const blog = blogPage(spec);
+  const slug = blog ? postPageSlug(blog.slug, post.slug) : post.slug;
+  return planResolved(
+    spec,
+    slug,
+    postAsPage(post, slug, blog, options),
+    post,
+    null,
+    options,
+  );
+}
+
+/** The plan of a page already found: a page of the spec, a list page or a post's page. */
+function planResolved(
+  spec: SiteSpec,
+  slug: string,
+  page: Page,
+  post: BlogPost | null,
+  listNumber: number | null,
+  options: RenderOptions,
+): PagePlan {
+  const blog = blogPage(spec);
 
   const single =
     (options.layout ?? spec.meta.layout) === "single" && slug === "";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageSlugs, planPage, siteSlugs } from "@/renderer";
+import { pageSlugs, planPage, planPostPreview, siteSlugs } from "@/renderer";
 import { renderPageHtml, renderSiteHtml } from "@/renderer/html";
 import { readSectionCss } from "@/renderer/section-css";
 import { at, editedSpec, fixtureSpec } from "./helpers";
@@ -124,5 +124,53 @@ describe("the list's pages as HTML", () => {
       (page) => page.filePath,
     );
     expect(files).toContain(`${PAGE_2}/index.html`);
+  });
+});
+
+/**
+ * P8.5b: the editor previews any post's own page, drafts too. Only the
+ * editor asks for it (`planPostPreview`); the site's addresses and plans stay
+ * published posts only.
+ */
+describe("a post's page for the editor's preview", () => {
+  const restaurant = fixtureSpec("valid-restaurant");
+
+  it("plans a draft's page at the address it will have, with the blog page's footers", () => {
+    const plan = planPostPreview(restaurant, "post_draft");
+    expect(plan.post?.id).toBe("post_draft");
+    expect(plan.page.slug).toBe("visit/find-us/christmas-booking");
+    expect(plan.main).toEqual([]);
+    expect(plan.context.blog.href).toBe("/visit/find-us");
+    // The site itself still has no page for it.
+    expect(siteSlugs(restaurant)).not.toContain(
+      "visit/find-us/christmas-booking",
+    );
+    expect(() =>
+      planPage(restaurant, "visit/find-us/christmas-booking"),
+    ).toThrow(RangeError);
+  });
+
+  it("plans a published post's page as the site does", () => {
+    const preview = planPostPreview(restaurant, "post_summer");
+    const site = planPage(restaurant, "visit/find-us/summer-menu");
+    expect(preview.page).toEqual(site.page);
+    expect(preview.post).toEqual(site.post);
+  });
+
+  it("puts the post at the top, with no list to go back to, when no page shows the list", () => {
+    const noList = editedSpec("valid-restaurant", (s) => {
+      for (const page of s.pages as {
+        sections: { type: string; visible: boolean }[];
+      }[])
+        for (const section of page.sections)
+          if (section.type === "blogPost") section.visible = false;
+    });
+    const plan = planPostPreview(noList, "post_summer");
+    expect(plan.page.slug).toBe("summer-menu");
+    expect(plan.context.blog.href).toBeNull();
+  });
+
+  it("throws for a post the spec does not have", () => {
+    expect(() => planPostPreview(restaurant, "post_none")).toThrow(RangeError);
   });
 });

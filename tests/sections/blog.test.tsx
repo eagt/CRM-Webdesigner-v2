@@ -232,6 +232,49 @@ describe("A post's page (BlogPostView)", () => {
     ).toEqual(["https://images.example.com/cover.jpg"]);
   });
 
+  it("draws a library image the body names as media:<id>, with the library's alt text, and drops any other picture (P8.5b)", async () => {
+    const pictured = build("blogPost", "default", {
+      spec: (spec) => {
+        withPosts(spec);
+        (at(spec, "blog").posts as Json[]).push({
+          id: "post_pic",
+          slug: "pictures",
+          title: "Pictures",
+          date: "2026-07-01",
+          author: "Ana Costa",
+          tags: [],
+          excerpt: "",
+          body: [
+            "Before ![words typed here](media:media_cover) after.",
+            "",
+            "![](media:media_unknown)",
+            "",
+            "![x](https://elsewhere.example.com/p.jpg)",
+          ].join("\n"),
+          status: "published",
+        });
+      },
+    });
+    const post = pictured.context.blog.posts.find(
+      (e) => e.post.id === "post_pic",
+    )!.post;
+    const { container } = render(
+      <main>
+        <BlogPostView post={post} context={pictured.context} />
+      </main>,
+    );
+    const body = container.querySelector(".blog-post__body")!;
+    const images = [...body.querySelectorAll("img")];
+    expect(images.map((img) => img.getAttribute("src"))).toEqual([
+      "https://images.example.com/cover.jpg",
+    ]);
+    // The library's alt text, not the words in the Markdown.
+    expect(images[0].getAttribute("alt")).toBe("Loaves cooling on a rack");
+    expect(body.textContent).toContain("Before");
+    expect(body.textContent).toContain("after.");
+    await expectNoA11yViolations(container);
+  });
+
   it("links back to the list of posts", () => {
     show();
     expect(

@@ -103,11 +103,20 @@ describe("the blog posts panel", () => {
     fireEvent.change(field("Title"), {
       target: { value: "Truffle week" },
     });
-    // A draft is never on the site, the preview included.
-    expect(shown()).not.toContain("Truffle week");
-    fireEvent.change(field("Status"), { target: { value: "published" } });
+    // P8.5b: the open post's own page is in the preview, a draft's too.
     expect(shown()).toContain("Truffle week");
+    // A draft is never in the list of posts.
+    fireEvent.click(
+      within(postForm()).getByRole("button", { name: "Close Post" }),
+    );
+    expect(shown()).not.toContain("Truffle week");
+    openPost(/^Truffle week/);
+    fireEvent.change(field("Status"), { target: { value: "published" } });
     expect(status()).toMatch(/Truffle week is published/);
+    fireEvent.click(
+      within(postForm()).getByRole("button", { name: "Close Post" }),
+    );
+    expect(shown()).toContain("Truffle week");
   });
 
   it("shows the schema's problem at the field and keeps the last good spec", () => {
@@ -246,5 +255,87 @@ describe("the blog's settings", () => {
     fireEvent.change(perPage, { target: { value: "0" } });
     expect(perPage.getAttribute("aria-invalid")).toBe("true");
     expect(settings().textContent).toContain(UI.blog.perPageProblem);
+  });
+});
+
+// P8.5b: the open post is shown in the preview as its own page, drawn by the
+// real renderer, drafts too (the editor only); the body's Markdown follows
+// as it is typed; a picture from the library goes into the body.
+describe("the open post in the preview", () => {
+  const frameDoc = () => {
+    const frame = screen.getByTitle(/^Preview of/) as HTMLIFrameElement;
+    return new DOMParser().parseFromString(
+      frame.getAttribute("srcdoc") ?? "",
+      "text/html",
+    );
+  };
+
+  it("shows the open post's page, a draft's too, and the page again on Close Post", async () => {
+    const { container } = shell();
+    selectBlog();
+    expect(frameDoc().querySelector("h1")).toBeNull();
+    openPost(/^Christmas bookings/);
+    expect(frameDoc().querySelector("h1")?.textContent).toBe(
+      "Christmas bookings (draft)",
+    );
+    expect(screen.getByTitle(/^Preview of/).getAttribute("title")).toBe(
+      UI.previewPost("Christmas bookings (draft)"),
+    );
+    expect(postForm().textContent).toContain(UI.blog.inPreview);
+    await expectNoA11yViolations(container, { page: true, iframes: false });
+    fireEvent.click(
+      within(postForm()).getByRole("button", { name: "Close Post" }),
+    );
+    expect(screen.queryByRole("group", { name: /^Post:/ })).toBeNull();
+    expect(frameDoc().querySelector("h1")).toBeNull();
+    expect(status()).toBe(UI.blog.closed);
+  });
+
+  it("draws the body's Markdown as it is typed", () => {
+    shell();
+    selectBlog();
+    openPost(/^Our new oven/);
+    fireEvent.change(field(/^Text/), {
+      target: { value: "## Wood\n\nOak **only**.\n\n- Hot\n- Fast" },
+    });
+    const doc = frameDoc();
+    expect(doc.querySelector(".blog-post__body h2")?.textContent).toBe("Wood");
+    expect(doc.querySelector(".blog-post__body strong")?.textContent).toBe(
+      "only",
+    );
+    expect(doc.querySelectorAll(".blog-post__body li")).toHaveLength(2);
+  });
+
+  it("goes back to the page when another section is selected", () => {
+    shell();
+    selectBlog();
+    openPost(/^Our new oven/);
+    expect(frameDoc().querySelector("h1")?.textContent).toBe("Our new oven");
+    const rows = within(
+      screen.getByRole("region", { name: /^Sections on/ }),
+    ).getAllByRole("listitem");
+    fireEvent.click(rows[0].querySelector("button")!);
+    expect(frameDoc().querySelector("h1")).toBeNull();
+  });
+
+  it("adds a picture from the library at the end of the body, drawn with its alt text", () => {
+    shell();
+    selectBlog();
+    openPost(/^Our new oven/);
+    const picture = within(postForm()).getAllByRole("button", {
+      name: "Choose Image",
+    })[1];
+    fireEvent.click(picture);
+    fireEvent.click(
+      screen.getByRole("radio", { name: /^Use A margherita pizza/ }),
+    );
+    expect(field(/^Text/).value).toBe(
+      "It arrived on a lorry.\n\n![](media:img_pizza)",
+    );
+    const img = frameDoc().querySelector(".blog-post__body img");
+    expect(img?.getAttribute("alt")).toBe(
+      "A margherita pizza on a wooden board",
+    );
+    expect(status()).toMatch(/added at the end of the text/);
   });
 });

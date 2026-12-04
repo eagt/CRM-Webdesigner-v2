@@ -53,6 +53,11 @@ export interface PreviewPaneProps {
   device?: DeviceId;
   /** The theme to show a site with a dark theme in (P3.20a). */
   theme?: "light" | "dark";
+  /**
+   * A post whose own page is shown instead of the page (P8.5b), drafts too.
+   * A link to a page of the site, "All posts" included, opens that page.
+   */
+  postId?: string | null;
 }
 
 /** The editor's own highlight colour: read from its token, never from the site. */
@@ -91,6 +96,7 @@ export function PreviewPane({
   onTextTarget,
   device = "desktop",
   theme,
+  postId = null,
 }: PreviewPaneProps) {
   const width = deviceWidth(device);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -99,14 +105,21 @@ export function PreviewPane({
   const edited = useRef(false);
   /** The selection came from a click in the preview: it is already in view. */
   const pickedHere = useRef(false);
-  const shown = useRef<{ html: string | null; slug: string }>({
+  /** How far a post's page was scrolled (P8.5b): typing in its body redraws it. */
+  const postScroll = useRef(0);
+  const shown = useRef<{
+    html: string | null;
+    slug: string;
+    postId: string | null;
+  }>({
     html: null,
     slug,
+    postId,
   });
 
   const preview = useMemo(
-    () => renderPreviewDocument(spec, slug, sectionCss, { theme }),
-    [spec, slug, sectionCss, theme],
+    () => renderPreviewDocument(spec, slug, sectionCss, { theme, postId }),
+    [spec, slug, sectionCss, theme, postId],
   );
 
   // The same page drawn again from a changed spec is an edit (P4.2).
@@ -115,14 +128,16 @@ export function PreviewPane({
     edited.current =
       before.html !== null &&
       before.slug === slug &&
+      before.postId === postId &&
       before.html !== preview.html;
-    shown.current = { html: preview.html, slug };
-  }, [preview.html, slug]);
+    shown.current = { html: preview.html, slug, postId };
+  }, [preview.html, slug, postId]);
 
   // Always the newest values, for handlers set up once per document.
   const latest = useRef({
     preview,
     slug,
+    postId,
     selectedSectionId,
     spec,
     onOpenPage,
@@ -134,6 +149,7 @@ export function PreviewPane({
     latest.current = {
       preview,
       slug,
+      postId,
       selectedSectionId,
       spec,
       onOpenPage,
@@ -286,6 +302,10 @@ export function PreviewPane({
     const root = doc.documentElement;
     if (attachedTo.current === root) return;
     attachedTo.current = root;
+    const view = doc.defaultView;
+    view?.addEventListener("scroll", () => {
+      if (latest.current.postId !== null) postScroll.current = view.scrollY;
+    });
     root.addEventListener("click", (event) => {
       const clicked = event.target as Element | null;
       const link = clicked?.closest?.("a");
@@ -332,7 +352,11 @@ export function PreviewPane({
       if (!link) return;
       event.preventDefault();
       const target = pageSlugOfHref(href);
-      if (target !== null && target !== latest.current.slug) {
+      // From a post's page, any page of the site opens, its blog's page too.
+      if (
+        target !== null &&
+        (target !== latest.current.slug || latest.current.postId !== null)
+      ) {
         refocus.current = true;
         latest.current.onOpenPage(target);
       }
@@ -350,7 +374,14 @@ export function PreviewPane({
     });
     // A reload caused by an edit (a move, a new layout) starts at the top:
     // bring the selected section back into view. Showing a page does not scroll.
-    select(doc, edited.current);
+    if (latest.current.postId !== null) {
+      // A post's page has no section to bring into view: an edit keeps the
+      // place being read; another post starts at the top.
+      if (edited.current) view?.scrollTo(0, postScroll.current);
+      else postScroll.current = 0;
+    } else {
+      select(doc, edited.current);
+    }
     edited.current = false;
     if (refocus.current) {
       refocus.current = false;
@@ -388,7 +419,11 @@ export function PreviewPane({
             ? undefined
             : { width: `${width}px`, boxSizing: "content-box" }
         }
-        title={UI.previewFrame(pageTitle)}
+        title={
+          postId === null
+            ? UI.previewFrame(pageTitle)
+            : UI.previewPost(pageTitle)
+        }
         srcDoc={preview.html}
         sandbox="allow-same-origin"
         onLoad={attach}

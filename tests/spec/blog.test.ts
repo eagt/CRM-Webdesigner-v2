@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blogPage,
+  bodyMediaIds,
   listPageCount,
   listPageSlug,
   postPageSlug,
@@ -289,5 +290,20 @@ describe("the list's pages (P8.4b)", () => {
       at(s, "blog", "posts", 1).status = "draft";
     });
     expect(issuePaths(spec)).toEqual([]);
+  });
+});
+
+describe("pictures in a post's body (P8.5b)", () => {
+  it("lists the library ids a body names as media:<id>, in order, each once", () => {
+    expect(
+      bodyMediaIds(
+        [
+          "Text ![a](media:img_one) and ![b](media:img_two).",
+          "![](media:img_one)",
+          "![x](https://elsewhere.example.com/p.jpg) [a link](media:img_link)",
+        ].join("\n\n"),
+      ),
+    ).toEqual(["img_one", "img_two"]);
+    expect(bodyMediaIds("No pictures.")).toEqual([]);
   });
 });

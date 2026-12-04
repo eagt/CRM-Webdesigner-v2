@@ -3,6 +3,10 @@ import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createSite, saveSite } from "../src/crm/site-repository";
+import { siteSlugs } from "../src/renderer";
+import { renderPageHtml } from "../src/renderer/html";
+import { readSectionCss } from "../src/renderer/section-css";
+import { siteSpecSchema } from "../src/spec";
 import type { Database } from "../src/types/database.types";
 import {
   E2E_AUTHOR_ID,
@@ -1782,4 +1786,73 @@ test("styling one word changes only that word, and a button label can be typed o
   await expect(
     frame.locator("main a", { hasText: "Call us today" }),
   ).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------
+// P8.5b: the blog. Write a post, see its own page in the preview as it is
+// typed, publish it, save a version: the saved site has the post's page.
+// (There is no live address for a stored site yet, so "on the site" is what
+// the real renderer writes from the saved version, as the live site and the
+// export do.)
+// ---------------------------------------------------------------------------
+
+test("write a post, publish it, and the saved site has its page", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const versionsBefore = (await readSites(stack))[0].versions.length;
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  const sections = sectionsRegion(page);
+  await sections.getByRole("button", { name: /^Contact/ }).click();
+  await sections.getByRole("button", { name: "Add Blog" }).click();
+
+  const panel = page.getByRole("region", { name: "Blog Posts" });
+  await panel.getByRole("button", { name: "New Post" }).click();
+  const post = panel.getByRole("group", { name: /^Post:/ });
+  await expect(post.getByLabel("Title")).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Our first post");
+  await post.getByLabel("Address").fill("first-post");
+  await post.getByLabel(/^Text/).fill("## Hello\n\nWe write **every month**.");
+
+  // The draft's own page is in the preview, drawn from the Markdown.
+  const frame = page.frameLocator("iframe");
+  await expect(
+    frame.getByRole("heading", { level: 1, name: "Our first post" }),
+  ).toBeVisible();
+  await expect(
+    frame.getByRole("heading", { level: 2, name: "Hello" }),
+  ).toBeVisible();
+  await expect(frame.locator("strong")).toHaveText("every month");
+  expect(await axeViolations(page), "axe with a post open").toEqual([]);
+
+  await post.getByLabel("Status").selectOption("published");
+  await expect(page.getByRole("status")).toHaveText(
+    "Our first post is published.",
+  );
+  // Close Post: the page again, with the post in its list.
+  await post.getByRole("button", { name: "Close Post" }).click();
+  await expect(
+    frame.getByRole("link", { name: "Our first post" }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("textbox", { name: /^What changed/ })
+    .fill("Added a blog and its first post");
+  await saveGroup(page).getByRole("button", { name: "Save Version" }).click();
+  await expect(saveStatus(page)).toHaveText(
+    `Version ${versionsBefore + 1} saved.`,
+  );
+
+  // The saved version: the post, published, and its page as the site writes it.
+  const [site] = await readSites(stack);
+  const saved = site.versions[versionsBefore].spec;
+  const slug = "contact/first-post";
+  expect(siteSlugs(siteSpecSchema.parse(saved))).toContain(slug);
+  const html = renderPageHtml(saved, slug, { sectionCss: readSectionCss() });
+  expect(html).toContain("<h1");
+  expect(html).toContain("Our first post");
+  expect(html).toContain("<strong>every month</strong>");
 });

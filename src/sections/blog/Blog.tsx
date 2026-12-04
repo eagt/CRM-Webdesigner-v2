@@ -1,5 +1,5 @@
-import Markdown, { type Components } from "react-markdown";
-import type { BlogPost } from "@/spec";
+import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
+import { BODY_MEDIA_SCHEME, type BlogPost } from "@/spec";
 import { findImage } from "../context";
 import { Frame } from "../shared/Frame";
 import { uiText } from "../shared/strings";
@@ -214,14 +214,33 @@ export const blogVariants: VariantMap<"blogPost"> = {
 /**
  * The Markdown of a body, CommonMark only. Raw HTML is dropped (`skipHtml`),
  * so a body can never add markup or script; link addresses go through
- * react-markdown's own filter (no `javascript:`). A picture in the body is
- * not drawn: pictures come from the media library (the cover), so the export
- * carries them; how a body takes one is for the blog editor (P8.5). The
- * title is the page's `h1`, so a `#` heading is drawn as an `h2`.
+ * react-markdown's own filter (no `javascript:`). A picture is drawn only
+ * when its address is `media:<id>` of an image of the media library (P8.5b),
+ * with the library's alt text and size, so the export carries it; any other
+ * picture is dropped. The title is the page's `h1`, so a `#` heading is
+ * drawn as an `h2`.
  */
-const MARKDOWN: Components = {
-  h1: ({ children }) => <h2>{children}</h2>,
-};
+function markdownParts(context: SectionContext): Components {
+  return {
+    h1: ({ children }) => <h2>{children}</h2>,
+    img: ({ src }) => {
+      const id =
+        typeof src === "string" && src.startsWith(BODY_MEDIA_SCHEME)
+          ? src.slice(BODY_MEDIA_SCHEME.length)
+          : undefined;
+      const item = findImage(context, id);
+      return item ? (
+        <Visual item={item} context={context} className="blog-post__picture" />
+      ) : null;
+    },
+  };
+}
+
+/** Keeps a picture's `media:` address for `markdownParts`; every other address as react-markdown filters it. */
+const urlTransform = (url: string, key: string) =>
+  key === "src" && url.startsWith(BODY_MEDIA_SCHEME)
+    ? url
+    : defaultUrlTransform(url);
 
 export function BlogPostView({
   post,
@@ -249,7 +268,11 @@ export function BlogPostView({
           />
         ) : null}
         <div className="blog-post__body">
-          <Markdown skipHtml disallowedElements={["img"]} components={MARKDOWN}>
+          <Markdown
+            skipHtml
+            urlTransform={urlTransform}
+            components={markdownParts(context)}
+          >
             {post.body}
           </Markdown>
         </div>

@@ -155,6 +155,7 @@ export const UI = {
     count === 1 ? "1 section" : `${count} sections`,
   previewHeading: "Preview",
   previewFrame: (pageTitle: string) => `Preview of the ${pageTitle} page`,
+  previewPost: (postTitle: string) => `Preview of the post ${postTitle}`,
   previewHelp:
     "This is the site as visitors see it. Click a section to edit it, and click its text to type on the page. Links and forms do nothing here.",
   // P3.20a: the preview of a site with a dark theme.
@@ -701,6 +702,14 @@ export const UI = {
     changed: (label: string) => `${label} changed.`,
     remove: "Remove Post",
     removed: (title: string) => `${title} removed. Undo brings it back.`,
+    inPreview:
+      "The preview shows this post's page as the site will show it once published.",
+    closePost: "Close Post",
+    closed: "Post closed. The preview shows the page again.",
+    picture: "Picture in the text",
+    pictureHelp:
+      "A picture from the library goes at the end of the text as ![](media:…). Move that line to where the picture belongs. Its description is the one in the library.",
+    pictureAdded: (name: string) => `${name} added at the end of the text.`,
     noRemove: "You may not remove posts.",
     settings: "Blog Settings",
     perPage: "Posts per page",

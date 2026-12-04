@@ -240,6 +240,8 @@ export function EditorShell({
   }, [focusUndo]);
   // View state, not part of the spec: it never touches the draft (P4.6).
   const [device, setDevice] = useState<DeviceId>(DEFAULT_DEVICE);
+  // The post open in the blog panel (P8.5b): view state, never in the spec.
+  const [openPostId, setOpenPostId] = useState<string | null>(null);
   // P3.20a: which theme the preview shows, for a site with a dark theme.
   const [previewDark, setPreviewDark] = useState(false);
   const hasDarkTheme = spec.design.tokens.darkColors !== undefined;
@@ -793,6 +795,12 @@ export function EditorShell({
     );
   }
 
+  // The open post's page is in the preview while the blog's list is selected (P8.5b).
+  const previewPost =
+    selectedSection?.type === "blogPost"
+      ? (spec.blog.posts.find((post) => post.id === openPostId) ?? null)
+      : null;
+
   // The selected section is open for editing only if this person may change it (P5.7).
   const sectionOpen =
     selectedSection === null || mayEditSection(rights, selectedSection.id);
@@ -973,7 +981,8 @@ export function EditorShell({
         <PreviewPane
           spec={spec}
           slug={spec.meta.layout === "single" ? "" : page.slug}
-          pageTitle={page.title}
+          pageTitle={previewPost ? previewPost.title : page.title}
+          postId={previewPost?.id ?? null}
           theme={hasDarkTheme ? (previewDark ? "dark" : "light") : undefined}
           sectionCss={sectionCss}
           selectedSectionId={selection.sectionId}
@@ -999,6 +1008,7 @@ export function EditorShell({
           }
           device={device}
           onOpenPage={(slug) => {
+            setOpenPostId(null);
             const target = spec.pages.find(
               (candidate) => candidate.slug === slug,
             );
@@ -1059,6 +1069,8 @@ export function EditorShell({
           >
             <BlogPanel
               spec={spec}
+              openId={openPostId}
+              onOpen={setOpenPostId}
               canRemove={rights.delete}
               media={mediaEnv}
               onSpec={setDraft}

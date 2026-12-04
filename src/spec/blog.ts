@@ -62,3 +62,19 @@ export function listPageSlug(blogSlug: string, n: number): string {
   if (n <= 1) return blogSlug;
   return blogSlug === "" ? `page/${n}` : `${blogSlug}/page/${n}`;
 }
+
+/**
+ * How a post's body takes a picture (P8.5b): Markdown image syntax whose
+ * address is `media:<id>` of an image of the media library, e.g.
+ * `![](media:img_pizza)`. Only library media, so the export carries every
+ * picture; the alt text is the library's. Any other picture is not drawn.
+ */
+export const BODY_MEDIA_SCHEME = "media:";
+
+/** The library ids a body's pictures name, in order, each once (for the export). */
+export function bodyMediaIds(body: string): string[] {
+  const ids = [...body.matchAll(/!\[[^\]]*\]\(media:([^)\s]+)\)/g)].map(
+    (match) => match[1],
+  );
+  return [...new Set(ids)];
+}
