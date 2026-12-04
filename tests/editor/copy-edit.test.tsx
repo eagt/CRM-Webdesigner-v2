@@ -491,22 +491,22 @@ describe("other states", () => {
     expect(srcdoc()).toContain("Kept");
   });
 
-  it("edits a type that has no design yet, and says the preview will not show it", async () => {
-    // Gallery has no design until P8.1d (FAQ, then Pricing, were the example before).
+  it("says a type that has no design yet is not shown in the preview", async () => {
+    // Since P8.1d every type with text has a design; custom (P8.3) has neither
+    // yet. Before, FAQ, then Pricing, then Gallery were the example here.
     const { container } = shell(fixtureSpec("valid-restaurant"));
     fireEvent.click(
       within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
         "button",
-        { name: /^Find us/ },
+        { name: /^Menu/ },
       ),
     );
-    const gallery = rows().findIndex((row) =>
-      /Gallery/.test(row.textContent ?? ""),
+    const custom = rows().findIndex((row) =>
+      /Custom/.test(row.textContent ?? ""),
     );
-    fireEvent.click(select(gallery));
-    const form = panel(/^Edit Gallery/);
+    fireEvent.click(select(custom));
+    const form = panel(/^Edit Custom/);
     expect(within(form).getByText(/no design yet/)).toBeTruthy();
-    expect(within(form).getByRole("textbox", { name: "Heading" })).toBeTruthy();
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
 

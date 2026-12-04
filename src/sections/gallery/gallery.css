@@ -1,0 +1,60 @@
+/* Gallery. Mobile first; tokens only. */
+
+.gallery__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-32);
+}
+
+.gallery__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery__item {
+  min-width: 0;
+}
+
+/* Grid: one column, two from 480px, three from 1024px; cropped to 4:3. */
+.gallery--grid .gallery__items {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.gallery--grid .gallery__image {
+  height: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+/* Masonry: CSS columns, each image at its own shape. */
+.gallery--masonry .gallery__items {
+  columns: 1;
+  column-gap: var(--space-16);
+}
+
+.gallery--masonry .gallery__item {
+  margin-bottom: var(--space-16);
+  break-inside: avoid;
+}
+
+@media (min-width: 480px) {
+  .gallery--grid .gallery__items {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .gallery--masonry .gallery__items {
+    columns: 2;
+  }
+}
+
+@media (min-width: 1024px) {
+  .gallery--grid .gallery__items {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .gallery--masonry .gallery__items {
+    columns: 3;
+  }
+}

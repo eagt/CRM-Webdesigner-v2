@@ -31,6 +31,18 @@ const pagesNav = () =>
 const pageButtons = () =>
   within(within(pagesNav()).getByRole("list")).getAllByRole("button");
 
+/** Studio with a custom section (no design until P8.3) first on Contact. */
+const withCustom = editedSpec("valid-studio", (raw) => {
+  (at(raw, "pages", 2).sections as unknown[]).unshift({
+    id: "sec_custom",
+    type: "custom",
+    variant: "default",
+    content: { blocks: [] },
+    media: [],
+    visible: true,
+  });
+});
+
 describe("the editor shell: what is on the screen", () => {
   it("names the site and has one h1, with the five areas as h2", () => {
     shell();
@@ -209,20 +221,24 @@ describe("the editor shell: sections that are hidden or have no design yet", () 
   const contact = studio.pages[2];
 
   it("says so in words, and says it will not be in the preview", () => {
-    shell();
+    // Gallery was the undrawn example until P8.1d; custom has no design until P8.3.
+    const contact = withCustom.pages[2];
+    shell(withCustom);
     fireEvent.click(pageButtons()[2]);
     const list = screen.getByRole("region", { name: /^Sections on/ });
     const rows = within(list).getAllByRole("listitem");
+    const custom = rows[contact.sections.findIndex((s) => s.type === "custom")];
     const gallery =
       rows[contact.sections.findIndex((s) => s.type === "gallery")];
     const footer = rows[contact.sections.findIndex((s) => s.type === "footer")];
-    expect(text(gallery)).toContain(UI.notDrawn);
+    expect(text(custom)).toContain(UI.notDrawn);
+    expect(text(gallery)).not.toContain(UI.notDrawn);
     expect(text(footer)).toContain(UI.hidden);
     expect(text(footer)).not.toContain(UI.notDrawn);
 
-    fireEvent.click(within(gallery).getByRole("button", SELECT_ONLY));
+    fireEvent.click(within(custom).getByRole("button", SELECT_ONLY));
     expect(text(screen.getByRole("status"))).toContain(
-      UI.sectionSelectedNotShown("Gallery", 1, contact.sections.length),
+      UI.sectionSelectedNotShown("Custom section", 1, contact.sections.length),
     );
   });
 });

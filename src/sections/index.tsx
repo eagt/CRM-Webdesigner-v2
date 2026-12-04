@@ -5,6 +5,7 @@ import { ctaVariants } from "./cta/Cta";
 import { faqVariants } from "./faq/Faq";
 import { featuresVariants } from "./features/Features";
 import { footerVariants } from "./footer/Footer";
+import { galleryVariants } from "./gallery/Gallery";
 import { heroVariants } from "./hero/Hero";
 import { pricingVariants } from "./pricing/Pricing";
 import { servicesVariants } from "./services/Services";
@@ -26,6 +27,7 @@ export {
   ctaVariants,
   faqVariants,
   featuresVariants,
+  galleryVariants,
   pricingVariants,
   servicesVariants,
   teamVariants,
@@ -34,7 +36,7 @@ export {
 
 /**
  * Section types that have a component today. The other types of the spec
- * (gallery, custom, blogPost) arrive with P8.1d, P8.3 and P8.4; `SectionView` renders nothing for
+ * (custom, blogPost) arrive with P8.3 and P8.4; `SectionView` renders nothing for
  * them, so the renderer should check `isImplemented` and decide what to show.
  */
 export const implementedSectionTypes = [
@@ -46,6 +48,7 @@ export const implementedSectionTypes = [
   "faq",
   "pricing",
   "team",
+  "gallery",
   "contact",
   "cta",
   "footer",
@@ -72,6 +75,7 @@ export const sectionStylesheets = [
   "faq/faq.css",
   "pricing/pricing.css",
   "team/team.css",
+  "gallery/gallery.css",
   "contact/contact.css",
   "cta/cta.css",
   "footer/footer.css",
@@ -120,6 +124,10 @@ export function SectionView({
     }
     case "team": {
       const Variant = teamVariants[section.variant];
+      return <Variant section={section} context={context} />;
+    }
+    case "gallery": {
+      const Variant = galleryVariants[section.variant];
       return <Variant section={section} context={context} />;
     }
     case "cta": {

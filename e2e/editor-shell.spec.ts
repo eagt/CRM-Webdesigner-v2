@@ -307,9 +307,9 @@ test("a link in the preview selects that page without leaving the editor", async
   await expect(
     page.locator('iframe[title="Preview of the Contact page"]'),
   ).toBeVisible();
-  // The gallery has no design yet, so the page opens with the contact form.
+  // The Contact page opens with its gallery (drawn since P8.1d).
   await expect(preview.getByRole("heading", { level: 2 }).first()).toHaveText(
-    "Say hello",
+    "Recent work",
   );
   // Focus is on the frame, not lost to the page, after a followed link.
   await expect(
@@ -320,7 +320,7 @@ test("a link in the preview selects that page without leaving the editor", async
   expect(page.url()).toBe(`${EDITOR_SERVER}/sites/${siteId}/editor`);
 });
 
-test("hidden sections and sections with no design yet are named, and the hidden one is still previewed", async ({
+test("hidden sections are named, and the hidden one is still previewed", async ({
   page,
 }) => {
   await openEditor(page);
@@ -329,9 +329,12 @@ test("hidden sections and sections with no design yet are named, and the hidden 
     .click();
   const sections = page.getByRole("region", { name: /^Sections on/ });
   await expect(sections.getByRole("listitem")).toHaveCount(3);
+  // Gallery has a design since P8.1d, so this site has no undrawn section
+  // left; the "Not drawn yet" label is covered by the component tests
+  // (tests/editor/editor-shell.test.tsx, with a custom section).
   await expect(
     sections.getByRole("listitem").filter({ hasText: "Gallery" }),
-  ).toContainText("Not drawn yet");
+  ).not.toContainText("Not drawn yet");
   await expect(
     sections.getByRole("listitem").filter({ hasText: "Footer" }),
   ).toContainText("Hidden on the live site");

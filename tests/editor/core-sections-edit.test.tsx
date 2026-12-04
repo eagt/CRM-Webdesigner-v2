@@ -57,3 +57,26 @@ describe.each(NEW_TYPES)("the %s section in the editor", (type) => {
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
 });
+
+// A gallery is not in the library until P8.2 (a new one needs a gallery to
+// point at); the gallery sections a site already has are editable.
+describe("the gallery section in the editor", () => {
+  it("is drawn, and its heading edited into the preview", async () => {
+    const { container } = shell();
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
+        "button",
+        { name: /^Contact/ },
+      ),
+    );
+    const rows = within(sections()).getAllByRole("listitem");
+    const gallery = rows.find((row) => /Gallery/.test(row.textContent ?? ""))!;
+    fireEvent.click(gallery.querySelector("button")!);
+    expect(screen.queryByText(/no design yet/)).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Heading" }), {
+      target: { value: "Our latest work" },
+    });
+    expect(shown()).toContain("Our latest work");
+    await expectNoA11yViolations(container, { page: true, iframes: false });
+  });
+});

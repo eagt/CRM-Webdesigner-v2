@@ -8,6 +8,18 @@ import { at, editedSpec, fixtureSpec } from "../renderer/helpers";
 
 const studio = fixtureSpec("valid-studio");
 
+/** Studio with a custom section (no design until P8.3) first on Contact. */
+const withCustom = editedSpec("valid-studio", (raw) => {
+  (at(raw, "pages", 2).sections as unknown[]).unshift({
+    id: "sec_custom",
+    type: "custom",
+    variant: "default",
+    content: { blocks: [] },
+    media: [],
+    visible: true,
+  });
+});
+
 describe("pageEntries", () => {
   it("lists every page in spec order with its address and section count", () => {
     expect(pageEntries(studio)).toEqual([
@@ -44,12 +56,17 @@ describe("sectionEntries", () => {
   });
 
   it("marks a hidden section and a type that has no design yet", () => {
-    const contact = studio.pages[2];
-    const entries = sectionEntries(studio, contact.id);
+    const contact = withCustom.pages[2];
+    const entries = sectionEntries(withCustom, contact.id);
     const hiddenFooter = entries.find((entry) => entry.type === "footer");
     expect(hiddenFooter).toMatchObject({ visible: false, drawn: true });
     const gallery = entries.find((entry) => entry.type === "gallery");
-    expect(gallery).toMatchObject({ visible: true, drawn: false });
+    // Gallery has a design since P8.1d; custom has none until P8.3.
+    expect(gallery).toMatchObject({ visible: true, drawn: true });
+    expect(entries.find((entry) => entry.type === "custom")).toMatchObject({
+      visible: true,
+      drawn: false,
+    });
     expect(entries.find((entry) => entry.type === "contact")).toMatchObject({
       visible: true,
       drawn: true,
