@@ -1,5 +1,12 @@
 import type { ComponentType } from "react";
-import type { Form, MediaItem, NavLink, SectionOf, SectionType } from "@/spec";
+import type {
+  Form,
+  Gallery,
+  MediaItem,
+  NavLink,
+  SectionOf,
+  SectionType,
+} from "@/spec";
 
 /** A button in a section's content (hero, about, services...). */
 export type ButtonContent = NonNullable<
@@ -25,6 +32,8 @@ export interface SectionContext {
   forms: readonly Form[];
   /** `spec.navigation.footer`. The footer section shows these links. */
   footerLinks: readonly NavLink[];
+  /** `spec.galleries`. A gallery section looks its `galleryId` up here (P8.1d). */
+  galleries: readonly Gallery[];
   /**
    * The address for a link target. Only the renderer knows the page slugs and
    * whether the site is served from `/` or exported with relative paths, so

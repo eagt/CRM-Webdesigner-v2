@@ -12,9 +12,17 @@ import type { Section } from "@/spec";
  * replace (P4.3 gives the forms). No media is referenced: the media library
  * is P4.4.
  */
-export type LibraryType = (typeof implementedSectionTypes)[number];
+export type LibraryType = Exclude<
+  (typeof implementedSectionTypes)[number],
+  // A gallery section points at an entry of `galleries[]`, which the editor
+  // cannot make yet; it joins the library with gallery editing (P8.2).
+  "gallery"
+>;
 
-export const LIBRARY_TYPES: readonly LibraryType[] = implementedSectionTypes;
+export const LIBRARY_TYPES: readonly LibraryType[] =
+  implementedSectionTypes.filter(
+    (type): type is LibraryType => type !== "gallery",
+  );
 
 type Starter = (siteName: string) => Pick<Section, "content">["content"];
 

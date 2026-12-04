@@ -75,6 +75,7 @@ export function build<T extends SectionType>(
       media: indexMedia(parsed.mediaLibrary),
       forms: parsed.forms,
       footerLinks: parsed.navigation.footer,
+      galleries: parsed.galleries,
       hrefOf,
     },
   };
@@ -98,6 +99,7 @@ export const implementedVariants = (
     "faq",
     "pricing",
     "team",
+    "gallery",
     "contact",
     "cta",
     "footer",

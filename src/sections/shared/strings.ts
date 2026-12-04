@@ -19,6 +19,7 @@ export const uiText = {
   hours: "Opening hours",
   footerNav: "Footer",
   testimonials: "Testimonials",
+  gallery: "Gallery",
   recommended: "Recommended",
   pricingPlan: "Plan",
   pricingPrice: "Price",

@@ -187,6 +187,7 @@ export function planPage(
       media: indexMedia(spec.mediaLibrary),
       forms: spec.forms,
       footerLinks: spec.navigation.footer,
+      galleries: spec.galleries,
       hrefOf,
     },
   };

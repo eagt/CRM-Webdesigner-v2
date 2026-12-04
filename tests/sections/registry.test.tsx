@@ -9,6 +9,7 @@ import {
   ctaVariants,
   faqVariants,
   featuresVariants,
+  galleryVariants,
   pricingVariants,
   teamVariants,
   testimonialsVariants,
@@ -59,6 +60,7 @@ describe("section registry", () => {
       faq: faqVariants,
       pricing: pricingVariants,
       team: teamVariants,
+      gallery: galleryVariants,
       cta: ctaVariants,
       contact: contactVariants,
       footer: footerVariants,
@@ -132,7 +134,7 @@ describe("markup follows the styling contract", () => {
 
   it("every stylesheet class belongs to a section block (no generic names)", () => {
     const blocks =
-      /^(section(-[a-z]+)?|hero|about|services|features|testimonials|faq|pricing|team|contact|cta|footer)(__|--|$)/;
+      /^(section(-[a-z]+)?|hero|about|services|features|testimonials|faq|pricing|team|gallery|contact|cta|footer)(__|--|$)/;
     expect([...classes].filter((name) => !blocks.test(name))).toEqual([]);
   });
 });
@@ -174,6 +176,7 @@ describe("the fixture specs", () => {
         media: indexMedia(spec.mediaLibrary),
         forms: spec.forms,
         footerLinks: spec.navigation.footer,
+        galleries: spec.galleries,
         hrefOf,
       };
       const sections = spec.pages

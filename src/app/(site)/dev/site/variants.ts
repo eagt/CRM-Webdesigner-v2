@@ -287,6 +287,18 @@ function variantSections(): [string, Section][] {
         ["img_maya", "img_lena", "img_team"],
       ),
     ]);
+  for (const variant of sectionVariants.gallery)
+    out.push([
+      `gallery-${variant}`,
+      section("gallery", variant, {
+        heading: "Recent work",
+        galleryId: "gal_work",
+      }),
+    ]);
+  out.push([
+    "gallery-grid-empty",
+    section("gallery", "grid", { galleryId: "gal_empty" }),
+  ]);
   const details = {
     heading: "Say hello",
     intro: "We answer every message within one working day.",

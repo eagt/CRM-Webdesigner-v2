@@ -185,8 +185,11 @@ describe("newSectionId", () => {
 });
 
 describe("the library", () => {
-  it("offers exactly the types that have a component", () => {
-    expect([...LIBRARY_TYPES]).toEqual([...implementedSectionTypes]);
+  it("offers the types that have a component, except gallery (it needs a gallery to point at: P8.2)", () => {
+    expect([...LIBRARY_TYPES]).toEqual(
+      implementedSectionTypes.filter((type) => type !== "gallery"),
+    );
+    expect(isLibraryType("gallery")).toBe(false);
     expect(isLibraryType("hero")).toBe(true);
     expect(isLibraryType("custom")).toBe(false);
   });
