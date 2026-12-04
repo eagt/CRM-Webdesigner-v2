@@ -43,3 +43,19 @@ export type ImportOutcome =
       usage: TokenUsage;
     }
   | { ok: false; failure: ImportFailure; usage?: TokenUsage };
+
+/** P7.11, step 1 of Import Again: read the site's stored address again. */
+export interface ReadAgainRequest {
+  siteId: string;
+}
+
+export type ReadAgainOutcome = ReadOutcome;
+
+/** P7.11, step 2: write the site again on the version the person saw. */
+export interface ImportAgainRequest {
+  siteId: string;
+  baseVersion: number;
+  site: SiteExtract;
+}
+
+export type ImportAgainOutcome = ImportOutcome;

@@ -6,9 +6,15 @@ import { resolveAiClient } from "../ai-provider-settings-repository";
 import { createSessionClient } from "../auth/session";
 import { resolveGenerationActor } from "../generation/actor";
 import type { GenerationActor } from "../generation/actor";
+import { importSiteAgain, readSiteAgain } from "./again";
 import { importNetwork } from "./network";
 import { importSite, readSite, type ImportDeps } from "./run";
-import type { ImportOutcome, ReadOutcome } from "./types";
+import type {
+  ImportAgainOutcome,
+  ImportOutcome,
+  ReadAgainOutcome,
+  ReadOutcome,
+} from "./types";
 
 /**
  * The server actions of the import screen (P7.10). Each resolves who is asking
@@ -46,4 +52,21 @@ export async function importSiteAction(
   request: unknown,
 ): Promise<ImportOutcome> {
   return importSite(await depsFor(await resolveGenerationActor()), request);
+}
+
+/** P7.11: Import Again, step 1 (`/sites/<id>/import-again` sets `maxDuration`). */
+export async function readSiteAgainAction(
+  request: unknown,
+): Promise<ReadAgainOutcome> {
+  return readSiteAgain(await depsFor(await resolveGenerationActor()), request);
+}
+
+/** P7.11: Import Again, step 2. */
+export async function importSiteAgainAction(
+  request: unknown,
+): Promise<ImportAgainOutcome> {
+  return importSiteAgain(
+    await depsFor(await resolveGenerationActor()),
+    request,
+  );
 }

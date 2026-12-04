@@ -3,6 +3,7 @@ import authStyles from "../auth/auth.module.css";
 import styles from "./portal.module.css";
 import { projectHref } from "./links";
 import type { ProjectViewOutcome } from "./projects";
+import { readSourceUrl } from "@/spec";
 import { siteIsWritten } from "../generation/outcome";
 import { SiteReview } from "../review/SiteReview";
 import type { ReviewActions } from "../review/CommentsPanel";
@@ -156,6 +157,14 @@ export function ProjectScreen({
             >
               {PORTAL.tools.editAnswers}
             </Link>
+            {readSourceUrl(site.spec.source) ? (
+              <Link
+                href={`/sites/${site.id}/import-again`}
+                className={authStyles.link}
+              >
+                {PORTAL.tools.importAgain}
+              </Link>
+            ) : null}
           </div>
         </section>
       ) : null}

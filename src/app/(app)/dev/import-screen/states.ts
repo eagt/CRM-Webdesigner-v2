@@ -1,4 +1,5 @@
 import { devPreviewsEnabled } from "@/app/dev-previews";
+import type { ImportAgainState } from "@/crm/site-import/ImportAgainScreen";
 import type { ImportScreenState } from "@/crm/site-import/ImportScreen";
 import { FAILURE, NOTES } from "@/crm/site-import/strings";
 import type { SiteExtract } from "@/scrape";
@@ -73,13 +74,39 @@ export const IMPORT_SCREEN_STATES = {
   },
 } satisfies Record<string, ImportScreenState>;
 
-export type ImportScreenPreviewState = keyof typeof IMPORT_SCREEN_STATES;
+/** P7.11: Import Again, on the same preview route (`again-<state>`). */
+export const IMPORT_AGAIN_STATES = {
+  "again-ready": { step: "ready" },
+  "again-failed": {
+    step: "failed",
+    failure: FAILURE.conflict,
+    retry: null,
+  },
+  "again-done": {
+    step: "done",
+    version: 4,
+    notes: [NOTES.failed(1, "/menu"), NOTES.picturesKept],
+  },
+} satisfies Record<string, ImportAgainState>;
+
+/** The stored address the Import Again previews show. */
+export const AGAIN_ADDRESS = "http://fennel.example/";
+
+export type ImportAgainPreviewState = keyof typeof IMPORT_AGAIN_STATES;
+export type ImportScreenPreviewState =
+  keyof typeof IMPORT_SCREEN_STATES | ImportAgainPreviewState;
+
+export function isImportAgainState(
+  name: string,
+): name is ImportAgainPreviewState {
+  return Object.hasOwn(IMPORT_AGAIN_STATES, name);
+}
 
 /** `Object.hasOwn`, not `in`: `constructor` is on every object's prototype. */
 export function isImportScreenState(
   name: string,
 ): name is ImportScreenPreviewState {
-  return Object.hasOwn(IMPORT_SCREEN_STATES, name);
+  return Object.hasOwn(IMPORT_SCREEN_STATES, name) || isImportAgainState(name);
 }
 
 /**
@@ -88,5 +115,8 @@ export function isImportScreenState(
  */
 export function importScreenParams(): { state: string }[] {
   if (!devPreviewsEnabled()) return [{ state: "off" }];
-  return Object.keys(IMPORT_SCREEN_STATES).map((state) => ({ state }));
+  return [
+    ...Object.keys(IMPORT_SCREEN_STATES),
+    ...Object.keys(IMPORT_AGAIN_STATES),
+  ].map((state) => ({ state }));
 }

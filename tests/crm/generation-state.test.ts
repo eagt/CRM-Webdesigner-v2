@@ -271,6 +271,11 @@ describe("the words", () => {
     expect(FAILURE.not_signed_in.body).toContain("nothing was saved");
   });
 
+  it("points a site imported from an address to Import Again on the project page (P7.11)", () => {
+    expect(FAILURE.no_answers.body).toContain("Import Again");
+    expect(FAILURE.no_answers.body).toContain("project page");
+  });
+
   it("uses no codes, status numbers or technical terms", () => {
     const all = [
       ...FAILURE_CODES.flatMap((c) => [FAILURE[c].title, FAILURE[c].body]),

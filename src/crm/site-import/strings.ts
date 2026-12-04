@@ -103,6 +103,29 @@ export const UI = {
   },
   tryAgain: "Try Again",
   startAgain: "Start Again",
+
+  /** P7.11: Import Again on a site made from a URL. */
+  again: {
+    pageTitle: "Import the site again",
+    title: (host: string) => `Read ${host} again`,
+    intro: (address: string) =>
+      `We read the old site at ${address} again, and the AI writes the pages' text from it. The result is saved as a new version; earlier versions stay in the history.`,
+    keptTitle: "What stays as it is",
+    kept: [
+      "The colours, fonts and template.",
+      "The pictures, and the sections you hid or added by hand.",
+      "The redirects you already have. Old addresses with no redirect get one.",
+    ],
+    replaced:
+      "The pages' text and the menu are written again, so changes made to the text by hand are replaced.",
+    submit: "Import Again",
+    back: "Back to the Project",
+    done: {
+      title: "The site is imported again",
+      body: (version: number) =>
+        `It is saved as version ${version}. Read the new text through in the editor.`,
+    },
+  },
 } as const;
 
 /**
@@ -213,6 +236,18 @@ export const FAILURE: Record<
     title: "The site could not be saved",
     body: "It was read and written, but storing it failed, and the pictures copied for it were removed again. Nothing was saved. Try again.",
   },
+  site_not_found: {
+    title: "The site was not found",
+    body: "It may have been removed, or it belongs to another organisation. Nothing was read or changed.",
+  },
+  not_url_site: {
+    title: "This site was not imported from an address",
+    body: "It was made from the questionnaire, so there is no old site to read again. Nothing was changed. Use Write Again on its answers instead.",
+  },
+  conflict: {
+    title: "Someone saved a newer version",
+    body: "Nothing was changed, so their work is safe. Load the page again to see the latest version, then import again if you still want to.",
+  },
   unknown: {
     title: "The import did not finish",
     body: "Something went wrong and nothing was saved. Try again; if it keeps happening, tell the team.",
@@ -246,9 +281,13 @@ export const NOTES = {
   /** P7.10: pictures the media import skipped (P7.4). */
   picturesSkipped: (count: number) =>
     `${count === 1 ? "One picture" : `${count} pictures`} could not be copied from the site. Add pictures in the editor.`,
+  /** P7.11: Import Again keeps the site's pictures and copies none. */
+  picturesKept:
+    "The site's pictures were kept as they were; no pictures were copied again. Change pictures in the editor.",
 } as const;
 
-/** The change summary in the history of a site made by an import (P7.10). */
+/** The change summary in the history of a site made by an import (P7.10, P7.11). */
 export const SUMMARY = {
   imported: (host: string) => `Imported from ${host}`,
+  importedAgain: (host: string) => `Imported again from ${host}`,
 } as const;

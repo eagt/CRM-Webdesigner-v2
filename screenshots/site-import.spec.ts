@@ -43,6 +43,10 @@ for (const state of [
   "confirm-notes",
   "failed",
   "done",
+  // P7.11: Import Again (what is kept, a conflict, imported again).
+  "again-ready",
+  "again-failed",
+  "again-done",
 ]) {
   test(`import screen ${state}`, async ({ page }) => {
     const attempts = await blockOtherHosts(page);

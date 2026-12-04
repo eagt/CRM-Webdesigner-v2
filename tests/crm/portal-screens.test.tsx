@@ -361,6 +361,34 @@ describe("ProjectScreen: the team's tools for a saved site (P3.15)", () => {
     expect(region.getByRole("link", { name: "Edit Answers" })).toBeTruthy();
   });
 
+  it("offers Import Again to the team for a site imported from an address (P7.11)", () => {
+    render(
+      <ProjectScreen outcome={view()} page="" sectionCss={[]} teamTools />,
+    );
+    const region = within(tools()!);
+    expect(
+      region.getByRole("link", { name: "Import Again" }).getAttribute("href"),
+    ).toBe(`/sites/${SITE}/import-again`);
+  });
+
+  it("does not offer Import Again for a questionnaire site", () => {
+    const fromAnswers = {
+      ...studio,
+      source: { origin: "questionnaire" },
+    } as unknown as typeof studio;
+    render(
+      <ProjectScreen
+        outcome={view({}, { spec: fromAnswers })}
+        page=""
+        sectionCss={[]}
+        teamTools
+      />,
+    );
+    expect(
+      within(tools()!).queryByRole("link", { name: "Import Again" }),
+    ).toBeNull();
+  });
+
   it("has no accessibility violations", async () => {
     const { container } = render(
       <ProjectScreen

@@ -36,7 +36,11 @@ export async function loadStoredSite(siteId: string) {
       organisationId: actor.organisationId,
       siteId,
     });
-    return { spec: site.current.spec, version: site.current.version };
+    return {
+      spec: site.current.spec,
+      version: site.current.version,
+      projectId: site.projectId,
+    };
   } catch {
     notFound();
   }
