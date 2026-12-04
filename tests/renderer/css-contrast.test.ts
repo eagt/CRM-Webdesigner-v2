@@ -121,6 +121,8 @@ function surfaces(colors: ColorTokens) {
     /** Feature cards and the CTA card (P8.1a), which carries buttons. */
     featureCard: paint(colors, ".features--grid .features__item", "background"),
     ctaCard: paint(colors, ".cta--card .cta__card", "background"),
+    /** Pricing plan cards (P8.1c), which carry the plan's button. */
+    planCard: paint(colors, ".pricing__plan", "background"),
     /** Testimonial cards (P8.1b): the quote, and the role in muted text. */
     testimonialCard: paint(
       colors,
@@ -198,6 +200,9 @@ function pairsFor(colors: ColorTokens): Pair[] {
   add("button border on page", primary, background, NON_TEXT);
   add("secondary button border on page", text, background, NON_TEXT);
   add("outline button label on CTA card", primary, s.ctaCard, TEXT);
+  add("outline button label on plan card", primary, s.planCard, TEXT);
+  add("text on plan card", text, s.planCard, TEXT);
+  add("muted text on plan card", s.muted, s.planCard, TEXT);
   add("button border on CTA card", primary, s.ctaCard, NON_TEXT);
   add("secondary button border on CTA card", text, s.ctaCard, NON_TEXT);
   // A disabled button is exempt from 1.4.3 (inactive component); not measured.

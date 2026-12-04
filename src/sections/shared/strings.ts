@@ -19,5 +19,10 @@ export const uiText = {
   hours: "Opening hours",
   footerNav: "Footer",
   testimonials: "Testimonials",
+  recommended: "Recommended",
+  pricingPlan: "Plan",
+  pricingPrice: "Price",
+  pricingIncluded: "What is included",
+  pricingChoose: "Choose",
   videoFallback: "Your browser cannot play this video.",
 } as const;

@@ -188,7 +188,7 @@ describe("the library", () => {
   it("offers exactly the types that have a component", () => {
     expect([...LIBRARY_TYPES]).toEqual([...implementedSectionTypes]);
     expect(isLibraryType("hero")).toBe(true);
-    expect(isLibraryType("pricing")).toBe(false);
+    expect(isLibraryType("custom")).toBe(false);
   });
 
   it.each(LIBRARY_TYPES)(
@@ -273,7 +273,7 @@ describe("addSection", () => {
   });
 
   it("refuses a type with no component and an unknown page", () => {
-    expect(addSection(small, "page_home", "pricing")).toEqual({
+    expect(addSection(small, "page_home", "custom")).toEqual({
       ok: false,
       reason: "not-in-library",
     });

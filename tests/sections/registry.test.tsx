@@ -9,6 +9,8 @@ import {
   ctaVariants,
   faqVariants,
   featuresVariants,
+  pricingVariants,
+  teamVariants,
   testimonialsVariants,
   footerVariants,
   heroVariants,
@@ -55,6 +57,8 @@ describe("section registry", () => {
       features: featuresVariants,
       testimonials: testimonialsVariants,
       faq: faqVariants,
+      pricing: pricingVariants,
+      team: teamVariants,
       cta: ctaVariants,
       contact: contactVariants,
       footer: footerVariants,
@@ -78,11 +82,11 @@ describe("section registry", () => {
   });
 
   it("renders nothing for a type without a component (yet)", () => {
-    expect(isImplemented("pricing")).toBe(false);
+    expect(isImplemented("custom")).toBe(false);
     const built = build("hero", "split");
-    const pricing = example("pricing") as unknown as Section;
+    const custom = example("custom") as unknown as Section;
     const { container } = render(
-      <SectionView section={pricing} context={built.context} />,
+      <SectionView section={custom} context={built.context} />,
     );
     expect(container.innerHTML).toBe("");
   });
@@ -128,7 +132,7 @@ describe("markup follows the styling contract", () => {
 
   it("every stylesheet class belongs to a section block (no generic names)", () => {
     const blocks =
-      /^(section(-[a-z]+)?|hero|about|services|features|testimonials|faq|contact|cta|footer)(__|--|$)/;
+      /^(section(-[a-z]+)?|hero|about|services|features|testimonials|faq|pricing|team|contact|cta|footer)(__|--|$)/;
     expect([...classes].filter((name) => !blocks.test(name))).toEqual([]);
   });
 });

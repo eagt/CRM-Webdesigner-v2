@@ -96,6 +96,8 @@ export const implementedVariants = (
     "features",
     "testimonials",
     "faq",
+    "pricing",
+    "team",
     "contact",
     "cta",
     "footer",

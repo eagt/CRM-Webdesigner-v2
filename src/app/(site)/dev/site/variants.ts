@@ -218,6 +218,75 @@ function variantSections(): [string, Section][] {
         items: questions,
       }),
     ]);
+  const plans = [
+    {
+      name: "Starter",
+      price: "£900",
+      description: "A logo and the basics, for a new business.",
+      features: [
+        "Logo in three versions",
+        "Colour palette",
+        "One round of changes",
+      ],
+      button: { label: "Choose Starter", target: home },
+    },
+    {
+      name: "Studio",
+      price: "£4,500",
+      period: "per project",
+      description: `The full identity, ready for a ${LONG_WORD}.`,
+      features: [
+        "Everything in Starter",
+        "Type and image guidelines",
+        "Templates for print and social",
+        "Three rounds of changes",
+      ],
+      highlighted: true,
+      button: longButton,
+    },
+    {
+      name: "Retainer",
+      price: "From £1,200",
+      period: "per month",
+      features: [],
+    },
+  ];
+  for (const variant of sectionVariants.pricing)
+    out.push([
+      `pricing-${variant}`,
+      section("pricing", variant, {
+        heading: "Simple, fixed prices",
+        intro: "No hourly rates, no surprises.",
+        plans,
+        note: "Prices exclude VAT.",
+      }),
+    ]);
+  const members = [
+    {
+      name: "Maya Okafor",
+      role: "Creative director",
+      bio: "Twenty years of brands, from bakeries to banks.",
+      photo: "img_maya",
+    },
+    {
+      name: "Lena Brandt",
+      role: `Head of ${LONG_WORD} relations`,
+      bio: "Keeps every project on time and every client in the loop.",
+      photo: "img_lena",
+    },
+    { name: "Sam Ito", role: "Designer" },
+    { name: "Jo Park", role: "Developer", photo: "img_team" },
+  ];
+  for (const variant of sectionVariants.team)
+    out.push([
+      `team-${variant}`,
+      section(
+        "team",
+        variant,
+        { heading: "The people", intro: "Small on purpose.", members },
+        ["img_maya", "img_lena", "img_team"],
+      ),
+    ]);
   const details = {
     heading: "Say hello",
     intro: "We answer every message within one working day.",

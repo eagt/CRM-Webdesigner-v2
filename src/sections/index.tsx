@@ -6,7 +6,9 @@ import { faqVariants } from "./faq/Faq";
 import { featuresVariants } from "./features/Features";
 import { footerVariants } from "./footer/Footer";
 import { heroVariants } from "./hero/Hero";
+import { pricingVariants } from "./pricing/Pricing";
 import { servicesVariants } from "./services/Services";
+import { teamVariants } from "./team/Team";
 import { testimonialsVariants } from "./testimonials/Testimonials";
 import type { SectionContext } from "./types";
 
@@ -24,13 +26,15 @@ export {
   ctaVariants,
   faqVariants,
   featuresVariants,
+  pricingVariants,
   servicesVariants,
+  teamVariants,
   testimonialsVariants,
 };
 
 /**
  * Section types that have a component today. The other types of the spec
- * (pricing, team, ...) arrive with the rest of P8.1; `SectionView` renders nothing for
+ * (gallery, custom, blogPost) arrive with P8.1d, P8.3 and P8.4; `SectionView` renders nothing for
  * them, so the renderer should check `isImplemented` and decide what to show.
  */
 export const implementedSectionTypes = [
@@ -40,6 +44,8 @@ export const implementedSectionTypes = [
   "features",
   "testimonials",
   "faq",
+  "pricing",
+  "team",
   "contact",
   "cta",
   "footer",
@@ -64,6 +70,8 @@ export const sectionStylesheets = [
   "features/features.css",
   "testimonials/testimonials.css",
   "faq/faq.css",
+  "pricing/pricing.css",
+  "team/team.css",
   "contact/contact.css",
   "cta/cta.css",
   "footer/footer.css",
@@ -104,6 +112,14 @@ export function SectionView({
     }
     case "faq": {
       const Variant = faqVariants[section.variant];
+      return <Variant section={section} context={context} />;
+    }
+    case "pricing": {
+      const Variant = pricingVariants[section.variant];
+      return <Variant section={section} context={context} />;
+    }
+    case "team": {
+      const Variant = teamVariants[section.variant];
       return <Variant section={section} context={context} />;
     }
     case "cta": {
