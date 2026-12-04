@@ -207,6 +207,16 @@ test("the shell and the site in its preview meet WCAG 2.2 AA (axe, with contrast
     .getByRole("region", { name: /^Sections on/ })
     .getByRole("button", { name: /^Contact/ })
     .click();
+  // The page has scrolled: the preview size buttons stay in view below the
+  // sticky account header, never under it.
+  const headerBox = await page.locator("body header").boundingBox();
+  const devices = await page
+    .getByRole("group", { name: "Preview size" })
+    .boundingBox();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(devices!.y).toBeGreaterThanOrEqual(
+    headerBox!.y + headerBox!.height - 1,
+  );
   expect(await axeViolations(page), "axe on the editor, contact").toEqual([]);
 });
 
