@@ -35,4 +35,20 @@ describe("SignedInShell header", () => {
       expect(screen.getByRole("link", { name: "Projects" })).toBeTruthy();
     },
   );
+
+  it("links an administrator to the AI service settings", async () => {
+    const nav = await header("admin");
+    const link = Array.from(nav.querySelectorAll("a")).find(
+      (a) => a.textContent === "AI service",
+    );
+    expect(link?.getAttribute("href")).toBe("/admin/ai");
+  });
+
+  it.each(["editor", "client"] as const)(
+    "shows no AI service link to %s",
+    async (r) => {
+      const nav = await header(r);
+      expect(nav.textContent).not.toMatch(/AI service/);
+    },
+  );
 });

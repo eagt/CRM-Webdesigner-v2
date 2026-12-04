@@ -620,6 +620,10 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 - [ ] **P8.4** Blog: posts with Markdown body and frontmatter fields, post list and post pages, tags/categories, pagination, draft/published status.
 - [ ] **P8.5** Blog editor in the CRM (Markdown with preview).
 - [ ] **P8.6** Update AI mappings (questionnaire and URL) to use the new section types.
+- [ ] **P8.7** **(found after P7.11, owner's request 2026-12-04)** Import every page read, not only Home, About, Services and Contact.
+  - Today `planScrapedSite` (`src/ai/scrape-plan.ts`) keeps a page only when its address or headings look like about, services or contact; every other page is "Not used" and lost (seen on a real import of a directory site). The owner wants the builder to get everything.
+  - Scope: each page read becomes a page of the new site (slug from its old path), its blocks mapped to the best-fitting section types of P8.1 to P8.3 (custom sections as the fallback), added to the navigation, with its own redirect (P7.6 rules). Import Again (P7.11) keeps working with the new pages (`carryOverTeamWork`). Keep the AI request within the plan's limits (P7.3) and the 300 s budget (P7.10).
+  - Tests: unit for the plan (every page kept, slugs, navigation, redirects, limits), the mapping with recorded fixtures, integration and e2e on a fixture site with pages of other kinds.
 
 **Done when:** all 12 core sections, galleries, custom sections and the blog render and are editable.
 
