@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { SectionView } from "@/sections";
+import { BlogPostView, SectionView } from "@/sections";
 import { markSection } from "./text-runs";
 import { sectionThemeColours, type Section } from "@/spec";
 import type { PageHead } from "./head";
@@ -36,6 +36,7 @@ export function PageBody({ plan }: { plan: PagePlan }) {
     footers,
     context,
     palette,
+    post,
   } = plan;
   const drawn = (section: Section) => (
     <StyledSection key={section.id} section={section} palette={palette}>
@@ -138,6 +139,7 @@ export function PageBody({ plan }: { plan: PagePlan }) {
               </div>
             ))
           : main.map(drawn)}
+        {post ? <BlogPostView post={post} context={context} /> : null}
       </main>
       {footers.map((section) => (
         <StyledSection key={section.id} section={section} palette={palette}>

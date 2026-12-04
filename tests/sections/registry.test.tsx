@@ -2,9 +2,15 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { sectionVariants, siteSpecSchema, type Section } from "@/spec";
+import {
+  publishedPosts,
+  sectionTypes,
+  sectionVariants,
+  siteSpecSchema,
+} from "@/spec";
 import {
   aboutVariants,
+  blogVariants,
   contactVariants,
   ctaVariants,
   customVariants,
@@ -25,7 +31,6 @@ import {
 } from "@/sections";
 import { TOKEN_NAMES } from "../../tools/design-lint/design-values.mjs";
 import { expectNoA11yViolations } from "../helpers/axe";
-import { example } from "../spec/section-examples";
 import { build, hrefOf, implementedVariants, renderSection } from "./helpers";
 
 // Vitest runs from the repository root (jsdom has no file URL for import.meta).
@@ -64,6 +69,7 @@ describe("section registry", () => {
       gallery: galleryVariants,
       cta: ctaVariants,
       custom: customVariants,
+      blogPost: blogVariants,
       contact: contactVariants,
       footer: footerVariants,
     };
@@ -85,15 +91,13 @@ describe("section registry", () => {
     }
   });
 
-  it("renders nothing for a type without a component (yet)", () => {
-    // Custom sections have a design since P8.3; blogPost has none until P8.4.
-    expect(isImplemented("blogPost")).toBe(false);
-    const built = build("hero", "split");
-    const post = example("blogPost") as unknown as Section;
-    const { container } = render(
-      <SectionView section={post} context={built.context} />,
+  it("draws every section type of the spec", () => {
+    // Since P8.4a (the blog's post list) no type is without a design, so the
+    // old test of a type that renders nothing has nothing left to test.
+    expect([...implementedSectionTypes].sort()).toEqual(
+      [...sectionTypes].sort(),
     );
-    expect(container.innerHTML).toBe("");
+    expect(sectionTypes.every(isImplemented)).toBe(true);
   });
 
   it("lists every stylesheet in src/sections, and each exists", () => {
@@ -128,7 +132,11 @@ describe("markup follows the styling contract", () => {
       }
       // A section's own block class (`hero`, `about`...) is a hook with no rules
       // of its own; every other class must be styled somewhere.
-      const hooks = new Set(implementedSectionTypes as readonly string[]);
+      // The post list's block is `blog` (P8.4a), not its type's name.
+      const hooks = new Set([
+        ...(implementedSectionTypes as readonly string[]),
+        "blog",
+      ]);
       expect(
         [...used].filter((name) => !classes.has(name) && !hooks.has(name)),
       ).toEqual([]);
@@ -137,7 +145,7 @@ describe("markup follows the styling contract", () => {
 
   it("every stylesheet class belongs to a section block (no generic names)", () => {
     const blocks =
-      /^(section(-[a-z]+)?|hero|about|services|features|testimonials|faq|pricing|team|gallery|contact|cta|custom|footer)(__|--|$)/;
+      /^(section(-[a-z]+)?|hero|about|services|features|testimonials|faq|pricing|team|gallery|contact|cta|custom|blog|blog-post|footer)(__|--|$)/;
     expect([...classes].filter((name) => !blocks.test(name))).toEqual([]);
   });
 });
@@ -181,6 +189,14 @@ describe("the fixture specs", () => {
         footerLinks: spec.navigation.footer,
         galleries: spec.galleries,
         hrefOf,
+        blog: {
+          posts: publishedPosts(spec.blog).map((post) => ({
+            post,
+            href: `/blog/${post.slug}`,
+          })),
+          href: "/blog",
+          language: spec.meta.language,
+        },
       };
       const sections = spec.pages
         .flatMap((page) => page.sections)

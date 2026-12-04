@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { devPreviewsEnabled } from "@/app/dev-previews";
-import { planPage, siteCss, type PagePlan } from "@/renderer";
+import { planPage, siteCss, siteSlugs, type PagePlan } from "@/renderer";
 import { readSectionCss } from "@/renderer/section-css";
 import { DARK_LOGO_FIXTURE } from "./dark-logo-site";
 import { fixtureNames, loadFixture } from "./fixtures";
@@ -32,12 +32,14 @@ const siteFixtureNames = () =>
  */
 export function allParams() {
   if (!devPreviewsEnabled()) return [{ fixture: "off", slug: [] as string[] }];
-  return siteFixtureNames().flatMap((fixture) =>
-    (loadFixture(fixture)?.pages ?? []).map((page) => ({
+  // `siteSlugs`: the pages, then the published posts' pages (P8.4a).
+  return siteFixtureNames().flatMap((fixture) => {
+    const spec = loadFixture(fixture);
+    return (spec ? siteSlugs(spec) : []).map((slug) => ({
       fixture,
-      slug: page.slug === "" ? [] : page.slug.split("/"),
-    })),
-  );
+      slug: slug === "" ? [] : slug.split("/"),
+    }));
+  });
 }
 
 /**
@@ -50,7 +52,7 @@ export function planFor(fixture: string, slug: string[] | undefined) {
     ? loadFixture(fixture)
     : undefined;
   const pageSlug = (slug ?? []).join("/");
-  if (!spec || !spec.pages.some((page) => page.slug === pageSlug)) notFound();
+  if (!spec || !siteSlugs(spec).includes(pageSlug)) notFound();
   const plan: PagePlan = planPage(spec, pageSlug, {
     basePath: `/dev/site/${fixture}`,
   });

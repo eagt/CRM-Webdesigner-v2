@@ -13,6 +13,7 @@ import {
   sitePathSchema,
   slugSchema,
 } from "./primitives";
+import { blogPage, postPageSlug, publishedPosts } from "./blog";
 import { endpointProblem, ownDomainProblem } from "./endpoint";
 import { mediaItemSchema, type MediaAccepts } from "./media";
 import { sectionRefs, sectionSchema } from "./sections";
@@ -188,6 +189,11 @@ const blogPostSchema = z.strictObject({
   date: z.iso.date(),
   author: z.string().min(1),
   tags: z.array(z.string().min(1)),
+  /**
+   * One of `blog.settings.categories` (P8.4a). Optional, so a post stored
+   * before has none; no category is the missing key.
+   */
+  category: z.string().min(1).optional(),
   excerpt: z.string(),
   cover: mediaIdSchema.optional(),
   /** Markdown. */
@@ -456,6 +462,32 @@ export const siteSpecSchema = z
     spec.blog.posts.forEach((post, i) =>
       checkMedia(post.cover, ["blog", "posts", i, "cover"]),
     );
+
+    // A post's category is one of the blog's (P8.4a).
+    const categories = new Set(spec.blog.settings.categories);
+    spec.blog.posts.forEach((post, i) => {
+      if (post.category !== undefined && !categories.has(post.category))
+        fail(
+          ["blog", "posts", i, "category"],
+          `"${post.category}" is not one of the blog's categories`,
+        );
+    });
+
+    // A published post's page must not take the address of a page (P8.4a).
+    // Drafts have no page, and nor does any post while no page shows the list.
+    const blog = blogPage(spec);
+    if (blog) {
+      const pageSlugs = new Set(spec.pages.map((p) => p.slug));
+      const published = new Set(publishedPosts(spec.blog));
+      spec.blog.posts.forEach((post, i) => {
+        const slug = postPageSlug(blog.slug, post.slug);
+        if (published.has(post) && pageSlugs.has(slug))
+          fail(
+            ["blog", "posts", i, "slug"],
+            `The post's address /${slug} is a page's address already`,
+          );
+      });
+    }
 
     (["header", "footer"] as const).forEach((area) =>
       spec.navigation[area].forEach((link, i) => {

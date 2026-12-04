@@ -98,6 +98,8 @@ const STARTERS: Record<LibraryType, Starter> = {
       },
     ],
   }),
+  // The blog's post list (P8.4a): it shows the published posts by itself.
+  blogPost: () => ({ heading: "Latest posts" }),
   contact: () => ({
     heading: "Get in touch",
     address: "Add your address here.",

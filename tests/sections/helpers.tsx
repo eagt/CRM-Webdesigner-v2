@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import {
+  publishedPosts,
   siteSpecSchema,
   sectionVariants,
   type Section,
@@ -77,6 +78,15 @@ export function build<T extends SectionType>(
       footerLinks: parsed.navigation.footer,
       galleries: parsed.galleries,
       hrefOf,
+      // As a renderer on `/` with the blog at `/blog` would give it (P8.4a).
+      blog: {
+        posts: publishedPosts(parsed.blog).map((post) => ({
+          post,
+          href: `/blog/${post.slug}`,
+        })),
+        href: "/blog",
+        language: parsed.meta.language,
+      },
     },
   };
 }
@@ -103,6 +113,7 @@ export const implementedVariants = (
     "contact",
     "cta",
     "custom",
+    "blogPost",
     "footer",
   ] as const
 ).flatMap((type) =>

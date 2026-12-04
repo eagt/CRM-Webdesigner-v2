@@ -8,7 +8,7 @@ import { at, editedSpec, fixtureSpec } from "../renderer/helpers";
 
 const studio = fixtureSpec("valid-studio");
 
-/** Studio with a blog post section (no design until P8.4) first on Contact. */
+/** Studio with the blog's post list (drawn since P8.4a) first on Contact. */
 const withPost = editedSpec("valid-studio", (raw) => {
   (at(raw, "pages", 2).sections as unknown[]).unshift({
     id: "sec_post",
@@ -55,18 +55,18 @@ describe("sectionEntries", () => {
     expect(sectionEntries(studio, "page_nope")).toEqual([]);
   });
 
-  it("marks a hidden section and a type that has no design yet", () => {
+  it("marks a hidden section, and every type as drawn", () => {
+    // Since P8.4a every type has a design (the blog's post list was the last),
+    // so no entry is undrawn; before, gallery, custom and then the blog post
+    // were the example of one.
     const contact = withPost.pages[2];
     const entries = sectionEntries(withPost, contact.id);
     const hiddenFooter = entries.find((entry) => entry.type === "footer");
     expect(hiddenFooter).toMatchObject({ visible: false, drawn: true });
-    const gallery = entries.find((entry) => entry.type === "gallery");
-    // Gallery has a design since P8.1d, custom since P8.3; a blog post has
-    // none until P8.4.
-    expect(gallery).toMatchObject({ visible: true, drawn: true });
+    expect(entries.every((entry) => entry.drawn)).toBe(true);
     expect(entries.find((entry) => entry.type === "blogPost")).toMatchObject({
       visible: true,
-      drawn: false,
+      drawn: true,
     });
     expect(entries.find((entry) => entry.type === "contact")).toMatchObject({
       visible: true,

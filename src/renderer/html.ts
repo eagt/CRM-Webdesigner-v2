@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { siteSpecSchema, type SiteSpec } from "@/spec";
 import { siteCss } from "./css";
-import { planPage, type RenderOptions } from "./page";
+import { planPage, siteSlugs, type RenderOptions } from "./page";
 import { PageDocument } from "./SitePage";
 import { finishMarkup } from "./text-runs";
 
@@ -58,15 +58,18 @@ function renderParsed(
   return `<!DOCTYPE html>${finishMarkup(markup)}`;
 }
 
-/** Every page of the spec as `{ slug, filePath, html }`, in spec order. */
+/**
+ * Every page of the site as `{ slug, filePath, html }`: the spec's pages in
+ * spec order, then the published posts' pages (P8.4a). Drafts have none.
+ */
 export function renderSiteHtml(
   input: unknown,
   options: HtmlOptions,
 ): { slug: string; filePath: string; html: string }[] {
   const spec = parseSiteSpec(input);
-  return spec.pages.map((page) => ({
-    slug: page.slug,
-    filePath: planPage(spec, page.slug, options).filePath,
-    html: renderParsed(spec, page.slug, options),
+  return siteSlugs(spec).map((slug) => ({
+    slug,
+    filePath: planPage(spec, slug, options).filePath,
+    html: renderParsed(spec, slug, options),
   }));
 }

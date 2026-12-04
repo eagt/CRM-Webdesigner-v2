@@ -15,6 +15,7 @@ import {
   DARK_LOGO_URLS,
   loadDarkLogoSite,
 } from "../src/app/(site)/dev/site/dark-logo-site";
+import { pageSlugs, siteSlugs } from "../src/renderer";
 import { renderPageHtml } from "../src/renderer/html";
 import { readSectionCss } from "../src/renderer/section-css";
 import {
@@ -64,6 +65,15 @@ const FIXTURE_HOMES = ["valid-restaurant", "valid-small", "valid-studio"];
 /** `/dev/site/variants/<slug>` for every page of the variants site. */
 const variantSlugs = loadVariants().pages.map((page) => page.slug);
 
+/** The pages of the variants blog's published posts (P8.4a). */
+const postSlugs = siteSlugs(loadVariants()).filter(
+  (slug) => !pageSlugs(loadVariants()).includes(slug),
+);
+
+/** A type's name in a page slug: lowercase words (`blogPost` is `blog-post`). */
+const slugOfType = (type: string) =>
+  type.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
 /** A photo stand-in: a fixed picture whose colour depends only on the address. */
 function placeholder(address: string): string {
   let hue = 0;
@@ -112,7 +122,7 @@ const shot = (page: Page, name: string) =>
 
 test("the variants site has a page for every implemented section variant", () => {
   const implemented = implementedSectionTypes.flatMap((type) =>
-    sectionVariants[type].map((v) => `${type}-${v}`),
+    sectionVariants[type].map((v) => `${slugOfType(type)}-${v}`),
   );
   for (const slug of implemented) expect(variantSlugs).toContain(slug);
 });
@@ -121,6 +131,20 @@ for (const slug of variantSlugs) {
   test(`variant ${slug}`, async ({ page }) => {
     await openStable(page, `/dev/site/${VARIANTS_FIXTURE}/${slug}`);
     await shot(page, `variant-${slug}`);
+  });
+}
+
+test("the variants blog has a page for each published post, and none for the draft", () => {
+  expect(postSlugs).toEqual([
+    "blog-post-default/a-rebrand-in-three-stages",
+    "blog-post-default/we-moved",
+  ]);
+});
+
+for (const slug of postSlugs) {
+  test(`blog post ${slug}`, async ({ page }) => {
+    await openStable(page, `/dev/site/${VARIANTS_FIXTURE}/${slug}`);
+    await shot(page, `post-${slug.replace("/", "-")}`);
   });
 }
 

@@ -196,7 +196,7 @@ export const sectionVariants = {
   contact: ["split", "stacked"],
   cta: ["banner", "card"],
   footer: ["simple", "columns"],
-  /** PLACEHOLDER(P8.4) */
+  /** The blog's post list (P8.4a). */
   blogPost: ["default"],
   custom: ["default"],
 } as const;
@@ -441,18 +441,23 @@ const footerSection = defineSection(
 );
 
 // ---------------------------------------------------------------------------
-// Placeholders
+// The blog (P8.4a)
 // ---------------------------------------------------------------------------
 
 /**
- * PLACEHOLDER(P8.4): blog posts live in `blog.posts[]`; P8.4 decides what a
- * `blogPost` section shows. Until then the content is an empty object, so no
- * real data can be stored in a shape P8.4 may change.
+ * The blog's post list. The posts themselves live in `blog.posts[]`; this
+ * section shows the published ones, newest first. The first page holding a
+ * visible one is the blog's page, and each published post has a page under it
+ * (`blogPage`, `postPageSlug` in `blog.ts`). Both keys are optional, because
+ * until P8.4a the content was a placeholder that took none (`{}` is stored).
  */
 const blogPostSection = defineSection(
   "blogPost",
   sectionVariants.blogPost,
-  z.strictObject({}),
+  z.strictObject({
+    heading: textSchema.optional(),
+    intro: textSchema.optional(),
+  }),
 );
 
 // ---------------------------------------------------------------------------

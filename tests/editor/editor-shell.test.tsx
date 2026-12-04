@@ -31,7 +31,7 @@ const pagesNav = () =>
 const pageButtons = () =>
   within(within(pagesNav()).getByRole("list")).getAllByRole("button");
 
-/** Studio with a blog post section (no design until P8.4) first on Contact. */
+/** Studio with the blog's post list (drawn since P8.4a) first on Contact. */
 const withPost = editedSpec("valid-studio", (raw) => {
   (at(raw, "pages", 2).sections as unknown[]).unshift({
     id: "sec_post",
@@ -217,12 +217,12 @@ describe("the editor shell: choosing a section", () => {
   });
 });
 
-describe("the editor shell: sections that are hidden or have no design yet", () => {
+describe("the editor shell: sections that are hidden", () => {
   const contact = studio.pages[2];
 
   it("says so in words, and says it will not be in the preview", () => {
-    // Gallery was the undrawn example until P8.1d, custom until P8.3; a blog
-    // post has no design until P8.4.
+    // Since P8.4a every type has a design, so only a hidden section is not
+    // shown; gallery, custom and then the blog post were the undrawn example.
     const contact = withPost.pages[2];
     shell(withPost);
     fireEvent.click(pageButtons()[2]);
@@ -232,14 +232,13 @@ describe("the editor shell: sections that are hidden or have no design yet", () 
     const gallery =
       rows[contact.sections.findIndex((s) => s.type === "gallery")];
     const footer = rows[contact.sections.findIndex((s) => s.type === "footer")];
-    expect(text(post)).toContain(UI.notDrawn);
-    expect(text(gallery)).not.toContain(UI.notDrawn);
+    for (const row of [post, gallery, footer])
+      expect(text(row)).not.toContain(UI.notDrawn);
     expect(text(footer)).toContain(UI.hidden);
-    expect(text(footer)).not.toContain(UI.notDrawn);
 
     fireEvent.click(within(post).getByRole("button", SELECT_ONLY));
     expect(text(screen.getByRole("status"))).toContain(
-      UI.sectionSelectedNotShown("Blog post", 1, contact.sections.length),
+      UI.sectionSelected("Blog", 1, contact.sections.length),
     );
   });
 });

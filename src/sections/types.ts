@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type {
+  BlogPost,
   Form,
   Gallery,
   MediaItem,
@@ -41,6 +42,26 @@ export interface SectionContext {
    * `#id`, `external` is the URL.
    */
   hrefOf: (target: LinkTarget) => string;
+  /** The blog (P8.4a): its published posts and addresses, resolved by the renderer. */
+  blog: BlogContext;
+}
+
+/** One published post and the address of its page, from the page being drawn. */
+export interface BlogEntry {
+  post: BlogPost;
+  href: string;
+}
+
+/**
+ * What the post list and a post's page need from the blog. Only published
+ * posts are here (a draft never renders), newest first.
+ */
+export interface BlogContext {
+  posts: readonly BlogEntry[];
+  /** The address of the blog's page (the list); `null` when no page shows it. */
+  href: string | null;
+  /** `meta.language`, to write a post's date in the site's language. */
+  language: string;
 }
 
 export interface SectionProps<T extends SectionType> {

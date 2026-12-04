@@ -187,7 +187,10 @@ export const exampleSections: Record<SectionType, Json> = {
     },
     ["media_hero"],
   ),
-  blogPost: section("blogPost", "default", {}),
+  blogPost: section("blogPost", "default", {
+    heading: "From the bakery",
+    intro: "News, recipes and the odd disaster.",
+  }),
   custom: section(
     "custom",
     "default",

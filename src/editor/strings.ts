@@ -20,7 +20,7 @@ export const SECTION_TYPE_LABEL: Record<SectionType, string> = {
   contact: "Contact",
   cta: "Call to action",
   footer: "Footer",
-  blogPost: "Blog post",
+  blogPost: "Blog",
   custom: "Custom section",
 };
 
