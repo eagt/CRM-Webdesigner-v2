@@ -15,6 +15,7 @@ import type {
 } from "@/scrape";
 import type { ContactDetails } from "./apply";
 import {
+  faqAndCtaShapes,
   plainText,
   seoSchema,
   TEXT_LIMITS,
@@ -96,7 +97,8 @@ export class ScrapeMappingError extends Error {
 // What a page or a block is about
 // ---------------------------------------------------------------------------
 
-type Kind = Exclude<Slot, "hero">;
+/** The slots a page or a block can feed by what it is about. */
+type Kind = "about" | "services" | "contact";
 
 /** Words that say what a page (by its address) or a block (by its heading) is about. */
 const KIND_WORDS: readonly [Kind, RegExp][] = [
@@ -450,6 +452,7 @@ export function scrapedContentSchema(plan: ScrapePlan): ScrapedContentSchema {
       heading: plainText(TEXT_LIMITS.heading),
       intro: plainText(TEXT_LIMITS.intro),
     }),
+    ...faqAndCtaShapes,
   } as const;
   const wanted = Object.fromEntries(
     plan.slots.map((slot) => [slot, shapes[slot]]),

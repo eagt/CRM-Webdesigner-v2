@@ -312,6 +312,8 @@ describe("applySectionContent", () => {
     expect(slots.filter(Boolean).sort()).toEqual([
       "about",
       "contact",
+      "cta",
+      "faq",
       "hero",
       "services",
     ]);

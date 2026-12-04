@@ -54,6 +54,8 @@ export interface TemplateVariants {
   hero: VariantOf<"hero">;
   about: VariantOf<"about">;
   services: VariantOf<"services">;
+  faq: VariantOf<"faq">;
+  cta: VariantOf<"cta">;
   contact: VariantOf<"contact">;
   footer: VariantOf<"footer">;
 }
@@ -92,14 +94,16 @@ function deepFreeze<T extends object>(value: T): T {
  * (nothing adjusted: the primary is 5.5:1 on the background) and a test checks
  * that it passes `checkContrast`.
  *
- * Home reads: hero, what we do (services), who we are (about), get in touch
+ * Home reads: hero, what we do (services), who we are (about), questions
+ * (faq), a call to action when contact has its own page (cta), get in touch
  * (contact), then the footer. Services before about because a visitor to a
  * small business site first wants to know what is offered.
  *
  * The variants are the ones that need nothing the AI cannot write: a centred
  * hero (a split or background hero wants a photo), the text-only about (the
  * image variants want one), a card grid for services, the split contact (text
- * beside the form or the details) and the simple footer (the columns footer
+ * beside the form or the details), the accordion FAQ (short when closed), the
+ * banner CTA (text and buttons, no picture) and the simple footer (the columns footer
  * wants footer links, and the starter spec has none).
  */
 const essential: SiteTemplate = {
@@ -135,11 +139,13 @@ const essential: SiteTemplate = {
     hero: "centered",
     about: "text",
     services: "grid",
+    faq: "accordion",
+    cta: "banner",
     contact: "split",
     footer: "simple",
   },
   sectionOrder: {
-    home: ["hero", "services", "about", "contact"],
+    home: ["hero", "services", "about", "faq", "cta", "contact"],
     about: ["about"],
     services: ["services"],
     contact: ["contact"],

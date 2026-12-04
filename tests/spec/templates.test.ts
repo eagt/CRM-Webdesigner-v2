@@ -64,6 +64,8 @@ const other: SiteTemplate = deepFreeze({
     hero: "background",
     about: "image-left",
     services: "list",
+    faq: "list",
+    cta: "card",
     contact: "stacked",
     footer: "columns",
   },
@@ -139,7 +141,7 @@ describe.each(TEMPLATES.map((template) => [template.id, template] as const))(
       const home = template.sectionOrder.home;
       expect(home[0]).toBe("hero");
       expect([...home].sort()).toEqual(
-        ["about", "contact", "hero", "services"].sort(),
+        ["about", "contact", "cta", "faq", "hero", "services"].sort(),
       );
     });
 

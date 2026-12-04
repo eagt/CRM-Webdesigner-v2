@@ -8,7 +8,6 @@ import {
 } from "@/spec";
 import type { ScrapedImage } from "@/scrape";
 import { sectionIdOf, slotSection } from "./apply";
-import type { Slot } from "./content";
 import {
   ScrapeMappingError,
   type ScrapedContent,
@@ -31,7 +30,8 @@ import { scrapedRedirects } from "./scrape-redirects";
  * database.
  */
 
-const PAGE_TITLES: Record<"" | Exclude<Slot, "hero">, string> = {
+/** The title of each page a scraped site can have (FAQ and CTA are never a page). */
+const PAGE_TITLES: Record<"" | "about" | "services" | "contact", string> = {
   "": "Home",
   about: "About",
   services: "Services",

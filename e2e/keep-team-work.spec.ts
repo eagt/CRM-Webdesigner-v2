@@ -173,7 +173,7 @@ test("edit the answers, write again: the team's work is still there", async ({
   const replaced = group.getByRole("region", { name: "Will be replaced" });
   const kept = group.getByRole("region", { name: "Will be kept" });
   await expect(replaced).toContainText(
-    "The text of the top banner and footer on the Home page",
+    "The text of the top banner, questions, call to action and footer on the Home page",
   );
   await expect(kept).toContainText(
     "The 1 picture in the top banner section on the Home page",
@@ -204,6 +204,9 @@ test("edit the answers, write again: the team's work is still there", async ({
   expect(homeSections.map((s) => s.id)).toEqual([
     "sec_home_hero",
     "services-1",
+    // The FAQ and the CTA the AI writes on home (P8.6a).
+    "sec_home_faq",
+    "sec_home_cta",
     "sec_home_footer",
   ]);
   const hero = homeSections[0]!;

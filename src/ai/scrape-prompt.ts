@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ClaudeMessageParams, ClaudeTool } from "./client";
-import { TEXT_LIMITS, type Slot } from "./content";
+import { FAQ_ITEMS, TEXT_LIMITS, type Slot } from "./content";
 import { scrapedContentSchema, type ScrapePlan } from "./scrape-plan";
 
 /**
@@ -39,6 +39,10 @@ const SLOT_BRIEF: Record<
     `services (from slots.services): heading (at most ${l.heading}), intro (at most ${l.intro}), and items: at most ${plan.servicesMax} items, one per service, product or offer the source names, each with title (at most ${l.itemTitle}) and description (at most ${l.itemDescription}).`,
   contact: (l) =>
     `contact (from slots.contact when given): heading (at most ${l.heading}) and intro (at most ${l.intro}): invite the visitor to get in touch. Do not write any contact details.`,
+  faq: (l) =>
+    `faq (from slots.faq): heading (at most ${l.heading}) and items: ${FAQ_ITEMS.min} to ${FAQ_ITEMS.max} of the questions the source asks and answers, each with question (at most ${l.question}) and answer (at most ${l.answer}). Answer only as the source does.`,
+  cta: (l) =>
+    `cta: a call to action near the end of the home page. heading (at most ${l.heading}), body (at most ${l.intro}, one or two sentences) and buttonLabel (at most ${l.buttonLabel}): the label of its button, which leads to the contact page.`,
 };
 
 /** The data sent: nothing but the text the writing needs. */

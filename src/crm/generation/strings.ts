@@ -77,6 +77,8 @@ export const SECTION_LABEL: Partial<Record<SectionType, string>> = {
   hero: "top banner",
   about: "about",
   services: "services",
+  faq: "questions",
+  cta: "call to action",
   contact: "contact",
 };
 

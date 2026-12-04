@@ -19,7 +19,14 @@ import {
  */
 
 /** A piece of the site the AI writes text for. */
-export const SLOTS = ["hero", "about", "services", "contact"] as const;
+export const SLOTS = [
+  "hero",
+  "about",
+  "services",
+  "faq",
+  "cta",
+  "contact",
+] as const;
 export type Slot = (typeof SLOTS)[number];
 
 /** The longest each text may be. Also told to the model. */
@@ -32,7 +39,16 @@ export const TEXT_LIMITS = {
   itemTitle: 60,
   itemDescription: 240,
   seoDescription: 160,
+  question: 120,
+  answer: 400,
 } as const;
+
+/**
+ * How many FAQ items the AI writes (P8.6a). At least two, so the section is
+ * worth having; at most five, because every answer must come from the
+ * questionnaire and a short questionnaire does not answer more.
+ */
+export const FAQ_ITEMS = { min: 2, max: 5 } as const;
 
 /** Where a slot goes: the page it is on, in order. */
 export interface PlannedPage {
@@ -74,8 +90,11 @@ const pageIdOf = (page: string) => `page_${page}`;
 /**
  * The plan: home has the hero; about, services and contact go on their own page
  * when it was asked for and on the home page when it was not (a one-page
- * site). Contact is left out when there is nothing to show in it. The slots of
- * each page are put in the template's section order for that kind of page
+ * site). Contact is left out when there is nothing to show in it. The FAQ is
+ * always on home (P8.6a). A call to action (CTA) is on home only when contact
+ * has its own page: its button leads there, and on a one-page site the contact
+ * section itself follows, so a CTA would only repeat it. The slots of each
+ * page are put in the template's section order for that kind of page
  * (`DEFAULT_TEMPLATE` when none is given).
  */
 export function planContent(
@@ -109,6 +128,10 @@ export function planContent(
     }
   }
 
+  const contactPage = pages.find((page) => page.slots.includes("contact"));
+  home.slots.push("faq");
+  if (contactPage && contactPage !== home) home.slots.push("cta");
+
   for (const page of pages) {
     const kind: PageOption =
       page.slug === "" ? "home" : (page.slug as PageOption);
@@ -116,7 +139,6 @@ export function planContent(
   }
 
   const slots = pages.flatMap((page) => page.slots);
-  const contactPage = pages.find((page) => page.slots.includes("contact"));
   const heroButton = !contactPage
     ? null
     : contactPage === home
@@ -130,7 +152,8 @@ export function planContent(
  * no `seo.description`, no pages (nothing is placed; the caller merges the text
  * into the section it already has, `applySectionContent`). The hero asks for a
  * button label only when the stored hero has a button (`heroButton`), because
- * the label is the only part of a button the AI may change.
+ * the label is the only part of a button the AI may change. A CTA always has a
+ * button, so its label is always asked for.
  */
 export function planSection(
   slot: Slot,
@@ -171,6 +194,27 @@ const text = plainText;
 export const seoSchema = z.strictObject({
   description: text(TEXT_LIMITS.seoDescription),
 });
+
+/** The FAQ and the CTA (P8.6a): the same shape for the questionnaire and the URL path. */
+export const faqAndCtaShapes = {
+  faq: z.strictObject({
+    heading: text(TEXT_LIMITS.heading),
+    items: z
+      .array(
+        z.strictObject({
+          question: text(TEXT_LIMITS.question),
+          answer: text(TEXT_LIMITS.answer),
+        }),
+      )
+      .min(FAQ_ITEMS.min, `Write at least ${FAQ_ITEMS.min} questions`)
+      .max(FAQ_ITEMS.max, `Write at most ${FAQ_ITEMS.max} questions`),
+  }),
+  cta: z.strictObject({
+    heading: text(TEXT_LIMITS.heading),
+    body: text(TEXT_LIMITS.intro),
+    buttonLabel: text(TEXT_LIMITS.buttonLabel),
+  }),
+} as const;
 
 /**
  * The schema of the answer for a plan: one key per slot to write, plus `seo`.
@@ -213,6 +257,7 @@ export function generatedContentSchema(
       heading: text(TEXT_LIMITS.heading),
       intro: text(TEXT_LIMITS.intro),
     }),
+    ...faqAndCtaShapes,
   } as const;
 
   const wanted = Object.fromEntries(
@@ -242,4 +287,6 @@ export type GeneratedContent = {
     items: { title: string; description: string }[];
   };
   contact?: { heading: string; intro: string };
+  faq?: { heading: string; items: { question: string; answer: string }[] };
+  cta?: { heading: string; body: string; buttonLabel: string };
 };

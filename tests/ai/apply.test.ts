@@ -5,7 +5,7 @@ import { readSectionCss } from "@/renderer/section-css";
 import { siteSpecSchema, starterSpec, type QuestionnaireAnswers } from "@/spec";
 import { loadClaudeFixture } from "../mocks/claude";
 import { deepFreeze, reverseKeys } from "../spec/helpers";
-import { bakery, edited, minimal } from "./helpers";
+import { bakery, edited, minimal, onlyAskedFor } from "./helpers";
 
 const starter = (answers: QuestionnaireAnswers) =>
   starterSpec(answers, {
@@ -31,6 +31,9 @@ describe("applyContent", () => {
     );
     expect(byPage.home?.map((s) => [s.id, s.type, s.variant])).toEqual([
       ["sec_home_hero", "hero", "centered"],
+      // P8.6a: the FAQ, and a CTA because contact has its own page.
+      ["sec_home_faq", "faq", "accordion"],
+      ["sec_home_cta", "cta", "banner"],
       ["sec_home_footer", "footer", "simple"],
     ]);
     const hero = byPage.home?.[0];
@@ -68,15 +71,21 @@ describe("applyContent", () => {
       a.pages.wanted = ["home"];
     });
     const plan = planContent(answers);
-    const content = generatedContentSchema(plan, answers).parse(
-      loadClaudeFixture("site-content-bakery").response.toolUses?.[0]?.input,
+    const schema = generatedContentSchema(plan, answers);
+    const content = schema.parse(
+      onlyAskedFor(
+        schema,
+        loadClaudeFixture("site-content-bakery").response.toolUses?.[0]?.input,
+      ),
     );
     const { spec } = applyContent(starter(answers), answers, { content, plan });
     const sections = spec.pages[0]!.sections;
+    // P8.6a: the FAQ before contact, and no CTA (contact follows right after).
     expect(sections.map((s) => s.type)).toEqual([
       "hero",
       "services",
       "about",
+      "faq",
       "contact",
       "footer",
     ]);
@@ -87,7 +96,7 @@ describe("applyContent", () => {
         anchorId: "contact",
       },
     );
-    expect(sections[3]?.anchorId).toBe("contact");
+    expect(sections[4]?.anchorId).toBe("contact");
   });
 
   it("has no hero button and no contact section when there are no contact details", () => {

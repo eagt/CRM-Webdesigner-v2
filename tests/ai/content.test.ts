@@ -15,12 +15,20 @@ describe("planContent", () => {
   it("puts about, services and contact on their own pages when asked for, and the hero on home", () => {
     const plan = planContent(bakery());
     expect(plan.pages).toEqual([
-      { pageId: "page_home", slug: "", slots: ["hero"] },
+      // P8.6a: the FAQ, and a CTA to the contact page, on home.
+      { pageId: "page_home", slug: "", slots: ["hero", "faq", "cta"] },
       { pageId: "page_about", slug: "about", slots: ["about"] },
       { pageId: "page_services", slug: "services", slots: ["services"] },
       { pageId: "page_contact", slug: "contact", slots: ["contact"] },
     ]);
-    expect(plan.slots).toEqual(["hero", "about", "services", "contact"]);
+    expect(plan.slots).toEqual([
+      "hero",
+      "faq",
+      "cta",
+      "about",
+      "services",
+      "contact",
+    ]);
     expect(plan.heroButton).toEqual({ kind: "page", pageId: "page_contact" });
     expect(plan.warnings).toEqual([]);
   });
@@ -36,7 +44,8 @@ describe("planContent", () => {
         pageId: "page_home",
         slug: "",
         // The template's order for the home page: services before about.
-        slots: ["hero", "services", "about", "contact"],
+        // The FAQ before contact, and no CTA: contact follows (P8.6a).
+        slots: ["hero", "services", "about", "faq", "contact"],
       },
     ]);
     expect(plan.heroButton).toEqual({ kind: "anchor" });
@@ -44,7 +53,7 @@ describe("planContent", () => {
 
   it("leaves contact out when there is nothing to show in it, and says so if a page was asked for", () => {
     const none = planContent(minimal());
-    expect(none.slots).toEqual(["hero", "services", "about"]);
+    expect(none.slots).toEqual(["hero", "services", "about", "faq"]);
     expect(none.heroButton).toBeNull();
     expect(none.warnings).toEqual([]);
 
@@ -108,6 +117,7 @@ describe("generatedContentSchema", () => {
       "hero",
       "services",
       "about",
+      "faq",
     ]);
     const withContact = {
       ...(input("site-content-minimal") as object),

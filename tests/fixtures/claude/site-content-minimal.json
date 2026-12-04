@@ -26,6 +26,19 @@
                 "description": "Repairs for broken boilers and heating."
               }
             ]
+          },
+          "faq": {
+            "heading": "Questions",
+            "items": [
+              {
+                "question": "What do you do?",
+                "answer": "Ash Plumbing provides emergency and planned plumbing for homes."
+              },
+              {
+                "question": "Do you repair boilers?",
+                "answer": "Yes. Boiler repair is one of our services."
+              }
+            ]
           }
         }
       }

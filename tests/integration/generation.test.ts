@@ -149,11 +149,11 @@ describe("create: the answers are saved first, then the site is written", () => 
     });
     expect(
       v2.pages.find((p) => p.slug === "")?.sections.map((s) => s.type),
-    ).toEqual(["hero", "footer"]);
+    ).toEqual(["hero", "faq", "cta", "footer"]); // FAQ and CTA: P8.6a
     // The screen can list what to rewrite.
     expect(
       outcome.site.pages.flatMap((p) => p.sections.map((s) => s.type)),
-    ).toEqual(["hero", "about", "services", "contact"]);
+    ).toEqual(["hero", "faq", "cta", "about", "services", "contact"]);
   });
 
   it("tells the person what the plan warned about", async () => {
@@ -385,6 +385,8 @@ describe("regenerate the whole site", () => {
     expect(nextHome.sections.map((s) => s.id)).toEqual([
       "sec_home_hero",
       "services-1",
+      "sec_home_faq",
+      "sec_home_cta",
       "sec_home_footer",
     ]);
     const nextAbout = next.pages
