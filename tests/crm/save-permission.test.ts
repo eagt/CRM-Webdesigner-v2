@@ -190,6 +190,39 @@ describe("deleting", () => {
     }
   });
 
+  it("removing a blog post needs delete; adding, editing or publishing one is site-wide content (P8.5a)", () => {
+    const post: SiteSpec["blog"]["posts"][number] = {
+      id: "post_hello",
+      slug: "hello",
+      title: "Hello",
+      date: "2026-12-04",
+      author: "Studio North",
+      tags: [],
+      excerpt: "",
+      body: "",
+      status: "draft",
+    };
+    const withPost = copy();
+    withPost.blog.posts.push(post);
+    const rule = (from: SiteSpec, to: SiteSpec, rights: SaveRights) =>
+      denialsFor(rights, from, to).sort();
+
+    // Added: site-wide, not a delete.
+    expect(rule(base, withPost, team())).toEqual([]);
+    expect(rule(base, withPost, team([], ["about"]))).toEqual(["site_wide"]);
+    // Edited and published: the same.
+    const edited = structuredClone(withPost);
+    Object.assign(edited.blog.posts[0], {
+      title: "Hello again",
+      body: "## Hi",
+      status: "published",
+    });
+    expect(rule(withPost, edited, team())).toEqual([]);
+    // Removed: a delete.
+    expect(rule(withPost, copy(), team())).toEqual(["delete"]);
+    expect(rule(withPost, copy(), team(["delete"]))).toEqual([]);
+  });
+
   describe("blocks of a custom section (P8.3b)", () => {
     const text = (body: string) => ({ kind: "text" as const, body });
     const withCustom = (blocks: unknown[]): SiteSpec => {

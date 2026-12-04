@@ -59,6 +59,7 @@ import {
   type EditorRights,
 } from "@/crm/save-permission";
 import { GalleryPanel } from "./GalleryPanel";
+import { BlogPanel } from "./BlogPanel";
 import { Gate } from "./Gate";
 import { FoldPanel } from "./FoldPanel";
 import { DraftPrompt, SavePanel, type DraftNote } from "./SavePanel";
@@ -1043,6 +1044,21 @@ export function EditorShell({
             <GalleryPanel
               spec={spec}
               galleryId={selectedSection.content.galleryId}
+              canRemove={rights.delete}
+              media={mediaEnv}
+              onSpec={setDraft}
+              announce={setAnnouncement}
+            />
+          </Gate>
+        ) : null}
+
+        {selectedSection?.type === "blogPost" ? (
+          <Gate
+            open={rights.siteWide}
+            reason={rights.readOnly ? undefined : UI.rights.siteWide}
+          >
+            <BlogPanel
+              spec={spec}
               canRemove={rights.delete}
               media={mediaEnv}
               onSpec={setDraft}

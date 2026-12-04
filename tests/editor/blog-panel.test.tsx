@@ -1,0 +1,250 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { FULL_RIGHTS, type EditorRights } from "@/crm/save-permission";
+import { EditorShell } from "@/editor/EditorShell";
+import { UI } from "@/editor/strings";
+import { readSectionCss } from "@/renderer/section-css";
+import { expectNoA11yViolations } from "../helpers/axe";
+import { fixtureSpec } from "../renderer/helpers";
+
+// P8.5a: the blog's posts, edited in the editor when the blog's post list is
+// the selected section. A post is site-wide content: closed without
+// site-wide rights; Remove Post only with `delete`. The schema's problems are
+// shown at their fields; the draft keeps its last good spec.
+
+const sectionCss = readSectionCss();
+const shell = (rights: EditorRights = FULL_RIGHTS) =>
+  render(
+    <EditorShell
+      spec={fixtureSpec("valid-restaurant")}
+      sectionCss={sectionCss}
+      rights={rights}
+    />,
+  );
+const shown = () => {
+  const frame = screen.getByTitle(/^Preview of the/) as HTMLIFrameElement;
+  return (
+    new DOMParser().parseFromString(
+      frame.getAttribute("srcdoc") ?? "",
+      "text/html",
+    ).body.textContent ?? ""
+  );
+};
+const status = () => screen.getByRole("status").textContent ?? "";
+
+/** Open "Find us" and select its post list (the section called "Blog"). */
+function selectBlog() {
+  fireEvent.click(
+    within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
+      "button",
+      { name: /^Find us/ },
+    ),
+  );
+  const rows = within(
+    screen.getByRole("region", { name: /^Sections on/ }),
+  ).getAllByRole("listitem");
+  fireEvent.click(
+    rows
+      .find((row) => /^Blog/.test(row.textContent ?? ""))!
+      .querySelector("button")!,
+  );
+}
+const panel = () => screen.getByRole("region", { name: "Blog Posts" });
+const postList = () =>
+  within(panel()).getByRole("list", { name: "Posts" }) as HTMLElement;
+const openPost = (title: RegExp) =>
+  fireEvent.click(within(postList()).getByRole("button", { name: title }));
+const postForm = () => within(panel()).getByRole("group", { name: /^Post:/ });
+const field = (name: string | RegExp) =>
+  within(postForm()).getByLabelText(name) as
+    HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+describe("the blog posts panel", () => {
+  it("is there only for the post list, and lists every post, newest first, with its status", async () => {
+    const { container } = shell();
+    expect(screen.queryByRole("region", { name: "Blog Posts" })).toBeNull();
+    selectBlog();
+    const rows = within(postList()).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^Christmas bookings.*Draft/),
+      expect.stringMatching(/^The summer menu is here.*Published/),
+      expect.stringMatching(/^Our new oven.*Published/),
+    ]);
+    await expectNoA11yViolations(container, { page: true, iframes: false });
+  });
+
+  it("opens a post's fields, and an edited title reaches the preview", async () => {
+    const { container } = shell();
+    selectBlog();
+    openPost(/^The summer menu is here/);
+    expect(field("Title").value).toBe("The summer menu is here");
+    expect(field("Address").value).toBe("summer-menu");
+    expect(field("Date").value).toBe("2026-06-01");
+    expect(field("Author").value).toBe("Marco Esposito");
+    expect(field("Tags").value).toBe("menu, seasonal");
+    expect(field("Status").value).toBe("published");
+    expect(field(/^Text/).value).toMatch(/^## Summer/);
+    // The address field says where the post's page is.
+    expect(postForm().textContent).toContain("/visit/find-us/summer-menu");
+    fireEvent.change(field("Title"), {
+      target: { value: "Summer, at last" },
+    });
+    expect(shown()).toContain("Summer, at last");
+    await expectNoA11yViolations(container, { page: true, iframes: false });
+  });
+
+  it("adds a new post as a draft, opens it with focus on its title, and shows it on the site once published", () => {
+    shell();
+    selectBlog();
+    fireEvent.click(within(panel()).getByRole("button", { name: "New Post" }));
+    expect(status()).toBe(UI.blog.added);
+    expect(document.activeElement).toBe(field("Title"));
+    expect(field("Status").value).toBe("draft");
+    fireEvent.change(field("Title"), {
+      target: { value: "Truffle week" },
+    });
+    // A draft is never on the site, the preview included.
+    expect(shown()).not.toContain("Truffle week");
+    fireEvent.change(field("Status"), { target: { value: "published" } });
+    expect(shown()).toContain("Truffle week");
+    expect(status()).toMatch(/Truffle week is published/);
+  });
+
+  it("shows the schema's problem at the field and keeps the last good spec", () => {
+    shell();
+    selectBlog();
+    openPost(/^Our new oven/);
+    fireEvent.change(field("Address"), { target: { value: "summer-menu" } });
+    expect(field("Address").getAttribute("aria-invalid")).toBe("true");
+    expect(postForm().textContent).toContain("Another post has this address.");
+    // The typed text stays, so it can be mended.
+    expect(field("Address").value).toBe("summer-menu");
+    fireEvent.change(field("Title"), { target: { value: "" } });
+    expect(postForm().textContent).toContain(UI.form.required);
+    expect(shown()).toContain("Our new oven");
+  });
+
+  it("files a post under a category of the blog", () => {
+    shell();
+    selectBlog();
+    openPost(/^Our new oven/);
+    const category = field("Category") as HTMLSelectElement;
+    expect([...category.options].map((o) => o.textContent)).toEqual([
+      UI.blog.noCategory,
+      "menu",
+      "news",
+      "seasonal",
+    ]);
+    fireEvent.change(category, { target: { value: "news" } });
+    expect(shown()).toContain("In news");
+  });
+
+  it("reads tags separated by commas", () => {
+    shell();
+    selectBlog();
+    openPost(/^Our new oven/);
+    fireEvent.change(field("Tags"), { target: { value: "kitchen, oak, " } });
+    // What is being typed stays as typed.
+    expect(field("Tags").value).toBe("kitchen, oak, ");
+    expect(shown()).toContain("kitchen");
+    expect(shown()).toContain("oak");
+  });
+
+  it("removes a post with the delete right, and offers no Remove without it", () => {
+    shell();
+    selectBlog();
+    openPost(/^The summer menu is here/);
+    fireEvent.click(
+      within(postForm()).getByRole("button", { name: "Remove Post" }),
+    );
+    expect(status()).toMatch(/The summer menu is here removed/);
+    expect(within(postList()).getAllByRole("listitem")).toHaveLength(2);
+    expect(shown()).not.toContain("The summer menu is here");
+  });
+
+  it("offers no Remove Post without the delete right, and says so", () => {
+    shell({ ...FULL_RIGHTS, delete: false });
+    selectBlog();
+    openPost(/^The summer menu is here/);
+    expect(
+      within(panel()).queryByRole("button", { name: "Remove Post" }),
+    ).toBeNull();
+    expect(panel().textContent).toContain(UI.blog.noRemove);
+  });
+
+  it("is closed, with the reason, to someone without site-wide rights", () => {
+    shell({ ...FULL_RIGHTS, siteWide: false });
+    selectBlog();
+    expect(
+      (
+        within(panel()).getByRole("button", {
+          name: "New Post",
+        }) as HTMLButtonElement
+      ).closest("fieldset")?.disabled,
+    ).toBe(true);
+    expect(
+      within(panel().closest("fieldset")!).getByText(UI.rights.siteWide),
+    ).toBeTruthy();
+  });
+});
+
+describe("the blog's settings", () => {
+  const settings = () =>
+    within(panel()).getByRole("group", { name: "Blog Settings" });
+
+  it("adds a category, and refuses to remove one a post uses", async () => {
+    const { container } = shell();
+    selectBlog();
+    fireEvent.change(within(settings()).getByLabelText("New category"), {
+      target: { value: "events" },
+    });
+    fireEvent.click(
+      within(settings()).getByRole("button", { name: "Add Category" }),
+    );
+    expect(
+      within(settings())
+        .getAllByRole("listitem")
+        .map((row) => row.firstChild?.textContent),
+    ).toEqual(["menu", "news", "seasonal", "events"]);
+    // File a post under "news", then try to remove "news".
+    openPost(/^Our new oven/);
+    fireEvent.change(field("Category"), { target: { value: "news" } });
+    fireEvent.click(
+      within(settings()).getByRole("button", {
+        name: "Remove Category: news",
+      }),
+    );
+    expect(status()).toBe(UI.blog.categoryInUse("news"));
+    expect(
+      within(settings()).getByRole("button", {
+        name: "Remove Category: news",
+      }),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(settings()).getByRole("button", {
+        name: "Remove Category: seasonal",
+      }),
+    );
+    expect(
+      within(settings()).queryByRole("button", {
+        name: "Remove Category: seasonal",
+      }),
+    ).toBeNull();
+    await expectNoA11yViolations(container, { page: true, iframes: false });
+  });
+
+  it("sets the posts per page, refusing what is not 1 to 100", () => {
+    shell();
+    selectBlog();
+    const perPage = within(settings()).getByLabelText(
+      "Posts per page",
+    ) as HTMLInputElement;
+    expect(perPage.value).toBe("6");
+    fireEvent.change(perPage, { target: { value: "1" } });
+    // One post a page: the list now has a menu of its pages.
+    expect(shown()).toContain("Older posts");
+    fireEvent.change(perPage, { target: { value: "0" } });
+    expect(perPage.getAttribute("aria-invalid")).toBe("true");
+    expect(settings().textContent).toContain(UI.blog.perPageProblem);
+  });
+});

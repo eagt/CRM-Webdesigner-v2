@@ -225,6 +225,41 @@ test("the items of a gallery, one caption changed (P8.2b)", async ({
   await shot(page, "gallery-items");
 });
 
+test("the blog posts panel: a new post with a title and a refused address (P8.5a)", async ({
+  page,
+}) => {
+  await open(page);
+  await pagesNav(page)
+    .getByRole("button", { name: /^Contact/ })
+    .click();
+  const sections = page.getByRole("region", { name: /^Sections on/ });
+  await sections.getByRole("button", { name: /^Contact/ }).click();
+  // The library's Blog is added after the selected section, and selected.
+  await sections.getByRole("button", { name: "Add Blog" }).click();
+  const panel = page.getByRole("region", { name: "Blog Posts" });
+  await panel.getByRole("button", { name: "New Post" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "New post added as a draft.",
+  );
+  const post = panel.getByRole("group", { name: /^Post:/ });
+  await post.getByLabel("Title").fill("Opening hours over the holidays");
+  // A fixed date, so the picture does not change with the day it is taken.
+  await post.getByLabel("Date").fill("2026-12-04");
+  await panel.getByRole("button", { name: "New Post" }).click();
+  // The second new post cannot take the first one's address.
+  await panel
+    .getByRole("group", { name: /^Post:/ })
+    .getByLabel("Date")
+    .fill("2026-12-04");
+  await panel
+    .getByRole("group", { name: /^Post:/ })
+    .getByLabel("Address")
+    .fill("new-post");
+  await expect(panel.getByText("Another post has this address.")).toBeVisible();
+  await panel.scrollIntoViewIfNeeded();
+  await shot(page, "blog-posts");
+});
+
 test("the copy form of the selected section", async ({ page }) => {
   await openContactForm(page);
   await shot(page, "copy-form");
