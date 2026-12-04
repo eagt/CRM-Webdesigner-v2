@@ -1,0 +1,85 @@
+/* FAQ. Mobile first; tokens only. */
+
+.faq__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-32);
+  max-width: calc(var(--space-96) * 9);
+}
+
+.faq__header {
+  max-width: calc(var(--space-96) * 7);
+}
+
+.faq__items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.faq__item {
+  padding-block: var(--space-24);
+  border-top: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+.faq__answer {
+  gap: var(--space-8);
+}
+
+/* List: everything open, the question as an h3. */
+.faq--list .faq__item {
+  gap: var(--space-8);
+}
+
+/* Accordion: the summary is the control, 44px high at least. */
+.faq--accordion .faq__item {
+  padding-block: 0;
+}
+
+.faq--accordion .faq__item:last-child {
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+.faq__question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  min-height: calc(var(--space-16) * 2.75);
+  padding-block: var(--space-16);
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq__question::-webkit-details-marker {
+  display: none;
+}
+
+/* A plus that turns into a minus when open (text, no icon font). */
+.faq__question::after {
+  content: "+";
+  flex-shrink: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-xl);
+}
+
+.faq__item[open] > .faq__question::after {
+  content: "−";
+}
+
+.faq__question:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.faq--accordion .faq__answer {
+  padding-bottom: var(--space-24);
+}

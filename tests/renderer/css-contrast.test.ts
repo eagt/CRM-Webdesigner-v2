@@ -121,6 +121,12 @@ function surfaces(colors: ColorTokens) {
     /** Feature cards and the CTA card (P8.1a), which carries buttons. */
     featureCard: paint(colors, ".features--grid .features__item", "background"),
     ctaCard: paint(colors, ".cta--card .cta__card", "background"),
+    /** Testimonial cards (P8.1b): the quote, and the role in muted text. */
+    testimonialCard: paint(
+      colors,
+      ".testimonials--grid .testimonials__item",
+      "background",
+    ),
     /** The hover tint of the secondary button. */
     hover: paint(colors, ".section-button--secondary:hover", "background"),
     /** The `soft` button background (the same tint the token CSS writes). */
@@ -175,6 +181,7 @@ function pairsFor(colors: ColorTokens): Pair[] {
     ["card", s.card],
     ["feature card", s.featureCard],
     ["CTA card", s.ctaCard],
+    ["testimonial card", s.testimonialCard],
     ["form", s.form],
     ["secondary button hover", s.hover],
     ["soft button", s.soft],
@@ -183,6 +190,7 @@ function pairsFor(colors: ColorTokens): Pair[] {
   }
   add("muted text on page", s.muted, background, TEXT);
   add("muted text on card", s.muted, s.card, TEXT);
+  add("muted text on testimonial card", s.muted, s.testimonialCard, TEXT);
 
   // Buttons. A solid button's label is the page background on the primary.
   add("solid button label", background, primary, TEXT);

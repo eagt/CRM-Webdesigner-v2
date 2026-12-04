@@ -45,6 +45,24 @@ const STARTERS: Record<LibraryType, Starter> = {
       },
     ],
   }),
+  testimonials: () => ({
+    heading: "What people say",
+    items: [
+      {
+        quote: "Add a few words a happy customer said about you.",
+        author: "Their name",
+      },
+    ],
+  }),
+  faq: () => ({
+    heading: "Questions and answers",
+    items: [
+      {
+        question: "Write a question people often ask?",
+        answer: "Answer it in a sentence or two.",
+      },
+    ],
+  }),
   cta: () => ({
     heading: "Ready to start?",
     primaryButton: {

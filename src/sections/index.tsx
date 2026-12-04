@@ -2,10 +2,12 @@ import type { Section } from "@/spec";
 import { aboutVariants } from "./about/About";
 import { contactVariants } from "./contact/Contact";
 import { ctaVariants } from "./cta/Cta";
+import { faqVariants } from "./faq/Faq";
 import { featuresVariants } from "./features/Features";
 import { footerVariants } from "./footer/Footer";
 import { heroVariants } from "./hero/Hero";
 import { servicesVariants } from "./services/Services";
+import { testimonialsVariants } from "./testimonials/Testimonials";
 import type { SectionContext } from "./types";
 
 export { indexMedia } from "./context";
@@ -18,7 +20,13 @@ export type {
   VariantMap,
 } from "./types";
 export { aboutVariants, contactVariants, footerVariants, heroVariants };
-export { ctaVariants, featuresVariants, servicesVariants };
+export {
+  ctaVariants,
+  faqVariants,
+  featuresVariants,
+  servicesVariants,
+  testimonialsVariants,
+};
 
 /**
  * Section types that have a component today. The other types of the spec
@@ -30,6 +38,8 @@ export const implementedSectionTypes = [
   "about",
   "services",
   "features",
+  "testimonials",
+  "faq",
   "contact",
   "cta",
   "footer",
@@ -52,6 +62,8 @@ export const sectionStylesheets = [
   "about/about.css",
   "services/services.css",
   "features/features.css",
+  "testimonials/testimonials.css",
+  "faq/faq.css",
   "contact/contact.css",
   "cta/cta.css",
   "footer/footer.css",
@@ -84,6 +96,14 @@ export function SectionView({
     }
     case "features": {
       const Variant = featuresVariants[section.variant];
+      return <Variant section={section} context={context} />;
+    }
+    case "testimonials": {
+      const Variant = testimonialsVariants[section.variant];
+      return <Variant section={section} context={context} />;
+    }
+    case "faq": {
+      const Variant = faqVariants[section.variant];
       return <Variant section={section} context={context} />;
     }
     case "cta": {

@@ -7,7 +7,9 @@ import {
   aboutVariants,
   contactVariants,
   ctaVariants,
+  faqVariants,
   featuresVariants,
+  testimonialsVariants,
   footerVariants,
   heroVariants,
   implementedSectionTypes,
@@ -51,6 +53,8 @@ describe("section registry", () => {
       about: aboutVariants,
       services: servicesVariants,
       features: featuresVariants,
+      testimonials: testimonialsVariants,
+      faq: faqVariants,
       cta: ctaVariants,
       contact: contactVariants,
       footer: footerVariants,
@@ -124,7 +128,7 @@ describe("markup follows the styling contract", () => {
 
   it("every stylesheet class belongs to a section block (no generic names)", () => {
     const blocks =
-      /^(section(-[a-z]+)?|hero|about|services|features|contact|cta|footer)(__|--|$)/;
+      /^(section(-[a-z]+)?|hero|about|services|features|testimonials|faq|contact|cta|footer)(__|--|$)/;
     expect([...classes].filter((name) => !blocks.test(name))).toEqual([]);
   });
 });

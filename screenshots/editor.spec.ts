@@ -60,7 +60,12 @@ test("the first page", async ({ page }) => {
   // fixture were answered locally; nothing else left the machine.
   expect(
     [...new Set(attempts.map((url) => new URL(url).hostname))].sort(),
-  ).toEqual(["assets.studio-north.example", "fonts.googleapis.com"]);
+  ).toEqual([
+    "assets.studio-north.example",
+    // The testimonial video's file host (drawn since P8.1b).
+    "cdn.open-doors.example",
+    "fonts.googleapis.com",
+  ]);
 });
 
 test("another page with a section selected", async ({ page }) => {

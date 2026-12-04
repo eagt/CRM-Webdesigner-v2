@@ -269,6 +269,8 @@ describe("add a section from the library", () => {
       "Add About",
       "Add Services",
       "Add Features",
+      "Add Testimonials",
+      "Add Questions and Answers",
       "Add Contact",
       "Add Call to Action",
       "Add Footer",

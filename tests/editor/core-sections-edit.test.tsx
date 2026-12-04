@@ -10,7 +10,7 @@ import { fixtureSpec } from "../renderer/helpers";
 // P8.1: every new section type can be added from the library and its text
 // edited in the form, with the change in the preview at once. Each part of
 // P8.1 adds its types to this list.
-const NEW_TYPES = ["features", "cta"] as const;
+const NEW_TYPES = ["features", "cta", "testimonials", "faq"] as const;
 
 const sectionCss = readSectionCss();
 const shell = () =>
@@ -41,7 +41,8 @@ describe.each(NEW_TYPES)("the %s section in the editor", (type) => {
       }),
     );
     const heading = screen.getByRole("textbox", {
-      name: "Heading (required)",
+      // Testimonials' heading is optional, so no "(required)" there.
+      name: /^Heading( \(required\))?$/,
     }) as HTMLInputElement;
     expect(heading.value).not.toBe("");
     fireEvent.change(heading, { target: { value: "A brand new heading" } });
