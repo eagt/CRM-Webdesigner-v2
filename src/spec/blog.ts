@@ -44,3 +44,21 @@ const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 export function postPageSlug(blogSlug: string, postSlug: string): string {
   return blogSlug === "" ? postSlug : `${blogSlug}/${postSlug}`;
 }
+
+/**
+ * How many pages the post list has (P8.4b): `postsPerPage` published posts
+ * each, and always at least one (the blog's page, even with no posts).
+ */
+export function listPageCount(published: number, postsPerPage: number): number {
+  return Math.max(1, Math.ceil(published / postsPerPage));
+}
+
+/**
+ * The slug of the list's page `n` (from 1): page 1 is the blog's page itself,
+ * the others are under it (`news/page/2`, or `page/2` when the blog is the
+ * home page).
+ */
+export function listPageSlug(blogSlug: string, n: number): string {
+  if (n <= 1) return blogSlug;
+  return blogSlug === "" ? `page/${n}` : `${blogSlug}/page/${n}`;
+}

@@ -65,7 +65,10 @@ const FIXTURE_HOMES = ["valid-restaurant", "valid-small", "valid-studio"];
 /** `/dev/site/variants/<slug>` for every page of the variants site. */
 const variantSlugs = loadVariants().pages.map((page) => page.slug);
 
-/** The pages of the variants blog's published posts (P8.4a). */
+/**
+ * The variants blog's pages besides the list (P8.4a, P8.4b): the list's second
+ * page (one post per page), then each published post's page.
+ */
 const postSlugs = siteSlugs(loadVariants()).filter(
   (slug) => !pageSlugs(loadVariants()).includes(slug),
 );
@@ -134,17 +137,18 @@ for (const slug of variantSlugs) {
   });
 }
 
-test("the variants blog has a page for each published post, and none for the draft", () => {
+test("the variants blog has a second list page and a page for each published post, none for the draft", () => {
   expect(postSlugs).toEqual([
+    "blog-post-default/page/2",
     "blog-post-default/a-rebrand-in-three-stages",
     "blog-post-default/we-moved",
   ]);
 });
 
 for (const slug of postSlugs) {
-  test(`blog post ${slug}`, async ({ page }) => {
+  test(`blog page ${slug}`, async ({ page }) => {
     await openStable(page, `/dev/site/${VARIANTS_FIXTURE}/${slug}`);
-    await shot(page, `post-${slug.replace("/", "-")}`);
+    await shot(page, `post-${slug.replaceAll("/", "-")}`);
   });
 }
 

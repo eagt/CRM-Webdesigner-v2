@@ -86,6 +86,7 @@ export function build<T extends SectionType>(
         })),
         href: "/blog",
         language: parsed.meta.language,
+        pagination: null,
       },
     },
   };

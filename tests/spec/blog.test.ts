@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   blogPage,
+  listPageCount,
+  listPageSlug,
   postPageSlug,
   publishedPosts,
   siteSpecSchema,
@@ -223,6 +225,55 @@ describe("a post's page must not take a page's address", () => {
         title: "Team",
         sections: [],
       });
+    });
+    expect(issuePaths(spec)).toEqual([]);
+  });
+});
+
+describe("the list's pages (P8.4b)", () => {
+  it("counts the list's pages from the published posts and postsPerPage, at least one", () => {
+    expect(listPageCount(0, 10)).toBe(1);
+    expect(listPageCount(10, 10)).toBe(1);
+    expect(listPageCount(11, 10)).toBe(2);
+    expect(listPageCount(3, 1)).toBe(3);
+  });
+
+  it("puts page 1 at the blog's page and the others under it", () => {
+    expect(listPageSlug("news", 1)).toBe("news");
+    expect(listPageSlug("news", 2)).toBe("news/page/2");
+    expect(listPageSlug("", 1)).toBe("");
+    expect(listPageSlug("", 3)).toBe("page/3");
+  });
+
+  const twoPages = (pageSlug: string, edit: (s: Json) => void = () => {}) =>
+    withBlog(
+      [post({ id: "a", slug: "a" }), post({ id: "b", slug: "b" })],
+      (s) => {
+        at(s, "blog", "settings").postsPerPage = 1;
+        (s.pages as Json[]).push({
+          id: "page_clash",
+          slug: pageSlug,
+          title: "Clash",
+          sections: [],
+        });
+        edit(s);
+      },
+    );
+
+  it("refuses a page at the address of one of the list's later pages", () => {
+    expect(issuePaths(twoPages("news/page/2"))).toContain("pages.2.slug");
+  });
+
+  it("accepts that address when the list has only one page", () => {
+    const spec = twoPages("news/page/2", (s) => {
+      at(s, "blog", "settings").postsPerPage = 10;
+    });
+    expect(issuePaths(spec)).toEqual([]);
+  });
+
+  it("does not count drafts: they make no list page", () => {
+    const spec = twoPages("news/page/2", (s) => {
+      at(s, "blog", "posts", 1).status = "draft";
     });
     expect(issuePaths(spec)).toEqual([]);
   });

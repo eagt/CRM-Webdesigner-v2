@@ -13,7 +13,13 @@ import {
   sitePathSchema,
   slugSchema,
 } from "./primitives";
-import { blogPage, postPageSlug, publishedPosts } from "./blog";
+import {
+  blogPage,
+  listPageCount,
+  listPageSlug,
+  postPageSlug,
+  publishedPosts,
+} from "./blog";
 import { endpointProblem, ownDomainProblem } from "./endpoint";
 import { mediaItemSchema, type MediaAccepts } from "./media";
 import { sectionRefs, sectionSchema } from "./sections";
@@ -485,6 +491,23 @@ export const siteSpecSchema = z
           fail(
             ["blog", "posts", i, "slug"],
             `The post's address /${slug} is a page's address already`,
+          );
+      });
+
+      // Nor may a page take the address of one of the list's later pages
+      // (P8.4b). Only lists of more than one page have those.
+      const pages = listPageCount(
+        published.size,
+        spec.blog.settings.postsPerPage,
+      );
+      const listSlugs = new Set<string>();
+      for (let n = 2; n <= pages; n++)
+        listSlugs.add(listPageSlug(blog.slug, n));
+      spec.pages.forEach((page, p) => {
+        if (listSlugs.has(page.slug))
+          fail(
+            ["pages", p, "slug"],
+            `/${page.slug} is the address of a page of the blog's post list`,
           );
       });
     }

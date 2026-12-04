@@ -493,7 +493,8 @@ export function loadVariants(): SiteSpec {
     redirects: [],
     blog: {
       posts: VARIANT_POSTS,
-      settings: { ...studio.blog.settings, categories: ["Process", "News"] },
+      // One post per page (P8.4b), so the list has a second page and a menu.
+      settings: { postsPerPage: 1, categories: ["Process", "News"] },
     },
   };
   // The first page doubles as `home` for the `page` links in the buttons above.

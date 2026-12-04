@@ -202,3 +202,30 @@
 .blog-post__back {
   margin: 0;
 }
+
+/* The menu of the list's pages (P8.4b): 44px targets in a wrapping row. The
+   page shown is in bold with no underline, besides `aria-current`. */
+.blog__pages-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blog__page-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--space-16) * 2.75);
+  min-height: calc(var(--space-16) * 2.75);
+  padding-inline: var(--space-8);
+}
+
+.blog__page-link--current {
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+  border-radius: var(--radius-control);
+}
