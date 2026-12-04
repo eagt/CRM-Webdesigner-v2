@@ -837,3 +837,12 @@
   background: var(--crm-color-subtle);
   color: var(--crm-color-text);
 }
+
+/* P8.2b: the items of a gallery, one row each (like the navigation rows). */
+.galleryItems {
+  display: grid;
+  gap: var(--crm-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

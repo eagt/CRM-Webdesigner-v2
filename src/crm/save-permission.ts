@@ -123,10 +123,15 @@ function siteWide(spec: SiteSpec): string {
   });
 }
 
-/** Everything a person without `delete` must not be able to drop, as 'kind:id'; navigation by count. */
+/**
+ * Everything a person without `delete` must not be able to drop, as 'kind:id';
+ * navigation links and the items of each gallery (P8.2b) by count, since they
+ * have no id of their own.
+ */
 function keptItems(spec: SiteSpec): {
   ids: Set<string>;
   nav: [number, number];
+  galleryItems: Map<string, number>;
 } {
   const ids = new Set<string>();
   for (const p of spec.pages) ids.add(`page:${p.id}`);
@@ -137,6 +142,7 @@ function keptItems(spec: SiteSpec): {
   return {
     ids,
     nav: [spec.navigation.header.length, spec.navigation.footer.length],
+    galleryItems: new Map(spec.galleries.map((g) => [g.id, g.items.length])),
   };
 }
 
@@ -214,7 +220,11 @@ export function denialsFor(
   const stays = keptItems(after);
   const removedItem = [...kept.ids].some((k) => !stays.ids.has(k));
   const removedLink = stays.nav[0] < kept.nav[0] || stays.nav[1] < kept.nav[1];
-  if ((removedItem || removedLink) && !has("delete")) denied.add("delete");
+  const removedGalleryItem = [...kept.galleryItems].some(
+    ([id, count]) => (stays.galleryItems.get(id) ?? count) < count,
+  );
+  if ((removedItem || removedLink || removedGalleryItem) && !has("delete"))
+    denied.add("delete");
 
   // The design, and publishing.
   if (

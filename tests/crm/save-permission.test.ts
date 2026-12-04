@@ -164,6 +164,8 @@ describe("deleting", () => {
     const cases: [string, (s: SiteSpec) => void][] = [
       ["media", (s) => void s.mediaLibrary.pop()],
       ["gallery", (s) => void s.galleries.pop()],
+      // P8.2b: an item of a gallery is content too.
+      ["gallery item", (s) => void s.galleries[0].items.pop()],
       ["form", (s) => void s.forms.pop()],
       ["header link", (s) => void s.navigation.header.pop()],
       ["footer link", (s) => void s.navigation.footer.pop()],
@@ -173,6 +175,18 @@ describe("deleting", () => {
       remove(after);
       expect(denials(team(), after), name).toContain("delete");
       expect(denials(team(["delete"]), after), name).not.toContain("delete");
+    }
+  });
+
+  it("adding a gallery item or changing its caption is site-wide content, not a delete (P8.2b)", () => {
+    const added = copy();
+    added.galleries[0].items.push({ mediaId: "img_work_1" });
+    const captioned = copy();
+    captioned.galleries[0].items[0].caption = "A new caption";
+    for (const after of [added, captioned]) {
+      // Site-wide: allowed with no section limit, refused with one.
+      expect(denials(team(), after)).toEqual([]);
+      expect(denials(team([], ["about"]), after)).toEqual(["site_wide"]);
     }
   });
 
