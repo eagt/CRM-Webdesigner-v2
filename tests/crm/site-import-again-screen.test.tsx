@@ -109,15 +109,27 @@ describe("ImportAgainScreen", () => {
     expect(view.read).toHaveBeenCalledTimes(2);
   });
 
-  it("a conflict says so; Try Again sends the same write without reading again", async () => {
+  it("a conflict says so, and offers no Try Again (the same version would conflict again)", async () => {
+    const view = setup(undefined, async () => ({
+      ok: false,
+      failure: { code: "conflict", ...FAILURE.conflict },
+    }));
+    fireEvent.click(button(UI.again.submit));
+    await screen.findByRole("heading", { name: FAILURE.conflict.title });
+    expect(screen.queryByRole("button", { name: UI.tryAgain })).toBeNull();
+    expect(screen.getByRole("link", { name: UI.again.back })).toBeTruthy();
+    expect(view.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed write that can be retried sends the same write without reading again", async () => {
     let calls = 0;
     const view = setup(undefined, async () =>
       calls++ === 0
-        ? { ok: false, failure: { code: "conflict", ...FAILURE.conflict } }
+        ? { ok: false, failure: { code: "ai_failed", ...FAILURE.ai_failed } }
         : DONE,
     );
     fireEvent.click(button(UI.again.submit));
-    await screen.findByRole("heading", { name: FAILURE.conflict.title });
+    await screen.findByRole("heading", { name: FAILURE.ai_failed.title });
     fireEvent.click(button(UI.tryAgain));
     await waitFor(() => expect(view.run).toHaveBeenCalledTimes(2));
     expect(view.read).toHaveBeenCalledTimes(1);

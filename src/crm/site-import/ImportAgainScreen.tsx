@@ -19,7 +19,8 @@ import type {
  * kept. The steps are props (server actions on the page).
  *
  * One request at a time; focus moves to each new panel's heading. A failure
- * says what happened; "Try Again" sends the same request.
+ * says what happened; "Try Again" sends the same request, except after a
+ * conflict, where only loading the page again can help.
  */
 
 export type ImportAgainState =
@@ -29,7 +30,8 @@ export type ImportAgainState =
   | {
       step: "failed";
       failure: Pick<ImportFailure, "title" | "body">;
-      retry: Retry;
+      /** `null`: asking again cannot help (a conflict: reload the page). */
+      retry: Retry | null;
     }
   | { step: "done"; version: number; notes: string[] };
 
@@ -99,7 +101,10 @@ export function ImportAgainScreen({
       setState({
         step: "failed",
         failure: outcome ? outcome.failure : UI.noResponse,
-        retry: { kind: "import", request, read: done },
+        retry:
+          outcome?.failure.code === "conflict"
+            ? null
+            : { kind: "import", request, read: done },
       });
     }
   }
@@ -126,6 +131,7 @@ export function ImportAgainScreen({
   function retry() {
     if (state.step !== "failed") return;
     const { retry: again } = state;
+    if (!again) return;
     if (again.kind === "read") void doRead();
     else void doImport(again.request, again.read);
   }
@@ -190,13 +196,15 @@ export function ImportAgainScreen({
           {titled(state.failure.title)}
           <p>{state.failure.body}</p>
           <div className={styles.buttons}>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={retry}
-            >
-              {UI.tryAgain}
-            </button>
+            {state.retry ? (
+              <button
+                type="button"
+                className={styles.primaryButton}
+                onClick={retry}
+              >
+                {UI.tryAgain}
+              </button>
+            ) : null}
             {back}
           </div>
         </section>

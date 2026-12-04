@@ -80,7 +80,7 @@ export const IMPORT_AGAIN_STATES = {
   "again-failed": {
     step: "failed",
     failure: FAILURE.conflict,
-    retry: { kind: "read" },
+    retry: null,
   },
   "again-done": {
     step: "done",
