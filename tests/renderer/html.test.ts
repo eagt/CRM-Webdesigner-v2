@@ -165,9 +165,9 @@ describe("renderPageHtml", () => {
   it("leaves a section type without a component out", () => {
     const restaurant = fixtureSpec("valid-restaurant");
     const page = renderPageHtml(restaurant, "menu", options);
-    // Only the about section renders; pricing, faq and custom have no component yet.
+    // About and FAQ render; pricing and custom have no component yet.
     expect(page).toContain("<main");
-    expect(page.match(/<section /g)).toHaveLength(1);
+    expect(page.match(/<section /g)).toHaveLength(2);
   });
 
   it("is the same bytes every time (no clock, no randomness)", () => {

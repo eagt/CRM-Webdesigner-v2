@@ -144,7 +144,12 @@ for (const width of WIDTHS) {
         page,
       }) => {
         await open(page, target);
-        await page.addStyleTag({ content: "video, iframe { display: none; }" });
+        // `!important`: an embed's own class rule (`.section-visual__frame`)
+        // would otherwise win over a plain element selector (seen once the
+        // restaurant's YouTube testimonial was drawn, P8.1b).
+        await page.addStyleTag({
+          content: "video, iframe { display: none !important; }",
+        });
         // Number the controls in document order, then walk the page with Tab.
         const count = await page.evaluate((selector) => {
           const all = [...document.querySelectorAll(selector)].filter((el) =>

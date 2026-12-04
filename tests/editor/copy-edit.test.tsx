@@ -492,22 +492,21 @@ describe("other states", () => {
   });
 
   it("edits a type that has no design yet, and says the preview will not show it", async () => {
-    const { container } = shell();
+    // Pricing has no design until P8.1c (FAQ was the example before P8.1b).
+    const { container } = shell(fixtureSpec("valid-restaurant"));
     fireEvent.click(
       within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
         "button",
-        { name: /^Services/ },
+        { name: /^Menu/ },
       ),
     );
-    const faq = rows().findIndex((row) =>
-      /Questions and answers/.test(row.textContent ?? ""),
+    const pricing = rows().findIndex((row) =>
+      /Pricing/.test(row.textContent ?? ""),
     );
-    fireEvent.click(select(faq));
-    const form = panel(/^Edit Questions and answers/);
+    fireEvent.click(select(pricing));
+    const form = panel(/^Edit Pricing/);
     expect(within(form).getByText(/no design yet/)).toBeTruthy();
-    expect(
-      within(form).getByRole("group", { name: "Question 1" }),
-    ).toBeTruthy();
+    expect(within(form).getByRole("group", { name: "Plan 1" })).toBeTruthy();
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
 

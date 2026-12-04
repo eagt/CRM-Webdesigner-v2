@@ -46,6 +46,7 @@ describe("which sections a page renders", () => {
       "hero",
       "about",
       "features",
+      "testimonials",
       "cta",
     ]);
     expect(plan.footers.map((s) => s.type)).toEqual(["footer"]);
@@ -76,11 +77,10 @@ describe("which sections a page renders", () => {
       "about",
       "services",
       "features",
+      "testimonials",
       "cta",
     ]);
-    expect(plan.skipped.map((s) => [s.type, s.reason])).toEqual([
-      ["testimonials", "unimplemented"],
-    ]);
+    expect(plan.skipped).toEqual([]);
   });
 
   it("keeps hidden and unimplemented apart: hidden wins for a hidden section of any type", () => {

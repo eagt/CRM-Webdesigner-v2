@@ -166,6 +166,58 @@ function variantSections(): [string, Section][] {
       primaryButton: cta.primaryButton,
     }),
   ]);
+  const quotes = [
+    {
+      quote:
+        "They listened for a whole morning before drawing anything. The new identity feels like us, only sharper.",
+      author: "Maya Okafor",
+      role: "Founder, Okafor & Daughters",
+      avatar: "img_maya",
+    },
+    {
+      quote: `Our ${LONG_WORD} finally has a website people enjoy using.`,
+      author: "Lena Brandt",
+      role: "Partner",
+      avatar: "img_lena",
+    },
+    { quote: "On time, on budget, and kind.", author: "Sam" },
+  ];
+  for (const variant of sectionVariants.testimonials)
+    out.push([
+      `testimonials-${variant}`,
+      section(
+        "testimonials",
+        variant,
+        { heading: "What our clients say", items: quotes },
+        ["img_maya", "img_lena"],
+      ),
+    ]);
+  out.push([
+    "testimonials-single-no-heading",
+    section("testimonials", "single", { items: quotes.slice(0, 1) }, [
+      "img_maya",
+    ]),
+  ]);
+  const questions = [
+    [
+      "How long does a brand identity take?",
+      "Usually six to eight weeks, from the first workshop to the final files.",
+    ],
+    [
+      `Can you work with our ${LONG_WORD}'s existing guidelines?`,
+      "Yes. We start from what you have and change only what needs to change.\n\nWe will tell you plainly if something is holding you back.",
+    ],
+    ["Do you work outside London?", "Yes, with teams all over Europe."],
+  ].map(([question, answer]) => ({ question, answer }));
+  for (const variant of sectionVariants.faq)
+    out.push([
+      `faq-${variant}`,
+      section("faq", variant, {
+        heading: "Questions we hear a lot",
+        intro: "If yours is not here, ask us.",
+        items: questions,
+      }),
+    ]);
   const details = {
     heading: "Say hello",
     intro: "We answer every message within one working day.",

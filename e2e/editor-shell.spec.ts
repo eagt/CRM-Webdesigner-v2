@@ -158,7 +158,12 @@ test("the shell shows a stored site: its pages, its sections and a live preview"
   // Only the site's own font stylesheet and its fixture images were tried.
   expect(
     [...new Set(attempts.map((url) => new URL(url).hostname))].sort(),
-  ).toEqual(["assets.studio-north.example", "fonts.googleapis.com"]);
+  ).toEqual([
+    "assets.studio-north.example",
+    // The testimonial video's file host (drawn since P8.1b).
+    "cdn.open-doors.example",
+    "fonts.googleapis.com",
+  ]);
 });
 
 test("the shell and the site in its preview meet WCAG 2.2 AA (axe, with contrast)", async ({

@@ -18,5 +18,6 @@ export const uiText = {
   address: "Address",
   hours: "Opening hours",
   footerNav: "Footer",
+  testimonials: "Testimonials",
   videoFallback: "Your browser cannot play this video.",
 } as const;
