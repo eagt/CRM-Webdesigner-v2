@@ -5,7 +5,12 @@ import { Frame } from "../shared/Frame";
 import { uiText } from "../shared/strings";
 import { headingId, paragraphs } from "../shared/text";
 import { Visual } from "../shared/Visual";
-import type { SectionContext, SectionProps, VariantMap } from "../types";
+import type {
+  BlogPagination,
+  SectionContext,
+  SectionProps,
+  VariantMap,
+} from "../types";
 
 /**
  * The blog (P8.4a). `blogPost` is the post list: the published posts of
@@ -63,9 +68,72 @@ function PostTags({ tags }: { tags: readonly string[] }) {
   );
 }
 
+/**
+ * The menu of the list's pages (P8.4b): newer, every page by number (the one
+ * shown marked `aria-current`), older. A `nav` named after the list, so two
+ * lists with different headings have different names. No script: each page
+ * is a page of its own.
+ */
+function Pagination({
+  pagination,
+  heading,
+}: {
+  pagination: BlogPagination;
+  heading: string | undefined;
+}) {
+  const { current, pages } = pagination;
+  const at = (n: number) => pages.find((p) => p.number === n);
+  const newer = at(current - 1);
+  const older = at(current + 1);
+  return (
+    <nav className="blog__pages" aria-label={uiText.blogPages(heading)}>
+      <ul className="blog__pages-list" role="list">
+        {newer ? (
+          <li>
+            <a
+              className="section-link blog__page-link"
+              href={newer.href}
+              rel="prev"
+            >
+              {uiText.newerPosts}
+            </a>
+          </li>
+        ) : null}
+        {pages.map((page) => (
+          <li key={page.number}>
+            <a
+              className={
+                page.number === current
+                  ? "section-link blog__page-link blog__page-link--current"
+                  : "section-link blog__page-link"
+              }
+              href={page.href}
+              aria-label={uiText.pageNumber(page.number)}
+              aria-current={page.number === current ? "page" : undefined}
+            >
+              {page.number}
+            </a>
+          </li>
+        ))}
+        {older ? (
+          <li>
+            <a
+              className="section-link blog__page-link"
+              href={older.href}
+              rel="next"
+            >
+              {uiText.olderPosts}
+            </a>
+          </li>
+        ) : null}
+      </ul>
+    </nav>
+  );
+}
+
 function BlogList({ section, context }: SectionProps<"blogPost">) {
   const { heading, intro } = section.content;
-  const { posts, language } = context.blog;
+  const { posts, language, pagination } = context.blog;
   return (
     <Frame
       section={section}
@@ -131,6 +199,9 @@ function BlogList({ section, context }: SectionProps<"blogPost">) {
             })}
           </ul>
         )}
+        {pagination ? (
+          <Pagination pagination={pagination} heading={heading} />
+        ) : null}
       </div>
     </Frame>
   );

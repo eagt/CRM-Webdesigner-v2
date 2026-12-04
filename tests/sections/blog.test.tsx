@@ -247,3 +247,76 @@ describe("A post's page (BlogPostView)", () => {
     await expectNoA11yViolations(container);
   });
 });
+
+describe("Blog post list: the menu of its pages (P8.4b)", () => {
+  const pages = [1, 2, 3].map((number) => ({
+    number,
+    href: number === 1 ? "/blog" : `/blog/page/${number}`,
+  }));
+  const onPage = (current: number, content?: Json) => {
+    const built = list(content ? { replaceContent: content } : {});
+    return renderSection({
+      ...built,
+      context: {
+        ...built.context,
+        blog: { ...built.context.blog, pagination: { current, pages } },
+      },
+    });
+  };
+  const menu = () =>
+    screen.getByRole("navigation", { name: "Pages of From the bakery" });
+
+  it("is a named menu with a link to every page, the current one marked", async () => {
+    const { container } = onPage(2);
+    const links = within(menu()).getAllByRole("link");
+    expect(links.map((a) => a.textContent)).toEqual([
+      "Newer posts",
+      "1",
+      "2",
+      "3",
+      "Older posts",
+    ]);
+    const current = within(menu()).getByRole("link", { name: "Page 2" });
+    expect(current.getAttribute("aria-current")).toBe("page");
+    expect(
+      within(menu())
+        .getAllByRole("link", { name: /^Page / })
+        .filter((a) => a.hasAttribute("aria-current")),
+    ).toHaveLength(1);
+    await expectNoA11yViolations(container);
+  });
+
+  it("links newer to the page before and older to the page after", () => {
+    onPage(2);
+    const newer = within(menu()).getByRole("link", { name: "Newer posts" });
+    const older = within(menu()).getByRole("link", { name: "Older posts" });
+    expect(newer.getAttribute("href")).toBe("/blog");
+    expect(newer.getAttribute("rel")).toBe("prev");
+    expect(older.getAttribute("href")).toBe("/blog/page/3");
+    expect(older.getAttribute("rel")).toBe("next");
+  });
+
+  it("has no newer link on the first page and no older link on the last", () => {
+    const { unmount } = onPage(1);
+    expect(
+      within(menu()).queryByRole("link", { name: "Newer posts" }),
+    ).toBeNull();
+    unmount();
+    onPage(3);
+    expect(
+      within(menu()).queryByRole("link", { name: "Older posts" }),
+    ).toBeNull();
+  });
+
+  it("is named after the blog when the list has no heading", () => {
+    onPage(1, {});
+    expect(
+      screen.getByRole("navigation", { name: "Pages of the blog" }),
+    ).toBeTruthy();
+  });
+
+  it("is not there when the posts fit on one page", () => {
+    renderSection(list());
+    expect(screen.queryByRole("navigation")).toBeNull();
+  });
+});

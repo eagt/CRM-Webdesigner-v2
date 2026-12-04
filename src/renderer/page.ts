@@ -1,6 +1,8 @@
 import { indexMedia, isImplemented, type SectionContext } from "@/sections";
 import {
   blogPage,
+  listPageCount,
+  listPageSlug,
   postPageSlug,
   publishedPosts,
   type BlogPost,
@@ -10,6 +12,7 @@ import {
   type SiteSpec,
 } from "@/spec";
 import { pageHead, type HeadOptions, type PageHead } from "./head";
+import { pageText } from "./strings";
 import {
   createHrefOf,
   pageFilePath,
@@ -77,6 +80,8 @@ export interface PagePlan {
   page: Page;
   /**
    * A post's page (P8.4a): the post, drawn by `BlogPostView` in `<main>`.
+   * (A later page of the post list, P8.4b, is the blog's page again: `post`
+   * is `null` and `context.blog` holds that page's posts.)
    * `null` for a page of the spec.
    */
   post: BlogPost | null;
@@ -135,11 +140,60 @@ export function postPages(
 }
 
 /**
- * Every address of the site, in order: the pages of the spec, then the posts'
- * pages (P8.4a). What the live site and the export write, one file each.
+ * The later pages of the post list (P8.4b): page 2 onwards, each holding the
+ * next `postsPerPage` published posts. None while they fit on one page (the
+ * blog's own page is page 1), and none when no page shows the list.
+ */
+export function listPages(
+  spec: SiteSpec,
+): { slug: string; number: number; blog: Page }[] {
+  const blog = blogPage(spec);
+  if (!blog) return [];
+  const count = listPageCount(
+    publishedPosts(spec.blog).length,
+    spec.blog.settings.postsPerPage,
+  );
+  return Array.from({ length: count - 1 }, (_, i) => ({
+    slug: listPageSlug(blog.slug, i + 2),
+    number: i + 2,
+    blog,
+  }));
+}
+
+/**
+ * Every address of the site, in order: the pages of the spec, the post
+ * list's later pages (P8.4b), then the posts' pages (P8.4a). What the live
+ * site and the export write, one file each.
  */
 export function siteSlugs(spec: SiteSpec): string[] {
-  return [...pageSlugs(spec), ...postPages(spec).map((route) => route.slug)];
+  return [
+    ...pageSlugs(spec),
+    ...listPages(spec).map((route) => route.slug),
+    ...postPages(spec).map((route) => route.slug),
+  ];
+}
+
+/**
+ * A later page of the post list as a page: the blog's page with its own
+ * slug, an id of its own (so no header link is marked current) and "page n"
+ * in its title.
+ */
+function listAsPage(blog: Page, slug: string, n: number): Page {
+  const seoTitle = blog.seo?.title;
+  return {
+    ...blog,
+    id: `${blog.id}__page_${n}`,
+    slug,
+    title: pageText.listPage(blog.title, n),
+    ...(blog.seo
+      ? {
+          seo: {
+            ...blog.seo,
+            ...(seoTitle ? { title: pageText.listPage(seoTitle, n) } : {}),
+          },
+        }
+      : {}),
+  };
 }
 
 /** A post's page as a page: see `PagePlan.page`. */
@@ -166,8 +220,9 @@ function postAsPage(
 }
 
 /**
- * Plan one page. `slug` is `""` for the home page, or a post's page
- * (`siteSlugs`). Throws a `RangeError` for any other slug, a draft's too.
+ * Plan one page. `slug` is `""` for the home page, a later page of the post
+ * list or a post's page (`siteSlugs`). Throws a `RangeError` for any other
+ * slug, a draft's too.
  */
 export function planPage(
   spec: SiteSpec,
@@ -176,12 +231,22 @@ export function planPage(
 ): PagePlan {
   let page = findPage(spec, slug);
   let post: BlogPost | null = null;
+  /** The number of the post list's page this is, or `null` for any other page. */
+  let listNumber: number | null = null;
+  const blog = blogPage(spec);
+  if (page && blog && page.id === blog.id) listNumber = 1;
   if (!page) {
+    const list = listPages(spec).find((r) => r.slug === slug);
     const route = postPages(spec).find((r) => r.slug === slug);
-    if (!route)
+    if (list) {
+      listNumber = list.number;
+      page = listAsPage(list.blog, slug, list.number);
+    } else if (route) {
+      post = route.post;
+      page = postAsPage(route.post, slug, route.blog, options);
+    } else {
       throw new RangeError(`The spec has no page with slug "${slug}"`);
-    post = route.post;
-    page = postAsPage(route.post, slug, route.blog, options);
+    }
   }
 
   const single =
@@ -246,8 +311,12 @@ export function planPage(
     external: link.target.kind === "external",
   }));
 
-  const blog = blogPage(spec);
   const from = page.slug;
+  const perPage = spec.blog.settings.postsPerPage;
+  const published = blog ? publishedPosts(spec.blog) : [];
+  const listCount = listPageCount(published.length, perPage);
+  // A list page shows its own posts; any other page with a list, the first page.
+  const shown = (listNumber ?? 1) - 1;
   return {
     page,
     post,
@@ -271,13 +340,26 @@ export function planPage(
       hrefOf,
       blog: {
         posts: blog
-          ? publishedPosts(spec.blog).map((p) => ({
-              post: p,
-              href: pageHref(from, postPageSlug(blog.slug, p.slug), options),
-            }))
+          ? published
+              .slice(shown * perPage, (shown + 1) * perPage)
+              .map((p) => ({
+                post: p,
+                href: pageHref(from, postPageSlug(blog.slug, p.slug), options),
+              }))
           : [],
         href: blog ? pageHref(from, blog.slug, options) : null,
         language: spec.meta.language,
+        // Only the list's own pages have the menu, and only when there are two or more.
+        pagination:
+          blog && listNumber !== null && listCount > 1
+            ? {
+                current: listNumber,
+                pages: Array.from({ length: listCount }, (_, i) => ({
+                  number: i + 1,
+                  href: pageHref(from, listPageSlug(blog.slug, i + 1), options),
+                })),
+              }
+            : null,
       },
     },
   };

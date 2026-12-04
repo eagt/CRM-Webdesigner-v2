@@ -35,4 +35,10 @@ export const uiText = {
   inCategory: (category: string) => `In ${category}`,
   tags: "Tags",
   allPosts: "All posts",
+  /** The menu of the post list's pages (P8.4b), named after the list. */
+  blogPages: (heading: string | undefined) =>
+    heading ? `Pages of ${heading}` : "Pages of the blog",
+  pageNumber: (n: number) => `Page ${n}`,
+  newerPosts: "Newer posts",
+  olderPosts: "Older posts",
 } as const;

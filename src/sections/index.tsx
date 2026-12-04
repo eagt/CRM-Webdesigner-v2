@@ -20,6 +20,7 @@ export { BlogPostView } from "./blog/Blog";
 export type {
   BlogContext,
   BlogEntry,
+  BlogPagination,
   ButtonContent,
   LinkTarget,
   MediaIndex,

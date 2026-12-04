@@ -62,6 +62,16 @@ export interface BlogContext {
   href: string | null;
   /** `meta.language`, to write a post's date in the site's language. */
   language: string;
+  /**
+   * The post list's pages (P8.4b), on a page of the list when there are two
+   * or more: the one shown (from 1) and the address of each. `null` elsewhere.
+   */
+  pagination: BlogPagination | null;
+}
+
+export interface BlogPagination {
+  current: number;
+  pages: readonly { number: number; href: string }[];
 }
 
 export interface SectionProps<T extends SectionType> {
