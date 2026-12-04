@@ -188,7 +188,43 @@ export const exampleSections: Record<SectionType, Json> = {
     ["media_hero"],
   ),
   blogPost: section("blogPost", "default", {}),
-  custom: section("custom", "default", { blocks: [] }),
+  custom: section(
+    "custom",
+    "default",
+    {
+      blocks: [
+        { kind: "heading", heading: "Our kitchen" },
+        {
+          kind: "text",
+          body: "Everything is baked here.\n\nNothing is frozen.",
+        },
+        { kind: "image", image: "media_hero" },
+        { kind: "button", label: "See the menu", target: link },
+        {
+          kind: "columns",
+          columns: [
+            {
+              blocks: [
+                { kind: "heading", heading: "Mornings" },
+                { kind: "text", body: "Bread from 7am." },
+              ],
+            },
+            {
+              blocks: [
+                { kind: "image", image: "media_hero" },
+                {
+                  kind: "button",
+                  label: "Book a table",
+                  target: { kind: "page", pageId: "page_home" },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    ["media_hero"],
+  ),
 };
 
 /** A video of the media library, used by the examples. */

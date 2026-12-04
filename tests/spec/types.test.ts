@@ -184,9 +184,15 @@ describe("types inferred from the schema", () => {
     expectTypeOf<SectionOf<"blogPost">["content"]>().toEqualTypeOf<
       Record<string, never>
     >();
-    expectTypeOf<SectionOf<"custom">["content"]["blocks"]>().toEqualTypeOf<
-      []
+    type Block = SectionOf<"custom">["content"]["blocks"][number];
+    expectTypeOf<Block["kind"]>().toEqualTypeOf<
+      "heading" | "text" | "image" | "button" | "columns"
     >();
+    type Columns = Extract<Block, { kind: "columns" }>;
+    // A column holds every block but columns: one level of columns only.
+    expectTypeOf<
+      Columns["columns"][number]["blocks"][number]["kind"]
+    >().toEqualTypeOf<"heading" | "text" | "image" | "button">();
   });
 
   it("narrowing on type narrows content", () => {

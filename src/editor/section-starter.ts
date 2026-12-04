@@ -89,6 +89,15 @@ const STARTERS: Record<LibraryType, Starter> = {
       target: { kind: "anchor", anchorId: "contact" },
     },
   }),
+  custom: () => ({
+    blocks: [
+      { kind: "heading", heading: "A section of your own" },
+      {
+        kind: "text",
+        body: "Build it from headings, text, images, buttons and columns.",
+      },
+    ],
+  }),
   contact: () => ({
     heading: "Get in touch",
     address: "Add your address here.",

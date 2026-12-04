@@ -23,14 +23,18 @@ const kinds = (fields: Field[]) =>
 const context = { pages: [{ id: "page_home", title: "Home" }] };
 
 describe("fieldsFor", () => {
-  it.each(implementedSectionTypes)(
+  it.each(implementedSectionTypes.filter((type) => type !== "custom"))(
     "%s (a type with a component) has a form",
     (type) => {
       expect(fieldsFor(type).length).toBeGreaterThan(0);
     },
   );
 
-  it("is read for every type of the spec, and is empty only where the content is a placeholder", () => {
+  it("leaves a custom section's blocks out: they have their own panel (P8.3b)", () => {
+    expect(fieldsFor("custom")).toEqual([]);
+  });
+
+  it("is read for every type of the spec, and is empty only where the content is a placeholder or has its own panel", () => {
     const empty = sectionTypes.filter((type) => fieldsFor(type).length === 0);
     expect(empty.sort()).toEqual(["blogPost", "custom"]);
   });

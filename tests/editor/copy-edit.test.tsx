@@ -492,20 +492,20 @@ describe("other states", () => {
   });
 
   it("says a type that has no design yet is not shown in the preview", async () => {
-    // Since P8.1d every type with text has a design; custom (P8.3) has neither
-    // yet. Before, FAQ, then Pricing, then Gallery were the example here.
+    // Since P8.3 every type but the blog post (P8.4) has a design. Before,
+    // FAQ, then Pricing, then Gallery, then Custom were the example here.
     const { container } = shell(fixtureSpec("valid-restaurant"));
     fireEvent.click(
       within(screen.getByRole("navigation", { name: "Pages" })).getByRole(
         "button",
-        { name: /^Menu/ },
+        { name: /^Find us|^Visit/ },
       ),
     );
-    const custom = rows().findIndex((row) =>
-      /Custom/.test(row.textContent ?? ""),
+    const post = rows().findIndex((row) =>
+      /Blog post/.test(row.textContent ?? ""),
     );
-    fireEvent.click(select(custom));
-    const form = panel(/^Edit Custom/);
+    fireEvent.click(select(post));
+    const form = panel(/^Edit Blog post/);
     expect(within(form).getByText(/no design yet/)).toBeTruthy();
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });

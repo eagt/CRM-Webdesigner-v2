@@ -7,6 +7,7 @@ import {
   aboutVariants,
   contactVariants,
   ctaVariants,
+  customVariants,
   faqVariants,
   featuresVariants,
   galleryVariants,
@@ -62,6 +63,7 @@ describe("section registry", () => {
       team: teamVariants,
       gallery: galleryVariants,
       cta: ctaVariants,
+      custom: customVariants,
       contact: contactVariants,
       footer: footerVariants,
     };
@@ -84,11 +86,12 @@ describe("section registry", () => {
   });
 
   it("renders nothing for a type without a component (yet)", () => {
-    expect(isImplemented("custom")).toBe(false);
+    // Custom sections have a design since P8.3; blogPost has none until P8.4.
+    expect(isImplemented("blogPost")).toBe(false);
     const built = build("hero", "split");
-    const custom = example("custom") as unknown as Section;
+    const post = example("blogPost") as unknown as Section;
     const { container } = render(
-      <SectionView section={custom} context={built.context} />,
+      <SectionView section={post} context={built.context} />,
     );
     expect(container.innerHTML).toBe("");
   });
@@ -134,7 +137,7 @@ describe("markup follows the styling contract", () => {
 
   it("every stylesheet class belongs to a section block (no generic names)", () => {
     const blocks =
-      /^(section(-[a-z]+)?|hero|about|services|features|testimonials|faq|pricing|team|gallery|contact|cta|footer)(__|--|$)/;
+      /^(section(-[a-z]+)?|hero|about|services|features|testimonials|faq|pricing|team|gallery|contact|cta|custom|footer)(__|--|$)/;
     expect([...classes].filter((name) => !blocks.test(name))).toEqual([]);
   });
 });

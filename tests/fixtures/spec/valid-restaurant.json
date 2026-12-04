@@ -294,7 +294,41 @@
           "type": "custom",
           "variant": "default",
           "content": {
-            "blocks": []
+            "blocks": [
+              { "kind": "heading", "heading": "How we cook" },
+              {
+                "kind": "text",
+                "body": "Everything is made in our kitchen each morning.\n\nThe pizza oven is lit at ten."
+              },
+              {
+                "kind": "columns",
+                "columns": [
+                  {
+                    "blocks": [
+                      { "kind": "heading", "heading": "Vegetarian" },
+                      {
+                        "kind": "text",
+                        "body": "Every course has a vegetarian choice."
+                      }
+                    ]
+                  },
+                  {
+                    "blocks": [
+                      { "kind": "heading", "heading": "Gluten free" },
+                      {
+                        "kind": "text",
+                        "body": "Ask for our gluten-free bread."
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "button",
+                "label": "Book a Table",
+                "target": { "kind": "anchor", "anchorId": "book" }
+              }
+            ]
           },
           "media": [],
           "visible": true

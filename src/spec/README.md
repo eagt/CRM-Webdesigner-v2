@@ -155,7 +155,8 @@ A form may only post to a third-party service, so an exported site never depends
 - **Video sources:** `upload` (our storage, copied on export), `url` (client-hosted, link kept), `youtube` and `vimeo` (provider id only, so the renderer builds the embed address itself and no arbitrary iframe address can be stored).
 - **Links** live in `navigation`, not in section content (the footer section has none). Buttons target a page, an external URL or an anchor on the same page.
 - **Adding a section type:** add its entry to `sectionVariants`, its schema to the union, and a case to `sectionRefs` (the compiler flags a missing case), then add an example and bad-content cases in `tests/spec/`.
-- **Placeholders** `blogPost` (P8.4) and `custom` (P8.3) accept only empty content, so nothing can be stored in a shape those tasks may change.
+- **Placeholder** `blogPost` (P8.4) accepts only empty content, so nothing can be stored in a shape that task may change.
+- **Custom sections** (P8.3): `content.blocks` is a list of blocks, each with a `kind`: `heading` (`heading`), `text` (`body`, paragraphs split by a blank line), `image` (`image`, an image of the library), `button` (`label`, `target`) and `columns` (two or three `columns`, each with at least one block of the other four kinds: one level only). The list may be empty, because the placeholder before P8.3 stored `blocks: []`. `sectionRefs` follows the blocks into the columns.
 
 ## Fixtures
 
