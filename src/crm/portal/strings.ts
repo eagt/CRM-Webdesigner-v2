@@ -7,6 +7,7 @@ export const PORTAL = {
     openEditor: "Open the Editor",
     editAnswers: "Edit Answers",
     writeSite: "Write My Site",
+    importAgain: "Import Again",
   },
   listTitle: "Your projects",
   newSite: "New Site",

@@ -7,6 +7,7 @@ import {
 import {
   readSites,
   readUsage,
+  E2E_PROJECT_ID,
   removeTestOrganisation,
   requireLocalStack,
   seedTestOrganisation,
@@ -174,4 +175,55 @@ test("paste a URL, confirm the colours, get an editable, versioned site", async 
       /^fonts\.(googleapis|gstatic)\.com$/,
     );
   }
+});
+
+test("Import Again from the project page: the next version, the design kept (P7.11)", async ({
+  page,
+}) => {
+  await blockOtherHosts(page);
+  const [before] = await readSites(stack);
+  const v1 = siteSpecSchema.parse(before!.versions[0]!.spec);
+  const aiBefore = fakeAi.requests.length;
+
+  await page.goto(`${SERVER}/projects/${E2E_PROJECT_ID}`);
+  await page
+    .getByRole("region", { name: "Site tools" })
+    .getByRole("link", { name: "Import Again" })
+    .click();
+  await expect(page).toHaveURL(
+    `${SERVER}/sites/${before!.siteId}/import-again`,
+  );
+  await expect(
+    page.getByRole("heading", { name: "Read fennel.example again" }),
+  ).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Import Again" }).click();
+  const done = page.getByRole("heading", {
+    name: "The site is imported again",
+  });
+  await expect(done).toBeFocused({ timeout: 90_000 });
+  await expect(page.getByText(/It is saved as version 2\./)).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+  expect(fakeAi.requests).toHaveLength(aiBefore + 1);
+  const usage = await readUsage(stack);
+  expect(usage).toHaveLength(2);
+  expect(usage).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ kind: "create", calls: 1 }),
+      expect.objectContaining({ kind: "all", calls: 1 }),
+    ]),
+  );
+
+  const [after] = await readSites(stack);
+  expect(after!.versions.map((v) => v.version)).toEqual([1, 2]);
+  // Version 1 is as it was; version 2 keeps the design, pictures and redirects.
+  expect(after!.versions[0]!.spec).toEqual(before!.versions[0]!.spec);
+  const v2 = siteSpecSchema.parse(after!.versions[1]!.spec);
+  expect(after!.versions[1]!.changeSummary).toBe(
+    "Imported again from fennel.example",
+  );
+  expect(v2.design).toEqual(v1.design);
+  expect(v2.mediaLibrary).toEqual(v1.mediaLibrary);
+  expect(v2.redirects).toEqual(v1.redirects);
 });

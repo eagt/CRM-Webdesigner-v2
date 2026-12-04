@@ -111,7 +111,7 @@ export const FAILURE: Record<FailureCode, { title: string; body: string }> = {
   },
   no_answers: {
     title: "This site has no saved answers",
-    body: "It was not made from the questionnaire, so there is nothing to write it from. Nothing was changed.",
+    body: "It was imported from an existing site, not made from the questionnaire, so there are no answers to write it from. Nothing was changed. To write it again from the old site, use Import Again on the project page.",
   },
   conflict: {
     title: "Someone saved a newer version",

@@ -6,6 +6,7 @@ import {
   type SiteTextCheck,
   type SkippedPage,
 } from "@/scrape";
+import { SiteRepositoryError } from "../sites";
 import { FAILURE, NOTES } from "./strings";
 
 /**
@@ -47,6 +48,10 @@ export const IMPORT_FAILURE_CODES = [
   "limit_site",
   "busy",
   "save_failed",
+  // P7.11: Import Again on a stored site.
+  "site_not_found",
+  "not_url_site",
+  "conflict",
   "unknown",
 ] as const;
 
@@ -105,6 +110,11 @@ export function importFailureCode(error: unknown): ImportFailureCode {
     return error.code === "no_text" ? "no_text" : "invalid_url";
   }
   if (error instanceof AiGenerationError) return "ai_failed";
+  // P7.11: a stored site that is gone, or saved again meanwhile.
+  if (error instanceof SiteRepositoryError) {
+    if (error.code === "conflict") return "conflict";
+    if (error.code === "not_found") return "site_not_found";
+  }
   return "unknown";
 }
 

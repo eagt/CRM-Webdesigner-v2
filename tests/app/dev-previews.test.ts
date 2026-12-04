@@ -9,6 +9,7 @@ import {
 import { requireImportPreviewState } from "@/app/(app)/dev/site-import/guard";
 import { requireImportScreenState } from "@/app/(app)/dev/import-screen/guard";
 import {
+  IMPORT_AGAIN_STATES,
   IMPORT_SCREEN_STATES,
   importScreenParams,
 } from "@/app/(app)/dev/import-screen/states";
@@ -115,7 +116,10 @@ describe("the import screen preview page guard (P7.10)", () => {
   it("is a 404 for everything, and builds only a placeholder, while the flag is off", () => {
     off();
     expect(importScreenParams()).toEqual([{ state: "off" }]);
-    for (const name of Object.keys(IMPORT_SCREEN_STATES)) {
+    for (const name of [
+      ...Object.keys(IMPORT_SCREEN_STATES),
+      ...Object.keys(IMPORT_AGAIN_STATES),
+    ]) {
       expect(() => requireImportScreenState(name), name).toThrow(NOT_FOUND);
     }
   });
@@ -123,8 +127,18 @@ describe("the import screen preview page guard (P7.10)", () => {
   it("returns a real state, and 404s a prototype name, while the flag is on", () => {
     on();
     expect(importScreenParams()).toEqual(
-      Object.keys(IMPORT_SCREEN_STATES).map((state) => ({ state })),
+      [
+        ...Object.keys(IMPORT_SCREEN_STATES),
+        ...Object.keys(IMPORT_AGAIN_STATES),
+      ].map((state) => ({ state })),
     );
+    // P7.11: Import Again shares the route.
+    expect(Object.keys(IMPORT_AGAIN_STATES)).toEqual([
+      "again-ready",
+      "again-failed",
+      "again-done",
+    ]);
+    expect(requireImportScreenState("again-done")).toBe("again-done");
     expect(Object.keys(IMPORT_SCREEN_STATES)).toEqual([
       "address",
       "address-error",

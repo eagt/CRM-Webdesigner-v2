@@ -118,14 +118,14 @@ const importRequestSchema = z.strictObject({
   style: scrapedStyleChoiceSchema,
 });
 
-const LIMIT_CODE: Record<LimitReason, ImportFailureCode> = {
+export const LIMIT_CODE: Record<LimitReason, ImportFailureCode> = {
   month: "limit_month",
   day: "limit_day",
   site_hour: "limit_site",
   busy: "busy",
 };
 
-function failed(error: unknown): {
+export function failed(error: unknown): {
   ok: false;
   failure: ReturnType<typeof importFailure>;
 } {
@@ -140,7 +140,7 @@ function failed(error: unknown): {
   return { ok: false, failure };
 }
 
-const stop = (code: ImportFailureCode) => failed(new ImportStop(code));
+export const stop = (code: ImportFailureCode) => failed(new ImportStop(code));
 
 function mayImport(actor: GenerationActor): Promise<boolean> {
   return mayStartWriting(actor.db, {
@@ -176,6 +176,39 @@ export function fitExtract(site: SiteExtract): {
   };
 }
 
+/**
+ * Read the site at `address` (the reading part of step 1, P7.10; P7.11 reads a
+ * stored address with it too). Throws; the caller turns it into an outcome.
+ */
+export async function readAt(
+  deps: ImportDeps,
+  address: string,
+): Promise<Extract<ReadOutcome, { ok: true }>> {
+  const url = importAddress(address);
+  const network = deps.network ?? {};
+  const crawl = await crawlSite(url.href, {
+    scraper: createFetchScraper(network),
+    robots: (origin) => fetchRobots(origin, network),
+    ...(deps.clock ? { now: deps.clock } : {}),
+  });
+  const stylesheets = await fetchStylesheets(crawl.pages[0]!, network);
+  const site = extractSite(crawl.pages, stylesheets);
+  const check = checkSiteText(crawl.pages, site);
+  // A site written by JavaScript stops here, before any AI call (P7.7).
+  requireReadableText(check);
+  const fitted = fitExtract(site);
+  return {
+    ok: true,
+    address: url.href,
+    site: fitted.site,
+    notes: [
+      ...crawlNotes(crawl, { timeBudgetMs: DEFAULT_TIME_BUDGET_MS }),
+      ...textNotes(check),
+      ...(fitted.dropped > 0 ? [NOTES.tooLong(fitted.dropped)] : []),
+    ],
+  };
+}
+
 /** Step 1: read the site. No AI call, nothing stored. */
 export async function readSite(
   deps: ImportDeps,
@@ -190,35 +223,13 @@ export async function readSite(
     // A site that could not be written is not worth reading.
     if (!deps.ai) return stop("ai_not_set_up");
 
-    const url = importAddress(parsed.data.address);
-    const network = deps.network ?? {};
-    const crawl = await crawlSite(url.href, {
-      scraper: createFetchScraper(network),
-      robots: (origin) => fetchRobots(origin, network),
-      ...(deps.clock ? { now: deps.clock } : {}),
-    });
-    const stylesheets = await fetchStylesheets(crawl.pages[0]!, network);
-    const site = extractSite(crawl.pages, stylesheets);
-    const check = checkSiteText(crawl.pages, site);
-    // A site written by JavaScript stops here, before any AI call (P7.7).
-    requireReadableText(check);
-    const fitted = fitExtract(site);
-    return {
-      ok: true,
-      address: url.href,
-      site: fitted.site,
-      notes: [
-        ...crawlNotes(crawl, { timeBudgetMs: DEFAULT_TIME_BUDGET_MS }),
-        ...textNotes(check),
-        ...(fitted.dropped > 0 ? [NOTES.tooLong(fitted.dropped)] : []),
-      ],
-    };
+    return await readAt(deps, parsed.data.address);
   } catch (error) {
     return failed(error);
   }
 }
 
-const addUsage = (to: TokenUsage, from: TokenUsage) => {
+export const addUsage = (to: TokenUsage, from: TokenUsage) => {
   to.inputTokens += from.inputTokens;
   to.outputTokens += from.outputTokens;
   to.calls += from.calls;
