@@ -17,6 +17,7 @@ const NEW_TYPES = [
   "faq",
   "pricing",
   "team",
+  "gallery",
 ] as const;
 
 const sectionCss = readSectionCss();
@@ -58,8 +59,7 @@ describe.each(NEW_TYPES)("the %s section in the editor", (type) => {
   });
 });
 
-// A gallery is not in the library until P8.2 (a new one needs a gallery to
-// point at); the gallery sections a site already has are editable.
+// A gallery section a site already has is editable too.
 describe("the gallery section in the editor", () => {
   it("is drawn, and its heading edited into the preview", async () => {
     const { container } = shell();

@@ -185,11 +185,9 @@ describe("newSectionId", () => {
 });
 
 describe("the library", () => {
-  it("offers the types that have a component, except gallery (it needs a gallery to point at: P8.2)", () => {
-    expect([...LIBRARY_TYPES]).toEqual(
-      implementedSectionTypes.filter((type) => type !== "gallery"),
-    );
-    expect(isLibraryType("gallery")).toBe(false);
+  it("offers exactly the types that have a component", () => {
+    expect([...LIBRARY_TYPES]).toEqual([...implementedSectionTypes]);
+    expect(isLibraryType("gallery")).toBe(true);
     expect(isLibraryType("hero")).toBe(true);
     expect(isLibraryType("custom")).toBe(false);
   });
@@ -273,6 +271,23 @@ describe("addSection", () => {
       at(raw, "pages", 1).sections = [];
     });
     expect(canAdd(noFooter, "page_services", "footer")).toBe(true);
+  });
+
+  it("adds a gallery with a new, empty gallery of its own (P8.2)", () => {
+    const result = ok(addSection(small, "page_home", "gallery"));
+    const added = result.spec.pages[0].sections.find(
+      (s) => s.id === result.sectionId,
+    )!;
+    if (added.type !== "gallery") throw new Error("not a gallery");
+    const gallery = result.spec.galleries.find(
+      (g) => g.id === added.content.galleryId,
+    );
+    expect(gallery).toEqual({ id: added.content.galleryId, items: [] });
+    expect(result.spec.galleries).toHaveLength(small.galleries.length + 1);
+    // A second one gets a gallery of its own, not the first one's.
+    const again = ok(addSection(result.spec, "page_home", "gallery"));
+    const ids = again.spec.galleries.map((g) => g.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("refuses a type with no component and an unknown page", () => {

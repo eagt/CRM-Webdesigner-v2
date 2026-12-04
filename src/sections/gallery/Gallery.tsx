@@ -1,5 +1,5 @@
-import type { ImageMedia } from "@/spec";
-import { findImage } from "../context";
+import type { MediaItem } from "@/spec";
+import { findMedia } from "../context";
 import { Frame } from "../shared/Frame";
 import { uiText } from "../shared/strings";
 import { headingId } from "../shared/text";
@@ -9,18 +9,20 @@ import type { SectionProps, VariantMap } from "../types";
 type Props = SectionProps<"gallery">;
 
 /**
- * The images of the gallery the section points at, with their alt text.
- * Captions, videos in a gallery and the gallery's own columns arrive with
- * P8.2; until then a video item or an unknown media id is left out.
+ * The items of the gallery the section points at: each a `figure` with the
+ * image (its alt text) or the video (controls, never autoplay), and its
+ * caption in a `figcaption` when it has one (P8.2). An item whose media is
+ * missing from the library is left out.
  */
 function GalleryView({ section, context }: Props, layout: "grid" | "masonry") {
   const heading = section.content.heading;
   const gallery = context.galleries.find(
     (g) => g.id === section.content.galleryId,
   );
-  const images = (gallery?.items ?? [])
-    .map((item) => findImage(context, item.mediaId))
-    .filter((image): image is ImageMedia => image !== undefined);
+  const items = (gallery?.items ?? []).flatMap((item) => {
+    const media = findMedia(context, item.mediaId);
+    return media ? [{ media, caption: item.caption }] : [];
+  }) satisfies { media: MediaItem; caption?: string }[];
   return (
     <Frame
       section={section}
@@ -33,15 +35,22 @@ function GalleryView({ section, context }: Props, layout: "grid" | "masonry") {
             {heading}
           </h2>
         ) : null}
-        {images.length > 0 ? (
+        {items.length > 0 ? (
           <ul className="gallery__items" role="list">
-            {images.map((image, i) => (
+            {items.map(({ media, caption }, i) => (
               <li key={i} className="gallery__item">
-                <Visual
-                  item={image}
-                  context={context}
-                  className="gallery__image"
-                />
+                <figure className="gallery__figure">
+                  <Visual
+                    item={media}
+                    context={context}
+                    className="gallery__media"
+                  />
+                  {caption ? (
+                    <figcaption className="gallery__caption section-text--muted">
+                      {caption}
+                    </figcaption>
+                  ) : null}
+                </figure>
               </li>
             ))}
           </ul>

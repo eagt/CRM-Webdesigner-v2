@@ -12,19 +12,15 @@ import type { Section } from "@/spec";
  * replace (P4.3 gives the forms). No media is referenced: the media library
  * is P4.4.
  */
-export type LibraryType = Exclude<
-  (typeof implementedSectionTypes)[number],
-  // A gallery section points at an entry of `galleries[]`, which the editor
-  // cannot make yet; it joins the library with gallery editing (P8.2).
-  "gallery"
->;
+export type LibraryType = (typeof implementedSectionTypes)[number];
 
-export const LIBRARY_TYPES: readonly LibraryType[] =
-  implementedSectionTypes.filter(
-    (type): type is LibraryType => type !== "gallery",
-  );
+export const LIBRARY_TYPES: readonly LibraryType[] = implementedSectionTypes;
 
-type Starter = (siteName: string) => Pick<Section, "content">["content"];
+/** `galleryId`: the new, empty gallery a gallery section points at (P8.2). */
+type Starter = (
+  siteName: string,
+  galleryId: string,
+) => Pick<Section, "content">["content"];
 
 const STARTERS: Record<LibraryType, Starter> = {
   hero: () => ({
@@ -85,6 +81,7 @@ const STARTERS: Record<LibraryType, Starter> = {
     heading: "Our team",
     members: [{ name: "Their name", role: "What they do" }],
   }),
+  gallery: (_siteName, galleryId) => ({ heading: "Gallery", galleryId }),
   cta: () => ({
     heading: "Ready to start?",
     primaryButton: {
@@ -113,12 +110,13 @@ export function starterSection(
   id: string,
   variant: string,
   siteName: string,
+  galleryId = "",
 ): unknown {
   return {
     id,
     type,
     variant,
-    content: STARTERS[type](siteName),
+    content: STARTERS[type](siteName, galleryId),
     media: [],
     visible: true,
   };

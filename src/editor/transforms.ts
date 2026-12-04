@@ -165,6 +165,14 @@ export function newSectionId(spec: SiteSpec, type: SectionType): string {
   return `${type}-${n}`;
 }
 
+/** The first `gallery-<n>` id (n from 1) no gallery of the spec has. */
+export function newGalleryId(spec: SiteSpec): string {
+  const taken = new Set(spec.galleries.map((gallery) => gallery.id));
+  let n = 1;
+  while (taken.has(`gallery-${n}`)) n += 1;
+  return `gallery-${n}`;
+}
+
 /** Whether the library may add `type` to this page (a page has one footer). */
 export function canAdd(
   spec: SiteSpec,
@@ -199,11 +207,21 @@ export function addSection(
   if (!canAdd(spec, pageId, type)) return refuse("one-footer");
 
   const id = newSectionId(spec, type);
+  // A gallery section points at a gallery: it gets a new, empty one (P8.2).
+  const galleryId = type === "gallery" ? newGalleryId(spec) : "";
+  const base: SiteSpec =
+    type === "gallery"
+      ? {
+          ...spec,
+          galleries: [...spec.galleries, { id: galleryId, items: [] }],
+        }
+      : spec;
   const created = starterSection(
     type,
     id,
     sectionVariants[type][0],
     spec.meta.name,
+    galleryId,
   );
   const after = page.sections.findIndex(
     (section) => section.id === afterSectionId,
@@ -214,7 +232,7 @@ export function addSection(
     created as Section,
     ...page.sections.slice(at),
   ]);
-  const next = withSections(spec, pageId, list);
+  const next = withSections(base, pageId, list);
   if (!next) return refuse("invalid");
   return {
     ok: true,
