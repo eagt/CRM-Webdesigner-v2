@@ -31,13 +31,13 @@ const pagesNav = () =>
 const pageButtons = () =>
   within(within(pagesNav()).getByRole("list")).getAllByRole("button");
 
-/** Studio with a custom section (no design until P8.3) first on Contact. */
-const withCustom = editedSpec("valid-studio", (raw) => {
+/** Studio with a blog post section (no design until P8.4) first on Contact. */
+const withPost = editedSpec("valid-studio", (raw) => {
   (at(raw, "pages", 2).sections as unknown[]).unshift({
-    id: "sec_custom",
-    type: "custom",
+    id: "sec_post",
+    type: "blogPost",
     variant: "default",
-    content: { blocks: [] },
+    content: {},
     media: [],
     visible: true,
   });
@@ -221,24 +221,25 @@ describe("the editor shell: sections that are hidden or have no design yet", () 
   const contact = studio.pages[2];
 
   it("says so in words, and says it will not be in the preview", () => {
-    // Gallery was the undrawn example until P8.1d; custom has no design until P8.3.
-    const contact = withCustom.pages[2];
-    shell(withCustom);
+    // Gallery was the undrawn example until P8.1d, custom until P8.3; a blog
+    // post has no design until P8.4.
+    const contact = withPost.pages[2];
+    shell(withPost);
     fireEvent.click(pageButtons()[2]);
     const list = screen.getByRole("region", { name: /^Sections on/ });
     const rows = within(list).getAllByRole("listitem");
-    const custom = rows[contact.sections.findIndex((s) => s.type === "custom")];
+    const post = rows[contact.sections.findIndex((s) => s.type === "blogPost")];
     const gallery =
       rows[contact.sections.findIndex((s) => s.type === "gallery")];
     const footer = rows[contact.sections.findIndex((s) => s.type === "footer")];
-    expect(text(custom)).toContain(UI.notDrawn);
+    expect(text(post)).toContain(UI.notDrawn);
     expect(text(gallery)).not.toContain(UI.notDrawn);
     expect(text(footer)).toContain(UI.hidden);
     expect(text(footer)).not.toContain(UI.notDrawn);
 
-    fireEvent.click(within(custom).getByRole("button", SELECT_ONLY));
+    fireEvent.click(within(post).getByRole("button", SELECT_ONLY));
     expect(text(screen.getByRole("status"))).toContain(
-      UI.sectionSelectedNotShown("Custom section", 1, contact.sections.length),
+      UI.sectionSelectedNotShown("Blog post", 1, contact.sections.length),
     );
   });
 });

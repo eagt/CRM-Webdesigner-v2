@@ -35,7 +35,7 @@ function withEdit(type: SectionType, edit: (section: Json) => void): Json {
 const content = (section: Json) => at(section, "content");
 
 describe("the section types", () => {
-  it("are the 12 core types of the brief plus the blogPost and custom placeholders", () => {
+  it("are the 12 core types of the brief, custom sections and the blogPost placeholder", () => {
     expect([...sectionTypes]).toEqual([
       "hero",
       "about",
@@ -385,12 +385,94 @@ const badContent: Record<SectionType, BadCase[]> = {
     ["any content key (placeholder takes none)", (c) => (c.postId = "p1"), ""],
   ],
   custom: [
-    [
-      "any block (placeholder takes none until P8.3)",
-      (c) => (c.blocks = [{ kind: "heading", text: "Hi" }]),
-      "blocks",
-    ],
     ...missing("blocks"),
+    [
+      "a block of an unknown kind",
+      (c) => (c.blocks = [{ kind: "video", video: "media_clip" }]),
+      "blocks.0.kind",
+    ],
+    [
+      "a heading block with an empty heading",
+      (c) => (c.blocks = [{ kind: "heading", heading: "" }]),
+      "blocks.0.heading",
+    ],
+    [
+      "a text block with no body",
+      (c) => (c.blocks = [{ kind: "text" }]),
+      "blocks.0.body",
+    ],
+    [
+      "an unknown key in a block",
+      (c) => (c.blocks = [{ kind: "image", image: "media_hero", alt: "x" }]),
+      "blocks.0",
+    ],
+    [
+      "a button block with no target",
+      (c) => (c.blocks = [{ kind: "button", label: "Go" }]),
+      "blocks.0.target",
+    ],
+    [
+      "columns with only one column",
+      (c) =>
+        (c.blocks = [
+          {
+            kind: "columns",
+            columns: [{ blocks: [{ kind: "text", body: "A" }] }],
+          },
+        ]),
+      "blocks.0.columns",
+    ],
+    [
+      "columns with four columns",
+      (c) =>
+        (c.blocks = [
+          {
+            kind: "columns",
+            columns: Array.from({ length: 4 }, () => ({
+              blocks: [{ kind: "text", body: "A" }],
+            })),
+          },
+        ]),
+      "blocks.0.columns",
+    ],
+    [
+      "an empty column",
+      (c) =>
+        (c.blocks = [
+          {
+            kind: "columns",
+            columns: [
+              { blocks: [] },
+              { blocks: [{ kind: "text", body: "A" }] },
+            ],
+          },
+        ]),
+      "blocks.0.columns.0.blocks",
+    ],
+    [
+      "columns inside columns",
+      (c) =>
+        (c.blocks = [
+          {
+            kind: "columns",
+            columns: [
+              {
+                blocks: [
+                  {
+                    kind: "columns",
+                    columns: [
+                      { blocks: [{ kind: "text", body: "A" }] },
+                      { blocks: [{ kind: "text", body: "B" }] },
+                    ],
+                  },
+                ],
+              },
+              { blocks: [{ kind: "text", body: "C" }] },
+            ],
+          },
+        ]),
+      "blocks.0.columns.0.blocks.0.kind",
+    ],
   ],
 };
 
@@ -508,6 +590,8 @@ describe("references in section content", () => {
     ["cta", "visual"],
     ["about", "visual"],
     ["testimonials", "items.0.video"],
+    ["custom", "blocks.2.image"],
+    ["custom", "blocks.4.columns.1.blocks.0.image"],
   ] as const)("checks media in %s at content.%s", (type, path) => {
     const spec = withEdit(type, (s) => {
       const keys = path.split(".");
@@ -618,6 +702,51 @@ describe("sectionRefs", () => {
   it("is empty for sections that point at nothing", () => {
     expect(sectionRefs(parse("faq"))).toEqual([]);
     expect(sectionRefs(parse("blogPost"))).toEqual([]);
-    expect(sectionRefs(parse("custom"))).toEqual([]);
+  });
+
+  it("follows a custom section's blocks, inside columns too", () => {
+    expect(sectionRefs(parse("custom"))).toEqual([
+      {
+        kind: "media",
+        id: "media_hero",
+        accepts: "image",
+        path: ["content", "blocks", 2, "image"],
+      },
+      {
+        kind: "page",
+        id: "page_home",
+        path: ["content", "blocks", 3, "target", "pageId"],
+      },
+      {
+        kind: "media",
+        id: "media_hero",
+        accepts: "image",
+        path: ["content", "blocks", 4, "columns", 1, "blocks", 0, "image"],
+      },
+      {
+        kind: "page",
+        id: "page_home",
+        path: [
+          "content",
+          "blocks",
+          4,
+          "columns",
+          1,
+          "blocks",
+          1,
+          "target",
+          "pageId",
+        ],
+      },
+    ]);
+    expect(
+      sectionRefs(
+        sectionSchema.parse({
+          ...example("custom"),
+          content: { blocks: [] },
+          media: [],
+        }) as Section,
+      ),
+    ).toEqual([]);
   });
 });

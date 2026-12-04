@@ -20,13 +20,13 @@ function parse(html: string): Document {
   return new DOMParser().parseFromString(html, "text/html");
 }
 
-/** Studio with a custom section (no design until P8.3) first on Contact. */
-const withCustom = editedSpec("valid-studio", (raw) => {
+/** Studio with a blog post section (no design until P8.4) first on Contact. */
+const withPost = editedSpec("valid-studio", (raw) => {
   (at(raw, "pages", 2).sections as unknown[]).unshift({
-    id: "sec_custom",
-    type: "custom",
+    id: "sec_post",
+    type: "blogPost",
     variant: "default",
-    content: { blocks: [] },
+    content: {},
     media: [],
     visible: true,
   });
@@ -67,9 +67,9 @@ describe("renderPreviewDocument", () => {
   });
 
   it("leaves out a type that has no design yet", () => {
-    const preview = renderPreviewDocument(withCustom, "contact", sectionCss);
+    const preview = renderPreviewDocument(withPost, "contact", sectionCss);
     expect(preview.plan.skipped.map((s) => [s.type, s.reason])).toContainEqual([
-      "custom",
+      "blogPost",
       "unimplemented",
     ]);
   });

@@ -1,0 +1,28 @@
+/* Custom section (P8.3): blocks in a column, and a columns block. Mobile
+   first; tokens only. Headings, text and buttons use the shared classes. */
+
+.custom__body {
+  gap: var(--space-24);
+}
+
+.custom__text,
+.custom__image,
+.custom__column {
+  min-width: 0;
+}
+
+/* Columns: stacked below 768px, side by side from there, equal widths. */
+.custom__columns {
+  display: grid;
+  gap: var(--space-32);
+}
+
+@media (min-width: 768px) {
+  .custom__columns--2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .custom__columns--3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

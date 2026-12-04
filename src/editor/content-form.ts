@@ -98,6 +98,13 @@ const REFERENCE_KEYS: Record<string, "media" | "form" | "gallery"> = {
   galleryId: "gallery",
 };
 
+/**
+ * Keys edited in a panel of their own, not in the form: a custom section's
+ * blocks (P8.3), which need a kind to be chosen on adding and a way to
+ * reorder (P8.3b).
+ */
+const PANEL_KEYS: ReadonlySet<string> = new Set(["blocks"]);
+
 /** What a media slot takes: `visual` either, `video` a video, every other key an image. */
 const mediaAccepts = (key: string): "image" | "video" | "any" =>
   key === "visual" ? "any" : key === "video" ? "video" : "image";
@@ -149,6 +156,7 @@ interface Def {
 const defOf = (node: Node): Def => node._zod.def;
 
 function fieldFor(type: SectionType, key: string, schema: Node): Field | null {
+  if (PANEL_KEYS.has(key)) return null;
   let node = schema;
   let required = true;
   if (defOf(node).type === "optional") {
@@ -234,7 +242,7 @@ function fieldFor(type: SectionType, key: string, schema: Node): Field | null {
       return { kind: "choice", key, label, required, discriminator, options };
     }
     default:
-      // A tuple (the custom section's empty `blocks`), a literal: nothing to edit.
+      // A literal, or anything else the form has no control for: nothing to edit.
       return null;
   }
 }
@@ -253,7 +261,8 @@ const cache = new Map<SectionType, Field[]>();
 
 /**
  * The form of a section type's content, from its schema. Empty for a type
- * with nothing to edit yet (blog post, custom). Cached: the schemas are fixed.
+ * with nothing to edit here (blog post; custom, whose blocks have their own
+ * panel). Cached: the schemas are fixed.
  */
 export function fieldsFor(type: SectionType): Field[] {
   const cached = cache.get(type);

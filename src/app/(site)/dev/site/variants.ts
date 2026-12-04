@@ -299,6 +299,64 @@ function variantSections(): [string, Section][] {
     "gallery-grid-empty",
     section("gallery", "grid", { galleryId: "gal_empty" }),
   ]);
+  const custom: Extract<Section, { type: "custom" }>["content"] = {
+    blocks: [
+      { kind: "heading", heading: `How a ${LONG_WORD} rebrand works` },
+      {
+        kind: "text",
+        body: "Every project runs in three stages, and you see the work at the end of each one.\n\nNothing goes to print until you have signed it off.",
+      },
+      { kind: "image", image: "img_work_2" },
+      { kind: "button", label: "Our process", target: home },
+      { kind: "button", label: longButton.label, target: home },
+      {
+        kind: "columns",
+        columns: [
+          {
+            blocks: [
+              { kind: "heading", heading: "Listen" },
+              { kind: "text", body: "A morning with your team, no slides." },
+              { kind: "image", image: "img_work_1" },
+            ],
+          },
+          {
+            blocks: [
+              { kind: "heading", heading: "Draw" },
+              {
+                kind: "text",
+                body: "Three routes, each argued for in plain words.",
+              },
+              { kind: "button", label: "See an example", target: home },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  out.push([
+    "custom-default",
+    section("custom", "default", custom, ["img_work_1", "img_work_2"]),
+  ]);
+  out.push([
+    "custom-default-three-columns",
+    section("custom", "default", {
+      blocks: [
+        {
+          kind: "columns",
+          columns: [
+            ["Listen", "A morning with your team."],
+            ["Draw", `Three routes for your ${LONG_WORD}.`],
+            ["Deliver", "Files, guidelines and a launch plan."],
+          ].map(([h = "", body = ""]) => ({
+            blocks: [
+              { kind: "heading" as const, heading: h },
+              { kind: "text" as const, body },
+            ],
+          })),
+        },
+      ],
+    }),
+  ]);
   const details = {
     heading: "Say hello",
     intro: "We answer every message within one working day.",

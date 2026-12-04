@@ -261,6 +261,8 @@ describe("what a slot accepts", () => {
     ["testimonials", "items.0.avatar"],
     ["team", "members.0.photo"],
     ["footer", "logo"],
+    ["custom", "blocks.2.image"],
+    ["custom", "blocks.4.columns.1.blocks.0.image"],
   ] as const)(
     "rejects a video in the image-only slot %s content.%s",
     (type, path) => {

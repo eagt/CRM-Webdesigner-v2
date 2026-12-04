@@ -164,10 +164,17 @@ describe("renderPageHtml", () => {
 
   it("leaves a section type without a component out", () => {
     const restaurant = fixtureSpec("valid-restaurant");
-    const page = renderPageHtml(restaurant, "menu", options);
-    // About, pricing and FAQ render; custom has no component yet.
+    const page = renderPageHtml(restaurant, "visit/find-us", options);
+    // Since P8.3 only the blog post (P8.4) has no component: Visit has one.
+    expect(restaurant.pages[2].sections.map((s) => s.type)).toContain(
+      "blogPost",
+    );
     expect(page).toContain("<main");
-    expect(page.match(/<section /g)).toHaveLength(3);
+    expect(page.match(/<section /g)).toHaveLength(
+      restaurant.pages[2].sections.filter(
+        (s) => s.type !== "blogPost" && s.type !== "footer",
+      ).length,
+    );
   });
 
   it("is the same bytes every time (no clock, no randomness)", () => {

@@ -198,7 +198,6 @@ export const sectionVariants = {
   footer: ["simple", "columns"],
   /** PLACEHOLDER(P8.4) */
   blogPost: ["default"],
-  /** PLACEHOLDER(P8.3) */
   custom: ["default"],
 } as const;
 
@@ -456,15 +455,74 @@ const blogPostSection = defineSection(
   z.strictObject({}),
 );
 
+// ---------------------------------------------------------------------------
+// Custom sections (P8.3)
+// ---------------------------------------------------------------------------
+
 /**
- * PLACEHOLDER(P8.3): custom sections are built from an allowed set of blocks
- * (heading, text, image, button, columns). Until P8.3 defines them, `blocks`
- * must be empty, for the same reason as above.
+ * The blocks a custom section is built from: a closed set, each drawn by the
+ * section's own stylesheet with the site's tokens, so a custom section can
+ * only look like the rest of the site. `kind` says which block it is.
+ */
+const headingBlockSchema = z.strictObject({
+  kind: z.literal("heading"),
+  heading: textSchema,
+});
+
+/** Plain text; paragraphs are separated by a blank line. */
+const textBlockSchema = z.strictObject({
+  kind: z.literal("text"),
+  body: textSchema,
+});
+
+/** An image of the media library, with the library's alt text. */
+const imageBlockSchema = z.strictObject({
+  kind: z.literal("image"),
+  image: mediaIdSchema,
+});
+
+const buttonBlockSchema = z.strictObject({
+  kind: z.literal("button"),
+  label: textSchema,
+  target: buttonTargetSchema,
+});
+
+/** The blocks a column may hold: every block but columns (one level only). */
+const columnBlockSchema = z.discriminatedUnion("kind", [
+  headingBlockSchema,
+  textBlockSchema,
+  imageBlockSchema,
+  buttonBlockSchema,
+]);
+
+/** Two or three columns side by side from 768px, stacked below. */
+const columnsBlockSchema = z.strictObject({
+  kind: z.literal("columns"),
+  columns: z
+    .array(z.strictObject({ blocks: z.array(columnBlockSchema).min(1) }))
+    .min(2)
+    .max(3),
+});
+
+const customBlockSchema = z.discriminatedUnion("kind", [
+  headingBlockSchema,
+  textBlockSchema,
+  imageBlockSchema,
+  buttonBlockSchema,
+  columnsBlockSchema,
+]);
+
+export type CustomBlock = z.infer<typeof customBlockSchema>;
+export type ColumnBlock = z.infer<typeof columnBlockSchema>;
+
+/**
+ * `blocks` may be empty: until P8.3 the placeholder accepted only `[]`, so a
+ * stored custom section has no blocks, and it must stay valid (additive).
  */
 const customSection = defineSection(
   "custom",
   sectionVariants.custom,
-  z.strictObject({ blocks: z.tuple([]) }),
+  z.strictObject({ blocks: z.array(customBlockSchema) }),
 );
 
 // ---------------------------------------------------------------------------
@@ -545,6 +603,11 @@ export function sectionRefs(section: Section): SectionRef[] {
       add("page", b.target.pageId, ...path, "target", "pageId");
   };
 
+  const blockRefs = (block: ColumnBlock, ...path: (string | number)[]) => {
+    if (block.kind === "image") media(block.image, "image", ...path, "image");
+    if (block.kind === "button") button(block, ...path);
+  };
+
   switch (section.type) {
     case "hero": {
       const c = section.content;
@@ -599,9 +662,21 @@ export function sectionRefs(section: Section): SectionRef[] {
     case "footer":
       media(section.content.logo, "image", "logo");
       break;
+    case "custom":
+      section.content.blocks.forEach((block, i) => {
+        if (block.kind === "columns") {
+          block.columns.forEach((column, c) =>
+            column.blocks.forEach((inner, j) =>
+              blockRefs(inner, "blocks", i, "columns", c, "blocks", j),
+            ),
+          );
+        } else {
+          blockRefs(block, "blocks", i);
+        }
+      });
+      break;
     case "faq":
     case "blogPost":
-    case "custom":
       break;
     default: {
       // Compile error here means a section type was added without its refs.

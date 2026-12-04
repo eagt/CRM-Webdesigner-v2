@@ -20,6 +20,8 @@ export const uiText = {
   footerNav: "Footer",
   testimonials: "Testimonials",
   gallery: "Gallery",
+  /** The name of a custom section with no heading block (P8.3). */
+  custom: "More information",
   recommended: "Recommended",
   pricingPlan: "Plan",
   pricingPrice: "Price",

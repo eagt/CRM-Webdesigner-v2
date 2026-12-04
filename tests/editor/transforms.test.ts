@@ -189,7 +189,9 @@ describe("the library", () => {
     expect([...LIBRARY_TYPES]).toEqual([...implementedSectionTypes]);
     expect(isLibraryType("gallery")).toBe(true);
     expect(isLibraryType("hero")).toBe(true);
-    expect(isLibraryType("custom")).toBe(false);
+    expect(isLibraryType("custom")).toBe(true);
+    // No design until P8.4, so not offered (custom was the example until P8.3).
+    expect(isLibraryType("blogPost")).toBe(false);
   });
 
   it.each(LIBRARY_TYPES)(
@@ -291,7 +293,7 @@ describe("addSection", () => {
   });
 
   it("refuses a type with no component and an unknown page", () => {
-    expect(addSection(small, "page_home", "custom")).toEqual({
+    expect(addSection(small, "page_home", "blogPost")).toEqual({
       ok: false,
       reason: "not-in-library",
     });

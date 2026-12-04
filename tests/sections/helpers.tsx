@@ -102,6 +102,7 @@ export const implementedVariants = (
     "gallery",
     "contact",
     "cta",
+    "custom",
     "footer",
   ] as const
 ).flatMap((type) =>
