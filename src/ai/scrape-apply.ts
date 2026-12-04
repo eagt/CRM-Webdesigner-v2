@@ -8,10 +8,12 @@ import {
 } from "@/spec";
 import type { ScrapedImage } from "@/scrape";
 import { sectionIdOf, slotSection } from "./apply";
+import { SLOTS, type Slot } from "./content";
 import {
   ScrapeMappingError,
   type ScrapedContent,
   type ScrapePlan,
+  type ScrapeSlot,
 } from "./scrape-plan";
 import { scrapedRedirects } from "./scrape-redirects";
 
@@ -80,6 +82,100 @@ export interface SectionPictures {
   images: ScrapedImage[];
 }
 
+/** What a warning calls a section the model found nothing for. */
+const LEFT_OUT_NAMES: Record<string, string> = {
+  features: "features",
+  faq: "questions",
+  testimonials: "testimonials",
+  team: "team",
+  pricing: "prices",
+  custom: "custom",
+};
+
+const isQuestionnaireSlot = (slot: ScrapeSlot): slot is Slot =>
+  (SLOTS as readonly string[]).includes(slot);
+
+/**
+ * The section of a slot only the URL path writes (P8.6b), or `"empty"` when
+ * the model gave an empty list (the source had none), or `undefined` when the
+ * slot was not written. Ids, types, variants and anchors from code; no media,
+ * buttons or links (the source's are not carried over). Not parsed here.
+ */
+function scrapedOnlySection(
+  slug: string,
+  slot: Exclude<ScrapeSlot, Slot>,
+  content: ScrapedContent,
+  plan: ScrapePlan,
+): Record<string, unknown> | "empty" | undefined {
+  const { variants } = plan.template;
+  const base = {
+    id: sectionIdOf(slug, slot),
+    type: slot,
+    media: [],
+    visible: true,
+    anchorId: slot,
+  };
+  switch (slot) {
+    case "features": {
+      const written = content.features;
+      if (!written) return undefined;
+      if (written.items.length === 0) return "empty";
+      return {
+        ...base,
+        variant: variants.features,
+        content: { heading: written.heading, items: written.items },
+      };
+    }
+    case "testimonials": {
+      const written = content.testimonials;
+      if (!written) return undefined;
+      if (written.items.length === 0) return "empty";
+      return {
+        ...base,
+        variant: variants.testimonials,
+        content: { heading: written.heading, items: written.items },
+      };
+    }
+    case "team": {
+      const written = content.team;
+      if (!written) return undefined;
+      if (written.members.length === 0) return "empty";
+      return {
+        ...base,
+        variant: variants.team,
+        content: { heading: written.heading, members: written.members },
+      };
+    }
+    case "pricing": {
+      const written = content.pricing;
+      if (!written) return undefined;
+      if (written.plans.length === 0) return "empty";
+      return {
+        ...base,
+        variant: variants.pricing,
+        content: { heading: written.heading, plans: written.plans },
+      };
+    }
+    case "custom": {
+      const written = content.custom;
+      if (!written) return undefined;
+      if (written.blocks.length === 0) return "empty";
+      return {
+        ...base,
+        variant: "default",
+        content: {
+          blocks: written.blocks.flatMap((block) => [
+            ...(block.heading
+              ? [{ kind: "heading", heading: block.heading }]
+              : []),
+            { kind: "text", body: block.body },
+          ]),
+        },
+      };
+    }
+  }
+}
+
 export function applyScrapedContent(
   generated: { content: ScrapedContent; plan: ScrapePlan },
   options: ScrapeApplyOptions,
@@ -96,16 +192,25 @@ export function applyScrapedContent(
   const { variants } = plan.template;
 
   const pictures: SectionPictures[] = [];
+  const warnings = [...plan.warnings];
+  const leftOut = (slot: ScrapeSlot) => {
+    warnings.push(
+      `The old site had nothing for the ${LEFT_OUT_NAMES[slot] ?? slot} section, so the new site has none.`,
+    );
+    return undefined;
+  };
   const pages = plan.pages.map((page) => {
     const sections = page.slots
       .map((slot) => {
-        const section = slotSection(
-          page.slug,
-          slot,
-          content,
-          plan,
-          plan.contact,
-        );
+        let section: Record<string, unknown> | undefined;
+        if (!isQuestionnaireSlot(slot)) {
+          const built = scrapedOnlySection(page.slug, slot, content, plan);
+          section = built === "empty" ? leftOut(slot) : built;
+        } else if (slot === "faq" && content.faq?.items.length === 0) {
+          section = leftOut(slot);
+        } else {
+          section = slotSection(page.slug, slot, content, plan, plan.contact);
+        }
         const images = plan.pictures[slot];
         if (section && images?.length) {
           pictures.push({
@@ -172,7 +277,7 @@ export function applyScrapedContent(
   });
   return {
     spec,
-    warnings: [...plan.warnings],
+    warnings,
     pictures,
     logo: plan.logo ? { ...plan.logo } : null,
   };

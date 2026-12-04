@@ -1,0 +1,123 @@
+{
+  "name": "scrape-mapping-studio",
+  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). The answer for the yoga studio site in tests/ai/scrape-helpers.ts (P8.6b): every section type the URL path writes. Replace with a recording once the owner has a key; see docs/testing.md.",
+  "response": {
+    "toolUses": [
+      {
+        "name": "write_site_from_source",
+        "input": {
+          "siteName": "Stillwater Yoga",
+          "hero": {
+            "heading": "Yoga for every body",
+            "subheading": "Small classes in central Leeds.",
+            "buttonLabel": "Find us"
+          },
+          "features": {
+            "heading": "Why choose us",
+            "items": [
+              {
+                "title": "Small classes",
+                "description": "No more than ten people in a class."
+              },
+              {
+                "title": "Mats provided",
+                "description": "Everything you need is in the room."
+              }
+            ]
+          },
+          "about": {
+            "heading": "Our story",
+            "body": "Asha opened the studio in 2015, in a room above the market."
+          },
+          "custom": {
+            "blocks": [
+              {
+                "heading": "The studio",
+                "body": "A bright room with space for ten mats, and a quiet corner for tea."
+              }
+            ]
+          },
+          "team": {
+            "heading": "Meet the team",
+            "members": [
+              {
+                "name": "Asha Patel",
+                "role": "Founder and lead teacher",
+                "bio": "Asha has taught since 2010."
+              },
+              {
+                "name": "Tom Reed",
+                "role": "Teacher",
+                "bio": "Tom teaches the Vinyasa classes."
+              }
+            ]
+          },
+          "testimonials": {
+            "heading": "What our students say",
+            "items": [
+              { "quote": "The calmest hour of my week.", "author": "Priya" },
+              {
+                "quote": "Friendly teachers and a lovely room.",
+                "author": "Sam"
+              }
+            ]
+          },
+          "pricing": {
+            "heading": "Prices",
+            "plans": [
+              {
+                "name": "Drop-in",
+                "price": "£12",
+                "period": "per class",
+                "features": []
+              },
+              {
+                "name": "Ten-class pass",
+                "price": "£100",
+                "description": "Valid for three months.",
+                "features": []
+              }
+            ]
+          },
+          "faq": {
+            "heading": "Frequently asked questions",
+            "items": [
+              {
+                "question": "Do I need experience?",
+                "answer": "No. Every class welcomes beginners."
+              },
+              {
+                "question": "What should I bring?",
+                "answer": "Comfortable clothes. Mats are provided."
+              }
+            ]
+          },
+          "cta": {
+            "heading": "Come to a class",
+            "body": "Small classes above the market in Leeds, for beginners and regulars.",
+            "buttonLabel": "Find us"
+          },
+          "services": {
+            "heading": "Classes",
+            "intro": "Two kinds of class, for every level.",
+            "items": [
+              {
+                "title": "Hatha",
+                "description": "Slow, steady and good for beginners."
+              },
+              {
+                "title": "Vinyasa",
+                "description": "Flowing classes that build strength."
+              }
+            ]
+          },
+          "contact": {
+            "heading": "Find us",
+            "intro": "We are above the market. Come and say hello."
+          }
+        }
+      }
+    ],
+    "usage": { "input_tokens": 1650, "output_tokens": 820 }
+  }
+}

@@ -20,10 +20,22 @@
             "heading": "Our menu",
             "intro": "Baked fresh every morning.",
             "items": [
-              { "title": "Bread", "description": "Loaves." },
-              { "title": "Pastries", "description": "Croissants." },
-              { "title": "Cakes", "description": "Celebration cakes." },
-              { "title": "Coffee", "description": "Fresh coffee." }
+              {
+                "title": "Bread",
+                "description": "Loaves."
+              },
+              {
+                "title": "Pastries",
+                "description": "Croissants."
+              },
+              {
+                "title": "Cakes",
+                "description": "Celebration cakes."
+              },
+              {
+                "title": "Coffee",
+                "description": "Fresh coffee."
+              }
             ]
           },
           "contact": {
@@ -33,6 +45,11 @@
           },
           "pricing": {
             "heading": "Prices"
+          },
+          "cta": {
+            "heading": "Fresh from the oven",
+            "body": "Sourdough, pastries and cakes, baked before sunrise in Bristol.",
+            "buttonLabel": "Visit us"
           }
         }
       }

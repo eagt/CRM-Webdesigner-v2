@@ -98,6 +98,7 @@ describe("the mapping prompt", () => {
     });
     expect(Object.keys(data.slots as object)).toEqual([
       "hero",
+      "cta",
       "about",
       "services",
       "contact",

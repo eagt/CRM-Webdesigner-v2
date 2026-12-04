@@ -31,12 +31,13 @@ describe("planScrapedSite", () => {
   it("gives each slot the page the source had for it, in the template's order, with the hero button to the contact page", () => {
     const plan = planScrapedSite(bakerySite());
     expect(plan.pages).toEqual([
-      { pageId: "page_home", slug: "", slots: ["hero"] },
+      // P8.6b: a call to action on home, since contact has its own page.
+      { pageId: "page_home", slug: "", slots: ["hero", "cta"] },
       { pageId: "page_about", slug: "about", slots: ["about"] },
       { pageId: "page_services", slug: "services", slots: ["services"] },
       { pageId: "page_contact", slug: "contact", slots: ["contact"] },
     ]);
-    expect(plan.slots).toEqual(["hero", "about", "services", "contact"]);
+    expect(plan.slots).toEqual(["hero", "cta", "about", "services", "contact"]);
     expect(plan.heroButton).toEqual({ kind: "page", pageId: "page_contact" });
     expect(plan.template).toBe(DEFAULT_TEMPLATE);
     expect(plan.language).toBe("en-GB");
@@ -239,7 +240,7 @@ describe("planScrapedSite", () => {
         "/about-us": ABOUT,
       }),
     );
-    expect(plan.slots).toEqual(["hero", "about", "services", "contact"]);
+    expect(plan.slots).toEqual(["hero", "cta", "about", "services", "contact"]);
   });
 });
 

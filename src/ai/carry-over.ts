@@ -14,6 +14,7 @@ import {
   type SiteTemplate,
 } from "@/spec";
 import { planContent, SLOTS } from "./content";
+import { SCRAPE_SLOTS } from "./scrape-plan";
 
 /**
  * What a whole-site rewrite keeps of the team's work (P4.12). Pure: no API, no
@@ -113,7 +114,11 @@ export const sectionIdFor = (slug: string, type: string): string =>
 // The plan: what goes where (structure only, no text)
 // ---------------------------------------------------------------------------
 
-const AI_TYPES: readonly SectionType[] = [...SLOTS, "footer"];
+/** Every type the AI writes, on either path (the URL path has more, P8.6b). */
+const AI_SLOTS: readonly SectionType[] = [
+  ...new Set([...SLOTS, ...SCRAPE_SLOTS]),
+];
+const AI_TYPES: readonly SectionType[] = [...AI_SLOTS, "footer"];
 
 /** A stored section the AI wrote (its id has the AI's shape and its type is one the AI writes). */
 export function isAiWritten(section: Section): boolean {
@@ -193,7 +198,7 @@ export function planCarryOver(
   const gone: CarryPlan["gone"] = [];
   for (const entry of unmatched) {
     const type = entry.section.type;
-    const free = SLOTS.includes(type as (typeof SLOTS)[number])
+    const free = AI_SLOTS.includes(type)
       ? layout
           .flatMap((page) =>
             page.sections.map((s) => ({ ...s, pageId: page.id })),

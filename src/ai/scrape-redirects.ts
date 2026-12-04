@@ -1,6 +1,5 @@
 import type { Redirect } from "@/spec";
-import type { Slot } from "./content";
-import type { ScrapePlan } from "./scrape-plan";
+import type { ScrapePlan, ScrapeSlot } from "./scrape-plan";
 
 /**
  * Redirects from the old site's addresses to the new site's pages (P7.6).
@@ -37,7 +36,7 @@ export function scrapedRedirects(plan: ScrapePlan): Redirect[] {
   if (!home) return [];
   const origin = new URL(home.url).origin;
 
-  const pageOfSlot = new Map<Slot, string>();
+  const pageOfSlot = new Map<ScrapeSlot, string>();
   for (const page of plan.pages) {
     for (const slot of page.slots) pageOfSlot.set(slot, pagePath(page.slug));
   }

@@ -66,14 +66,10 @@ describe("the plan offers the FAQ and the CTA", () => {
     expect(SLOTS).toContain("faq");
     expect(SLOTS).toContain("cta");
     const home = DEFAULT_TEMPLATE.sectionOrder.home;
-    expect(home).toEqual([
-      "hero",
-      "services",
-      "about",
-      "faq",
-      "cta",
-      "contact",
-    ]);
+    // With the URL path's types between them (P8.6b).
+    expect(
+      home.filter((type) => (SLOTS as readonly string[]).includes(type)),
+    ).toEqual(["hero", "services", "about", "faq", "cta", "contact"]);
     expect(DEFAULT_TEMPLATE.variants.faq).toBe("accordion");
     expect(DEFAULT_TEMPLATE.variants.cta).toBe("banner");
   });

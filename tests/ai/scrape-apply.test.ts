@@ -104,7 +104,13 @@ describe("applyScrapedContent", () => {
         p.sections.map((s) => s.id),
       ]),
     ).toEqual([
-      ["page_home", "", "Home", ["sec_home_hero", "sec_home_footer"]],
+      // P8.6b: a call to action on home, since contact has its own page.
+      [
+        "page_home",
+        "",
+        "Home",
+        ["sec_home_hero", "sec_home_cta", "sec_home_footer"],
+      ],
       ["page_about", "about", "About", ["sec_about_about", "sec_about_footer"]],
       [
         "page_services",
