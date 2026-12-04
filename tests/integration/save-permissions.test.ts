@@ -243,6 +243,45 @@ describe("saving", () => {
     });
   });
 
+  it("a blog post (P8.5a): a team member may add and edit one, but only someone with delete may remove it, never a client", async () => {
+    const added = await send("team", (s) =>
+      s.blog.posts.push({
+        id: "post_hello",
+        slug: "hello",
+        title: "Hello",
+        date: "2026-12-04",
+        author: "Studio North",
+        tags: [],
+        excerpt: "",
+        body: "",
+        status: "draft",
+      }),
+    );
+    expect(added).toMatchObject({ ok: true });
+    const edited = await send("team", (s) => {
+      s.blog.posts[0].body = "## Hello\n\nThe first post.";
+      s.blog.posts[0].status = "published";
+    });
+    expect(edited).toMatchObject({ ok: true });
+
+    const before = (await current()).version;
+    const gone = (s: SiteSpec) => void (s.blog.posts = []);
+    expect(await send("team", gone)).toEqual({
+      ok: false,
+      reason: "not-allowed",
+      denied: ["delete"],
+    });
+    expect(await send("client", gone)).toEqual({
+      ok: false,
+      reason: "not-allowed",
+      denied: ["client"],
+    });
+    expect((await current()).version).toBe(before);
+    expect((await current()).spec.blog.posts).toHaveLength(1);
+    // With delete, the same removal is saved.
+    expect(await send("admin", gone)).toMatchObject({ ok: true });
+  });
+
   it("an invalid spec from a team member is `invalid`, not a permission answer", async () => {
     const now = await current();
     const out = await saveVersionFor(actor("team"), {

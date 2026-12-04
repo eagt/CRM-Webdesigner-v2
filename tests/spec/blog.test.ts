@@ -271,6 +271,19 @@ describe("the list's pages (P8.4b)", () => {
     expect(issuePaths(spec)).toEqual([]);
   });
 
+  it("refuses a postsPerPage out of range at that field, and never throws (found in P8.5a)", () => {
+    // 0 made the list-page check count to Infinity (RangeError, or a hang).
+    for (const bad of [0, -1, 2.5, 101]) {
+      const spec = twoPages("news/page/2", (s) => {
+        at(s, "blog", "settings").postsPerPage = bad;
+      });
+      expect(() => issuePaths(spec), String(bad)).not.toThrow();
+      expect(issuePaths(spec), String(bad)).toEqual([
+        "blog.settings.postsPerPage",
+      ]);
+    }
+  });
+
   it("does not count drafts: they make no list page", () => {
     const spec = twoPages("news/page/2", (s) => {
       at(s, "blog", "posts", 1).status = "draft";

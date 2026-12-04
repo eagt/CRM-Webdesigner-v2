@@ -38,6 +38,8 @@ export type EditRefusal =
   | "unknown-section"
   | "unknown-media"
   | "unknown-gallery"
+  | "unknown-post"
+  | "in-use"
   | "out-of-range"
   | "unchanged"
   | "footer-last"

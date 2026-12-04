@@ -495,11 +495,14 @@ export const siteSpecSchema = z
       });
 
       // Nor may a page take the address of one of the list's later pages
-      // (P8.4b). Only lists of more than one page have those.
-      const pages = listPageCount(
-        published.size,
-        spec.blog.settings.postsPerPage,
-      );
+      // (P8.4b). Only lists of more than one page have those. A postsPerPage
+      // out of range is refused at its own field; it would count to Infinity
+      // here (found in P8.5a), so no list page is counted then.
+      const perPage = spec.blog.settings.postsPerPage;
+      const pages =
+        Number.isInteger(perPage) && perPage >= 1 && perPage <= 100
+          ? listPageCount(published.size, perPage)
+          : 1;
       const listSlugs = new Set<string>();
       for (let n = 2; n <= pages; n++)
         listSlugs.add(listPageSlug(blog.slug, n));

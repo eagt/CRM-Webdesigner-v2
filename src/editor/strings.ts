@@ -657,6 +657,66 @@ export const UI = {
     add: "Add to the gallery",
   },
 
+  // P8.5a: the blog's posts and settings.
+  blog: {
+    heading: "Blog Posts",
+    help: "Every post of the site's blog, newest first. A draft is never on the live site. Posts belong to the whole site.",
+    listLabel: "Posts",
+    empty: "No posts yet.",
+    newPost: "New Post",
+    newTitle: "New post",
+    added: "New post added as a draft.",
+    statusWord: { draft: "Draft", published: "Published" },
+    rowDetails: (status: string, date: string) => `${status}, ${date}`,
+    postGroup: (title: string) => `Post: ${title}`,
+    title: "Title",
+    slug: "Address",
+    slugHelp: (path: string) => `The post's page: ${path}`,
+    slugHelpDraft: (path: string) =>
+      `Once published, the post's page will be ${path}`,
+    slugHelpNoList:
+      "No page shows the list of posts, so posts have no page yet.",
+    slugTaken: "Another post has this address.",
+    date: "Date",
+    badDate: "Enter a date.",
+    author: "Author",
+    category: "Category",
+    noCategory: "No category",
+    unknownCategory: "Choose one of the blog's categories.",
+    noCategories: "To file posts, add categories under Blog Settings.",
+    tags: "Tags",
+    tagsHelp: "Separate tags with commas.",
+    excerpt: "Excerpt",
+    excerptHelp:
+      "Shown in the list of posts and as the description of the post's page.",
+    cover: "Cover image",
+    badCover: "Choose an image from the library.",
+    body: "Text (Markdown)",
+    bodyHelp:
+      "Markdown: ## before a heading, **bold**, *italic*, - at the start of a list item, [words](https://example.com) for a link. A blank line starts a new paragraph.",
+    status: "Status",
+    published: (title: string) => `${title} is published.`,
+    drafted: (title: string) =>
+      `${title} is a draft: it is not on the live site.`,
+    changed: (label: string) => `${label} changed.`,
+    remove: "Remove Post",
+    removed: (title: string) => `${title} removed. Undo brings it back.`,
+    noRemove: "You may not remove posts.",
+    settings: "Blog Settings",
+    perPage: "Posts per page",
+    perPageProblem: "Enter a whole number from 1 to 100.",
+    categories: "Categories",
+    noCategoriesYet: "No categories yet.",
+    newCategory: "New category",
+    addCategory: "Add Category",
+    removeCategory: "Remove Category",
+    categoryAdded: (name: string) => `Category ${name} added.`,
+    categoryRemoved: (name: string) => `Category ${name} removed.`,
+    categoryInUse: (name: string) =>
+      `Category ${name} is still used by a post. Choose another category for those posts first.`,
+    categoryExists: (name: string) => `The blog has the category ${name}.`,
+  },
+
   // P4.4: the media library.
   media: {
     none: "None chosen",

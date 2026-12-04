@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode, type Ref } from "react";
 import styles from "./editor.module.css";
 
 export interface CommitFieldProps {
@@ -19,6 +19,17 @@ export interface CommitFieldProps {
   /** Called when the field is left after an accepted change. */
   onDone?: (text: string) => void;
   inputMode?: "url" | "text";
+  /** The kind of one-line field (P8.5a): a date or a number. Default text. */
+  type?: "text" | "date" | "number";
+  /** Rows of a multiline field (default 3). */
+  rows?: number;
+  inputRef?: Ref<HTMLInputElement & HTMLTextAreaElement>;
+  /**
+   * Whether the draft's `value` is what `text` stands for, so the field keeps
+   * the text being typed (P8.5a: "a, b, " stands for the tags "a, b").
+   * Default: the same text, trimmed.
+   */
+  same?: (text: string, value: string) => boolean;
 }
 
 /**
@@ -28,13 +39,15 @@ export interface CommitFieldProps {
  */
 export function CommitField(props: CommitFieldProps) {
   const { label, value, multiline, help, onCommit, onDone, inputMode } = props;
+  const { type = "text", rows = 3, inputRef, same } = props;
   const id = useId();
   const noteId = `${id}-note`;
   const [typed, setTyped] = useState({ text: value, seen: value, error: "" });
   let { text, error } = typed;
   if (typed.seen !== value) {
     // Our own accepted change comes back trimmed: keep what is being typed.
-    const ours = value === text.trim() && error === "";
+    const ours =
+      (same ? same(text, value) : value === text.trim()) && error === "";
     if (!ours) {
       text = value;
       error = "";
@@ -52,9 +65,10 @@ export function CommitField(props: CommitFieldProps) {
       </label>
       <Tag
         id={id}
+        ref={inputRef}
         className={multiline ? styles.textarea : styles.input}
         value={text}
-        {...(multiline ? { rows: 3 } : { type: "text", inputMode })}
+        {...(multiline ? { rows } : { type, inputMode })}
         spellCheck={inputMode === "url" ? false : undefined}
         autoComplete="off"
         aria-invalid={error !== "" || undefined}
