@@ -943,28 +943,31 @@ export function EditorShell({
           {UI.previewHeading}
         </h2>
         <p className={styles.help}>{UI.previewHelp}</p>
-        <DevicePicker
-          device={device}
-          onChange={(next) => {
-            setDevice(next);
-            setAnnouncement(
-              UI.device.chosen(UI.device[next], deviceWidth(next)),
-            );
-          }}
-        />
-        {hasDarkTheme ? (
-          <button
-            type="button"
-            className={styles.deviceButton}
-            aria-pressed={previewDark}
-            onClick={() => {
-              setPreviewDark(!previewDark);
-              setAnnouncement(UI.previewTheme.shown(!previewDark));
+        {/* Stays in view below the sticky account header while the page scrolls. */}
+        <div className={styles.previewTools}>
+          <DevicePicker
+            device={device}
+            onChange={(next) => {
+              setDevice(next);
+              setAnnouncement(
+                UI.device.chosen(UI.device[next], deviceWidth(next)),
+              );
             }}
-          >
-            {UI.previewTheme.toggle}
-          </button>
-        ) : null}
+          />
+          {hasDarkTheme ? (
+            <button
+              type="button"
+              className={styles.deviceButton}
+              aria-pressed={previewDark}
+              onClick={() => {
+                setPreviewDark(!previewDark);
+                setAnnouncement(UI.previewTheme.shown(!previewDark));
+              }}
+            >
+              {UI.previewTheme.toggle}
+            </button>
+          ) : null}
+        </div>
         <PreviewPane
           spec={spec}
           slug={spec.meta.layout === "single" ? "" : page.slug}

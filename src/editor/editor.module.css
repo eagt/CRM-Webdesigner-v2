@@ -197,6 +197,21 @@
   min-width: 0;
 }
 
+/* The preview size buttons (and the theme toggle) stay in view while the page
+   scrolls, just below the sticky account header (--crm-header-height), so the
+   header never covers them. A solid background, so the preview scrolls under. */
+.previewTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--crm-space-2);
+  position: sticky;
+  inset-block-start: var(--crm-header-height, 0px);
+  z-index: 1;
+  padding-block: var(--crm-space-1);
+  background: var(--crm-color-surface);
+}
+
 .frame {
   display: block;
   width: 100%;

@@ -40,6 +40,9 @@ export async function SignedInShell({ children }: { children: ReactNode }) {
               <Link href="/admin" className={styles.link}>
                 People and access
               </Link>
+              <Link href="/admin/ai" className={styles.link}>
+                AI service
+              </Link>
               <Link href="/invite" className={styles.link}>
                 Invite
               </Link>
