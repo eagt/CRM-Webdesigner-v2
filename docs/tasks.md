@@ -628,6 +628,10 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Each part: components and stylesheet, registry, `dev/site` variant pages (screenshots), a starter in the section library (editable), component and axe tests, css-contrast for any new surface.
 - [ ] **P8.2** Galleries: `galleries[]` with captions; responsive columns (1 → 2 at 480px, more above).
   - Also (from P8.1d): add Gallery to the section library (a new gallery section needs a gallery to point at), and decide how a video item in a gallery shows.
+  - Split (2026-12-04), one pull request each:
+  - [x] **P8.2a** Captions and video items in the gallery; Gallery in the section library.
+    - Decisions: each item is a `figure`; an image keeps its alt text, a video has controls and never autoplays (as everywhere); a caption is a `figcaption` under it, in muted small text, none when empty. An item whose media is missing from the library is left out. Adding a gallery section from the library also adds a new, empty gallery (`gallery-<n>`) and points the section at it, so two galleries never share items by accident. Columns stay as P8.1d made them (1, 2 at 480px, 3 at 1024px).
+  - [ ] **P8.2b** Edit a gallery's items in the editor: add from the media library, caption, reorder, remove (a remove is a delete: clients cannot).
 - [ ] **P8.3** Custom sections built from an allowed block set (heading, text, image, button, columns), still tokens-only.
 - [ ] **P8.4** Blog: posts with Markdown body and frontmatter fields, post list and post pages, tags/categories, pagination, draft/published status.
 - [ ] **P8.5** Blog editor in the CRM (Markdown with preview).

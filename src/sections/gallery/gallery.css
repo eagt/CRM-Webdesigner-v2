@@ -16,14 +16,26 @@
   min-width: 0;
 }
 
+.gallery__figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  height: 100%;
+  margin: 0;
+}
+
+.gallery__caption {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
 /* Grid: one column, two from 480px, three from 1024px; cropped to 4:3. */
 .gallery--grid .gallery__items {
   display: grid;
   gap: var(--space-16);
 }
 
-.gallery--grid .gallery__image {
-  height: 100%;
+.gallery--grid .gallery__media {
   aspect-ratio: 4 / 3;
   object-fit: cover;
 }

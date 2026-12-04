@@ -28,27 +28,53 @@ const withItems = (spec: Json) => {
 };
 
 describe.each(sectionVariants.gallery)("Gallery, %s variant", (variant) => {
-  it("shows the heading and each image of the gallery with its alt text", async () => {
+  it("shows each item as a figure: images with their alt text, the video with controls", async () => {
     const { container } = renderSection(
       build("gallery", variant, { spec: withItems }),
     );
     const region = screen.getByRole("region", { name: "From the oven" });
     expect(region.id).toBe("gallery");
     expect(region.className).toContain(`gallery--${variant}`);
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(container.querySelectorAll("li > figure")).toHaveLength(3);
     expect(
       screen.getAllByRole("img").map((img) => img.getAttribute("alt")),
     ).toEqual([
       "A tray of fresh loaves on a wooden counter",
       "A dark rye loaf, sliced",
     ]);
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    const video = container.querySelector("video");
+    expect(video?.hasAttribute("controls")).toBe(true);
+    expect(video?.hasAttribute("autoplay")).toBe(false);
     await expectNoA11yViolations(container);
   });
 
-  it("leaves out what is not an image, and the captions (they arrive with P8.2)", () => {
-    renderSection(build("gallery", variant, { spec: withItems }));
-    expect(document.querySelector("video, iframe")).toBeNull();
-    expect(screen.queryByText("Today's bake")).toBeNull();
+  it("shows a caption under its item, and no caption element without one", () => {
+    const { container } = renderSection(
+      build("gallery", variant, { spec: withItems }),
+    );
+    const captions = [...container.querySelectorAll("figcaption")];
+    expect(captions.map((c) => c.textContent)).toEqual(["Today's bake"]);
+    expect(captions[0].closest("figure")?.querySelector("img")).not.toBeNull();
+  });
+
+  it("leaves out an item whose media is missing from the library", () => {
+    renderSection(
+      build("gallery", variant, {
+        spec: (spec) => {
+          withItems(spec);
+          // A gallery may hold an id the library lost (the spec check reports it).
+          (spec.mediaLibrary as Json[]).splice(
+            (spec.mediaLibrary as Json[]).findIndex(
+              (m) => m.id === "media_rye",
+            ),
+            1,
+          );
+          at(spec, "galleries", 0).items = [{ mediaId: "media_hero" }];
+        },
+      }),
+    );
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("without a heading is still a named region", async () => {

@@ -273,6 +273,7 @@ describe("add a section from the library", () => {
       "Add Questions and Answers",
       "Add Pricing",
       "Add Team",
+      "Add Gallery",
       "Add Contact",
       "Add Call to Action",
       "Add Footer",
