@@ -383,10 +383,10 @@ test("reorder by keyboard: Move down changes the list and the preview, and focus
     expect.stringContaining("Features"),
     expect.stringContaining("Top banner"),
   ]);
-  // The preview was redrawn in the new order.
+  // The preview was redrawn in the new order (Features is drawn since P8.1a).
   await expect
-    .poll(async () => (await previewOrder(page)).slice(0, 2))
-    .toEqual(["A studio of six", "Design that gets remembered"]);
+    .poll(async () => (await previewOrder(page)).slice(0, 3))
+    .toEqual(["A studio of six", "How we work", "Design that gets remembered"]);
 
   // At the end of the others the button is unavailable but still focusable; the footer stays last.
   const names = await sectionNames(page);

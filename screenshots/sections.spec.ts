@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { implementedSectionTypes } from "../src/sections";
 import { sectionVariants } from "../src/spec";
 import { TEMPLATE_FIXTURE } from "../src/app/(site)/dev/site/essential-site";
 import {
@@ -110,9 +111,9 @@ const shot = (page: Page, name: string) =>
   });
 
 test("the variants site has a page for every implemented section variant", () => {
-  const implemented = (
-    ["hero", "about", "services", "contact", "footer"] as const
-  ).flatMap((type) => sectionVariants[type].map((v) => `${type}-${v}`));
+  const implemented = implementedSectionTypes.flatMap((type) =>
+    sectionVariants[type].map((v) => `${type}-${v}`),
+  );
   for (const slug of implemented) expect(variantSlugs).toContain(slug);
 });
 

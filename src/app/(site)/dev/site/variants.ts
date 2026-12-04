@@ -127,6 +127,45 @@ function variantSections(): [string, Section][] {
         ["img_work_1"],
       ),
     ]);
+  const features = cards.slice(0, 5).map(([title, description], i) => ({
+    title,
+    description,
+    ...(i < 3 ? { image: i % 2 === 0 ? "img_work_1" : "img_work_2" } : {}),
+  }));
+  for (const variant of sectionVariants.features)
+    out.push([
+      `features-${variant}`,
+      section(
+        "features",
+        variant,
+        {
+          heading: "Why teams come back to us",
+          intro: "Five things that stay the same on every project.",
+          items: features,
+        },
+        ["img_work_1", "img_work_2"],
+      ),
+    ]);
+  const cta = {
+    heading: `Ready for a ${LONG_WORD} of a launch?`,
+    body: "Tell us what you are planning. We reply within one working day.",
+    primaryButton: longButton,
+    secondaryButton: { label: "See our work", target: home },
+  };
+  for (const variant of sectionVariants.cta) {
+    out.push([
+      `cta-${variant}`,
+      section("cta", variant, { ...cta, visual: "img_team" }, ["img_team"]),
+    ]);
+  }
+  out.push([
+    "cta-card-no-visual",
+    section("cta", "card", {
+      heading: cta.heading,
+      body: cta.body,
+      primaryButton: cta.primaryButton,
+    }),
+  ]);
   const details = {
     heading: "Say hello",
     intro: "We answer every message within one working day.",

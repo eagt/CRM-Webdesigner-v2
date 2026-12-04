@@ -42,7 +42,12 @@ describe("pages from a spec", () => {
 describe("which sections a page renders", () => {
   it("keeps the order of the spec and puts footer sections after the rest", () => {
     const plan = planPage(studio, "");
-    expect(plan.main.map((s) => s.type)).toEqual(["hero", "about"]);
+    expect(plan.main.map((s) => s.type)).toEqual([
+      "hero",
+      "about",
+      "features",
+      "cta",
+    ]);
     expect(plan.footers.map((s) => s.type)).toEqual(["footer"]);
   });
 
@@ -66,11 +71,15 @@ describe("which sections a page renders", () => {
 
   it("skips types that have no component yet, and says so", () => {
     const plan = planPage(restaurant, "");
-    expect(plan.main.map((s) => s.type)).toEqual(["hero", "about", "services"]);
+    expect(plan.main.map((s) => s.type)).toEqual([
+      "hero",
+      "about",
+      "services",
+      "features",
+      "cta",
+    ]);
     expect(plan.skipped.map((s) => [s.type, s.reason])).toEqual([
-      ["features", "unimplemented"],
       ["testimonials", "unimplemented"],
-      ["cta", "unimplemented"],
     ]);
   });
 

@@ -118,6 +118,9 @@ function surfaces(colors: ColorTokens) {
     /** Cards and the contact form. */
     card: paint(colors, ".services--grid .services__item", "background"),
     form: paint(colors, ".contact__form", "background"),
+    /** Feature cards and the CTA card (P8.1a), which carries buttons. */
+    featureCard: paint(colors, ".features--grid .features__item", "background"),
+    ctaCard: paint(colors, ".cta--card .cta__card", "background"),
     /** The hover tint of the secondary button. */
     hover: paint(colors, ".section-button--secondary:hover", "background"),
     /** The `soft` button background (the same tint the token CSS writes). */
@@ -170,6 +173,8 @@ function pairsFor(colors: ColorTokens): Pair[] {
   for (const [surface, bg] of [
     ["page", background],
     ["card", s.card],
+    ["feature card", s.featureCard],
+    ["CTA card", s.ctaCard],
     ["form", s.form],
     ["secondary button hover", s.hover],
     ["soft button", s.soft],
@@ -184,6 +189,9 @@ function pairsFor(colors: ColorTokens): Pair[] {
   add("outline button label on page", primary, background, TEXT);
   add("button border on page", primary, background, NON_TEXT);
   add("secondary button border on page", text, background, NON_TEXT);
+  add("outline button label on CTA card", primary, s.ctaCard, TEXT);
+  add("button border on CTA card", primary, s.ctaCard, NON_TEXT);
+  add("secondary button border on CTA card", text, s.ctaCard, NON_TEXT);
   // A disabled button is exempt from 1.4.3 (inactive component); not measured.
 
   // Messages in the form.
@@ -200,6 +208,7 @@ function pairsFor(colors: ColorTokens): Pair[] {
   for (const [surface, bg] of [
     ["page", background],
     ["card", s.card],
+    ["CTA card", s.ctaCard],
     ["form", s.form],
     ["hover", s.hover],
   ] as const) {
