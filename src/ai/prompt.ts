@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { QuestionnaireAnswers } from "@/spec";
 import type { ClaudeMessageParams, ClaudeTool } from "./client";
 import {
+  FAQ_ITEMS,
   generatedContentSchema,
   TEXT_LIMITS,
   type ContentPlan,
@@ -56,6 +57,10 @@ const SLOT_BRIEF: Record<Slot, (limits: typeof TEXT_LIMITS) => string> = {
     `services: heading (at most ${l.heading}), intro (at most ${l.intro}), and items: one item per service given, in the same order, each with title (at most ${l.itemTitle}, the service name, lightly improved if needed) and description (at most ${l.itemDescription}, based on the description given, or a neutral one-sentence description of the service if none was given).`,
   contact: (l) =>
     `contact: heading (at most ${l.heading}) and intro (at most ${l.intro}): invite the visitor to get in touch. Do not write any contact details; they are added separately.`,
+  faq: (l) =>
+    `faq: heading (at most ${l.heading}) and items: ${FAQ_ITEMS.min} to ${FAQ_ITEMS.max} questions a visitor would ask, each with question (at most ${l.question}) and answer (at most ${l.answer}). Answer only from the questionnaire: ask only questions it answers, and write fewer rather than guess. No contact details.`,
+  cta: (l) =>
+    `cta: a call to action near the end of the home page. heading (at most ${l.heading}), body (at most ${l.intro}, one or two sentences) and buttonLabel (at most ${l.buttonLabel}): the label of its button, which leads to the contact page; it should match the visitor's main (first) goal.`,
 };
 
 export function userPrompt(

@@ -1,0 +1,22 @@
+{
+  "name": "section-cta",
+  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). One slot only, as asked by planSection (P3.6). Replace with a recording once the owner has a key; see docs/testing.md.",
+  "response": {
+    "toolUses": [
+      {
+        "name": "write_site_content",
+        "input": {
+          "cta": {
+            "heading": "Visit the bakery",
+            "body": "Bread, pastries and cakes, fresh every morning in Bristol.",
+            "buttonLabel": "Contact us"
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 300,
+      "output_tokens": 48
+    }
+  }
+}

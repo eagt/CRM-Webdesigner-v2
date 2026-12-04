@@ -199,6 +199,8 @@ describe("carryOverTeamWork: sections added by hand", () => {
     expect(home.map((s) => s.id)).toEqual([
       "sec_home_hero",
       added.id,
+      "sec_home_faq",
+      "sec_home_cta",
       "sec_home_footer",
     ]);
     expect(home[1]).toEqual(added);
@@ -328,7 +330,8 @@ describe("planCarryOver and the 'what will be replaced' list", () => {
     expect(words.replaced).toEqual(
       expect.arrayContaining([
         expect.stringMatching(
-          /^The text of the top banner and footer on the Home page/,
+          // P8.6a: the FAQ and the CTA are written by the AI too.
+          /^The text of the top banner, questions, call to action and footer on the Home page/,
         ),
         "The About page, which the answers no longer ask for",
       ]),
@@ -387,8 +390,9 @@ describe("planCarryOver and the 'what will be replaced' list", () => {
     };
     expect(summarizeRewriteOf(url as unknown as SiteSpec)).toBeNull();
     expect(summarizeRewriteOf(stored)).not.toBeNull();
+    // Hero, FAQ, CTA (P8.6a), about, services, contact and a footer per page.
     expect(planCarryOver(stored, rewriteLayout(bakery())).matched.length).toBe(
-      8,
+      10,
     );
   });
 });

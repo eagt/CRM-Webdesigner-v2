@@ -11,6 +11,7 @@ import bakeryAnswers from "../fixtures/questionnaire/bakery.json";
 import minimalAnswers from "../fixtures/questionnaire/minimal.json";
 import bakeryContent from "../fixtures/claude/site-content-bakery.json";
 import minimalContent from "../fixtures/claude/site-content-minimal.json";
+import { onlyAskedFor } from "../ai/helpers";
 import { expectNoA11yViolations } from "../helpers/axe";
 
 /**
@@ -51,8 +52,10 @@ describe.each(cases)("%s, built with the template", (_name, a, c, wanted) => {
     pages: { wanted: [...wanted] },
   });
   const plan = planContent(answers, DEFAULT_TEMPLATE);
-  const content = generatedContentSchema(plan, answers).parse(
-    c.response.toolUses[0]?.input,
+  const schema = generatedContentSchema(plan, answers);
+  // A one-page plan asks for no CTA (P8.6a); the recording has one.
+  const content = schema.parse(
+    onlyAskedFor(schema, c.response.toolUses[0]?.input),
   );
   const { spec } = applyContent(
     starterSpec(answers, {

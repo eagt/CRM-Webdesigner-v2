@@ -36,6 +36,28 @@
               }
             ]
           },
+          "faq": {
+            "heading": "Questions we are often asked",
+            "items": [
+              {
+                "question": "Do you bake every day?",
+                "answer": "Yes. We bake sourdough, pastries and celebration cakes every morning with locally milled flour."
+              },
+              {
+                "question": "Can I order a celebration cake?",
+                "answer": "Yes. Celebration cakes are one of the things we make. Get in touch to ask about yours."
+              },
+              {
+                "question": "Do you supply cafés?",
+                "answer": "Yes. We bake bread and pastries for cafés and restaurants."
+              }
+            ]
+          },
+          "cta": {
+            "heading": "Fresh bread, every morning",
+            "body": "Come to the bakery in Bristol, or ask us about a cake or a wholesale order.",
+            "buttonLabel": "Get in touch"
+          },
           "contact": {
             "heading": "Come and say hello",
             "intro": "Visit the bakery, call us or send an email. We would love to hear from you."

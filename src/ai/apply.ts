@@ -57,19 +57,18 @@ export function slotSection(
     visible: true,
     anchorId: slot,
   };
+  // Where a button to the contact section goes: its page, or its anchor on this page.
+  const toContact =
+    plan.heroButton?.kind === "page"
+      ? { kind: "page", pageId: plan.heroButton.pageId }
+      : { kind: "anchor", anchorId: "contact" };
   switch (slot) {
     case "hero": {
       const hero = content.hero;
       if (!hero) return undefined;
       const button =
         plan.heroButton && hero.buttonLabel
-          ? {
-              label: hero.buttonLabel,
-              target:
-                plan.heroButton.kind === "page"
-                  ? { kind: "page", pageId: plan.heroButton.pageId }
-                  : { kind: "anchor", anchorId: "contact" },
-            }
+          ? { label: hero.buttonLabel, target: toContact }
           : undefined;
       return {
         ...base,
@@ -107,6 +106,38 @@ export function slotSection(
                 title: item.title,
                 description: item.description,
               })),
+            },
+          }
+        : undefined;
+    case "faq":
+      return content.faq
+        ? {
+            ...base,
+            type: "faq",
+            variant: variants.faq,
+            content: {
+              heading: content.faq.heading,
+              items: content.faq.items.map((item) => ({
+                question: item.question,
+                answer: item.answer,
+              })),
+            },
+          }
+        : undefined;
+    case "cta":
+      // Planned only when there is a contact section to lead to.
+      return content.cta && plan.heroButton
+        ? {
+            ...base,
+            type: "cta",
+            variant: variants.cta,
+            content: {
+              heading: content.cta.heading,
+              body: content.cta.body,
+              primaryButton: {
+                label: content.cta.buttonLabel,
+                target: toContact,
+              },
             },
           }
         : undefined;
@@ -188,7 +219,8 @@ export function slotOf(section: Section): Slot | undefined {
 /**
  * Rewrites the text of ONE stored section (P3.6) and nothing else.
  *
- * Only the text fields the AI writes are replaced. The id, type, variant,
+ * Only the text fields the AI writes are replaced (an FAQ's items are all
+ * replaced; a CTA keeps its buttons' targets, its second button and visual). The id, type, variant,
  * `media`, `visible` and `anchorId` stay exactly as they are, and so does
  * every part of the content that is not AI text: a button's target, a hero's
  * visual, the contact details and form, a service's image or button. A hero
@@ -245,6 +277,29 @@ export function applySectionContent(
             ...old[index],
             ...item,
           })),
+        },
+      });
+    }
+    case "faq": {
+      const faq = content.faq;
+      if (!faq) return missing(section);
+      // The questions are new, so none of the old items is kept.
+      return sectionSchema.parse({
+        ...section,
+        content: { ...section.content, ...faq },
+      });
+    }
+    case "cta": {
+      const cta = content.cta;
+      if (!cta) return missing(section);
+      const { primaryButton } = section.content;
+      return sectionSchema.parse({
+        ...section,
+        content: {
+          ...section.content,
+          heading: cta.heading,
+          body: cta.body,
+          primaryButton: { ...primaryButton, label: cta.buttonLabel },
         },
       });
     }

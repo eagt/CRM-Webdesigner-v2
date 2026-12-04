@@ -277,6 +277,6 @@ describe("generateSpecFromAnswers", () => {
       now,
     });
     const types = result.spec.pages[0]?.sections.map((s) => s.type);
-    expect(types).toEqual(["hero", "services", "about", "footer"]);
+    expect(types).toEqual(["hero", "services", "about", "faq", "footer"]);
   });
 });

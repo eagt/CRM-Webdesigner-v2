@@ -42,8 +42,16 @@ export function loadTemplateSite(): SiteSpec {
   const recorded = read("claude", "site-content-bakery.json") as {
     response: { toolUses: { input: unknown }[] };
   };
-  const content = generatedContentSchema(plan, answers).parse(
-    recorded.response.toolUses[0]?.input,
+  const schema = generatedContentSchema(plan, answers);
+  // The recording answers the site with its own pages; a one-page site asks
+  // for no CTA (P8.6a), so only the keys the plan asks for are kept.
+  const asked = new Set(Object.keys(schema.shape));
+  const content = schema.parse(
+    Object.fromEntries(
+      Object.entries(
+        recorded.response.toolUses[0]?.input as Record<string, unknown>,
+      ).filter(([key]) => asked.has(key)),
+    ),
   );
   const starter = starterSpec(answers, {
     siteId: "template-essential",

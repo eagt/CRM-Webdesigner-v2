@@ -21,3 +21,21 @@ export const noSleep = (ms?: number): Promise<void> => {
   void ms;
   return Promise.resolve();
 };
+
+/**
+ * A recorded whole-site answer with only the keys a plan's schema asks for.
+ * The bakery recording answers the site with its own pages, which has a CTA
+ * (P8.6a); a one-page plan asks for none, and the strict schema would refuse
+ * it, as it refuses any key the model was not asked for.
+ */
+export function onlyAskedFor(
+  schema: { shape: Record<string, unknown> },
+  recorded: unknown,
+): Record<string, unknown> {
+  const asked = new Set(Object.keys(schema.shape));
+  return Object.fromEntries(
+    Object.entries(recorded as Record<string, unknown>).filter(([key]) =>
+      asked.has(key),
+    ),
+  );
+}

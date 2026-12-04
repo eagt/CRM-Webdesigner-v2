@@ -18,7 +18,7 @@ import {
 } from "@/spec";
 import { createMockClaude, loadClaudeFixture } from "../mocks/claude";
 import { deepFreeze } from "../spec/helpers";
-import { bakery, edited } from "./helpers";
+import { bakery, edited, onlyAskedFor } from "./helpers";
 
 // P3.5: the questionnaire path follows the template: section order in the
 // plan, variants in the spec, tokens and template id in the starter.
@@ -39,11 +39,13 @@ const other: SiteTemplate = deepFreeze({
     hero: "background",
     about: "image-left",
     services: "list",
+    faq: "list",
+    cta: "card",
     contact: "stacked",
     footer: "columns",
   },
   sectionOrder: {
-    home: ["hero", "contact", "about", "services"],
+    home: ["hero", "contact", "cta", "faq", "about", "services"],
     about: ["about"],
     services: ["services"],
     contact: ["contact"],
@@ -52,8 +54,12 @@ const other: SiteTemplate = deepFreeze({
 
 function build(answers: QuestionnaireAnswers, template?: SiteTemplate) {
   const plan = planContent(answers, template);
-  const content = generatedContentSchema(plan, answers).parse(
-    loadClaudeFixture("site-content-bakery").response.toolUses?.[0]?.input,
+  const schema = generatedContentSchema(plan, answers);
+  const content = schema.parse(
+    onlyAskedFor(
+      schema,
+      loadClaudeFixture("site-content-bakery").response.toolUses?.[0]?.input,
+    ),
   );
   const base = starterSpec(answers, {
     ...input,
@@ -76,11 +82,13 @@ describe("the plan follows the template", () => {
       "hero",
       "services",
       "about",
+      "faq",
       "contact",
     ]);
     expect(planContent(onePage(), other).slots).toEqual([
       "hero",
       "contact",
+      "faq",
       "about",
       "services",
     ]);
@@ -103,7 +111,7 @@ describe("the plan follows the template", () => {
   it("puts the slots of pages with their own page on those pages", () => {
     const plan = planContent(bakery(), other);
     expect(plan.pages.map((p) => [p.slug, p.slots])).toEqual([
-      ["", ["hero"]],
+      ["", ["hero", "cta", "faq"]],
       ["about", ["about"]],
       ["services", ["services"]],
       ["contact", ["contact"]],
@@ -116,6 +124,8 @@ describe("the plan follows the template", () => {
     expect(other.sectionOrder.home).toEqual([
       "hero",
       "contact",
+      "cta",
+      "faq",
       "about",
       "services",
     ]);
@@ -141,12 +151,14 @@ describe("the spec follows the template", () => {
       "hero",
       "services",
       "about",
+      "faq",
       "contact",
       "footer",
     ]);
     expect(types(build(onePage(), other).spec)).toEqual([
       "hero",
       "contact",
+      "faq",
       "about",
       "services",
       "footer",
@@ -183,9 +195,20 @@ describe("the spec follows the template", () => {
 });
 
 describe("generateSpecFromAnswers with a template", () => {
+  /** The bakery recording for a one-page site: no CTA is asked for (P8.6a). */
+  const onePageAnswer = () => {
+    const fixture = loadClaudeFixture("site-content-bakery");
+    const use = fixture.response.toolUses![0]!;
+    const { cta: _cta, ...input } = use.input as Record<string, unknown>;
+    void _cta;
+    return {
+      ...fixture,
+      response: { ...fixture.response, toolUses: [{ ...use, input }] },
+    };
+  };
   const run = (answers: QuestionnaireAnswers, template?: SiteTemplate) =>
     generateSpecFromAnswers({
-      client: createMockClaude([loadClaudeFixture("site-content-bakery")]),
+      client: createMockClaude([onePageAnswer()]),
       answers,
       updatedBy: "user_1",
       now: new Date(NOW),
@@ -199,6 +222,7 @@ describe("generateSpecFromAnswers with a template", () => {
       "hero",
       "services",
       "about",
+      "faq",
       "contact",
       "footer",
     ]);
@@ -210,6 +234,7 @@ describe("generateSpecFromAnswers with a template", () => {
     expect(types(spec)).toEqual([
       "hero",
       "contact",
+      "faq",
       "about",
       "services",
       "footer",
