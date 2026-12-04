@@ -275,16 +275,20 @@ test("a keyboard alone reaches the preview, a page and a section", async ({
   ).toBeVisible();
   await expect(selected).toBeInViewport();
 
-  // A section with no design yet is selected too, said not to be shown, and
-  // the outline leaves the one before (there is nothing to outline).
+  // Another section by keyboard: the outline moves to it. (Until P8.1c Team
+  // had no design and this step checked "not shown"; the component tests
+  // and the editor screenshot of an undrawn section keep that case.)
   const team = sections.getByRole("button", { name: /^Team/ });
   await team.focus();
   await page.keyboard.press("Enter");
   await expect(team).toHaveAttribute("aria-current", "true");
   await expect(page.getByRole("status")).toHaveText(
-    /^Team selected, section 3 of 4.*It is not shown in the preview/,
+    /^Team selected, section 3 of 4.*It is shown in the preview/,
   );
-  await expect(selected).toHaveCount(0);
+  await expect(selected).toHaveCount(1);
+  await expect(selected.getByRole("heading", { level: 2 })).not.toHaveText(
+    "What we do",
+  );
 });
 
 test("a link in the preview selects that page without leaving the editor", async ({

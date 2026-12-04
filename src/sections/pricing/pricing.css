@@ -1,0 +1,195 @@
+/* Pricing. Mobile first; tokens only. Every surface is the page background,
+   because a primary button may be an outline in the primary colour. */
+
+.pricing__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-48);
+}
+
+.pricing__header {
+  max-width: calc(var(--space-96) * 7);
+}
+
+.pricing__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-8);
+  margin: 0;
+}
+
+.pricing__amount {
+  font-family: var(--font-heading);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.pricing__period {
+  overflow-wrap: anywhere;
+}
+
+.pricing__features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+  padding-inline-start: var(--space-24);
+  overflow-wrap: anywhere;
+}
+
+.pricing__badge {
+  align-self: flex-start;
+  width: fit-content;
+  padding: var(--space-4) var(--space-8);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.pricing__note {
+  font-size: var(--text-sm);
+}
+
+/* Cards */
+.pricing--cards .pricing__plans {
+  display: grid;
+  gap: var(--space-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(calc(var(--space-96) * 2.75), 1fr)
+  );
+}
+
+.pricing__plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+  padding: var(--space-24);
+  border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+  border-radius: var(--radius-surface);
+  background: var(--color-background);
+  box-shadow: var(--shadow-surface);
+}
+
+.pricing__plan--highlighted {
+  border: 2px solid var(--color-primary);
+  box-shadow: var(--shadow-raised);
+}
+
+.pricing__action {
+  margin-top: auto;
+}
+
+/* Table. Mobile first: each row is a stacked block and each cell names its
+   column; from 768px it is a plain table with a header row. */
+.pricing__table {
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pricing__table thead {
+  display: none;
+}
+
+.pricing__table tbody,
+.pricing__table tr {
+  display: block;
+}
+
+.pricing__table tr {
+  padding-block: var(--space-24);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+.pricing__table tr.pricing__row--highlighted {
+  border-bottom: 2px solid var(--color-primary);
+}
+
+.pricing__table th,
+.pricing__table td {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding-block: var(--space-8);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.pricing__table tbody th {
+  font-weight: 400;
+}
+
+.pricing__label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.pricing__name {
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+}
+
+.pricing__description {
+  font-size: var(--text-sm);
+}
+
+.pricing--table .pricing__amount {
+  font-size: var(--text-xl);
+}
+
+@media (min-width: 768px) {
+  .pricing__table {
+    display: table;
+  }
+
+  .pricing__table thead {
+    display: table-header-group;
+  }
+
+  .pricing__table tbody {
+    display: table-row-group;
+  }
+
+  .pricing__table tr {
+    display: table-row;
+  }
+
+  .pricing__table th,
+  .pricing__table td {
+    display: table-cell;
+    padding: var(--space-16);
+    border-bottom: 1px solid
+      color-mix(in srgb, var(--color-text) 20%, transparent);
+    overflow-wrap: break-word;
+  }
+
+  .pricing__table tbody th > * + * {
+    display: block;
+    margin-top: var(--space-8);
+  }
+
+  .pricing__table thead th {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .pricing__table tr.pricing__row--highlighted > * {
+    border-bottom: 2px solid var(--color-primary);
+  }
+
+  .pricing__label {
+    display: none;
+  }
+}

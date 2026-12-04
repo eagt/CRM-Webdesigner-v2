@@ -10,7 +10,14 @@ import { fixtureSpec } from "../renderer/helpers";
 // P8.1: every new section type can be added from the library and its text
 // edited in the form, with the change in the preview at once. Each part of
 // P8.1 adds its types to this list.
-const NEW_TYPES = ["features", "cta", "testimonials", "faq"] as const;
+const NEW_TYPES = [
+  "features",
+  "cta",
+  "testimonials",
+  "faq",
+  "pricing",
+  "team",
+] as const;
 
 const sectionCss = readSectionCss();
 const shell = () =>

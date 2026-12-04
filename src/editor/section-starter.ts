@@ -63,6 +63,20 @@ const STARTERS: Record<LibraryType, Starter> = {
       },
     ],
   }),
+  pricing: () => ({
+    heading: "Prices",
+    plans: [
+      {
+        name: "First plan",
+        price: "£0",
+        features: ["Say what is included"],
+      },
+    ],
+  }),
+  team: () => ({
+    heading: "Our team",
+    members: [{ name: "Their name", role: "What they do" }],
+  }),
   cta: () => ({
     heading: "Ready to start?",
     primaryButton: {
