@@ -9,6 +9,7 @@ import {
 } from "@/export/blog";
 import { exportMedia, packageSize, type MediaFetcher } from "@/export/media";
 import { buildExportPackage } from "@/export/package";
+import { exportRedirectFiles } from "@/export/redirects";
 import { exportSpecFiles } from "@/export/spec-json";
 import { readSectionCss } from "@/renderer/section-css";
 import {
@@ -336,9 +337,11 @@ describe("buildExportPackage with the blog", () => {
     async (_, load) => {
       const spec = load();
       const pkg = await buildExportPackage(spec, { sectionCss, fetcher });
+      // The redirect map follows them (P9.5, redirects.test.ts).
       expect(pkg.data).toEqual([
         ...exportSpecFiles(spec),
         ...exportBlogFiles(spec),
+        ...exportRedirectFiles(spec).data,
       ]);
       expect(pkg.files.map((f) => f.path)).not.toContain(BLOG_JSON_PATH);
       expect(pkg.totalBytes).toBe(
