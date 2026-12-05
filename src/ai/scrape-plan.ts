@@ -1,9 +1,5 @@
 import { z } from "zod";
-import {
-  DEFAULT_TEMPLATE,
-  orderSections,
-  type SiteTemplate,
-} from "@/spec";
+import { DEFAULT_TEMPLATE, orderSections, type SiteTemplate } from "@/spec";
 import { languageTagSchema } from "@/spec/primitives";
 // Types only (P7.1 decision 2): nothing of the scraper runs here.
 import type {
