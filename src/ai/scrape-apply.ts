@@ -10,8 +10,10 @@ import type { ScrapedImage } from "@/scrape";
 import { sectionIdOf, slotSection } from "./apply";
 import { SLOTS, type Slot } from "./content";
 import {
+  KIND_PAGE_TITLES,
   ScrapeMappingError,
   type ScrapedContent,
+  type ScrapedPageContent,
   type ScrapePlan,
   type ScrapeSlot,
 } from "./scrape-plan";
@@ -31,14 +33,6 @@ import { scrapedRedirects } from "./scrape-redirects";
  * parsed with `siteSpecSchema`, so a mistake throws instead of reaching the
  * database.
  */
-
-/** The title of each page a scraped site can have (FAQ and CTA are never a page). */
-const PAGE_TITLES: Record<"" | "about" | "services" | "contact", string> = {
-  "": "Home",
-  about: "About",
-  services: "Services",
-  contact: "Contact",
-};
 
 export interface ScrapeApplyOptions {
   /**
@@ -213,22 +207,44 @@ export function applyScrapedContent(
     );
     return undefined;
   };
-  const pages = plan.pages.map((page) => {
+  const built = plan.pages.map((page) => {
+    // Ids from the page's key: `home`, the kind, or the page of its own's
+    // address with `_` for `/` (P8.7), so they stay valid and unique.
+    const key = page.pageId.replace(/^page_/, "");
+    const title = page.own
+      ? page.own.title
+      : (KIND_PAGE_TITLES[page.slug === "" ? "" : page.slots[0]!] ?? key);
+    // A page of its own's text is under `pages.<id>` (P8.7).
+    const written: ScrapedContent = page.own
+      ? ({
+          siteName: name,
+          ...(content.pages?.[page.pageId] ?? {}),
+        } as ScrapedPageContent as ScrapedContent)
+      : content;
+    const leftOutHere = (slot: ScrapeSlot) => {
+      if (!page.own) return leftOut(slot);
+      warnings.push(
+        `The old site had nothing for the ${LEFT_OUT_NAMES[slot] ?? slot} section of the page "${title}", so the new site has none.`,
+      );
+      return undefined;
+    };
     const sections = page.slots
       .map((slot) => {
         let section: Record<string, unknown> | undefined;
         if (!isQuestionnaireSlot(slot)) {
-          const built = scrapedOnlySection(page.slug, slot, content, plan);
-          section = built === "empty" ? leftOut(slot) : built;
-        } else if (slot === "faq" && content.faq?.items.length === 0) {
-          section = leftOut(slot);
+          const made = scrapedOnlySection(key, slot, written, plan);
+          section = made === "empty" ? leftOutHere(slot) : made;
+        } else if (slot === "faq" && written.faq?.items.length === 0) {
+          section = leftOutHere(slot);
         } else {
-          section = slotSection(page.slug, slot, content, plan, plan.contact);
+          section = slotSection(key, slot, written, plan, plan.contact);
         }
-        const images = plan.pictures[slot];
+        const images = page.own
+          ? page.own.pictures[slot as keyof typeof page.own.pictures]
+          : plan.pictures[slot];
         if (section && images?.length) {
           pictures.push({
-            sectionId: sectionIdOf(page.slug, slot),
+            sectionId: sectionIdOf(key, slot),
             images: images.map((image) => ({ ...image })),
           });
         }
@@ -238,11 +254,11 @@ export function applyScrapedContent(
     return {
       id: page.pageId,
       slug: page.slug,
-      title: PAGE_TITLES[page.slug as keyof typeof PAGE_TITLES],
+      title,
       sections: [
         ...sections,
         {
-          id: sectionIdOf(page.slug, "footer"),
+          id: sectionIdOf(key, "footer"),
           type: "footer",
           variant: variants.footer,
           content: { copyright: `© ${year} ${name}` },
@@ -252,6 +268,18 @@ export function applyScrapedContent(
       ],
     };
   });
+  // A page left with nothing but its footer (every list came back empty) is
+  // left out, with its header link; its old address goes home (P8.7).
+  const pages = built.filter(
+    (page) => page.slug === "" || page.sections.length > 1,
+  );
+  for (const page of built) {
+    if (pages.includes(page)) continue;
+    warnings.push(
+      `The old site had nothing for the page "${page.title}", so the new site has none.`,
+    );
+  }
+  const keptIds = new Set(pages.map((page) => page.id));
 
   const description = plan.seoDescription ?? content.seo?.description;
   const spec = siteSpecSchema.parse({
@@ -291,7 +319,10 @@ export function applyScrapedContent(
       footer: [],
     },
     forms: [],
-    redirects: scrapedRedirects(plan),
+    redirects: scrapedRedirects({
+      ...plan,
+      pages: plan.pages.filter((page) => keptIds.has(page.pageId)),
+    }),
   });
   return {
     spec,

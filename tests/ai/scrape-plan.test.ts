@@ -180,7 +180,11 @@ describe("planScrapedSite", () => {
     });
     const plan = planScrapedSite(site);
     expect(plan.slots).not.toContain("contact");
-    expect(plan.pages.map((p) => p.slug)).toEqual([""]);
+    // P8.7: the contact page's text is kept on a page of its own.
+    expect(plan.pages.map((p) => [p.slug, p.slots])).toEqual([
+      ["", ["hero"]],
+      ["contact", ["custom"]],
+    ]);
     expect(plan.heroButton).toBeNull();
     expect(plan.contact).toEqual({});
     expect(plan.warnings).toContain(
@@ -188,17 +192,19 @@ describe("planScrapedSite", () => {
     );
   });
 
-  it("says which pages it did not use", () => {
+  it("says which pages it did not use: since P8.7, only pages with no text", () => {
     const site = siteOf({
       "/": HOME,
       "/blog/opening-day": body(
         "<main><h1>Opening day</h1><p>We opened.</p></main>",
       ),
+      "/blank": body('<main><img src="/img/a.jpg" alt=""></main>'),
     });
     const plan = planScrapedSite(site);
     expect(plan.warnings).toContain(
-      `Not used: ${ORIGIN}/blog/opening-day (no part of the new site matches it).`,
+      `Not used: ${ORIGIN}/blank (the page has no text).`,
     );
+    expect(plan.warnings.join(" ")).not.toContain("opening-day");
   });
 
   it("follows the template it is given for the home page's order", () => {

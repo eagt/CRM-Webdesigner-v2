@@ -1,0 +1,111 @@
+{
+  "name": "scrape-mapping-directory",
+  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). The answer for the trades directory in tests/ai/scrape-helpers.ts (P8.7): the home page's slots, plus a page of its own for each page no section type names, under \"pages\". Replace with a recording once the owner has a key; see docs/testing.md.",
+  "response": {
+    "toolUses": [
+      {
+        "name": "write_site_from_source",
+        "input": {
+          "siteName": "Northside Trades",
+          "hero": {
+            "heading": "Find a trusted tradesperson",
+            "subheading": "Every trade on the list is checked by us.",
+            "buttonLabel": "Contact Us"
+          },
+          "custom": {
+            "blocks": [
+              {
+                "heading": "How it works",
+                "body": "Pick a trade, read who does what, then call them direct."
+              }
+            ]
+          },
+          "cta": {
+            "heading": "Know a good trade?",
+            "body": "Tell us about a trade we should add to the list.",
+            "buttonLabel": "Get in Touch"
+          },
+          "about": {
+            "heading": "About us",
+            "body": "Two neighbours started the list in 2019."
+          },
+          "faq": {
+            "heading": "FAQ",
+            "items": [
+              {
+                "question": "Is the list free?",
+                "answer": "Yes, for everyone."
+              }
+            ]
+          },
+          "contact": {
+            "heading": "Contact",
+            "intro": "Tell us about a trade we should add."
+          },
+          "pages": {
+            "page_plumbers": {
+              "custom": {
+                "blocks": [
+                  {
+                    "heading": "Plumbers",
+                    "body": "Three plumbers we trust in north Leeds."
+                  },
+                  {
+                    "heading": "Leeds Pipe Co",
+                    "body": "Boilers, leaks and new bathrooms."
+                  }
+                ]
+              },
+              "pricing": {
+                "heading": "Our prices",
+                "plans": [
+                  { "name": "Call-out", "price": "From £60", "features": [] }
+                ]
+              }
+            },
+            "page_electricians": {
+              "custom": {
+                "blocks": [
+                  {
+                    "heading": "Electricians",
+                    "body": "Two electricians for homes and shops."
+                  }
+                ]
+              },
+              "faq": {
+                "heading": "Questions",
+                "items": [
+                  {
+                    "question": "Are they certified?",
+                    "answer": "Yes, every one is registered."
+                  }
+                ]
+              }
+            },
+            "page_areas-we-cover": {
+              "custom": {
+                "blocks": [
+                  {
+                    "heading": "Areas we cover",
+                    "body": "Leeds, Bradford and Wakefield."
+                  }
+                ]
+              }
+            },
+            "page_home-2": {
+              "custom": {
+                "blocks": [
+                  {
+                    "heading": "Welcome back",
+                    "body": "New trades are added every month."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "usage": { "input_tokens": 2400, "output_tokens": 900 }
+  }
+}

@@ -191,3 +191,80 @@ export function studioMapped() {
     },
   );
 }
+
+/**
+ * A directory of trades (P8.7): pages of kinds no section type names. Home,
+ * an about page, a page per trade (blocks of their own, with prices or
+ * questions among them), an address made valid (`/Areas_We_Cover.html`), a
+ * page at `/home` (the home page's own name), an FAQ page, a page with a
+ * picture and no text, and contact. Written by hand, not read from a site.
+ */
+export const DIRECTORY = "https://northside.example";
+
+export const DIRECTORY_PAGES: Record<string, string> = {
+  "/": `<html lang="en-GB"><head><title>Northside Trades | Leeds</title>
+<meta name="description" content="Trusted local trades in Leeds, checked by us."></head><body>
+<main>
+  <h1>Find a trusted tradesperson</h1><p>Every trade on the list is checked by us.</p>
+  <h2>How it works</h2><p>Pick a trade, read who does what, then call them direct.</p>
+</main></body></html>`,
+  "/about": `<html lang="en-GB"><head><title>About</title></head><body><main>
+  <h1>About us</h1><p>Two neighbours started the list in 2019.</p>
+</main></body></html>`,
+  "/plumbers": `<html lang="en-GB"><head><title>Plumbers</title></head><body><main>
+  <h1>Plumbers</h1><p>Three plumbers we trust in north Leeds.</p>
+  <h2>Leeds Pipe Co</h2><p>Boilers, leaks and new bathrooms.</p>
+  <h2>Our prices</h2><p>Call-out from £60.</p>
+</main></body></html>`,
+  "/electricians/": `<html lang="en-GB"><head><title>Electricians</title></head><body><main>
+  <h1>Electricians</h1><p>Two electricians for homes and shops.</p>
+  <h2>Questions</h2>
+  <h3>Are they certified?</h3><p>Yes, every one is registered.</p>
+</main></body></html>`,
+  "/Areas_We_Cover.html": `<html lang="en-GB"><head><title>Areas</title></head><body><main>
+  <h1>Areas we cover</h1><p>Leeds, Bradford and Wakefield.</p>
+</main></body></html>`,
+  "/home": `<html lang="en-GB"><head><title>Home</title></head><body><main>
+  <h1>Welcome back</h1><p>New trades are added every month.</p>
+</main></body></html>`,
+  "/faq": `<html lang="en-GB"><head><title>FAQ</title></head><body><main>
+  <h1>FAQ</h1>
+  <h2>Is the list free?</h2><p>Yes, for everyone.</p>
+</main></body></html>`,
+  "/photos": `<html lang="en-GB"><head><title>Photos</title></head><body><main>
+  <img src="/img/van.jpg" alt="A van">
+</main></body></html>`,
+  "/contact": `<html lang="en-GB"><head><title>Contact</title></head><body><main>
+  <h1>Contact</h1><p>Tell us about a trade we should add.</p>
+  <p><a href="mailto:hello@northside.example">hello@northside.example</a></p>
+</main></body></html>`,
+};
+
+export function directorySite(): SiteExtract {
+  return extractSite(
+    Object.entries(DIRECTORY_PAGES).map(([path, html]) =>
+      page(`${DIRECTORY}${path}`, html),
+    ),
+    [],
+  );
+}
+
+/** The directory mapped with its recorded answer (P8.7). */
+export function directoryMapped() {
+  const plan = planScrapedSite(directorySite());
+  const content = scrapedContentSchema(plan).parse(
+    loadClaudeFixture("scrape-mapping-directory").response.toolUses![0]!.input,
+  ) as ScrapedContent;
+  return {
+    plan,
+    ...applyScrapedContent(
+      { plan, content },
+      {
+        sourceUrl: `${DIRECTORY}/`,
+        siteId: "pending",
+        now: "2026-12-05T10:00:00.000Z",
+        updatedBy: "user_1",
+      },
+    ),
+  };
+}

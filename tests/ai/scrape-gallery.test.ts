@@ -46,9 +46,11 @@ const stored = (src: string, alt: string, targets: ImportedImage["targets"]) =>
   }) satisfies ImportedImage;
 
 describe("the plan", () => {
-  it("finds a gallery page and keeps its pictures, in order; the gallery goes on home", () => {
+  it("finds a gallery page and keeps its pictures, in order; the gallery keeps its page (P8.7)", () => {
     const plan = planScrapedSite(studioSite());
-    expect(plan.pages[0]?.slots).toContain("gallery");
+    expect(plan.pages.find((p) => p.slug === "gallery")?.slots).toEqual([
+      "gallery",
+    ]);
     expect(plan.pictures.gallery).toEqual([
       { src: ROOM, alt: "The room in the morning" },
       { src: CLASS, alt: "A Hatha class" },
@@ -110,7 +112,7 @@ describe("the spec before the pictures arrive", () => {
     const { spec, pictures } = studioMapped();
     expect(siteSpecSchema.safeParse(spec).success).toBe(true);
     expect(galleryOf(spec)).toMatchObject({
-      id: "sec_home_gallery",
+      id: "sec_gallery_gallery",
       variant: "grid",
       content: {
         heading: "The studio through the year",
@@ -120,7 +122,7 @@ describe("the spec before the pictures arrive", () => {
     });
     expect(spec.galleries).toEqual([{ id: IMPORTED_GALLERY_ID, items: [] }]);
     expect(
-      pictures.find((p) => p.sectionId === "sec_home_gallery")?.images,
+      pictures.find((p) => p.sectionId === "sec_gallery_gallery")?.images,
     ).toHaveLength(3);
   });
 });
@@ -137,31 +139,37 @@ describe("the picture import fills the gallery", () => {
     ]);
     expect(gallery[0]?.target).toEqual({
       kind: "gallery",
-      sectionId: "sec_home_gallery",
+      sectionId: "sec_gallery_gallery",
     });
   });
 
   it("gives the gallery's heading as the context for alt text", () => {
     const { spec } = studioMapped();
     expect(
-      targetText(spec, { kind: "gallery", sectionId: "sec_home_gallery" }),
+      targetText(spec, { kind: "gallery", sectionId: "sec_gallery_gallery" }),
     ).toEqual({ section: "gallery", heading: "The studio through the year" });
   });
 
   it("adds each stored picture to the library and to the gallery, in order, with unique ids", () => {
     const { spec } = studioMapped();
-    const target = { kind: "gallery", sectionId: "sec_home_gallery" } as const;
+    const target = {
+      kind: "gallery",
+      sectionId: "sec_gallery_gallery",
+    } as const;
     const result = attachImportedMedia(spec, [
       stored(ROOM, "The room in the morning", [target]),
       stored(CLASS, "A Hatha class", [target]),
     ]);
-    expect(result.ids).toEqual(["img_home_gallery", "img_home_gallery_2"]);
+    expect(result.ids).toEqual([
+      "img_gallery_gallery",
+      "img_gallery_gallery_2",
+    ]);
     expect(result.spec.galleries).toEqual([
       {
         id: IMPORTED_GALLERY_ID,
         items: [
-          { mediaId: "img_home_gallery" },
-          { mediaId: "img_home_gallery_2" },
+          { mediaId: "img_gallery_gallery" },
+          { mediaId: "img_gallery_gallery_2" },
         ],
       },
     ]);
@@ -203,7 +211,10 @@ describe("the picture import fills the gallery", () => {
 describe("Import Again (P7.11) with a gallery", () => {
   function imported(): SiteSpec {
     const { spec } = studioMapped();
-    const target = { kind: "gallery", sectionId: "sec_home_gallery" } as const;
+    const target = {
+      kind: "gallery",
+      sectionId: "sec_gallery_gallery",
+    } as const;
     return attachImportedMedia(spec, [
       stored(ROOM, "The room in the morning", [target]),
       stored(CLASS, "A Hatha class", [target]),
