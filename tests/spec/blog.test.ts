@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   blogPage,
   bodyMediaIds,
+  categoryLists,
+  categoryPageSlug,
+  categorySlugs,
   listPageCount,
   listPageSlug,
   postPageSlug,
@@ -305,5 +308,149 @@ describe("pictures in a post's body (P8.5b)", () => {
       ),
     ).toEqual(["img_one", "img_two"]);
     expect(bodyMediaIds("No pictures.")).toEqual([]);
+  });
+});
+
+/**
+ * P8.8: a page per category with published posts, at
+ * `<blog page>/category/<category slug>`, paged like the main list.
+ */
+describe("category slugs (P8.8)", () => {
+  it("makes a slug of each category name: lowercase words joined by hyphens, accents dropped", () => {
+    expect(
+      categorySlugs(["News", "Café & Bar", "  Summer   2026 ", "menu"]),
+    ).toEqual(
+      new Map([
+        ["News", "news"],
+        ["Café & Bar", "cafe-bar"],
+        ["  Summer   2026 ", "summer-2026"],
+        ["menu", "menu"],
+      ]),
+    );
+  });
+
+  it("gives two names with the same slug different slugs, in settings order", () => {
+    expect(categorySlugs(["News", "news!", "News 2", "NEWS"])).toEqual(
+      new Map([
+        ["News", "news"],
+        ["news!", "news-2"],
+        // "news-2" is taken by then: the next free one.
+        ["News 2", "news-2-2"],
+        ["NEWS", "news-3"],
+      ]),
+    );
+  });
+
+  it("calls a name with no letter or number of a slug 'category'", () => {
+    expect(categorySlugs(["!!!", "日本"])).toEqual(
+      new Map([
+        ["!!!", "category"],
+        ["日本", "category-2"],
+      ]),
+    );
+  });
+
+  it("puts a category's pages under the blog's page, or at the top for a home-page blog", () => {
+    expect(categoryPageSlug("news", "menu")).toBe("news/category/menu");
+    expect(categoryPageSlug("news", "menu", 1)).toBe("news/category/menu");
+    expect(categoryPageSlug("news", "menu", 2)).toBe(
+      "news/category/menu/page/2",
+    );
+    expect(categoryPageSlug("", "menu")).toBe("category/menu");
+    expect(categoryPageSlug("", "menu", 3)).toBe("category/menu/page/3");
+  });
+});
+
+describe("categoryLists (P8.8)", () => {
+  const blog = (posts: Json[], categories: string[]) =>
+    ({ posts, settings: { postsPerPage: 10, categories } }) as never;
+
+  it("lists each category with published posts, in settings order, its posts newest first", () => {
+    const lists = categoryLists(
+      blog(
+        [
+          post({ id: "a", date: "2026-01-01", category: "Menu" }),
+          post({ id: "b", date: "2026-03-01", category: "Menu" }),
+          post({ id: "c", category: "News" }),
+          post({ id: "d" }),
+        ],
+        ["News", "Menu", "Empty"],
+      ),
+    );
+    expect(
+      lists.map((l) => [l.category, l.slug, l.posts.map((p) => p.id)]),
+    ).toEqual([
+      ["News", "news", ["c"]],
+      ["Menu", "menu", ["b", "a"]],
+    ]);
+  });
+
+  it("leaves drafts out: a category with only drafts has no list", () => {
+    const lists = categoryLists(
+      blog(
+        [
+          post({ id: "a", category: "Menu", status: "draft" }),
+          post({ id: "b", category: "News", status: "draft" }),
+          post({ id: "c", category: "News" }),
+        ],
+        ["Menu", "News"],
+      ),
+    );
+    expect(lists.map((l) => [l.category, l.posts.map((p) => p.id)])).toEqual([
+      ["News", ["c"]],
+    ]);
+  });
+});
+
+describe("a page must not take a category page's address (P8.8)", () => {
+  const withCategory = (pageSlug: string, edit: (s: Json) => void = () => {}) =>
+    withBlog(
+      [
+        post({ id: "a", slug: "a", category: "Menu" }),
+        post({ id: "b", slug: "b", category: "Menu" }),
+      ],
+      (s) => {
+        at(s, "blog", "settings").categories = ["Menu"];
+        (s.pages as Json[]).push({
+          id: "page_clash",
+          slug: pageSlug,
+          title: "Clash",
+          sections: [],
+        });
+        edit(s);
+      },
+    );
+
+  it("refuses a page at a category page's address", () => {
+    expect(issuePaths(withCategory("news/category/menu"))).toEqual([
+      "pages.2.slug",
+    ]);
+  });
+
+  it("refuses a page at a later page of a category's list", () => {
+    const spec = withCategory("news/category/menu/page/2", (s) => {
+      at(s, "blog", "settings").postsPerPage = 1;
+    });
+    expect(issuePaths(spec)).toEqual(["pages.2.slug"]);
+  });
+
+  it("accepts that later address while the category's posts fit on one page", () => {
+    expect(issuePaths(withCategory("news/category/menu/page/2"))).toEqual([]);
+  });
+
+  it("accepts a category's address when the category has no published post", () => {
+    const spec = withCategory("news/category/menu", (s) => {
+      at(s, "blog", "posts", 0).status = "draft";
+      at(s, "blog", "posts", 1).status = "draft";
+    });
+    expect(issuePaths(spec)).toEqual([]);
+  });
+
+  it("accepts it when no page shows the post list (no category page then)", () => {
+    const spec = withCategory("news/category/menu", (s) => {
+      const news = (s.pages as Json[]).find((p) => p.id === "page_news")!;
+      (news.sections as Json[])[0].visible = false;
+    });
+    expect(issuePaths(spec)).toEqual([]);
   });
 });

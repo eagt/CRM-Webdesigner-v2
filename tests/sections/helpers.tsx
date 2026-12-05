@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import {
+  categoryLists,
   publishedPosts,
   siteSpecSchema,
   sectionVariants,
@@ -87,6 +88,12 @@ export function build<T extends SectionType>(
         href: "/blog",
         language: parsed.meta.language,
         pagination: null,
+        category: null,
+        // Each category with a published post has a page (P8.8).
+        categories: categoryLists(parsed.blog).map((list) => ({
+          name: list.category,
+          href: `/blog/category/${list.slug}`,
+        })),
       },
     },
   };

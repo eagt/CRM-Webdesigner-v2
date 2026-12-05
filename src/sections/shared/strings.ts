@@ -32,7 +32,10 @@ export const uiText = {
   blog: "Blog",
   noPosts: "No posts yet.",
   byAuthor: (author: string) => `By ${author}`,
-  inCategory: (category: string) => `In ${category}`,
+  /** Before a post's category, which links to its page (P8.8). */
+  inCategory: "In",
+  /** The heading of a category's list page (P8.8). */
+  categoryHeading: (category: string) => `Posts in ${category}`,
   tags: "Tags",
   allPosts: "All posts",
   /** The menu of the post list's pages (P8.4b), named after the list. */

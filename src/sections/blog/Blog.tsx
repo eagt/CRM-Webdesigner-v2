@@ -6,6 +6,7 @@ import { uiText } from "../shared/strings";
 import { headingId, paragraphs } from "../shared/text";
 import { Visual } from "../shared/Visual";
 import type {
+  BlogContext,
   BlogPagination,
   SectionContext,
   SectionProps,
@@ -28,15 +29,38 @@ function longDate(date: string, language: string): string {
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
+/**
+ * The category: a link to its page when it has one (P8.8), marked as the
+ * current page on that page; plain text otherwise (a draft's category in the
+ * editor's preview).
+ */
+function Category({ name, blog }: { name: string; blog: BlogContext }) {
+  const page = blog.categories.find((category) => category.name === name);
+  if (!page) return <>{name}</>;
+  return (
+    <a
+      className="section-link blog__category"
+      href={page.href}
+      aria-current={blog.category === name ? "page" : undefined}
+    >
+      {name}
+    </a>
+  );
+}
+
 /** Date, author and category on one line, with a dot between them. */
-function PostMeta({ post, language }: { post: BlogPost; language: string }) {
+function PostMeta({ post, blog }: { post: BlogPost; blog: BlogContext }) {
   const parts = [
     <time key="date" dateTime={post.date}>
-      {longDate(post.date, language)}
+      {longDate(post.date, blog.language)}
     </time>,
     <span key="author">{uiText.byAuthor(post.author)}</span>,
     ...(post.category
-      ? [<span key="category">{uiText.inCategory(post.category)}</span>]
+      ? [
+          <span key="category">
+            {uiText.inCategory} <Category name={post.category} blog={blog} />
+          </span>,
+        ]
       : []),
   ];
   return (
@@ -132,8 +156,13 @@ function Pagination({
 }
 
 function BlogList({ section, context }: SectionProps<"blogPost">) {
-  const { heading, intro } = section.content;
-  const { posts, language, pagination } = context.blog;
+  const { posts, pagination, category, href } = context.blog;
+  // A category's page (P8.8) is headed by the category; the list's own
+  // heading and introduction speak for the whole blog, so they are left out.
+  const heading = category
+    ? uiText.categoryHeading(category)
+    : section.content.heading;
+  const intro = category ? undefined : section.content.intro;
   return (
     <Frame
       section={section}
@@ -185,7 +214,7 @@ function BlogList({ section, context }: SectionProps<"blogPost">) {
                           {post.title}
                         </a>
                       </h3>
-                      <PostMeta post={post} language={language} />
+                      <PostMeta post={post} blog={context.blog} />
                       {post.excerpt ? (
                         <p className="section-text blog__excerpt">
                           {post.excerpt}
@@ -201,6 +230,13 @@ function BlogList({ section, context }: SectionProps<"blogPost">) {
         )}
         {pagination ? (
           <Pagination pagination={pagination} heading={heading} />
+        ) : null}
+        {category && href !== null ? (
+          <p className="blog__back">
+            <a className="section-link" href={href}>
+              {uiText.allPosts}
+            </a>
+          </p>
         ) : null}
       </div>
     </Frame>
@@ -250,13 +286,13 @@ export function BlogPostView({
   context: SectionContext;
 }) {
   const cover = findImage(context, post.cover);
-  const { href, language } = context.blog;
+  const { href } = context.blog;
   return (
     <article className="blog-post section-base section-block">
       <div className="section-container blog-post__inner">
         <div className="section-stack blog-post__header">
           <h1 className="section-heading blog-post__title">{post.title}</h1>
-          <PostMeta post={post} language={language} />
+          <PostMeta post={post} blog={context.blog} />
           <PostTags tags={post.tags} />
         </div>
         {cover ? (

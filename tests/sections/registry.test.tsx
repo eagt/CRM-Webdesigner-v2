@@ -197,6 +197,8 @@ describe("the fixture specs", () => {
           href: "/blog",
           language: spec.meta.language,
           pagination: null,
+          category: null,
+          categories: [],
         },
       };
       const sections = spec.pages
