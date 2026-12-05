@@ -8,6 +8,11 @@ import {
   type MediaFetcher,
 } from "./media";
 import { exportBlogFiles } from "./blog";
+import {
+  assertFormsPostToThirdParty,
+  checkExportForms,
+  type ExportForm,
+} from "./forms";
 import { exportRedirectFiles } from "./redirects";
 import { exportSpecFiles } from "./spec-json";
 import {
@@ -22,7 +27,10 @@ import {
  * P9.5), the media files' bytes (P9.2, also in the site folder), the data
  * files (P9.3, paths from the package's root: `data/spec.json`,
  * `data/media-files.json`, the blog of P9.4, then `data/redirects.csv`), the total size and
- * whether the export screen should warn that it is large (P9.8 shows it).
+ * whether the export screen should warn that it is large (P9.8 shows it), and
+ * the site's forms (P9.6: page file, endpoint; for the README of P9.7 and the
+ * screen of P9.8). A form that would post to our servers, the site's own
+ * domain or a relative address stops the build with an `ExportFormsError`.
  * Only `fetcher` reads anything; the zip is P9.8's.
  */
 export interface ExportPackage {
@@ -31,6 +39,7 @@ export interface ExportPackage {
   data: ExportFile[];
   totalBytes: number;
   large: boolean;
+  forms: ExportForm[];
 }
 
 export interface ExportPackageOptions extends StaticSiteOptions {
@@ -44,6 +53,9 @@ export async function buildExportPackage(
   const spec = migrateSpec(input);
   const redirects = exportRedirectFiles(spec);
   const files = [...buildStaticSite(spec, options), ...redirects.site];
+  // Checked before any media is fetched, so a bad form fails fast (P9.6).
+  const forms = checkExportForms(files, spec);
+  assertFormsPostToThirdParty(forms);
   const data = [
     ...exportSpecFiles(spec),
     ...exportBlogFiles(spec),
@@ -57,5 +69,6 @@ export async function buildExportPackage(
     data,
     totalBytes,
     large: isLargePackage(totalBytes),
+    forms: forms.forms,
   };
 }
