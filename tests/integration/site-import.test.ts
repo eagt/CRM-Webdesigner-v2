@@ -11,7 +11,13 @@ import {
   type ScrapedStyleChoice,
 } from "@/spec";
 import type { Database } from "@/types/database.types";
-import { ABOUT, CONTACT, HOME, MENU } from "../ai/scrape-helpers";
+import {
+  ABOUT,
+  CONTACT,
+  DIRECTORY_PAGES,
+  HOME,
+  MENU,
+} from "../ai/scrape-helpers";
 import {
   ORG_IDS,
   PERSONAS,
@@ -53,6 +59,13 @@ const routes: Record<string, FakeRoute> = {
   [`${WWW}/img/logo.png`]: { type: "image/png", body: png(200, 80) },
   [`${WWW}/img/loaf.jpg`]: { type: "image/jpeg", body: jpeg(1200, 800) },
   [`${WWW}/img/oven.jpg`]: { type: "image/jpeg", body: jpeg(800, 600) },
+  // P8.7b: a site with pages of other kinds.
+  ...Object.fromEntries(
+    Object.entries(DIRECTORY_PAGES).map(([path, body]) => [
+      `https://northside.example${path}`,
+      html(body),
+    ]),
+  ),
 };
 
 function network() {
@@ -221,6 +234,48 @@ describe("importSite against the real database and bucket", () => {
       expect(row!.finished_at).not.toBeNull();
     },
   );
+
+  it("saves every page read of a site with pages of other kinds, each in the header (P8.7)", async () => {
+    const deps = await depsFor("admin", {
+      ai: {
+        client: createMockClaude([
+          loadClaudeFixture("scrape-mapping-directory"),
+        ]),
+      },
+    });
+    const readOut = await readSite(deps, {
+      address: "https://northside.example/",
+    });
+    if (!readOut.ok) throw new Error(`read failed: ${readOut.failure.code}`);
+    const out = await importSite(deps, {
+      address: readOut.address,
+      site: readOut.site,
+      style: suggestScrapedStyle(readOut.site, DEFAULT_TEMPLATE).choice,
+    });
+    if (!out.ok) throw new Error(`import failed: ${out.failure.code}`);
+    expect(out.version).toBe(1);
+    const spec = (await getSite(db, { organisationId: A, siteId: out.siteId }))
+      .current.spec;
+    expect(spec.pages.map((p) => [p.slug, p.title])).toEqual([
+      ["", "Home"],
+      ["about", "About"],
+      ["faq", "FAQ"],
+      ["plumbers", "Plumbers"],
+      ["electricians", "Electricians"],
+      ["areas-we-cover", "Areas We Cover"],
+      ["home-2", "Welcome back"],
+      ["contact", "Contact"],
+    ]);
+    expect(spec.navigation.header.map((l) => l.label)).toEqual(
+      spec.pages.map((p) => p.title),
+    );
+    expect(spec.redirects).toEqual([
+      { from: "/Areas_We_Cover.html", to: "/areas-we-cover" },
+      { from: "/home", to: "/home-2" },
+      { from: "/photos", to: "/" },
+    ]);
+    expect(out.notes.join(" ")).toContain("https://northside.example/photos");
+  });
 
   it("refuses a team member who is not on the project: nothing read, stored, saved or counted", async () => {
     const deps = await depsFor("team", {

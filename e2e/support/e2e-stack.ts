@@ -348,16 +348,13 @@ export interface FakeAi {
   baseUrl: string;
   /** The request bodies received, in order. */
   requests: Record<string, unknown>[];
+  /** Answer with another recorded fixture from now on (P8.7b: a second site). */
+  use(fixture: string): void;
   close(): Promise<void>;
 }
 
-/**
- * An OpenAI-compatible service on 127.0.0.1 that answers a forced tool call
- * with the recorded fixture's input (`tests/fixtures/claude/<fixture>.json`).
- * Any call it cannot answer (another tool, another path) is a 500, so an
- * unexpected extra call shows up as a failed site, never a silent success.
- */
-export async function startFakeAi(fixture: string): Promise<FakeAi> {
+/** The recorded tool call and usage of `tests/fixtures/claude/<fixture>.json`. */
+function recordedAnswer(fixture: string) {
   const recorded = JSON.parse(
     readFileSync(
       join(process.cwd(), "tests/fixtures/claude", `${fixture}.json`),
@@ -374,6 +371,17 @@ export async function startFakeAi(fixture: string): Promise<FakeAi> {
     input_tokens: 0,
     output_tokens: 0,
   };
+  return { tool: tool!, usage };
+}
+
+/**
+ * An OpenAI-compatible service on 127.0.0.1 that answers a forced tool call
+ * with the recorded fixture's input (`tests/fixtures/claude/<fixture>.json`).
+ * Any call it cannot answer (another tool, another path) is a 500, so an
+ * unexpected extra call shows up as a failed site, never a silent success.
+ */
+export async function startFakeAi(fixture: string): Promise<FakeAi> {
+  let answer = recordedAnswer(fixture);
   const requests: Record<string, unknown>[] = [];
 
   const server: Server = createServer((req, res) => {
@@ -390,6 +398,7 @@ export async function startFakeAi(fixture: string): Promise<FakeAi> {
         // answered below
       }
       requests.push(body);
+      const { tool, usage } = answer;
       const forced = (
         body.tool_choice as { function?: { name?: string } } | undefined
       )?.function?.name;
@@ -442,6 +451,9 @@ export async function startFakeAi(fixture: string): Promise<FakeAi> {
   return {
     baseUrl: `http://127.0.0.1:${port}/v1`,
     requests,
+    use: (next) => {
+      answer = recordedAnswer(next);
+    },
     close: () =>
       new Promise<void>((resolve) => {
         server.close(() => resolve());

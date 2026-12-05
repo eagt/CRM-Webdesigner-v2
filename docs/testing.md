@@ -322,6 +322,12 @@ No test makes an AI call: the unit and integration tests use `createMockClaude` 
 - **Integration:** `tests/integration/site-import-again.test.ts` (version 1 imported, version 2 by the team; admin and assigned team each save the next version, earlier versions unchanged, the team's colour and redirect kept, one `all` usage row; a stale base version saves nothing; an unassigned team member and a client are refused with nothing read, saved or counted; another organisation gets `site_not_found`).
 - **End to end:** the third test of `e2e/site-import.spec.ts`: from the project page's "Import Again" to "The site is imported again"; version 2 saved, version 1 unchanged, design, pictures and redirects kept, one more AI request and an `all` usage row; axe on both screens.
 
+### Every page read (P8.7)
+
+- **Unit:** `tests/ai/scrape-pages.test.ts` with the trades directory of `tests/ai/scrape-helpers.ts` (`DIRECTORY_PAGES`: home, about, two trades, an address made valid, `/home`, FAQ, a page with no text, contact) and its synthetic answer `tests/fixtures/claude/scrape-mapping-directory.json` (keyed by page id under `pages`): the plan (every page kept, kinds' pages, slugs, clashes, reserved addresses, titles, order), the character budget with many pages, the answer schema and prompt, the mapped spec, redirects, a page left empty, rendering, pictures. Import Again: `tests/crm/site-import-again.test.ts` (P8.7b block: the team's work on a page of its own, the stored blog's addresses, a stored redirect that would hide a page; `blogAddresses`, `mergeRedirects`). A test whose reserved address renames a page renames that page's key in the answer (`directoryAnswer`).
+- **Integration:** `tests/integration/site-import.test.ts` (the directory saved with every page in the header) and `tests/integration/site-import-again.test.ts` (version 3 of the directory keeps every page and the team's hidden section; versions 1 and 2 unchanged).
+- **End to end:** the fourth test of `e2e/site-import.spec.ts` reads `https://northside.example/` from the fake site (`e2e/support/fake-site.ts` serves the directory too); the fake AI switches to the directory's answer with `fakeAi.use(fixture)`. Every page saved, the page with no text reported, redirects, and the editor's preview header links every page.
+
 ## Continuous integration (P0.5)
 
 `.github/workflows/ci.yml` runs on pull requests, on pushes to `main`, and by hand. Two jobs run on `ubuntu-24.04`, one after the other:

@@ -227,3 +227,59 @@ test("Import Again from the project page: the next version, the design kept (P7.
   expect(v2.mediaLibrary).toEqual(v1.mediaLibrary);
   expect(v2.redirects).toEqual(v1.redirects);
 });
+
+test("a site with pages of other kinds: every page read is a page, in the header (P8.7)", async ({
+  page,
+}) => {
+  await blockOtherHosts(page);
+  fakeAi.use("scrape-mapping-directory");
+  const aiBefore = fakeAi.requests.length;
+  const before = (await readSites(stack)).map((s) => s.siteId);
+
+  await page.goto(`${SERVER}/import`);
+  await page.getByLabel("Site address").fill("https://northside.example/");
+  await page.getByRole("button", { name: "Read the Site" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Check the colours and fonts" }),
+  ).toBeFocused({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Accept and Generate" }).click();
+  const done = page.getByRole("heading", { name: "The site is imported" });
+  await expect(done).toBeFocused({ timeout: 90_000 });
+  // The page with no text is the only one not used, and the person is told.
+  await expect(
+    page.getByText("Not used: https://northside.example/photos", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+  expect(fakeAi.requests).toHaveLength(aiBefore + 1);
+
+  const created = (await readSites(stack)).find(
+    (s) => !before.includes(s.siteId),
+  )!;
+  const spec = siteSpecSchema.parse(created.versions[0]!.spec);
+  expect(spec.pages.map((p) => [p.slug, p.title])).toEqual([
+    ["", "Home"],
+    ["about", "About"],
+    ["faq", "FAQ"],
+    ["plumbers", "Plumbers"],
+    ["electricians", "Electricians"],
+    ["areas-we-cover", "Areas We Cover"],
+    ["home-2", "Welcome back"],
+    ["contact", "Contact"],
+  ]);
+  expect(spec.redirects).toEqual([
+    { from: "/Areas_We_Cover.html", to: "/areas-we-cover" },
+    { from: "/home", to: "/home-2" },
+    { from: "/photos", to: "/" },
+  ]);
+
+  // Editable: the editor opens on it, and its header links every page.
+  await page.getByRole("link", { name: "Open the Editor" }).click();
+  await expect(page).toHaveURL(`${SERVER}/sites/${created.siteId}/editor`);
+  const preview = page.frameLocator('iframe[title^="Preview of the"]');
+  const header = preview.getByRole("navigation").first();
+  for (const [, title] of spec.pages.map((p) => [p.slug, p.title])) {
+    await expect(header.getByRole("link", { name: title! })).toBeVisible();
+  }
+});

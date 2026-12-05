@@ -8,8 +8,15 @@ import {
 import { notKeptWarning } from "../generation/strings";
 import { siteExtractSchema } from "@/scrape";
 import {
+  blogPage,
+  categoryLists,
+  categoryPageSlug,
   DEFAULT_TEMPLATE,
   findTemplate,
+  listPageCount,
+  listPageSlug,
+  postPageSlug,
+  publishedPosts,
   readSourceUrl,
   siteSpecSchema,
   type Redirect,
@@ -115,15 +122,20 @@ export async function readSiteAgain(
 
 const pathKey = (path: string) => path.toLowerCase();
 
-/** The stored redirects, plus the ones read again for old addresses not yet covered. */
+/**
+ * The stored redirects, plus the ones read again for old addresses not yet
+ * covered. `spec` is the site with its new pages. A stored redirect from a
+ * page's own address is dropped (P8.7b): it would hide that page, which a
+ * site imported before P8.7 has when a page it redirected home is now a page
+ * of its own.
+ */
 export function mergeRedirects(
-  stored: SiteSpec,
+  spec: SiteSpec,
   fresh: readonly Redirect[],
 ): Redirect[] {
-  const taken = new Set([
-    ...stored.redirects.map((r) => pathKey(r.from)),
-    ...stored.pages.map((p) => pathKey(`/${p.slug}`)),
-  ]);
+  const pagePaths = new Set(spec.pages.map((p) => pathKey(`/${p.slug}`)));
+  const kept = spec.redirects.filter((r) => !pagePaths.has(pathKey(r.from)));
+  const taken = new Set([...kept.map((r) => pathKey(r.from)), ...pagePaths]);
   const added: Redirect[] = [];
   for (const redirect of fresh) {
     const key = pathKey(redirect.from);
@@ -131,7 +143,34 @@ export function mergeRedirects(
     taken.add(key);
     added.push(redirect);
   }
-  return [...stored.redirects, ...added];
+  return [...kept, ...added];
+}
+
+/**
+ * The addresses of the stored blog's own pages (P8.7b): each published
+ * post's, the list's later pages and each category's pages, under the blog's
+ * page and also at the top, since the list moves to the home page when its
+ * page is not one the import makes again (`carryOverTeamWork`). A page read
+ * again must not take one of them (`planScrapedSite`'s `reserved`). Empty
+ * when no page shows the blog (then the site has no post pages).
+ */
+export function blogAddresses(spec: SiteSpec): string[] {
+  const page = blogPage(spec);
+  if (!page) return [];
+  const published = publishedPosts(spec.blog);
+  const { postsPerPage } = spec.blog.settings;
+  const under = (blog: string): string[] => {
+    const out = published.map((post) => postPageSlug(blog, post.slug));
+    const pages = listPageCount(published.length, postsPerPage);
+    for (let n = 2; n <= pages; n++) out.push(listPageSlug(blog, n));
+    for (const list of categoryLists(spec.blog)) {
+      const count = listPageCount(list.posts.length, postsPerPage);
+      for (let n = 1; n <= count; n++)
+        out.push(categoryPageSlug(blog, list.slug, n));
+    }
+    return out;
+  };
+  return [...new Set([...under(page.slug), ...under("")])];
 }
 
 /** Step 2: write the site again from what step 1 read, keep the team's work, save. */
@@ -183,6 +222,7 @@ export async function importSiteAgain(
       ...(ai.model ? { model: ai.model } : {}),
       site: parsed.data.site,
       template: findTemplate(stored.design.template) ?? DEFAULT_TEMPLATE,
+      reserved: blogAddresses(stored),
       sourceUrl: url.href,
       siteId,
       updatedBy: actor.authorId,
@@ -200,6 +240,10 @@ export async function importSiteAgain(
       redirects: mergeRedirects(carried.spec, mapped.spec.redirects),
     });
     const spec = merged.success ? merged.data : carried.spec;
+    // Stored redirects dropped because their address is a page now (P8.7b).
+    const hiding = carried.spec.redirects.filter(
+      (r) => !spec.redirects.some((kept) => kept.from === r.from),
+    ).length;
 
     const saved = await saveSite(actor.db, {
       organisationId: actor.organisationId,
@@ -216,6 +260,7 @@ export async function importSiteAgain(
       notes: [
         ...mapped.warnings,
         ...carried.lost.map((l) => notKeptWarning(l.section.type, l.fromPage)),
+        ...(hiding > 0 ? [NOTES.redirectsHidingPages(hiding)] : []),
         NOTES.picturesKept,
       ],
       usage: { ...spent },

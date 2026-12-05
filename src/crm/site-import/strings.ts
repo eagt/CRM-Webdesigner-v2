@@ -281,6 +281,9 @@ export const NOTES = {
   /** P7.10: pictures the media import skipped (P7.4). */
   picturesSkipped: (count: number) =>
     `${count === 1 ? "One picture" : `${count} pictures`} could not be copied from the site. Add pictures in the editor.`,
+  /** P8.7b: stored redirects removed because their address is a page of the site now. */
+  redirectsHidingPages: (count: number) =>
+    `${count === 1 ? "One redirect was" : `${count} redirects were`} removed because ${count === 1 ? "its old address is a page" : "their old addresses are pages"} of the site now. Check the redirects in the editor.`,
   /** P7.11: Import Again keeps the site's pictures and copies none. */
   picturesKept:
     "The site's pictures were kept as they were; no pictures were copied again. Change pictures in the editor.",
