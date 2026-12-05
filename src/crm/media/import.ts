@@ -353,7 +353,7 @@ async function importInto(
         index,
         context: {
           key: `image${pending.length + 1}`,
-          section: around.section as "hero" | "about",
+          section: around.section as "hero" | "about" | "gallery",
           heading: around.heading,
           ...(around.text ? { text: around.text } : {}),
           ...(words ? { fileWords: words } : {}),

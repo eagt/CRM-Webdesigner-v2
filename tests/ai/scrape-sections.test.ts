@@ -97,6 +97,7 @@ describe("the plan finds every kind of source text", () => {
           "features",
           "about",
           "custom",
+          "gallery",
           "team",
           "testimonials",
           "pricing",
@@ -228,7 +229,7 @@ describe("the answer for the new slots", () => {
         (a) => delete a.testimonials.items[0].author,
       ],
       ["a plan with no price", (a) => delete a.pricing.plans[0].price],
-      ["a slot not planned", (a) => (a.gallery = { heading: "x" })],
+      ["a slot not planned", (a) => (a.blogPost = { heading: "x" })],
     ];
     for (const [name, edit] of cases) {
       const copy = answer() as Loose;
@@ -289,6 +290,7 @@ describe("the new sections in the spec", () => {
       ["sec_home_features", "features", "grid"],
       ["sec_home_about", "about", "text"],
       ["sec_home_custom", "custom", "default"],
+      ["sec_home_gallery", "gallery", "grid"],
       ["sec_home_team", "team", "grid"],
       ["sec_home_testimonials", "testimonials", "grid"],
       ["sec_home_pricing", "pricing", "cards"],

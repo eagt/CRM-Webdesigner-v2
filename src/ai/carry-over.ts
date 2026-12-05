@@ -422,6 +422,9 @@ function mergeSection(
           plans: byPosition(old.plans, text.plans),
         },
       });
+    case "gallery":
+      // The pictures are the stored gallery's; only the heading is new.
+      return build({ ...keep, content: { ...old, heading: text.heading } });
     case "custom": {
       // A custom section the team built on (a picture, a button, columns) is
       // theirs now: kept whole. Text only: the fresh text.
@@ -496,9 +499,17 @@ export function carryOverTeamWork(
   const rejected = new Set<string>();
   const lost: CarryOverResult["lost"] = [...plan.linkLost];
 
+  // A fresh gallery points at the gallery the import fills (P8.6c). Its
+  // pictures are not copied again, so with no stored gallery of that id it
+  // would be empty: it is left out.
+  const storedGalleries = new Set(stored.galleries.map((g) => g.id));
+  const kept = (section: Section) =>
+    section.type !== "gallery" ||
+    storedGalleries.has(section.content.galleryId);
+
   const assemble = (): SiteSpec["pages"] =>
     fresh.pages.map((page) => {
-      const sections: Section[] = page.sections.map((section) => {
+      const sections: Section[] = page.sections.filter(kept).map((section) => {
         const match = plan.matched.find(
           (m) => m.freshId === section.id && !rejected.has(m.stored.id),
         );

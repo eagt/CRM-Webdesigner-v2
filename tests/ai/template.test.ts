@@ -44,6 +44,7 @@ const other: SiteTemplate = deepFreeze({
     team: "list",
     testimonials: "single",
     pricing: "table",
+    gallery: "masonry",
     faq: "list",
     cta: "card",
     contact: "stacked",
