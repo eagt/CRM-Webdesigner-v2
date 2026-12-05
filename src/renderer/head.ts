@@ -83,11 +83,15 @@ function imageUrl(spec: SiteSpec, id: string | undefined): string | null {
  * Where an image address starts with `/` and the site has a custom domain,
  * social crawlers need the full address; without a domain the stored value is
  * kept (P11.4 writes the final absolute address when a site is published).
+ * An address relative to the page (the export's copied file, P9.2) is resolved
+ * from the page's own address on the domain.
  */
-function socialUrl(spec: SiteSpec, url: string): string {
-  return url.startsWith("/") && spec.meta.domain
-    ? `https://${spec.meta.domain}${url}`
-    : url;
+function socialUrl(spec: SiteSpec, page: Page, url: string): string {
+  const domain = spec.meta.domain;
+  if (!domain || /^[a-z][a-z0-9+.-]*:/i.test(url)) return url;
+  if (url.startsWith("/")) return `https://${domain}${url}`;
+  const pageUrl = `https://${domain}/${page.slug === "" ? "" : `${page.slug}/`}`;
+  return new URL(url, pageUrl).href;
 }
 
 function logoOf(spec: SiteSpec): PageHead["logo"] {
@@ -161,7 +165,7 @@ export function pageHead(
       ogUrl === null
         ? null
         : {
-            url: socialUrl(spec, ogUrl),
+            url: socialUrl(spec, page, ogUrl),
             alt: ogItem?.kind === "image" ? ogItem.alt : "",
           },
     favicon: imageUrl(spec, spec.meta.favicon),
