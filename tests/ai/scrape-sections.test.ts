@@ -416,3 +416,89 @@ describe("Import Again (P7.11) with the new sections", () => {
     expect(faq.type === "faq" && faq.content.heading).toBe("Your questions");
   });
 });
+
+describe("Import Again keeps the team's work on the new sections", () => {
+  it("keeps a team photo, a hidden section and a pricing button, by position; the text is new", () => {
+    const stored = structuredClone(mapStudio().spec);
+    stored.mediaLibrary = [
+      {
+        id: "img_asha",
+        kind: "image",
+        url: "/media/asha.jpg",
+        alt: "Asha",
+        width: 400,
+        height: 400,
+      },
+    ];
+    const home = stored.pages.find((page) => page.slug === "")!;
+    const team = home.sections.find((s) => s.type === "team")!;
+    team.media = ["img_asha"];
+    if (team.type === "team") team.content.members[0]!.photo = "img_asha";
+    const testimonials = home.sections.find((s) => s.type === "testimonials")!;
+    testimonials.visible = false;
+    const pricing = home.sections.find((s) => s.type === "pricing")!;
+    if (pricing.type === "pricing") {
+      pricing.content.plans[1]!.highlighted = true;
+      pricing.content.plans[1]!.button = {
+        label: "Buy a Pass",
+        target: { kind: "page", pageId: "page_contact" },
+      };
+    }
+    const fresh = mapStudio((a) => {
+      (a.team as { heading: string }).heading = "Our teachers";
+    }).spec;
+    const { spec } = carryOverTeamWork(siteSpecSchema.parse(stored), fresh);
+    const next = spec.pages.find((page) => page.slug === "")!.sections;
+    const nextTeam = next.find((s) => s.type === "team")!;
+    expect(nextTeam.media).toEqual(["img_asha"]);
+    if (nextTeam.type !== "team") throw new Error("not a team");
+    expect(nextTeam.content.heading).toBe("Our teachers");
+    expect(nextTeam.content.members[0]).toMatchObject({
+      name: "Asha Patel",
+      photo: "img_asha",
+    });
+    expect(next.find((s) => s.type === "testimonials")!.visible).toBe(false);
+    const nextPricing = next.find((s) => s.type === "pricing")!;
+    if (nextPricing.type !== "pricing") throw new Error("not pricing");
+    expect(nextPricing.content.plans[1]).toMatchObject({
+      highlighted: true,
+      button: { label: "Buy a Pass" },
+    });
+  });
+
+  it("keeps a custom section the team built on (a picture or a button), and takes fresh text for one that is text only", () => {
+    const stored = structuredClone(mapStudio().spec);
+    stored.mediaLibrary = [
+      {
+        id: "img_room",
+        kind: "image",
+        url: "/media/room.jpg",
+        alt: "The room",
+        width: 800,
+        height: 600,
+      },
+    ];
+    const custom = stored.pages[0]!.sections.find((s) => s.type === "custom")!;
+    custom.media = ["img_room"];
+    if (custom.type === "custom") {
+      custom.content.blocks.push({ kind: "image", image: "img_room" });
+    }
+    const fresh = mapStudio((a) => {
+      (a.custom as { blocks: { heading?: string }[] }).blocks[0]!.heading =
+        "Our room";
+    }).spec;
+    const kept = carryOverTeamWork(siteSpecSchema.parse(stored), fresh).spec;
+    const keptCustom = kept.pages[0]!.sections.find(
+      (s) => s.type === "custom",
+    )!;
+    expect(keptCustom.content).toEqual(custom.content);
+
+    const plain = carryOverTeamWork(mapStudio().spec, fresh).spec;
+    const plainCustom = plain.pages[0]!.sections.find(
+      (s) => s.type === "custom",
+    )!;
+    expect(
+      plainCustom.type === "custom" && plainCustom.content.blocks[0],
+    ).toEqual({ kind: "heading", heading: "Our room" });
+  });
+});

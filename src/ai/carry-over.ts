@@ -365,9 +365,84 @@ function mergeSection(
       void tagline;
       return build({ ...keep, content: { ...rest, ...text } });
     }
+    case "faq":
+      // The questions are new; an intro the team wrote stays.
+      return build({
+        ...keep,
+        content: { ...old, heading: text.heading, items: text.items },
+      });
+    case "cta": {
+      const storedButton = old.primaryButton as
+        | { label: string; target: { kind: string; pageId?: string } }
+        | undefined;
+      const freshButton = text.primaryButton as Content;
+      const reusable =
+        storedButton &&
+        (storedButton.target.kind !== "page" ||
+          pageIds.has(storedButton.target.pageId ?? ""));
+      return build({
+        ...keep,
+        content: {
+          ...old,
+          heading: text.heading,
+          body: text.body,
+          primaryButton: reusable
+            ? { ...storedButton, label: freshButton.label }
+            : freshButton,
+        },
+      });
+    }
+    // P8.6b: the same item in the same place keeps what the team added to it
+    // (a photo, an avatar, a picture, a plan's button or highlight).
+    case "features":
+    case "testimonials":
+      return build({
+        ...keep,
+        content: {
+          ...old,
+          heading: text.heading,
+          items: byPosition(old.items, text.items),
+        },
+      });
+    case "team":
+      return build({
+        ...keep,
+        content: {
+          ...old,
+          heading: text.heading,
+          members: byPosition(old.members, text.members),
+        },
+      });
+    case "pricing":
+      return build({
+        ...keep,
+        content: {
+          ...old,
+          heading: text.heading,
+          plans: byPosition(old.plans, text.plans),
+        },
+      });
+    case "custom": {
+      // A custom section the team built on (a picture, a button, columns) is
+      // theirs now: kept whole. Text only: the fresh text.
+      const blocks = (old.blocks ?? []) as { kind: string }[];
+      const built = blocks.some(
+        (block) => block.kind !== "heading" && block.kind !== "text",
+      );
+      return build({ ...keep, content: built ? old : text });
+    }
     default:
       return fresh;
   }
+}
+
+/** Fresh items, each over the stored item in the same place. */
+function byPosition(old: unknown, fresh: unknown): Content[] {
+  const before = (old ?? []) as Content[];
+  return ((fresh ?? []) as Content[]).map((item, index) => ({
+    ...before[index],
+    ...item,
+  }));
 }
 
 /** Parse, so a merge that does not fit throws and the caller can fall back. */
