@@ -121,7 +121,7 @@ describe("buildExportPackage with the spec", () => {
       expect(pkg.data.slice(0, 2)).toEqual(exportSpecFiles(spec));
       expect(pkg.files.map((f) => f.path)).not.toContain(SPEC_JSON_PATH);
       expect(pkg.totalBytes).toBe(
-        packageSize([...pkg.files, ...pkg.data], pkg.media),
+        packageSize([...pkg.files, ...pkg.data, pkg.readme], pkg.media),
       );
       expect(pkg.totalBytes).toBeGreaterThan(packageSize(pkg.files, pkg.media));
     },

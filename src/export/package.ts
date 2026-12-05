@@ -13,6 +13,7 @@ import {
   checkExportForms,
   type ExportForm,
 } from "./forms";
+import { exportReadme } from "./readme";
 import { exportRedirectFiles } from "./redirects";
 import { exportSpecFiles } from "./spec-json";
 import {
@@ -28,8 +29,9 @@ import {
  * files (P9.3, paths from the package's root: `data/spec.json`,
  * `data/media-files.json`, the blog of P9.4, then `data/redirects.csv`), the total size and
  * whether the export screen should warn that it is large (P9.8 shows it), and
- * the site's forms (P9.6: page file, endpoint; for the README of P9.7 and the
- * screen of P9.8). A form that would post to our servers, the site's own
+ * the site's forms (P9.6: page file, endpoint; for the README and the screen
+ * of P9.8), and the README (P9.7: `README.md` at the package root, beside the
+ * site folder and `data/`). A form that would post to our servers, the site's own
  * domain or a relative address stops the build with an `ExportFormsError`.
  * Only `fetcher` reads anything; the zip is P9.8's.
  */
@@ -40,6 +42,7 @@ export interface ExportPackage {
   totalBytes: number;
   large: boolean;
   forms: ExportForm[];
+  readme: ExportFile;
 }
 
 export interface ExportPackageOptions extends StaticSiteOptions {
@@ -62,7 +65,8 @@ export async function buildExportPackage(
     ...redirects.data,
   ];
   const media = await fetchExportMedia(exportMedia(spec), options.fetcher);
-  const totalBytes = packageSize([...files, ...data], media);
+  const readme = exportReadme(spec, { files, data, forms: forms.forms });
+  const totalBytes = packageSize([...files, ...data, readme], media);
   return {
     files,
     media,
@@ -70,5 +74,6 @@ export async function buildExportPackage(
     totalBytes,
     large: isLargePackage(totalBytes),
     forms: forms.forms,
+    readme,
   };
 }

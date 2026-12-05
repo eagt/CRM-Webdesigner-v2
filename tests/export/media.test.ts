@@ -308,7 +308,7 @@ describe("buildExportPackage", () => {
     expect(pkg.media.map((m) => m.path)).toEqual(pathsOf(spec));
     expect(pkg.files.some((f) => f.path === "index.html")).toBe(true);
     expect(pkg.totalBytes).toBe(
-      packageSize([...pkg.files, ...pkg.data], pkg.media),
+      packageSize([...pkg.files, ...pkg.data, pkg.readme], pkg.media),
     );
     expect(pkg.large).toBe(false);
   });
