@@ -423,14 +423,26 @@ function planResolved(
   }
 
   const groupOf = new Map(spec.pages.map((p) => [p.id, groupId(p.slug)]));
-  const pageHrefOf = createHrefOf(spec, page, options);
+  const slugOf = new Map(spec.pages.map((p) => [p.id, p.slug]));
+  const from = page.slug;
   // A one-page site is one file: a link to a page goes to its group (P3.20c),
   // like the menu. Following it changes the address, and the one-page script
-  // then shows that group (`popstate`).
-  const hrefOf: typeof pageHrefOf = (target) =>
-    groups && target.kind === "page" && groupOf.has(target.pageId)
-      ? `#${groupOf.get(target.pageId)}`
-      : pageHrefOf(target);
+  // then shows that group (`popstate`). The blog's own pages (posts, later
+  // list pages, categories) are files of their own (P9.1), so from them a
+  // page other than home is the home page's address plus the group.
+  const oneFile = (options.layout ?? spec.meta.layout) === "single";
+  const pagesAsGroups = new Set(pageSlugs(spec).filter((s) => s !== ""));
+  const addressOf = (to: string): string =>
+    oneFile && pagesAsGroups.has(to)
+      ? `${groups ? "" : pageHref(from, "", options)}#${groupId(to)}`
+      : pageHref(from, to, options);
+  const pageHrefOf = createHrefOf(spec, page, options);
+  const hrefOf: typeof pageHrefOf = (target) => {
+    if (target.kind !== "page" || !slugOf.has(target.pageId))
+      return pageHrefOf(target);
+    if (groups) return `#${groupOf.get(target.pageId) ?? ""}`;
+    return addressOf(slugOf.get(target.pageId) ?? "");
+  };
   const navigation = spec.navigation.header.map((link): NavItem => ({
     label: link.label,
     href:
@@ -442,7 +454,6 @@ function planResolved(
     external: link.target.kind === "external",
   }));
 
-  const from = page.slug;
   const perPage = spec.blog.settings.postsPerPage;
   const published = blog ? publishedPosts(spec.blog) : [];
   // A category page lists that category's posts and pages them under its own address.
@@ -482,7 +493,7 @@ function planResolved(
               href: pageHref(from, postPageSlug(blog.slug, p.slug), options),
             }))
           : [],
-        href: blog ? pageHref(from, blog.slug, options) : null,
+        href: blog ? addressOf(blog.slug) : null,
         language: spec.meta.language,
         // Only the list's own pages have the menu, and only when there are two or more.
         pagination:
@@ -491,7 +502,7 @@ function planResolved(
                 current: listNumber,
                 pages: Array.from({ length: listCount }, (_, i) => ({
                   number: i + 1,
-                  href: pageHref(from, listSlug(i + 1), options),
+                  href: addressOf(listSlug(i + 1)),
                 })),
               }
             : null,

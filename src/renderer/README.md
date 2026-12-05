@@ -69,7 +69,7 @@ What the page guarantees; the sections add their own on top (see `src/sections/R
 
 ### Links
 
-`links: "root"` (default) writes absolute paths under an optional `basePath` (`/`, `/about`, `/site/about`); the home page under a base path is the base itself. `links: "relative"` (the export) writes paths from the page that holds the link, one `../` per slug segment, ending in `/`: `./`, `about/`, `../contact/`, `../../visit/find-us/`. That needs a host that serves a folder's `index.html` (every static host does); a page opened straight from disk shows only the home page. An anchor is `#id`, an external target its URL, in both. A page id that is not in the spec throws (a validated spec cannot hold one).
+`links: "root"` (default) writes absolute paths under an optional `basePath` (`/`, `/about`, `/site/about`); the home page under a base path is the base itself. `links: "relative"` (the export) writes paths from the page that holds the link, one `../` per slug segment, ending in `/`: `./`, `about/`, `../contact/`, `../../visit/find-us/`. That needs a host that serves a folder's `index.html` (every static host does); a page opened straight from disk shows only the home page. An anchor is `#id`, an external target its URL, in both. A page id that is not in the spec throws (a validated spec cannot hold one). **One-page sites (P9.1):** the spec's pages are groups of the home page, so a link to a page other than home is its group: `#menu` on the home page, the home page's address plus the group from the blog's own pages (`../../../#menu`, `/#menu`); the list's address and its first page go to the blog's group the same way.
 
 ### The dev site (`src/app/(site)/dev/site`)
 
