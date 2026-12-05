@@ -408,7 +408,7 @@ describe("every site", () => {
       ]);
       expect(pkg.data.slice(-data.length)).toEqual(data);
       expect(pkg.totalBytes).toBe(
-        packageSize([...pkg.files, ...pkg.data], pkg.media),
+        packageSize([...pkg.files, ...pkg.data, pkg.readme], pkg.media),
       );
     },
   );

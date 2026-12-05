@@ -345,7 +345,7 @@ describe("buildExportPackage with the blog", () => {
       ]);
       expect(pkg.files.map((f) => f.path)).not.toContain(BLOG_JSON_PATH);
       expect(pkg.totalBytes).toBe(
-        packageSize([...pkg.files, ...pkg.data], pkg.media),
+        packageSize([...pkg.files, ...pkg.data, pkg.readme], pkg.media),
       );
     },
   );
