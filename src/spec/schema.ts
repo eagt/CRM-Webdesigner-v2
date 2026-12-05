@@ -15,6 +15,8 @@ import {
 } from "./primitives";
 import {
   blogPage,
+  categoryLists,
+  categoryPageSlug,
   listPageCount,
   listPageSlug,
   postPageSlug,
@@ -499,13 +501,21 @@ export const siteSpecSchema = z
       // out of range is refused at its own field; it would count to Infinity
       // here (found in P8.5a), so no list page is counted then.
       const perPage = spec.blog.settings.postsPerPage;
-      const pages =
-        Number.isInteger(perPage) && perPage >= 1 && perPage <= 100
-          ? listPageCount(published.size, perPage)
-          : 1;
+      const perPageValid =
+        Number.isInteger(perPage) && perPage >= 1 && perPage <= 100;
+      const pages = perPageValid ? listPageCount(published.size, perPage) : 1;
       const listSlugs = new Set<string>();
       for (let n = 2; n <= pages; n++)
         listSlugs.add(listPageSlug(blog.slug, n));
+      // Nor the address of a category's page (P8.8): one list per category
+      // with published posts, paged the same way.
+      for (const list of categoryLists(spec.blog)) {
+        const count = perPageValid
+          ? listPageCount(list.posts.length, perPage)
+          : 1;
+        for (let n = 1; n <= count; n++)
+          listSlugs.add(categoryPageSlug(blog.slug, list.slug, n));
+      }
       spec.pages.forEach((page, p) => {
         if (listSlugs.has(page.slug))
           fail(

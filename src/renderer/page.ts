@@ -1,6 +1,8 @@
 import { indexMedia, isImplemented, type SectionContext } from "@/sections";
 import {
   blogPage,
+  categoryLists,
+  categoryPageSlug,
   listPageCount,
   listPageSlug,
   postPageSlug,
@@ -161,14 +163,47 @@ export function listPages(
 }
 
 /**
+ * The pages of the categories (P8.8): for each category with a published
+ * post (`categoryLists`, settings order), its list at
+ * `<blog page>/category/<slug>` and its later pages, `postsPerPage` posts
+ * each. None when no page shows the post list. Drafts take no place.
+ */
+export function categoryPages(spec: SiteSpec): {
+  slug: string;
+  number: number;
+  category: string;
+  categorySlug: string;
+  posts: BlogPost[];
+  blog: Page;
+}[] {
+  const blog = blogPage(spec);
+  if (!blog) return [];
+  const perPage = spec.blog.settings.postsPerPage;
+  return categoryLists(spec.blog).flatMap((list) =>
+    Array.from(
+      { length: listPageCount(list.posts.length, perPage) },
+      (_, i) => ({
+        slug: categoryPageSlug(blog.slug, list.slug, i + 1),
+        number: i + 1,
+        category: list.category,
+        categorySlug: list.slug,
+        posts: list.posts,
+        blog,
+      }),
+    ),
+  );
+}
+
+/**
  * Every address of the site, in order: the pages of the spec, the post
- * list's later pages (P8.4b), then the posts' pages (P8.4a). What the live
- * site and the export write, one file each.
+ * list's later pages (P8.4b), the categories' pages (P8.8), then the posts'
+ * pages (P8.4a). What the live site and the export write, one file each.
  */
 export function siteSlugs(spec: SiteSpec): string[] {
   return [
     ...pageSlugs(spec),
     ...listPages(spec).map((route) => route.slug),
+    ...categoryPages(spec).map((route) => route.slug),
     ...postPages(spec).map((route) => route.slug),
   ];
 }
@@ -190,6 +225,41 @@ function listAsPage(blog: Page, slug: string, n: number): Page {
           seo: {
             ...blog.seo,
             ...(seoTitle ? { title: pageText.listPage(seoTitle, n) } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+/**
+ * A category's list page as a page (P8.8): the blog's page with its own slug
+ * and id (no header link is marked current) and the category in its title
+ * ("News: Recipes", then "News: Recipes, page 2").
+ */
+function categoryAsPage(
+  blog: Page,
+  route: {
+    slug: string;
+    number: number;
+    category: string;
+    categorySlug: string;
+  },
+): Page {
+  const title = (base: string) => {
+    const named = pageText.categoryPage(base, route.category);
+    return route.number > 1 ? pageText.listPage(named, route.number) : named;
+  };
+  const seoTitle = blog.seo?.title;
+  return {
+    ...blog,
+    id: `${blog.id}__category_${route.categorySlug}_${route.number}`,
+    slug: route.slug,
+    title: title(blog.title),
+    ...(blog.seo
+      ? {
+          seo: {
+            ...blog.seo,
+            ...(seoTitle ? { title: title(seoTitle) } : {}),
           },
         }
       : {}),
@@ -233,14 +303,25 @@ export function planPage(
   let post: BlogPost | null = null;
   /** The number of the post list's page this is, or `null` for any other page. */
   let listNumber: number | null = null;
+  /** A category's list page (P8.8): the category and its posts. */
+  let category: ListCategory | null = null;
   const blog = blogPage(spec);
   if (page && blog && page.id === blog.id) listNumber = 1;
   if (!page) {
     const list = listPages(spec).find((r) => r.slug === slug);
+    const inCategory = categoryPages(spec).find((r) => r.slug === slug);
     const route = postPages(spec).find((r) => r.slug === slug);
     if (list) {
       listNumber = list.number;
       page = listAsPage(list.blog, slug, list.number);
+    } else if (inCategory) {
+      listNumber = inCategory.number;
+      category = {
+        name: inCategory.category,
+        slug: inCategory.categorySlug,
+        posts: inCategory.posts,
+      };
+      page = categoryAsPage(inCategory.blog, inCategory);
     } else if (route) {
       post = route.post;
       page = postAsPage(route.post, slug, route.blog, options);
@@ -248,7 +329,15 @@ export function planPage(
       throw new RangeError(`The spec has no page with slug "${slug}"`);
     }
   }
-  return planResolved(spec, slug, page, post, listNumber, options);
+  return planResolved(spec, slug, page, post, listNumber, category, options);
+}
+
+/** The category a category page shows (P8.8). */
+interface ListCategory {
+  name: string;
+  slug: string;
+  /** Its published posts, newest first. */
+  posts: BlogPost[];
 }
 
 /**
@@ -274,6 +363,7 @@ export function planPostPreview(
     postAsPage(post, slug, blog, options),
     post,
     null,
+    null,
     options,
   );
 }
@@ -285,6 +375,7 @@ function planResolved(
   page: Page,
   post: BlogPost | null,
   listNumber: number | null,
+  category: ListCategory | null,
   options: RenderOptions,
 ): PagePlan {
   const blog = blogPage(spec);
@@ -354,7 +445,13 @@ function planResolved(
   const from = page.slug;
   const perPage = spec.blog.settings.postsPerPage;
   const published = blog ? publishedPosts(spec.blog) : [];
-  const listCount = listPageCount(published.length, perPage);
+  // A category page lists that category's posts and pages them under its own address.
+  const listed = category ? category.posts : published;
+  const listCount = listPageCount(listed.length, perPage);
+  const listSlug = (n: number) =>
+    blog && category
+      ? categoryPageSlug(blog.slug, category.slug, n)
+      : listPageSlug(blog?.slug ?? "", n);
   // A list page shows its own posts; any other page with a list, the first page.
   const shown = (listNumber ?? 1) - 1;
   return {
@@ -380,12 +477,10 @@ function planResolved(
       hrefOf,
       blog: {
         posts: blog
-          ? published
-              .slice(shown * perPage, (shown + 1) * perPage)
-              .map((p) => ({
-                post: p,
-                href: pageHref(from, postPageSlug(blog.slug, p.slug), options),
-              }))
+          ? listed.slice(shown * perPage, (shown + 1) * perPage).map((p) => ({
+              post: p,
+              href: pageHref(from, postPageSlug(blog.slug, p.slug), options),
+            }))
           : [],
         href: blog ? pageHref(from, blog.slug, options) : null,
         language: spec.meta.language,
@@ -396,10 +491,22 @@ function planResolved(
                 current: listNumber,
                 pages: Array.from({ length: listCount }, (_, i) => ({
                   number: i + 1,
-                  href: pageHref(from, listPageSlug(blog.slug, i + 1), options),
+                  href: pageHref(from, listSlug(i + 1), options),
                 })),
               }
             : null,
+        category: category?.name ?? null,
+        // Each category with a page (P8.8), so a post's category links to it.
+        categories: blog
+          ? categoryLists(spec.blog).map((list) => ({
+              name: list.category,
+              href: pageHref(
+                from,
+                categoryPageSlug(blog.slug, list.slug),
+                options,
+              ),
+            }))
+          : [],
       },
     },
   };

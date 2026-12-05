@@ -408,7 +408,8 @@ function variantSections(): [string, Section][] {
 /**
  * The posts of the `variants` blog (P8.4a): one with everything (a long word
  * in the title, a cover, a category, tags and a Markdown body using every
- * element), one with nothing optional, and a draft, which never renders.
+ * element), one with nothing optional but its category, and a draft, which
+ * never renders (its category, with no published post, has no page: P8.8).
  */
 const VARIANT_POSTS: SiteSpec["blog"]["posts"] = [
   {
@@ -458,6 +459,8 @@ const VARIANT_POSTS: SiteSpec["blog"]["posts"] = [
     title: "We moved",
     date: "2026-10-15",
     author: "Lena Brandt",
+    // In "Process" too, so the category has two pages (P8.8).
+    category: "Process",
     tags: [],
     excerpt: "",
     body: "Same street, bigger windows.",
@@ -469,6 +472,8 @@ const VARIANT_POSTS: SiteSpec["blog"]["posts"] = [
     title: "Christmas hours (draft)",
     date: "2026-12-01",
     author: "Sam Ito",
+    // "News" has only this draft, so it has no page (P8.8).
+    category: "News",
     tags: [],
     excerpt: "",
     body: "Not yet.",

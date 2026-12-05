@@ -78,3 +78,61 @@ export function bodyMediaIds(body: string): string[] {
   );
   return [...new Set(ids)];
 }
+
+/**
+ * The slug of each category of `blog.settings.categories` (P8.8): its name in
+ * lowercase words joined by hyphens, accents dropped ("Café & Bar" is
+ * `cafe-bar`); a name with no letter or number left is `category`. Two names
+ * that give the same slug are told apart in settings order (`news`,
+ * `news-2`), so every category has its own address.
+ */
+export function categorySlugs(
+  categories: readonly string[],
+): Map<string, string> {
+  const slugs = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const name of categories) {
+    if (slugs.has(name)) continue;
+    const base =
+      name
+        .normalize("NFKD")
+        .replace(/[̀-ͯ]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "category";
+    let slug = base;
+    for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+    taken.add(slug);
+    slugs.set(name, slug);
+  }
+  return slugs;
+}
+
+/**
+ * The slug of a category's list page `n` (from 1): `news/category/menu`, then
+ * `news/category/menu/page/2`; at the top (`category/menu`) when the blog is
+ * the home page.
+ */
+export function categoryPageSlug(
+  blogSlug: string,
+  categorySlug: string,
+  n = 1,
+): string {
+  return listPageSlug(postPageSlug(blogSlug, `category/${categorySlug}`), n);
+}
+
+/**
+ * Each category that has a published post (P8.8), in settings order, with its
+ * slug and its published posts, newest first. A category with only drafts, or
+ * none, is not here: it has no page.
+ */
+export function categoryLists(
+  blog: Pick<Blog, "posts" | "settings">,
+): { category: string; slug: string; posts: BlogPost[] }[] {
+  const slugs = categorySlugs(blog.settings.categories);
+  const published = publishedPosts(blog);
+  return [...slugs].flatMap(([category, slug]) => {
+    const posts = published.filter((post) => post.category === category);
+    return posts.length > 0 ? [{ category, slug, posts }] : [];
+  });
+}

@@ -66,8 +66,9 @@ const FIXTURE_HOMES = ["valid-restaurant", "valid-small", "valid-studio"];
 const variantSlugs = loadVariants().pages.map((page) => page.slug);
 
 /**
- * The variants blog's pages besides the list (P8.4a, P8.4b): the list's second
- * page (one post per page), then each published post's page.
+ * The variants blog's pages besides the list (P8.4a, P8.4b, P8.8): the list's
+ * second page (one post per page), the category's pages, then each published
+ * post's page.
  */
 const postSlugs = siteSlugs(loadVariants()).filter(
   (slug) => !pageSlugs(loadVariants()).includes(slug),
@@ -137,9 +138,12 @@ for (const slug of variantSlugs) {
   });
 }
 
-test("the variants blog has a second list page and a page for each published post, none for the draft", () => {
+test("the variants blog has a second list page, a category's two pages and a page for each published post, none for the draft or its category", () => {
   expect(postSlugs).toEqual([
     "blog-post-default/page/2",
+    // P8.8: "Process" has both published posts; "News" only the draft.
+    "blog-post-default/category/process",
+    "blog-post-default/category/process/page/2",
     "blog-post-default/a-rebrand-in-three-stages",
     "blog-post-default/we-moved",
   ]);

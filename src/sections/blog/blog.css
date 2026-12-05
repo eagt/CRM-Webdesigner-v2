@@ -51,8 +51,11 @@
   overflow-wrap: anywhere;
 }
 
-/* A 44px target, like every control of the sections. */
+/* A 44px target, like every control of the sections. (A post's category in
+   the meta line is a link inside a line of text: WCAG 2.5.8's inline
+   exception, like the links in a post's body.) */
 .blog__link,
+.blog__back a,
 .blog-post__back a {
   display: inline-flex;
   align-items: center;
@@ -199,6 +202,7 @@
   border-top: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
 }
 
+.blog__back,
 .blog-post__back {
   margin: 0;
 }

@@ -67,6 +67,17 @@ export interface BlogContext {
    * or more: the one shown (from 1) and the address of each. `null` elsewhere.
    */
   pagination: BlogPagination | null;
+  /**
+   * On a category's list page (P8.8), the category it shows: the list is
+   * that category's posts, under its own heading. `null` elsewhere.
+   */
+  category: string | null;
+  /**
+   * Each category that has a page (one with a published post), with the
+   * address of its page from the page being drawn, so a post's category
+   * links to it. A category not here is shown as plain text.
+   */
+  categories: readonly { name: string; href: string }[];
 }
 
 export interface BlogPagination {

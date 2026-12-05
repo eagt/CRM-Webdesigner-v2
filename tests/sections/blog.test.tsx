@@ -363,3 +363,119 @@ describe("Blog post list: the menu of its pages (P8.4b)", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 });
+
+/**
+ * P8.8: a post's category links to its category's page (the renderer gives
+ * the address of each category that has one), and a category's page is the
+ * list again, headed by the category.
+ */
+describe("Blog: a post's category links to its page (P8.8)", () => {
+  it("is a link in the post list's meta line", async () => {
+    const { container } = renderSection(list());
+    const first = screen.getAllByRole("article")[0]!;
+    const link = within(first).getByRole("link", { name: "news" });
+    expect(link.getAttribute("href")).toBe("/blog/category/news");
+    expect(link.closest("p")?.textContent).toContain("In news");
+    expect(link.hasAttribute("aria-current")).toBe(false);
+    await expectNoA11yViolations(container);
+  });
+
+  it("is a link on the post's own page", async () => {
+    const built = list();
+    const { container } = render(
+      <main>
+        <BlogPostView
+          post={built.context.blog.posts[0]!.post}
+          context={built.context}
+        />
+      </main>,
+    );
+    expect(
+      screen.getByRole("link", { name: "news" }).getAttribute("href"),
+    ).toBe("/blog/category/news");
+    await expectNoA11yViolations(container);
+  });
+
+  it("stays plain text when its category has no page (a draft's, in the editor's preview)", () => {
+    const built = list();
+    renderSection({
+      ...built,
+      context: {
+        ...built.context,
+        blog: { ...built.context.blog, categories: [] },
+      },
+    });
+    const first = screen.getAllByRole("article")[0]!;
+    expect(within(first).getByText(/In news/)).toBeTruthy();
+    expect(within(first).queryByRole("link", { name: "news" })).toBeNull();
+  });
+});
+
+describe("Blog: a category's page (P8.8)", () => {
+  const onCategory = () => {
+    const built = list();
+    return renderSection({
+      ...built,
+      context: {
+        ...built.context,
+        blog: {
+          ...built.context.blog,
+          posts: built.context.blog.posts.slice(0, 1),
+          category: "news",
+        },
+      },
+    });
+  };
+
+  it("is headed by the category, not by the list's heading and introduction", async () => {
+    const { container } = onCategory();
+    const region = screen.getByRole("region", { name: "Posts in news" });
+    expect(within(region).getByRole("heading", { level: 2 }).textContent).toBe(
+      "Posts in news",
+    );
+    expect(screen.queryByText("From the bakery")).toBeNull();
+    expect(
+      screen.queryByText("News, recipes and the odd disaster."),
+    ).toBeNull();
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    await expectNoA11yViolations(container);
+  });
+
+  it("marks the category's own link as the current page, and links back to all posts", () => {
+    onCategory();
+    const link = screen.getByRole("link", { name: "news" });
+    expect(link.getAttribute("aria-current")).toBe("page");
+    expect(
+      screen.getByRole("link", { name: "All posts" }).getAttribute("href"),
+    ).toBe("/blog");
+  });
+
+  it("names its menu of pages after the category", () => {
+    const built = list();
+    renderSection({
+      ...built,
+      context: {
+        ...built.context,
+        blog: {
+          ...built.context.blog,
+          category: "news",
+          pagination: {
+            current: 1,
+            pages: [
+              { number: 1, href: "/blog/category/news" },
+              { number: 2, href: "/blog/category/news/page/2" },
+            ],
+          },
+        },
+      },
+    });
+    expect(
+      screen.getByRole("navigation", { name: "Pages of Posts in news" }),
+    ).toBeTruthy();
+  });
+
+  it("has no All posts link on the blog's own list", () => {
+    renderSection(list());
+    expect(screen.queryByRole("link", { name: "All posts" })).toBeNull();
+  });
+});
