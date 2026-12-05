@@ -3,8 +3,8 @@ import { exportMedia } from "./media";
 import type { ExportFile } from "./static-site";
 
 /**
- * The data folder of the package (P9.3): the spec and, later, the blog's
- * Markdown, JSON and CSV (P9.4). Kept apart from the site's files, so a host
+ * The data folder of the package (P9.3): the spec and the blog's Markdown,
+ * JSON and CSV (P9.4, `blog.ts`). Kept apart from the site's files, so a host
  * that is given the site folder never publishes the spec (it holds drafts,
  * hidden sections, questionnaire answers and the source address).
  */
