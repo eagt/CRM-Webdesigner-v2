@@ -1,4 +1,4 @@
-import { parseSiteSpec } from "@/renderer/html";
+import { migrateSpec } from "@/spec";
 import {
   exportMedia,
   fetchExportMedia,
@@ -7,6 +7,7 @@ import {
   type MediaBytes,
   type MediaFetcher,
 } from "./media";
+import { exportSpecFiles } from "./spec-json";
 import {
   buildStaticSite,
   type ExportFile,
@@ -14,14 +15,17 @@ import {
 } from "./static-site";
 
 /**
- * The static site with its media (P9.2): the pages and stylesheet of
- * `buildStaticSite`, the media files' bytes, the package's total size and
+ * The export package: the static site (`files`, paths from the site folder:
+ * pages and stylesheet of `buildStaticSite`), the media files' bytes (P9.2,
+ * also in the site folder), the data files (P9.3, paths from the package's
+ * root: `data/spec.json`, `data/media-files.json`), the total size and
  * whether the export screen should warn that it is large (P9.8 shows it).
  * Only `fetcher` reads anything; the zip is P9.8's.
  */
 export interface ExportPackage {
   files: ExportFile[];
   media: MediaBytes[];
+  data: ExportFile[];
   totalBytes: number;
   large: boolean;
 }
@@ -34,9 +38,16 @@ export async function buildExportPackage(
   input: unknown,
   options: ExportPackageOptions,
 ): Promise<ExportPackage> {
-  const spec = parseSiteSpec(input);
+  const spec = migrateSpec(input);
   const files = buildStaticSite(spec, options);
+  const data = exportSpecFiles(spec);
   const media = await fetchExportMedia(exportMedia(spec), options.fetcher);
-  const totalBytes = packageSize(files, media);
-  return { files, media, totalBytes, large: isLargePackage(totalBytes) };
+  const totalBytes = packageSize([...files, ...data], media);
+  return {
+    files,
+    media,
+    data,
+    totalBytes,
+    large: isLargePackage(totalBytes),
+  };
 }

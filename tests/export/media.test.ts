@@ -307,7 +307,9 @@ describe("buildExportPackage", () => {
     const pkg = await buildExportPackage(spec, { sectionCss, fetcher });
     expect(pkg.media.map((m) => m.path)).toEqual(pathsOf(spec));
     expect(pkg.files.some((f) => f.path === "index.html")).toBe(true);
-    expect(pkg.totalBytes).toBe(packageSize(pkg.files, pkg.media));
+    expect(pkg.totalBytes).toBe(
+      packageSize([...pkg.files, ...pkg.data], pkg.media),
+    );
     expect(pkg.large).toBe(false);
   });
 
