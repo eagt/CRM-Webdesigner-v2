@@ -1,6 +1,7 @@
 export * from "./css";
 export * from "./head";
 export * from "./links";
+export * from "./media-paths";
 export * from "./one-page";
 export * from "./page";
 export * from "./SitePage";

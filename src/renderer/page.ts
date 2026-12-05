@@ -14,6 +14,7 @@ import {
   type SiteSpec,
 } from "@/spec";
 import { pageHead, type HeadOptions, type PageHead } from "./head";
+import { relocateMedia, type MediaPaths } from "./media-paths";
 import { pageText } from "./strings";
 import {
   createHrefOf,
@@ -34,6 +35,14 @@ export interface RenderOptions extends LinkOptions, HeadOptions {
    * can still see and re-enable a hidden section.
    */
   includeHidden?: boolean;
+  /**
+   * Where the export copied each media file (P9.2): library address to the
+   * file's path from the site's root. Each mapped address is then written from
+   * the page (relative to its folder for `relative` links), and the social
+   * image gets `meta.domain` in front when the site has one. Unmapped
+   * addresses are written as stored. The live site and the preview leave it out.
+   */
+  mediaPaths?: MediaPaths;
 }
 
 /** Why a section of a page is not in `PagePlan.sections`. */
@@ -378,6 +387,8 @@ function planResolved(
   category: ListCategory | null,
   options: RenderOptions,
 ): PagePlan {
+  if (options.mediaPaths)
+    spec = relocateMedia(spec, page.slug, options.mediaPaths, options);
   const blog = blogPage(spec);
 
   const single =

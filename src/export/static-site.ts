@@ -1,5 +1,6 @@
 import { pageFilePath, pageSlugs, siteCss, siteSlugs } from "@/renderer";
 import { parseSiteSpec, renderPageHtml } from "@/renderer/html";
+import { exportMedia, mediaPathsOf } from "./media";
 
 /**
  * The static site of a spec (P9.1): every page as the `index.html` of its
@@ -45,14 +46,17 @@ function slugsToWrite(spec: ReturnType<typeof parseSiteSpec>): string[] {
 /**
  * The files of the static site: `site.css`, then each page in `siteSlugs`
  * order. Links are relative and no Google font is linked, so the folder runs
- * on any static host with no request to our servers. Media keep their library
- * paths until P9.2 copies them. Throws a `ZodError` for an invalid spec.
+ * on any static host with no request to our servers. Every media address is
+ * the path of its copy in `media/` (`exportMedia` lists those files; their
+ * bytes are `fetchExportMedia`'s). Throws a `ZodError` for an invalid spec.
  */
 export function buildStaticSite(
   input: unknown,
   options: StaticSiteOptions,
 ): ExportFile[] {
   const spec = parseSiteSpec(input);
+  // Each media address points at the copy in the package's media folder (P9.2).
+  const mediaPaths = mediaPathsOf(exportMedia(spec));
   const pages = slugsToWrite(spec).map((slug) => ({
     path: pageFilePath(slug),
     contents: renderPageHtml(spec, slug, {
@@ -60,6 +64,7 @@ export function buildStaticSite(
       links: "relative",
       fonts: "none",
       stylesheetHref: stylesheetHref(slug),
+      mediaPaths,
     }),
   }));
   return [

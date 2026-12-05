@@ -2,6 +2,7 @@ import { posix } from "node:path";
 import { ZodError } from "zod";
 import { describe, expect, it } from "vitest";
 import { loadVariants } from "@/app/(site)/dev/site/variants";
+import { exportMedia } from "@/export/media";
 import {
   buildStaticSite,
   STYLESHEET_PATH,
@@ -47,7 +48,7 @@ const sites: [string, () => SiteSpec][] = [
 
 /** Every address in an attribute of the page: links, pictures, forms. */
 const urlsIn = (html: string): string[] =>
-  [...html.matchAll(/\b(?:href|src|action|poster|srcset|data)="([^"]*)"/g)]
+  [...html.matchAll(/\b(?:href|src|action|poster|srcset|data)="([^"]*)"/gi)]
     .flatMap((m) =>
       m[1]
         .replaceAll("&amp;", "&")
@@ -141,8 +142,12 @@ describe("buildStaticSite: one-page sites", () => {
 });
 
 describe.each(sites)("buildStaticSite: %s", (_name, load) => {
-  const files = build(load());
-  const written = new Set(paths(files));
+  const spec = load();
+  const files = build(spec);
+  const media = exportMedia(spec);
+  // The media files are written beside the pages (P9.2).
+  const written = new Set([...paths(files), ...media.map((m) => m.path)]);
+  const mediaPaths = new Set(media.map((m) => m.path));
 
   it("links each page to the stylesheet with a path that resolves from its folder", () => {
     for (const page of pagesOf(files)) {
@@ -160,14 +165,62 @@ describe.each(sites)("buildStaticSite: %s", (_name, load) => {
     for (const page of pagesOf(files)) {
       for (const url of urlsIn(page.contents)) {
         if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("#")) continue;
-        // Media are still root paths of the library until P9.2 copies them.
-        if (url.startsWith("/")) {
-          expect(url, page.path).toMatch(/^\/media\//);
-          continue;
-        }
+        expect(url, page.path).not.toMatch(/^\//);
         expect(written, `${page.path}: ${url}`).toContain(
           fileFor(page.path, url),
         );
+      }
+    }
+  });
+
+  it("writes no root path anywhere: every page works from any folder", () => {
+    for (const page of pagesOf(files))
+      for (const url of urlsIn(page.contents))
+        expect(url, page.path).not.toMatch(/^\/(?!\/)/);
+  });
+
+  it("points every picture, video, poster, track and icon at a copied media file", () => {
+    for (const page of pagesOf(files)) {
+      const html = page.contents;
+      const addresses = [
+        ...[...html.matchAll(/<img\b[^>]*>/g)].flatMap((m) => urlsIn(m[0])),
+        ...[...html.matchAll(/<(?:video|source|track)\b[^>]*>/g)].flatMap((m) =>
+          urlsIn(m[0]),
+        ),
+        ...[...html.matchAll(/<link rel="icon"[^>]*>/g)].flatMap((m) =>
+          urlsIn(m[0]),
+        ),
+      ];
+      for (const url of addresses) {
+        // A video the client hosts elsewhere stays a link (P9.2).
+        if (/^https:\/\//.test(url)) {
+          expect(
+            spec.mediaLibrary.some(
+              (m) =>
+                m.kind === "video" &&
+                m.source.type === "url" &&
+                m.source.url === url,
+            ),
+            `${page.path}: ${url}`,
+          ).toBe(true);
+          continue;
+        }
+        expect(mediaPaths, `${page.path}: ${url}`).toContain(
+          fileFor(page.path, url),
+        );
+      }
+    }
+  });
+
+  it("gives the social image as the copied file, on the site's domain when it has one", () => {
+    for (const page of pagesOf(files)) {
+      for (const [, url = ""] of page.contents.matchAll(
+        /<meta property="og:image" content="([^"]*)"/g,
+      )) {
+        const file = spec.meta.domain
+          ? url.replace(`https://${spec.meta.domain}/`, "")
+          : fileFor(page.path, url);
+        expect(mediaPaths, `${page.path}: ${url}`).toContain(file);
       }
     }
   });
