@@ -117,7 +117,8 @@ describe("buildExportPackage with the spec", () => {
     async (_, load) => {
       const spec = load();
       const pkg = await buildExportPackage(spec, { sectionCss, fetcher });
-      expect(pkg.data).toEqual(exportSpecFiles(spec));
+      // The spec files come first; the blog's follow them (P9.4, blog.test.ts).
+      expect(pkg.data.slice(0, 2)).toEqual(exportSpecFiles(spec));
       expect(pkg.files.map((f) => f.path)).not.toContain(SPEC_JSON_PATH);
       expect(pkg.totalBytes).toBe(
         packageSize([...pkg.files, ...pkg.data], pkg.media),
