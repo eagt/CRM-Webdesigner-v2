@@ -9,7 +9,8 @@
  *
  * Judged on the URL text only: no DNS lookups (this folder never touches the
  * network). A host name that merely resolves to a private address (for example
- * `127.0.0.1.nip.io`) cannot be caught here. P9.6 re-checks at export time.
+ * `127.0.0.1.nip.io`) cannot be caught here. P9.6 re-checks every rendered
+ * form at export time with these rules (`src/export/forms.ts`), also on text.
  *
  * The URL is read with the WHATWG `URL` parser, the same one browsers use, so
  * what we judge is what the browser will request. It already lower-cases the
