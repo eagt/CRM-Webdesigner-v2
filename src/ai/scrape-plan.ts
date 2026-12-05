@@ -46,6 +46,8 @@ export const SCRAPE_LIMITS = {
   totalChars: 15000,
   serviceItems: 8,
   listItems: 8,
+  /** The most pictures a gallery imports (P8.6c). */
+  galleryPictures: 12,
 } as const;
 
 /**
@@ -64,6 +66,7 @@ export const SCRAPE_SLOTS = [
   "pricing",
   "team",
   "testimonials",
+  "gallery",
   "custom",
 ] as const;
 export type ScrapeSlot = (typeof SCRAPE_SLOTS)[number];
@@ -147,6 +150,7 @@ const KINDS: readonly Kind[] = [
   "pricing",
   "team",
   "testimonials",
+  "gallery",
 ];
 
 /**
@@ -167,6 +171,10 @@ const KIND_WORDS: readonly [Kind, RegExp][] = [
   ["pricing", /\b(pricing|prices?|price list|rates|fees|packages)\b/i],
   ["team", /\b(team|meet us|our people|staff)\b/i],
   ["features", /\b(why choose|why us|features|benefits)\b/i],
+  [
+    "gallery",
+    /\b(gallery|galleries|portfolio|our work|photos|photographs|pictures)\b/i,
+  ],
   [
     "services",
     /\b(services?|what we do|what we offer|offer|offers|menu|products?|treatments?|solutions|classes|courses|lessons)\b/i,
@@ -438,6 +446,21 @@ export function planScrapedSite(
     const blocks = blocksOf(slot);
     // Contact exists whenever there are details to show, text or not.
     if (blocks.length === 0 && slot !== "contact") continue;
+    // A gallery is its pictures: two at least, the hero's left out (P8.6c).
+    const galleryPictures =
+      slot === "gallery"
+        ? picturesOf(blocks)
+            .filter(
+              (image) => !heroPictures.some((hero) => hero.src === image.src),
+            )
+            .slice(0, SCRAPE_LIMITS.galleryPictures)
+        : [];
+    if (slot === "gallery" && galleryPictures.length < 2) {
+      warnings.push(
+        "The old site's gallery has fewer than two pictures, so the new site has no gallery.",
+      );
+      continue;
+    }
     const sent = toSource(blocks, redact, room);
     if (slot !== "contact" && charsOf(sent) === 0) {
       warnings.push(
@@ -449,9 +472,12 @@ export function planScrapedSite(
     written.add(slot);
     sources[slot] = sent;
     // The hero's pictures are not offered twice.
-    const own = picturesOf(blocks).filter(
-      (image) => !heroPictures.some((hero) => hero.src === image.src),
-    );
+    const own =
+      slot === "gallery"
+        ? galleryPictures
+        : picturesOf(blocks).filter(
+            (image) => !heroPictures.some((hero) => hero.src === image.src),
+          );
     if (own.length) pictures[slot] = own;
   }
 
@@ -565,6 +591,8 @@ export type ScrapedContent = Omit<GeneratedContent, "services"> & {
     }[];
   };
   custom?: { blocks: { heading?: string; body: string }[] };
+  /** P8.6c: the heading only; the pictures are code's. */
+  gallery?: { heading: string };
 };
 
 export type ScrapedContentSchema = z.ZodType<ScrapedContent> & {
@@ -675,6 +703,7 @@ export function scrapedContentSchema(plan: ScrapePlan): ScrapedContentSchema {
         }),
       ),
     }),
+    gallery: z.strictObject({ heading: plainText(TEXT_LIMITS.heading) }),
     custom: z.strictObject({
       blocks: list(
         "custom",

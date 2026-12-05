@@ -114,7 +114,8 @@ export function bakeryMapped() {
  * the new section types. Home holds why-choose-us (features), the studio's
  * story (about), a block no section takes ("The studio", a custom section)
  * and what students say (testimonials, with sub-headings); classes, pricing,
- * team, FAQ and contact are pages of their own.
+ * team, FAQ, a gallery of three pictures (P8.6c) and contact are pages of
+ * their own.
  */
 export const STUDIO = "https://stillwater.example";
 
@@ -152,6 +153,12 @@ export const STUDIO_PAGES: Record<string, string> = {
   <h2>Do I need experience?</h2><p>No. Every class welcomes beginners.</p>
   <h2>What should I bring?</h2><p>Comfortable clothes. Mats are provided.</p>
 </main></body></html>`,
+  "/gallery": `<html lang="en-GB"><head><title>Gallery</title></head><body><main>
+  <h1>Gallery</h1><p>The studio through the year.</p>
+  <img src="/img/room.jpg" alt="The room in the morning">
+  <img src="/img/class.jpg" alt="A Hatha class">
+  <img src="/img/tea.jpg" alt="">
+</main></body></html>`,
   "/contact": `<html lang="en-GB"><head><title>Contact</title></head><body><main>
   <h1>Find us</h1><p>Above the market.</p>
   <address>3 Market Street<br>Leeds</address>
@@ -165,5 +172,22 @@ export function studioSite(): SiteExtract {
       page(`${STUDIO}${path}`, html),
     ),
     [],
+  );
+}
+
+/** The studio mapped with its recorded answer, as the picture import receives it (P8.6c). */
+export function studioMapped() {
+  const plan = planScrapedSite(studioSite());
+  const content = scrapedContentSchema(plan).parse(
+    loadClaudeFixture("scrape-mapping-studio").response.toolUses![0]!.input,
+  ) as ScrapedContent;
+  return applyScrapedContent(
+    { plan, content },
+    {
+      sourceUrl: `${STUDIO}/`,
+      siteId: "pending",
+      now: "2026-12-05T10:00:00.000Z",
+      updatedBy: "user_1",
+    },
   );
 }

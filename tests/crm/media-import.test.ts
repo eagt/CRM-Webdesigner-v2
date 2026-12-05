@@ -13,7 +13,12 @@ import { siteSpecSchema, type SiteSpec } from "@/spec";
 import type { ScrapedImage } from "@/scrape";
 import { createMockClaude, loadClaudeFixture } from "../mocks/claude";
 import { noSleep } from "../ai/helpers";
-import { bakeryMapped, ORIGIN } from "../ai/scrape-helpers";
+import {
+  bakeryMapped,
+  ORIGIN,
+  STUDIO,
+  studioMapped,
+} from "../ai/scrape-helpers";
 import { jpeg, png, svg } from "../scrape/image-bytes";
 import { fakeResolver, publicResolver } from "../scrape/net";
 
@@ -417,6 +422,64 @@ describe("importScrapedMedia", () => {
 
 // P7.7: files stored by an import that does not end in a saved site are
 // removed again, so they do not use the organisation's storage unseen.
+describe("importScrapedMedia: a gallery (P8.6c)", () => {
+  const ROOM = `${STUDIO}/img/room.jpg`;
+  const CLASS = `${STUDIO}/img/class.jpg`;
+  const TEA = `${STUDIO}/img/tea.jpg`;
+
+  it("stores every gallery picture into the gallery, in order, and skips one that fails", async () => {
+    const mapped = studioMapped();
+    const { opts, calls } = options({
+      spec: mapped.spec,
+      pictures: mapped.pictures,
+      logo: mapped.logo,
+      routes: {
+        [ROOM]: { type: "image/jpeg", body: jpeg(1200, 800) },
+        [CLASS]: 404,
+        [TEA]: { type: "image/jpeg", body: jpeg(800, 800) },
+      },
+    });
+    const result = await importScrapedMedia(opts);
+    expect(calls).toEqual([ROOM, CLASS, TEA]);
+    expect(result.spec.galleries[0]?.items.map((i) => i.mediaId)).toEqual([
+      "img_home_gallery",
+      "img_home_gallery_2",
+    ]);
+    const tea = result.spec.mediaLibrary.find(
+      (m) => m.id === "img_home_gallery_2",
+    );
+    // No alt text in the source and no AI: the gallery's heading.
+    expect(tea?.kind === "image" && tea.alt).toBe(
+      "The studio through the year",
+    );
+    expect(result.skipped).toEqual([
+      {
+        src: CLASS,
+        target: { kind: "gallery", sectionId: "sec_home_gallery" },
+        reason: expect.any(String),
+      },
+    ]);
+    expect(siteSpecSchema.safeParse(result.spec).success).toBe(true);
+  });
+
+  it("leaves the gallery out when none of its pictures could be stored", async () => {
+    const mapped = studioMapped();
+    const { opts } = options({
+      spec: mapped.spec,
+      pictures: mapped.pictures,
+      logo: mapped.logo,
+      routes: {},
+    });
+    const result = await importScrapedMedia(opts);
+    expect(result.spec.galleries).toEqual([]);
+    expect(
+      result.spec.pages
+        .flatMap((p) => p.sections)
+        .some((s) => s.type === "gallery"),
+    ).toBe(false);
+  });
+});
+
 describe("importScrapedMedia: what it stored", () => {
   it("returns the paths it wrote, so a failed save can remove them", async () => {
     const { opts, files } = options();

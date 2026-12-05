@@ -59,6 +59,8 @@ const SLOT_BRIEF: Record<
     `team (from slots.team): heading (at most ${l.heading}) and members: ${most(plan, "team")}, the people the source names, each with name (at most ${l.itemTitle}), role (at most ${l.itemTitle}, as the source gives it) and bio (optional, at most ${l.itemDescription}). Leave out a person whose role the source does not give; an empty list if it gives none.`,
   pricing: (l, plan) =>
     `pricing (from slots.pricing): heading (at most ${l.heading}) and plans: ${most(plan, "pricing")}, the prices the source lists, each with name (at most ${l.itemTitle}), price (at most ${l.price}, as the source writes it, with its currency), period (optional, such as "per class"), description (optional, at most ${l.itemDescription}) and features (a list of what it includes, at most 8, each at most ${l.itemTitle}; empty if the source lists none). An empty list if the source gives no prices.`,
+  gallery: (l) =>
+    `gallery (from slots.gallery): heading (at most ${l.heading}): a short heading for the pictures of the business, from the source's words. The pictures are added separately.`,
   custom: (l, plan) =>
     `custom (from slots.custom): blocks: ${most(plan, "custom")}, other things the home page says, one per source part, each with heading (optional, at most ${l.heading}) and body (at most ${l.paragraph}); an empty list if they say nothing a visitor needs.`,
   cta: (l) =>

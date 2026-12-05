@@ -82,6 +82,7 @@ export const SECTION_LABEL: Partial<Record<SectionType, string>> = {
   testimonials: "testimonials",
   pricing: "prices",
   custom: "other text",
+  gallery: "gallery",
   faq: "questions",
   cta: "call to action",
   contact: "contact",

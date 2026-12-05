@@ -1,6 +1,6 @@
 {
   "name": "scrape-mapping-studio",
-  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). The answer for the yoga studio site in tests/ai/scrape-helpers.ts (P8.6b): every section type the URL path writes. Replace with a recording once the owner has a key; see docs/testing.md.",
+  "description": "Synthetic (hand-written in the shape of a real tool_use response, not recorded: no API key was available). The answer for the yoga studio site in tests/ai/scrape-helpers.ts (P8.6b): every section type the URL path writes (the gallery since P8.6c). Replace with a recording once the owner has a key; see docs/testing.md.",
   "response": {
     "toolUses": [
       {
@@ -37,6 +37,9 @@
               }
             ]
           },
+          "gallery": {
+            "heading": "The studio through the year"
+          },
           "team": {
             "heading": "Meet the team",
             "members": [
@@ -55,7 +58,10 @@
           "testimonials": {
             "heading": "What our students say",
             "items": [
-              { "quote": "The calmest hour of my week.", "author": "Priya" },
+              {
+                "quote": "The calmest hour of my week.",
+                "author": "Priya"
+              },
               {
                 "quote": "Friendly teachers and a lovely room.",
                 "author": "Sam"
@@ -118,6 +124,9 @@
         }
       }
     ],
-    "usage": { "input_tokens": 1650, "output_tokens": 820 }
+    "usage": {
+      "input_tokens": 1650,
+      "output_tokens": 820
+    }
   }
 }

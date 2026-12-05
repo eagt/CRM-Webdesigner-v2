@@ -82,6 +82,9 @@ export interface SectionPictures {
   images: ScrapedImage[];
 }
 
+/** The `galleries[]` entry a URL import fills with the source's gallery pictures (P8.6c). */
+export const IMPORTED_GALLERY_ID = "imported-gallery";
+
 /** What a warning calls a section the model found nothing for. */
 const LEFT_OUT_NAMES: Record<string, string> = {
   features: "features",
@@ -154,6 +157,17 @@ function scrapedOnlySection(
         ...base,
         variant: variants.pricing,
         content: { heading: written.heading, plans: written.plans },
+      };
+    }
+    case "gallery": {
+      // The pictures arrive with the picture import (P7.4); until then the
+      // gallery is empty, and an import that stores none removes it.
+      const written = content.gallery;
+      if (!written) return undefined;
+      return {
+        ...base,
+        variant: variants.gallery,
+        content: { heading: written.heading, galleryId: IMPORTED_GALLERY_ID },
       };
     }
     case "custom": {
@@ -263,7 +277,11 @@ export function applyScrapedContent(
     },
     pages,
     mediaLibrary: [],
-    galleries: [],
+    galleries: pages.some((page) =>
+      page.sections.some((section) => section.type === "gallery"),
+    )
+      ? [{ id: IMPORTED_GALLERY_ID, items: [] }]
+      : [],
     blog: { posts: [], settings: { postsPerPage: 10, categories: [] } },
     navigation: {
       header: pages.map((page) => ({

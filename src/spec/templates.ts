@@ -58,6 +58,7 @@ export interface TemplateVariants {
   team: VariantOf<"team">;
   testimonials: VariantOf<"testimonials">;
   pricing: VariantOf<"pricing">;
+  gallery: VariantOf<"gallery">;
   faq: VariantOf<"faq">;
   cta: VariantOf<"cta">;
   contact: VariantOf<"contact">;
@@ -99,11 +100,12 @@ function deepFreeze<T extends object>(value: T): T {
  * that it passes `checkContrast`.
  *
  * Home reads: hero, what we do (services), why us (features), who we are
- * (about), anything else the old site said (custom), the people (team), what
+ * (about), anything else the old site said (custom), its pictures (gallery),
+ * the people (team), what
  * customers say (testimonials), prices (pricing), questions (faq), a call to
  * action when contact has its own page (cta), get in touch (contact), then the
- * footer. Features, custom, team, testimonials and pricing come from a URL
- * import only (P8.6b). Services before about because a visitor to a
+ * footer. Features, custom, gallery, team, testimonials and pricing come from
+ * a URL import only (P8.6b, P8.6c). Services before about because a visitor to a
  * small business site first wants to know what is offered.
  *
  * The variants are the ones that need nothing the AI cannot write: a centred
@@ -150,6 +152,7 @@ const essential: SiteTemplate = {
     team: "grid",
     testimonials: "grid",
     pricing: "cards",
+    gallery: "grid",
     faq: "accordion",
     cta: "banner",
     contact: "split",
@@ -162,6 +165,7 @@ const essential: SiteTemplate = {
       "features",
       "about",
       "custom",
+      "gallery",
       "team",
       "testimonials",
       "pricing",

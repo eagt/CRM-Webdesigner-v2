@@ -29,7 +29,7 @@ const CONTEXT_MAX = 400;
 export interface AltContext {
   /** `image1`, `image2`... (never an address). */
   key: string;
-  section: "hero" | "about";
+  section: "hero" | "about" | "gallery";
   heading: string;
   text?: string;
   /** Readable words of the file name (`fileWords`), if any. */
