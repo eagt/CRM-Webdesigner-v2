@@ -41,6 +41,7 @@ export const TEXT_LIMITS = {
   seoDescription: 160,
   question: 120,
   answer: 400,
+  price: 40,
 } as const;
 
 /**
@@ -51,18 +52,19 @@ export const TEXT_LIMITS = {
 export const FAQ_ITEMS = { min: 2, max: 5 } as const;
 
 /** Where a slot goes: the page it is on, in order. */
-export interface PlannedPage {
+export interface PlannedPage<S extends string = Slot> {
   pageId: string;
   slug: string;
-  slots: Slot[];
+  slots: S[];
 }
 
-export interface ContentPlan {
+/** `S`: the slots of the path (the URL path has more, P8.6b). */
+export interface ContentPlan<S extends string = Slot> {
   /** The template the plan follows: its section order is applied here, its variants in `applyContent`. */
   template: SiteTemplate;
-  pages: PlannedPage[];
+  pages: PlannedPage<S>[];
   /** The slots the AI must write, each once. */
-  slots: Slot[];
+  slots: S[];
   /** Where the hero button leads, or `null` when there is no contact section. */
   heroButton: { kind: "page"; pageId: string } | { kind: "anchor" } | null;
   /** Things worth telling the person (a page that stays empty, for example). */

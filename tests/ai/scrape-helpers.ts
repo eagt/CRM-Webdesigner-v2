@@ -108,3 +108,62 @@ export function bakeryMapped() {
     },
   );
 }
+
+/**
+ * A yoga studio (P8.6b): every kind of source text the URL path maps since
+ * the new section types. Home holds why-choose-us (features), the studio's
+ * story (about), a block no section takes ("The studio", a custom section)
+ * and what students say (testimonials, with sub-headings); classes, pricing,
+ * team, FAQ and contact are pages of their own.
+ */
+export const STUDIO = "https://stillwater.example";
+
+export const STUDIO_PAGES: Record<string, string> = {
+  "/": `<html lang="en-GB"><head><title>Stillwater Yoga | Leeds</title>
+<meta name="description" content="Small yoga classes in central Leeds, for every body."></head><body>
+<main>
+  <h1>Yoga for every body</h1><p>Small classes in central Leeds.</p>
+  <h2>Why choose us</h2>
+  <h3>Small classes</h3><p>No more than ten people in a class.</p>
+  <h3>Mats provided</h3><p>Everything you need is in the room.</p>
+  <h2>Our story</h2><p>Asha opened the studio in 2015 above the market.</p>
+  <h2>The studio</h2><p>A bright room with space for ten mats and a quiet corner for tea.</p>
+  <h2>What our students say</h2>
+  <p>"The calmest hour of my week." Priya</p>
+  <p>"Friendly teachers and a lovely room." Sam</p>
+</main></body></html>`,
+  "/classes": `<html lang="en-GB"><head><title>Classes</title></head><body><main>
+  <h1>Classes</h1>
+  <h2>Hatha</h2><p>Slow, steady and good for beginners.</p>
+  <h2>Vinyasa</h2><p>Flowing classes that build strength.</p>
+</main></body></html>`,
+  "/pricing": `<html lang="en-GB"><head><title>Prices</title></head><body><main>
+  <h1>Prices</h1>
+  <h2>Drop-in</h2><p>£12 per class.</p>
+  <h2>Ten-class pass</h2><p>£100, valid for three months.</p>
+</main></body></html>`,
+  "/team": `<html lang="en-GB"><head><title>Team</title></head><body><main>
+  <h1>Meet the team</h1>
+  <h2>Asha Patel</h2><p>Founder and lead teacher. Asha has taught since 2010.</p>
+  <h2>Tom Reed</h2><p>Teacher. Tom teaches the Vinyasa classes.</p>
+</main></body></html>`,
+  "/faq": `<html lang="en-GB"><head><title>FAQ</title></head><body><main>
+  <h1>Frequently asked questions</h1>
+  <h2>Do I need experience?</h2><p>No. Every class welcomes beginners.</p>
+  <h2>What should I bring?</h2><p>Comfortable clothes. Mats are provided.</p>
+</main></body></html>`,
+  "/contact": `<html lang="en-GB"><head><title>Contact</title></head><body><main>
+  <h1>Find us</h1><p>Above the market.</p>
+  <address>3 Market Street<br>Leeds</address>
+  <p><a href="mailto:hello@stillwater.example">hello@stillwater.example</a></p>
+</main></body></html>`,
+};
+
+export function studioSite(): SiteExtract {
+  return extractSite(
+    Object.entries(STUDIO_PAGES).map(([path, html]) =>
+      page(`${STUDIO}${path}`, html),
+    ),
+    [],
+  );
+}

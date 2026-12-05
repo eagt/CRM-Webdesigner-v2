@@ -14,6 +14,7 @@ import {
   type SiteTemplate,
 } from "@/spec";
 import { planContent, SLOTS } from "./content";
+import { SCRAPE_SLOTS } from "./scrape-plan";
 
 /**
  * What a whole-site rewrite keeps of the team's work (P4.12). Pure: no API, no
@@ -113,7 +114,11 @@ export const sectionIdFor = (slug: string, type: string): string =>
 // The plan: what goes where (structure only, no text)
 // ---------------------------------------------------------------------------
 
-const AI_TYPES: readonly SectionType[] = [...SLOTS, "footer"];
+/** Every type the AI writes, on either path (the URL path has more, P8.6b). */
+const AI_SLOTS: readonly SectionType[] = [
+  ...new Set([...SLOTS, ...SCRAPE_SLOTS]),
+];
+const AI_TYPES: readonly SectionType[] = [...AI_SLOTS, "footer"];
 
 /** A stored section the AI wrote (its id has the AI's shape and its type is one the AI writes). */
 export function isAiWritten(section: Section): boolean {
@@ -193,7 +198,7 @@ export function planCarryOver(
   const gone: CarryPlan["gone"] = [];
   for (const entry of unmatched) {
     const type = entry.section.type;
-    const free = SLOTS.includes(type as (typeof SLOTS)[number])
+    const free = AI_SLOTS.includes(type)
       ? layout
           .flatMap((page) =>
             page.sections.map((s) => ({ ...s, pageId: page.id })),
@@ -360,9 +365,84 @@ function mergeSection(
       void tagline;
       return build({ ...keep, content: { ...rest, ...text } });
     }
+    case "faq":
+      // The questions are new; an intro the team wrote stays.
+      return build({
+        ...keep,
+        content: { ...old, heading: text.heading, items: text.items },
+      });
+    case "cta": {
+      const storedButton = old.primaryButton as
+        | { label: string; target: { kind: string; pageId?: string } }
+        | undefined;
+      const freshButton = text.primaryButton as Content;
+      const reusable =
+        storedButton &&
+        (storedButton.target.kind !== "page" ||
+          pageIds.has(storedButton.target.pageId ?? ""));
+      return build({
+        ...keep,
+        content: {
+          ...old,
+          heading: text.heading,
+          body: text.body,
+          primaryButton: reusable
+            ? { ...storedButton, label: freshButton.label }
+            : freshButton,
+        },
+      });
+    }
+    // P8.6b: the same item in the same place keeps what the team added to it
+    // (a photo, an avatar, a picture, a plan's button or highlight).
+    case "features":
+    case "testimonials":
+      return build({
+        ...keep,
+        content: {
+          ...old,
+          heading: text.heading,
+          items: byPosition(old.items, text.items),
+        },
+      });
+    case "team":
+      return build({
+        ...keep,
+        content: {
+          ...old,
+          heading: text.heading,
+          members: byPosition(old.members, text.members),
+        },
+      });
+    case "pricing":
+      return build({
+        ...keep,
+        content: {
+          ...old,
+          heading: text.heading,
+          plans: byPosition(old.plans, text.plans),
+        },
+      });
+    case "custom": {
+      // A custom section the team built on (a picture, a button, columns) is
+      // theirs now: kept whole. Text only: the fresh text.
+      const blocks = (old.blocks ?? []) as { kind: string }[];
+      const built = blocks.some(
+        (block) => block.kind !== "heading" && block.kind !== "text",
+      );
+      return build({ ...keep, content: built ? old : text });
+    }
     default:
       return fresh;
   }
+}
+
+/** Fresh items, each over the stored item in the same place. */
+function byPosition(old: unknown, fresh: unknown): Content[] {
+  const before = (old ?? []) as Content[];
+  return ((fresh ?? []) as Content[]).map((item, index) => ({
+    ...before[index],
+    ...item,
+  }));
 }
 
 /** Parse, so a merge that does not fit throws and the caller can fall back. */

@@ -396,3 +396,63 @@ describe("planCarryOver and the 'what will be replaced' list", () => {
     );
   });
 });
+
+describe("carryOverTeamWork: the FAQ and the CTA (bug found in P8.6b)", () => {
+  // Before the fix, a type `mergeSection` did not list took the fresh
+  // section whole: a hidden FAQ came back, a changed layout, style or the
+  // CTA's picture and second button were lost.
+  function team(): SiteSpec {
+    const spec = structuredClone(written(bakery()));
+    spec.mediaLibrary = [image("img_1")];
+    const home = spec.pages.find((page) => page.slug === "")!;
+    const faq = home.sections.find((s) => s.type === "faq")!;
+    faq.visible = false;
+    faq.variant = "list";
+    faq.style = { headingSize: "xl" };
+    if (faq.type === "faq") faq.content.intro = "Added by the team.";
+    const cta = home.sections.find((s) => s.type === "cta")!;
+    cta.media = ["img_1"];
+    if (cta.type === "cta") {
+      cta.content.visual = "img_1";
+      cta.content.secondaryButton = {
+        label: "Our menu",
+        target: { kind: "page", pageId: "page_services" },
+      };
+    }
+    cta.variant = "card";
+    return siteSpecSchema.parse(spec);
+  }
+  const fresh = () =>
+    written(
+      edited(bakery(), (a) => {
+        a.business.name = "Fennel & Flour, Reborn";
+      }),
+    );
+
+  it("keeps the FAQ hidden, in its layout and style, with the team's intro; the questions are new", () => {
+    const { spec } = carryOverTeamWork(team(), fresh());
+    const faq = sectionsOf(spec, "").find((s) => s.type === "faq")!;
+    expect(faq).toMatchObject({
+      id: "sec_home_faq",
+      visible: false,
+      variant: "list",
+      style: { headingSize: "xl" },
+    });
+    expect(faq.type === "faq" && faq.content.intro).toBe("Added by the team.");
+    expect(faq.type === "faq" && faq.content.items.length).toBeGreaterThan(0);
+  });
+
+  it("keeps the CTA's picture, second button and layout, and its button's target; the label is new", () => {
+    const { spec } = carryOverTeamWork(team(), fresh());
+    const cta = sectionsOf(spec, "").find((s) => s.type === "cta")!;
+    expect(cta.variant).toBe("card");
+    expect(cta.media).toEqual(["img_1"]);
+    if (cta.type !== "cta") throw new Error("not a CTA");
+    expect(cta.content.visual).toBe("img_1");
+    expect(cta.content.secondaryButton?.label).toBe("Our menu");
+    expect(cta.content.primaryButton).toEqual({
+      label: "Get in touch",
+      target: { kind: "page", pageId: "page_contact" },
+    });
+  });
+});

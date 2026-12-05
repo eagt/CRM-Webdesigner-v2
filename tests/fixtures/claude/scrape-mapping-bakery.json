@@ -37,6 +37,11 @@
           "contact": {
             "heading": "Visit us",
             "intro": "We are open every day from 7am. Come in, call or send us an email."
+          },
+          "cta": {
+            "heading": "Fresh from the oven",
+            "body": "Sourdough, pastries and cakes, baked before sunrise in Bristol.",
+            "buttonLabel": "Visit us"
           }
         }
       }

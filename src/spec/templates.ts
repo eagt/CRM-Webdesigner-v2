@@ -49,11 +49,15 @@ export const CUSTOM_TEMPLATE_ID = "custom";
 
 type VariantOf<T extends SectionType> = (typeof sectionVariants)[T][number];
 
-/** The variant of every section type the questionnaire path writes. */
+/** The variant of every section type the questionnaire and URL paths write (a custom section has one). */
 export interface TemplateVariants {
   hero: VariantOf<"hero">;
   about: VariantOf<"about">;
   services: VariantOf<"services">;
+  features: VariantOf<"features">;
+  team: VariantOf<"team">;
+  testimonials: VariantOf<"testimonials">;
+  pricing: VariantOf<"pricing">;
   faq: VariantOf<"faq">;
   cta: VariantOf<"cta">;
   contact: VariantOf<"contact">;
@@ -94,9 +98,12 @@ function deepFreeze<T extends object>(value: T): T {
  * (nothing adjusted: the primary is 5.5:1 on the background) and a test checks
  * that it passes `checkContrast`.
  *
- * Home reads: hero, what we do (services), who we are (about), questions
- * (faq), a call to action when contact has its own page (cta), get in touch
- * (contact), then the footer. Services before about because a visitor to a
+ * Home reads: hero, what we do (services), why us (features), who we are
+ * (about), anything else the old site said (custom), the people (team), what
+ * customers say (testimonials), prices (pricing), questions (faq), a call to
+ * action when contact has its own page (cta), get in touch (contact), then the
+ * footer. Features, custom, team, testimonials and pricing come from a URL
+ * import only (P8.6b). Services before about because a visitor to a
  * small business site first wants to know what is offered.
  *
  * The variants are the ones that need nothing the AI cannot write: a centred
@@ -139,13 +146,29 @@ const essential: SiteTemplate = {
     hero: "centered",
     about: "text",
     services: "grid",
+    features: "grid",
+    team: "grid",
+    testimonials: "grid",
+    pricing: "cards",
     faq: "accordion",
     cta: "banner",
     contact: "split",
     footer: "simple",
   },
   sectionOrder: {
-    home: ["hero", "services", "about", "faq", "cta", "contact"],
+    home: [
+      "hero",
+      "services",
+      "features",
+      "about",
+      "custom",
+      "team",
+      "testimonials",
+      "pricing",
+      "faq",
+      "cta",
+      "contact",
+    ],
     about: ["about"],
     services: ["services"],
     contact: ["contact"],

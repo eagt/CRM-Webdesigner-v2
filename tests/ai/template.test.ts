@@ -4,6 +4,7 @@ import {
   generateSpecFromAnswers,
   generatedContentSchema,
   planContent,
+  SCRAPE_SLOTS,
   SLOTS,
 } from "@/ai";
 import { pageText, siteCss } from "@/renderer";
@@ -39,6 +40,10 @@ const other: SiteTemplate = deepFreeze({
     hero: "background",
     about: "image-left",
     services: "list",
+    features: "alternating",
+    team: "list",
+    testimonials: "single",
+    pricing: "table",
     faq: "list",
     cta: "card",
     contact: "stacked",
@@ -102,9 +107,9 @@ describe("the plan follows the template", () => {
     expect(a.warnings).toEqual(b.warnings);
   });
 
-  it("every slot the AI can write is in the default template's home order", () => {
+  it("every slot the AI can write, on either path, is in the default template's home order", () => {
     expect([...DEFAULT_TEMPLATE.sectionOrder.home].sort()).toEqual(
-      [...SLOTS].sort(),
+      [...new Set([...SLOTS, ...SCRAPE_SLOTS])].sort(),
     );
   });
 
