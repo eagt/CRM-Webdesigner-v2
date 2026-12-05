@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  DEFAULT_TEMPLATE,
-  orderSections,
-  type PageOption,
-  type SiteTemplate,
-} from "@/spec";
+import { DEFAULT_TEMPLATE, orderSections, type SiteTemplate } from "@/spec";
 import { languageTagSchema } from "@/spec/primitives";
 // Types only (P7.1 decision 2): nothing of the scraper runs here.
 import type {
@@ -48,6 +43,15 @@ export const SCRAPE_LIMITS = {
   listItems: 8,
   /** The most pictures a gallery imports (P8.6c). */
   galleryPictures: 12,
+  /**
+   * The room kept for each page of its own (P8.7), up to half of
+   * `totalChars`, so a site with many pages still gets text for each.
+   */
+  pageChars: 1500,
+  /** The longest address a page of its own gets, so its ids stay within 64 characters. */
+  slugChars: 40,
+  /** The longest title (and header link) a page of its own gets. */
+  titleChars: 40,
 } as const;
 
 /**
@@ -94,9 +98,71 @@ export interface SourcePageUse {
   url: string;
   /** In the order found; empty when the page was not used. */
   slots: ScrapeSlot[];
+  /** P8.7: the page of its own it became, when it became one. */
+  pageId?: string;
 }
 
-export interface ScrapePlan extends ContentPlan<ScrapeSlot> {
+/**
+ * The section types a page of its own can have (P8.7): the ones its own text
+ * can fill. Contact shows the site's details and a gallery the site's one
+ * imported gallery, so on a page of its own their text is a custom section.
+ */
+export const OWN_PAGE_SLOTS = [
+  "about",
+  "services",
+  "features",
+  "faq",
+  "pricing",
+  "team",
+  "testimonials",
+  "custom",
+] as const;
+export type OwnPageSlot = (typeof OWN_PAGE_SLOTS)[number];
+
+/** What a page of its own is written from (P8.7): like the plan's, for that page alone. */
+export interface OwnPageSource {
+  /** Its title and header link: its old address's words, else its first heading. */
+  title: string;
+  sources: Partial<Record<OwnPageSlot, SourceBlock[]>>;
+  pictures: Partial<Record<OwnPageSlot, ScrapedImage[]>>;
+  servicesMax: number;
+  itemsMax: Partial<Record<ListSlot, number>>;
+}
+
+/**
+ * A page of the new site. `own` is set on a page of its own (P8.7): a page
+ * read that no single slot takes, whose sections are written under
+ * `pages.<pageId>` in the answer.
+ */
+export interface ScrapePlannedPage extends PlannedPage<ScrapeSlot> {
+  own?: OwnPageSource;
+}
+
+/** The title of the home page and of each kind's page. */
+export const KIND_PAGE_TITLES: Record<string, string> = {
+  "": "Home",
+  about: "About",
+  services: "Services",
+  contact: "Contact",
+  features: "Features",
+  faq: "FAQ",
+  pricing: "Pricing",
+  team: "Team",
+  testimonials: "Testimonials",
+  gallery: "Gallery",
+};
+
+export interface ScrapePlanOptions {
+  /**
+   * Page addresses the new site must not take (P8.7): the stored blog's post,
+   * list and category pages when a site is imported again.
+   */
+  reserved?: readonly string[];
+}
+
+export interface ScrapePlan extends Omit<ContentPlan<ScrapeSlot>, "pages"> {
+  /** Home, then each kind's page, then the pages of their own, then contact. */
+  pages: ScrapePlannedPage[];
   /** Every page read, in crawl order (the first is the home page). Not sent to the AI. */
   sourcePages: SourcePageUse[];
   /** The source text each slot is written from (what the prompt sends). */
@@ -290,6 +356,104 @@ function picturesOf(blocks: readonly ExtractedBlock[]): ScrapedImage[] {
 }
 
 // ---------------------------------------------------------------------------
+// A page of its own: address and title (P8.7)
+// ---------------------------------------------------------------------------
+
+/** Lowercase words joined by hyphens, accents dropped (as `categorySlugs`). */
+const slugWords = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+/** A file ending a server adds to a page's address, not part of its name. */
+const FILE_ENDING = /\.(html?|php\d?|aspx?|jsp|cfm)$/i;
+
+/** The segments of a page's old path, decoded, without a file ending or an index file. */
+function pathSegments(url: string): string[] {
+  const raw = new URL(url).pathname;
+  let path: string;
+  try {
+    path = decodeURIComponent(raw);
+  } catch {
+    path = raw;
+  }
+  const segments = path
+    .split("/")
+    .map((segment) => segment.replace(FILE_ENDING, ""))
+    .filter((segment) => segment !== "");
+  const last = segments.at(-1)?.toLowerCase();
+  if (last === "index" || last === "default") segments.pop();
+  return segments;
+}
+
+const trimSlug = (slug: string) => slug.replace(/[-/]+$/, "");
+
+/** A valid page address from an old path, at most `slugChars` long ("page" when nothing is left). */
+function slugFromPath(url: string): string {
+  const slug = pathSegments(url).map(slugWords).filter(Boolean).join("/");
+  return trimSlug(slug.slice(0, SCRAPE_LIMITS.slugChars)) || "page";
+}
+
+/** `base`, or `base-2`, `base-3`… still within `slugChars`, the first not taken. */
+function uniqueSlug(base: string, taken: Set<string>): string {
+  let slug = base;
+  for (let n = 2; taken.has(slug); n++) {
+    const suffix = `-${n}`;
+    slug = `${trimSlug(base.slice(0, SCRAPE_LIMITS.slugChars - suffix.length))}${suffix}`;
+  }
+  taken.add(slug);
+  return slug;
+}
+
+/** The id of a page of its own: its address with `_` for `/` (a slug has no `_`, so ids stay unique). */
+const ownPageId = (slug: string) => `page_${slug.replace(/\//g, "_")}`;
+
+/**
+ * A page's title: its old address's last words ("Areas We Cover"), unless
+ * they are not words or another page has that title; then its first heading;
+ * else "Page n".
+ */
+function ownPageTitle(
+  page: ExtractedPage,
+  blocks: readonly ExtractedBlock[],
+  titles: Set<string>,
+  n: number,
+): string {
+  const words = (pathSegments(page.url).at(-1) ?? "")
+    .replace(/[-_.+]+/g, " ")
+    .trim();
+  const fromPath =
+    (words.match(/\p{L}/gu) ?? []).length >= 2
+      ? `${words.charAt(0).toUpperCase()}${words.slice(1)}`
+      : "";
+  const heading = blocks.find((block) => block.heading)?.heading ?? "";
+  const candidates = [fromPath, heading]
+    .map((text) => cut(text, SCRAPE_LIMITS.titleChars))
+    .filter(Boolean);
+  const title =
+    candidates.find((text) => !titles.has(text.toLowerCase())) ??
+    candidates[0] ??
+    `Page ${n}`;
+  titles.add(title.toLowerCase());
+  return title;
+}
+
+/** The section a block of a page of its own feeds: its kind's, when a page can have it, else custom. */
+const ownSlotOf = (kind: Kind | undefined): OwnPageSlot =>
+  kind && (OWN_PAGE_SLOTS as readonly string[]).includes(kind)
+    ? (kind as OwnPageSlot)
+    : "custom";
+
+/** How many items a list may have: one per block and paragraph sent, at least one, at most the cap. */
+function itemsFor(blocks: readonly SourceBlock[], cap: number): number {
+  const count = blocks.reduce((sum, block) => sum + block.paragraphs.length, 0);
+  return Math.min(cap, Math.max(1, blocks.length + count));
+}
+
+// ---------------------------------------------------------------------------
 // The plan
 // ---------------------------------------------------------------------------
 
@@ -297,11 +461,11 @@ function picturesOf(blocks: readonly ExtractedBlock[]): ScrapedImage[] {
  * The plan for a scraped site:
  *
  * - The first page is the home page. Another page is about, services,
- *   contact, features, FAQ, pricing, team or testimonials by its address
- *   (`/about-us`, `/menu`, `/faq`) or else its first heading; all its blocks
- *   feed that slot. On the home page and on any other page, a block feeds a
- *   slot when its heading says so ("Our story", "What we offer", "Visit
- *   us"), or when it sits under such a heading (`kindsOf`, P8.6b).
+ *   contact, features, FAQ, pricing, team, testimonials or gallery by its
+ *   address (`/about-us`, `/menu`, `/faq`) or else its first heading; the
+ *   first page of each kind feeds that kind's slot, with the home page's
+ *   blocks about it ("Our story", "What we offer", "Visit us", or a block under
+ *   such a heading, `kindsOf`, P8.6b).
  * - The hero is written from the home page's first `h1` block (else its first
  *   block that feeds no slot). The about is written from the about material;
  *   when there is none, from the home page's other blocks, and from the hero's
@@ -312,31 +476,41 @@ function picturesOf(blocks: readonly ExtractedBlock[]): ScrapedImage[] {
  *   them. Contact exists only when the source gives an email, phone or
  *   address (`mailto:`, `tel:`, `<address>`), and those are what it shows. A
  *   call to action is on home when contact has its own page.
- * - About, services and contact get their own page when the source had a page
- *   for them, else they go on the home page; the other slots always go on
- *   home (giving them pages is P8.7). The slots of each page are put in the
- *   template's order.
- * - The source text of every slot together is capped
- *   (`SCRAPE_LIMITS.totalChars`), given out in `SCRAPE_SLOTS` order; a slot
- *   left with no room is not written, and the warnings say so.
+ * - A slot gets its own page, at the kind's address (`about`, `faq`), when the
+ *   source had a page for it; else it goes on the home page. The slots of
+ *   each page are put in the template's order.
+ * - P8.7: every other page read with text is a page of its own (`own`): at its
+ *   old path made valid (`slugFromPath`) and unique (never home, `home`, a
+ *   kind's address or a `reserved` one), its blocks by kind into the section
+ *   types a page can have (`OWN_PAGE_SLOTS`), a custom section for the rest.
+ *   So is a kind's page whose slot cannot be written (a contact page with no
+ *   details). A page with no text is not used, and the warnings say so.
+ * - Pages: home, the kinds' pages, the pages of their own in the order read,
+ *   contact last.
+ * - The source text of every slot and page together is capped
+ *   (`SCRAPE_LIMITS.totalChars`): the slots first, in `SCRAPE_SLOTS` order,
+ *   with room kept for the pages of their own (`pageChars` each, at most half),
+ *   which then share what is left. A slot or a page left with no room is not
+ *   written, and the warnings say so.
  *
  * Throws `ScrapeMappingError("no_text")` when there is no text to write from.
  */
 export function planScrapedSite(
   site: SiteExtract,
   template: SiteTemplate = DEFAULT_TEMPLATE,
+  options: ScrapePlanOptions = {},
 ): ScrapePlan {
   const [home, ...others] = site.pages;
   const warnings: string[] = [];
   const material = Object.fromEntries(
     KINDS.map((kind) => [kind, [] as ExtractedBlock[]]),
   ) as Record<Kind, ExtractedBlock[]>;
-  const hadPage = new Set<Kind>();
+  /** The first page of each kind: that kind's page. */
+  const kindPage = new Map<Kind, Candidate>();
+  /** Pages that may become pages of their own, in crawl order. */
+  let candidates: Candidate[] = [];
   const homeRest: ExtractedBlock[] = [];
   const sourcePages: SourcePageUse[] = [];
-  /** The slots a page's blocks fed, once each, in order. */
-  const fed = (url: string, slots: ScrapeSlot[]) =>
-    sourcePages.push({ url, slots: [...new Set(slots)] });
 
   if (home) {
     const kinds: ScrapeSlot[] = ["hero"];
@@ -348,30 +522,26 @@ export function planScrapedSite(
         kinds.push(kind);
       } else homeRest.push(block);
     });
-    fed(home.url, kinds);
+    sourcePages.push({ url: home.url, slots: [...new Set(kinds)] });
   }
-  for (const page of others) {
-    const blocks = page.blocks.filter(hasText);
+  others.forEach((page, order) => {
+    const use: SourcePageUse = { url: page.url, slots: [] };
+    sourcePages.push(use);
     const kind = pageKind(page);
-    if (kind) {
-      hadPage.add(kind);
-      material[kind].push(...blocks);
-      fed(page.url, [kind]);
-      continue;
+    const candidate: Candidate = {
+      page,
+      use,
+      order,
+      ...(kind ? { kind } : {}),
+    };
+    if (kind && !kindPage.has(kind)) {
+      kindPage.set(kind, candidate);
+      material[kind].push(...page.blocks.filter(hasText));
+      use.slots.push(kind);
+    } else {
+      candidates.push(candidate);
     }
-    const kinds: ScrapeSlot[] = [];
-    kindsOf(blocks).forEach((blockKind, index) => {
-      if (!blockKind) return;
-      material[blockKind].push(blocks[index]!);
-      kinds.push(blockKind);
-    });
-    fed(page.url, kinds);
-    if (kinds.length === 0) {
-      warnings.push(
-        `Not used: ${page.url} (no part of the new site matches it).`,
-      );
-    }
-  }
+  });
 
   // The hero's block.
   const heroBlock =
@@ -418,7 +588,12 @@ export function planScrapedSite(
   }
 
   const redact = redactor(allContact.addresses);
-  let room = SCRAPE_LIMITS.totalChars;
+  // Room kept for the pages of their own (P8.7), at most half of the whole.
+  const kept = Math.min(
+    candidates.length * SCRAPE_LIMITS.pageChars,
+    Math.floor(SCRAPE_LIMITS.totalChars / 2),
+  );
+  let room = SCRAPE_LIMITS.totalChars - kept;
   const sources: ScrapePlan["sources"] = {};
   if (heroBlock) {
     sources.hero = toSource([heroBlock], redact, room);
@@ -427,6 +602,8 @@ export function planScrapedSite(
   const pictures: ScrapePlan["pictures"] = {};
   const heroPictures = heroBlock ? picturesOf([heroBlock]) : [];
   if (heroPictures.length) pictures.hero = heroPictures;
+  const notHero = (images: ScrapedImage[]) =>
+    images.filter((image) => !heroPictures.some((h) => h.src === image.src));
 
   const blocksOf = (slot: ScrapeSlot): ExtractedBlock[] =>
     slot === "custom"
@@ -435,7 +612,7 @@ export function planScrapedSite(
         ? []
         : material[slot];
   const written = new Set<ScrapeSlot>(["hero"]);
-  const contactPage = hasContact && hadPage.has("contact");
+  const contactPage = hasContact && kindPage.has("contact");
   for (const slot of SCRAPE_SLOTS) {
     if (slot === "hero") continue;
     if (slot === "cta") {
@@ -449,11 +626,7 @@ export function planScrapedSite(
     // A gallery is its pictures: two at least, the hero's left out (P8.6c).
     const galleryPictures =
       slot === "gallery"
-        ? picturesOf(blocks)
-            .filter(
-              (image) => !heroPictures.some((hero) => hero.src === image.src),
-            )
-            .slice(0, SCRAPE_LIMITS.galleryPictures)
+        ? notHero(picturesOf(blocks)).slice(0, SCRAPE_LIMITS.galleryPictures)
         : [];
     if (slot === "gallery" && galleryPictures.length < 2) {
       warnings.push(
@@ -463,9 +636,12 @@ export function planScrapedSite(
     }
     const sent = toSource(blocks, redact, room);
     if (slot !== "contact" && charsOf(sent) === 0) {
-      warnings.push(
-        `Left out to keep the request small: the ${slot} text of the old site.`,
-      );
+      // A kind's page left out here is tried again as a page of its own.
+      if (!kindPage.has(slot as Kind)) {
+        warnings.push(
+          `Left out to keep the request small: the ${slot} text of the old site.`,
+        );
+      }
       continue;
     }
     room -= charsOf(sent);
@@ -473,57 +649,145 @@ export function planScrapedSite(
     sources[slot] = sent;
     // The hero's pictures are not offered twice.
     const own =
-      slot === "gallery"
-        ? galleryPictures
-        : picturesOf(blocks).filter(
-            (image) => !heroPictures.some((hero) => hero.src === image.src),
-          );
+      slot === "gallery" ? galleryPictures : notHero(picturesOf(blocks));
     if (own.length) pictures[slot] = own;
   }
 
-  const homePage: PlannedPage<ScrapeSlot> = {
+  // A kind's page whose slot is not written is a page of its own (P8.7).
+  for (const [kind, candidate] of kindPage) {
+    if (written.has(kind)) continue;
+    kindPage.delete(kind);
+    candidate.use.slots = [];
+    candidates.push(candidate);
+  }
+  candidates = candidates.sort((a, b) => a.order - b.order);
+
+  // Addresses: home, `home`, the reserved ones, then the kinds' pages, then
+  // the pages of their own in the order read.
+  const taken = new Set<string>([
+    "",
+    "home",
+    ...(options.reserved ?? []).map((slug) => slug.toLowerCase()),
+  ]);
+  const titles = new Set<string>(["home"]);
+  const homePage: ScrapePlannedPage = {
     pageId: "page_home",
     slug: "",
     slots: ["hero"],
   };
-  const planned: PlannedPage<ScrapeSlot>[] = [homePage];
+  const kindPages: ScrapePlannedPage[] = [];
   for (const slot of SCRAPE_SLOTS) {
     if (slot === "hero" || !written.has(slot)) continue;
-    const ownPage =
-      (slot === "about" || slot === "services" || slot === "contact") &&
-      hadPage.has(slot);
-    if (ownPage) {
-      planned.push({ pageId: `page_${slot}`, slug: slot, slots: [slot] });
+    if (kindPage.has(slot as Kind)) {
+      titles.add(KIND_PAGE_TITLES[slot]!.toLowerCase());
+      kindPages.push({
+        pageId: `page_${slot}`,
+        slug: uniqueSlug(slot, taken),
+        slots: [slot],
+      });
     } else {
       homePage.slots.push(slot);
     }
   }
-  for (const page of planned) {
-    const kind: PageOption =
-      page.slug === "" ? "home" : (page.slug as PageOption);
-    page.slots = orderSections(template, kind, page.slots);
-  }
+  homePage.slots = orderSections(template, "home", homePage.slots);
 
-  const contactAt = planned.find((page) => page.slots.includes("contact"));
-  const heroButton = !contactAt
+  // The pages of their own: their blocks by kind, then their share of the room.
+  let roomLeft =
+    SCRAPE_LIMITS.totalChars - charsOf(Object.values(sources).flat());
+  const withText = candidates.filter((candidate) => {
+    if (candidate.page.blocks.some(hasText)) return true;
+    warnings.push(`Not used: ${candidate.page.url} (the page has no text).`);
+    return false;
+  });
+  const ownPages: ScrapePlannedPage[] = [];
+  withText.forEach((candidate, index) => {
+    const blocks = candidate.page.blocks.filter(hasText);
+    const groups = new Map<OwnPageSlot, ExtractedBlock[]>();
+    const kinds = candidate.kind
+      ? blocks.map(() => candidate.kind)
+      : kindsOf(blocks);
+    kinds.forEach((kind, i) => {
+      const slot = ownSlotOf(kind);
+      groups.set(slot, [...(groups.get(slot) ?? []), blocks[i]!]);
+    });
+    let share = Math.min(
+      SCRAPE_LIMITS.slotChars,
+      Math.floor(roomLeft / (withText.length - index)),
+    );
+    const own: OwnPageSource = {
+      title: "",
+      sources: {},
+      pictures: {},
+      servicesMax: 1,
+      itemsMax: {},
+    };
+    for (const [slot, group] of groups) {
+      const sent = toSource(group, redact, share);
+      if (charsOf(sent) === 0) continue;
+      share -= charsOf(sent);
+      roomLeft -= charsOf(sent);
+      own.sources[slot] = sent;
+      const images = notHero(picturesOf(group));
+      if (images.length) own.pictures[slot] = images;
+      if (slot === "services") {
+        own.servicesMax = Math.min(
+          SCRAPE_LIMITS.serviceItems,
+          Math.max(
+            1,
+            sent.reduce((n, b) => n + b.paragraphs.length, 0),
+          ),
+        );
+      } else if ((LIST_SLOTS as readonly string[]).includes(slot)) {
+        own.itemsMax[slot as ListSlot] = itemsFor(
+          sent,
+          SCRAPE_LIMITS.listItems,
+        );
+      }
+    }
+    const slots = Object.keys(own.sources) as OwnPageSlot[];
+    if (slots.length === 0) {
+      warnings.push(
+        `Left out to keep the request small: the page ${candidate.page.url}.`,
+      );
+      return;
+    }
+    const slug = uniqueSlug(slugFromPath(candidate.page.url), taken);
+    own.title = redact(
+      ownPageTitle(candidate.page, blocks, titles, ownPages.length + 2),
+    );
+    const pageId = ownPageId(slug);
+    candidate.use.pageId = pageId;
+    candidate.use.slots = slots;
+    ownPages.push({ pageId, slug, slots, own });
+  });
+
+  const contactAt = kindPages.find((page) => page.slots.includes("contact"));
+  const planned: ScrapePlannedPage[] = [
+    homePage,
+    ...kindPages.filter((page) => page !== contactAt),
+    ...ownPages,
+    ...(contactAt ? [contactAt] : []),
+  ];
+
+  const contactHolder = planned.find(
+    (page) => !page.own && page.slots.includes("contact"),
+  );
+  const heroButton = !contactHolder
     ? null
-    : contactAt === homePage
+    : contactHolder === homePage
       ? ({ kind: "anchor" } as const)
-      : ({ kind: "page", pageId: contactAt.pageId } as const);
+      : ({ kind: "page", pageId: contactHolder.pageId } as const);
 
+  const itemsMax: ScrapePlan["itemsMax"] = {};
+  for (const slot of LIST_SLOTS) {
+    if (!written.has(slot)) continue;
+    itemsMax[slot] = itemsFor(sources[slot] ?? [], SCRAPE_LIMITS.listItems);
+  }
   const count = (slot: ScrapeSlot) =>
     (sources[slot] ?? []).reduce(
       (sum, block) => sum + block.paragraphs.length,
       0,
     );
-  const itemsMax: ScrapePlan["itemsMax"] = {};
-  for (const slot of LIST_SLOTS) {
-    if (!written.has(slot)) continue;
-    itemsMax[slot] = Math.min(
-      SCRAPE_LIMITS.listItems,
-      Math.max(1, (sources[slot]?.length ?? 0) + count(slot)),
-    );
-  }
   const lang = home?.language ?? "";
   const seoDescription = description
     ? cut(redact(description), TEXT_LIMITS.seoDescription)
@@ -532,7 +796,7 @@ export function planScrapedSite(
   return {
     template,
     pages: planned,
-    slots: planned.flatMap((page) => page.slots),
+    slots: planned.filter((page) => !page.own).flatMap((page) => page.slots),
     heroButton,
     warnings,
     writeSeo: seoDescription === undefined,
@@ -555,11 +819,21 @@ export function planScrapedSite(
   };
 }
 
+/** A page read other than home, while the plan decides what it becomes. */
+interface Candidate {
+  page: ExtractedPage;
+  use: SourcePageUse;
+  /** Its place in the crawl. */
+  order: number;
+  kind?: Kind;
+}
+
 // ---------------------------------------------------------------------------
 // The shape of the answer
 // ---------------------------------------------------------------------------
 
-export type ScrapedContent = Omit<GeneratedContent, "services"> & {
+/** The text of every slot (P7.3, P8.6b), without the pages of their own. */
+export type ScrapedSlotsContent = Omit<GeneratedContent, "services"> & {
   /** The business's name as the site gives it. */
   siteName: string;
   services?: {
@@ -595,6 +869,16 @@ export type ScrapedContent = Omit<GeneratedContent, "services"> & {
   gallery?: { heading: string };
 };
 
+/** The text of a page of its own (P8.7): the slots it has. */
+export type ScrapedPageContent = Partial<
+  Pick<ScrapedSlotsContent, OwnPageSlot>
+>;
+
+export type ScrapedContent = ScrapedSlotsContent & {
+  /** P8.7: each page of its own by its page id. */
+  pages?: Record<string, ScrapedPageContent>;
+};
+
 export type ScrapedContentSchema = z.ZodType<ScrapedContent> & {
   shape: Record<string, z.ZodType>;
 };
@@ -606,20 +890,52 @@ export type ScrapedContentSchema = z.ZodType<ScrapedContent> & {
  * was not asked for (a phone number, a link) is refused and sent back.
  */
 export function scrapedContentSchema(plan: ScrapePlan): ScrapedContentSchema {
-  const max = plan.servicesMax;
+  const shapes = slotShapes(plan, plan.heroButton !== null);
+  const wanted = Object.fromEntries(
+    plan.slots.map((slot) => [slot, shapes[slot]]),
+  );
+  // P8.7: each page of its own, by its id, with its own slots and counts.
+  const own = plan.pages.filter((page) => page.own);
+  const pages = Object.fromEntries(
+    own.map((page) => {
+      const its = slotShapes(page.own!, false);
+      return [
+        page.pageId,
+        z.strictObject(
+          Object.fromEntries(page.slots.map((slot) => [slot, its[slot]])),
+        ),
+      ];
+    }),
+  );
+  // The keys depend on the plan, so TypeScript cannot see them: the type is
+  // declared (`ScrapedContent`) and the tests check that they agree.
+  return z.strictObject({
+    siteName: plainText(TEXT_LIMITS.heading),
+    ...(plan.writeSeo ? { seo: seoSchema } : {}),
+    ...wanted,
+    ...(own.length > 0 ? { pages: z.strictObject(pages) } : {}),
+  }) as unknown as ScrapedContentSchema;
+}
+
+/** The answer's shape of each slot, for the counts of the plan or of one page of its own. */
+function slotShapes(
+  counts: Pick<ScrapePlan, "servicesMax" | "itemsMax">,
+  heroButton: boolean,
+) {
+  const max = counts.servicesMax;
   /** A list of at most the plan's count for `slot`; empty when the source had none. */
   const list = <T extends z.ZodType>(slot: ListSlot, item: T) => {
-    const most = plan.itemsMax[slot] ?? SCRAPE_LIMITS.listItems;
+    const most = counts.itemsMax[slot] ?? SCRAPE_LIMITS.listItems;
     return z
       .array(item)
       .max(most, `Write at most ${most}, only ones the source gives`);
   };
   const optional = (limit: number) => plainText(limit).optional();
-  const shapes = {
+  const shapes: Record<ScrapeSlot, z.ZodType> = {
     hero: z.strictObject({
       heading: plainText(TEXT_LIMITS.heading),
       subheading: plainText(TEXT_LIMITS.subheading),
-      ...(plan.heroButton
+      ...(heroButton
         ? { buttonLabel: plainText(TEXT_LIMITS.buttonLabel) }
         : {}),
     }),
@@ -714,14 +1030,5 @@ export function scrapedContentSchema(plan: ScrapePlan): ScrapedContentSchema {
       ),
     }),
   } as const;
-  const wanted = Object.fromEntries(
-    plan.slots.map((slot) => [slot, shapes[slot]]),
-  );
-  // The keys depend on the plan, so TypeScript cannot see them: the type is
-  // declared (`ScrapedContent`) and the tests check that they agree.
-  return z.strictObject({
-    siteName: plainText(TEXT_LIMITS.heading),
-    ...(plan.writeSeo ? { seo: seoSchema } : {}),
-    ...wanted,
-  }) as unknown as ScrapedContentSchema;
+  return shapes;
 }

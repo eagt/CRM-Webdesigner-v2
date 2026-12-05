@@ -442,11 +442,11 @@ describe("importScrapedMedia: a gallery (P8.6c)", () => {
     const result = await importScrapedMedia(opts);
     expect(calls).toEqual([ROOM, CLASS, TEA]);
     expect(result.spec.galleries[0]?.items.map((i) => i.mediaId)).toEqual([
-      "img_home_gallery",
-      "img_home_gallery_2",
+      "img_gallery_gallery",
+      "img_gallery_gallery_2",
     ]);
     const tea = result.spec.mediaLibrary.find(
-      (m) => m.id === "img_home_gallery_2",
+      (m) => m.id === "img_gallery_gallery_2",
     );
     // No alt text in the source and no AI: the gallery's heading.
     expect(tea?.kind === "image" && tea.alt).toBe(
@@ -455,7 +455,7 @@ describe("importScrapedMedia: a gallery (P8.6c)", () => {
     expect(result.skipped).toEqual([
       {
         src: CLASS,
-        target: { kind: "gallery", sectionId: "sec_home_gallery" },
+        target: { kind: "gallery", sectionId: "sec_gallery_gallery" },
         reason: expect.any(String),
       },
     ]);

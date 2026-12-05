@@ -86,26 +86,19 @@ describe("the plan finds every kind of source text", () => {
     });
   });
 
-  it("maps the studio: pricing, team and FAQ pages and the home blocks go on home, classes and contact keep their pages", () => {
+  it("maps the studio: each page of a kind keeps a page (P8.7), the home blocks go on home, contact last", () => {
     const plan = planScrapedSite(studioSite());
     expect(plan.pages).toEqual([
       {
         pageId: "page_home",
         slug: "",
-        slots: [
-          "hero",
-          "features",
-          "about",
-          "custom",
-          "gallery",
-          "team",
-          "testimonials",
-          "pricing",
-          "faq",
-          "cta",
-        ],
+        slots: ["hero", "features", "about", "custom", "testimonials", "cta"],
       },
       { pageId: "page_services", slug: "services", slots: ["services"] },
+      { pageId: "page_faq", slug: "faq", slots: ["faq"] },
+      { pageId: "page_pricing", slug: "pricing", slots: ["pricing"] },
+      { pageId: "page_team", slug: "team", slots: ["team"] },
+      { pageId: "page_gallery", slug: "gallery", slots: ["gallery"] },
       { pageId: "page_contact", slug: "contact", slots: ["contact"] },
     ]);
   });
@@ -140,16 +133,10 @@ describe("the plan finds every kind of source text", () => {
     expect(headings("cta")).toBeUndefined();
   });
 
-  it("sends a redirect from each old page to the page that holds its text", () => {
+  it("sends a redirect from each old page whose address changed, and none from a page that kept it (P8.7)", () => {
     const { spec } = mapStudio();
-    expect(spec.redirects).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ from: "/pricing", to: "/" }),
-        expect.objectContaining({ from: "/team", to: "/" }),
-        expect.objectContaining({ from: "/faq", to: "/" }),
-        expect.objectContaining({ from: "/classes", to: "/services" }),
-      ]),
-    );
+    // /pricing, /team, /faq, /gallery and /contact are pages at the same address.
+    expect(spec.redirects).toEqual([{ from: "/classes", to: "/services" }]);
   });
 
   it("puts no custom section on a site whose home blocks all fed the about (as before)", () => {
@@ -284,19 +271,48 @@ describe("the new sections in the spec", () => {
   it("builds a valid spec with every new type, the template's variants and ids from code", () => {
     const { spec } = mapStudio();
     expect(siteSpecSchema.safeParse(spec).success).toBe(true);
-    const home = spec.pages.find((page) => page.slug === "")!;
-    expect(home.sections.map((s) => [s.id, s.type, s.variant])).toEqual([
-      ["sec_home_hero", "hero", "centered"],
-      ["sec_home_features", "features", "grid"],
-      ["sec_home_about", "about", "text"],
-      ["sec_home_custom", "custom", "default"],
-      ["sec_home_gallery", "gallery", "grid"],
-      ["sec_home_team", "team", "grid"],
-      ["sec_home_testimonials", "testimonials", "grid"],
-      ["sec_home_pricing", "pricing", "cards"],
-      ["sec_home_faq", "faq", "accordion"],
-      ["sec_home_cta", "cta", "banner"],
-      ["sec_home_footer", "footer", "simple"],
+    const sections = spec.pages.map((page) => [
+      page.slug,
+      page.title,
+      page.sections.map((s) => [s.id, s.type, s.variant]),
+    ]);
+    const footer = (key: string) => [`sec_${key}_footer`, "footer", "simple"];
+    expect(sections).toEqual([
+      [
+        "",
+        "Home",
+        [
+          ["sec_home_hero", "hero", "centered"],
+          ["sec_home_features", "features", "grid"],
+          ["sec_home_about", "about", "text"],
+          ["sec_home_custom", "custom", "default"],
+          ["sec_home_testimonials", "testimonials", "grid"],
+          ["sec_home_cta", "cta", "banner"],
+          footer("home"),
+        ],
+      ],
+      [
+        "services",
+        "Services",
+        [["sec_services_services", "services", "grid"], footer("services")],
+      ],
+      ["faq", "FAQ", [["sec_faq_faq", "faq", "accordion"], footer("faq")]],
+      [
+        "pricing",
+        "Pricing",
+        [["sec_pricing_pricing", "pricing", "cards"], footer("pricing")],
+      ],
+      ["team", "Team", [["sec_team_team", "team", "grid"], footer("team")]],
+      [
+        "gallery",
+        "Gallery",
+        [["sec_gallery_gallery", "gallery", "grid"], footer("gallery")],
+      ],
+      [
+        "contact",
+        "Contact",
+        [["sec_contact_contact", "contact", "split"], footer("contact")],
+      ],
     ]);
   });
 
@@ -410,11 +426,12 @@ describe("Import Again (P7.11) with the new sections", () => {
       (a.faq as { heading: string }).heading = "Your questions";
     }).spec;
     const { pages } = carryOverTeamWork(stored, fresh);
-    const home = pages.find((page) => page.slug === "")!;
-    const types = home.sections.map((s) => s.type);
+    const types = pages.flatMap((page) => page.sections.map((s) => s.type));
     expect(types.filter((t) => t === "faq")).toHaveLength(1);
     expect(types.filter((t) => t === "team")).toHaveLength(1);
-    const faq = home.sections.find((s) => s.type === "faq")!;
+    const faq = pages
+      .flatMap((page) => page.sections)
+      .find((s) => s.type === "faq")!;
     expect(faq.type === "faq" && faq.content.heading).toBe("Your questions");
   });
 });
@@ -432,13 +449,14 @@ describe("Import Again keeps the team's work on the new sections", () => {
         height: 400,
       },
     ];
-    const home = stored.pages.find((page) => page.slug === "")!;
-    const team = home.sections.find((s) => s.type === "team")!;
+    // P8.7: team and pricing have pages of their own; testimonials are on home.
+    const all = stored.pages.flatMap((page) => page.sections);
+    const team = all.find((s) => s.type === "team")!;
     team.media = ["img_asha"];
     if (team.type === "team") team.content.members[0]!.photo = "img_asha";
-    const testimonials = home.sections.find((s) => s.type === "testimonials")!;
+    const testimonials = all.find((s) => s.type === "testimonials")!;
     testimonials.visible = false;
-    const pricing = home.sections.find((s) => s.type === "pricing")!;
+    const pricing = all.find((s) => s.type === "pricing")!;
     if (pricing.type === "pricing") {
       pricing.content.plans[1]!.highlighted = true;
       pricing.content.plans[1]!.button = {
@@ -450,7 +468,7 @@ describe("Import Again keeps the team's work on the new sections", () => {
       (a.team as { heading: string }).heading = "Our teachers";
     }).spec;
     const { spec } = carryOverTeamWork(siteSpecSchema.parse(stored), fresh);
-    const next = spec.pages.find((page) => page.slug === "")!.sections;
+    const next = spec.pages.flatMap((page) => page.sections);
     const nextTeam = next.find((s) => s.type === "team")!;
     expect(nextTeam.media).toEqual(["img_asha"]);
     if (nextTeam.type !== "team") throw new Error("not a team");
