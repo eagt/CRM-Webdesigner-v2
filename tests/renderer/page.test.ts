@@ -157,3 +157,59 @@ describe("navigation and context of a page", () => {
     );
   });
 });
+
+describe("links from the blog's pages of a one-page site (P9.1)", () => {
+  // A one-page site writes the spec's pages as groups of the home page; the
+  // blog's own pages (posts, later list pages, categories) are files of their
+  // own, so their links to a page go to its group on the home page.
+  const single = editedSpec("valid-restaurant", (spec) => {
+    at(spec, "meta").layout = "single";
+    at(spec, "blog", "settings").postsPerPage = 1;
+  });
+  const post = "visit/find-us/summer-menu";
+
+  it("sends the header's page links to their group on the home page", () => {
+    const plan = planPage(single, post, { links: "relative" });
+    expect(plan.navigation.map((item) => item.href)).toEqual([
+      "../../../",
+      "../../../#menu",
+      "../../../#visit-find-us",
+      "https://www.instagram.com/casalumi",
+    ]);
+    expect(planPage(single, post).navigation.map((item) => item.href)).toEqual([
+      "/",
+      "/#menu",
+      "/#visit-find-us",
+      "https://www.instagram.com/casalumi",
+    ]);
+  });
+
+  it("sends a section's page link and the list's address to their group", () => {
+    const plan = planPage(single, post, { links: "relative" });
+    expect(plan.context.hrefOf({ kind: "page", pageId: "page_menu" })).toBe(
+      "../../../#menu",
+    );
+    expect(plan.context.blog.href).toBe("../../../#visit-find-us");
+  });
+
+  it("sends the first list page of the menu to the blog's group", () => {
+    const plan = planPage(single, "visit/find-us/page/2", {
+      links: "relative",
+    });
+    // Four folders deep: visit/find-us/page/2.
+    expect(plan.context.blog.pagination?.pages.map((p) => p.href)).toEqual([
+      "../../../../#visit-find-us",
+      "../../../../visit/find-us/page/2/",
+    ]);
+  });
+
+  it("keeps the home page's own links as anchors of its groups", () => {
+    const plan = planPage(single, "", { links: "relative" });
+    expect(plan.navigation.map((item) => item.href).slice(0, 3)).toEqual([
+      "#home",
+      "#menu",
+      "#visit-find-us",
+    ]);
+    expect(plan.context.blog.href).toBe("#visit-find-us");
+  });
+});

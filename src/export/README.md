@@ -9,3 +9,7 @@ Builds the static site and the data export from a spec: HTML, CSS, assets, redir
 **Must not:** import from `crm`, `editor` or `ai` (enforced by lint), or leave a reference to our domains in the output.
 
 The stylesheet of an exported site is `tokensToCss` from `@/renderer` (P2.4): plain CSS with no `@import` or `url()`, so it needs no swap.
+
+## Current contents
+
+- `static-site.ts` (P9.1): `buildStaticSite(spec, { sectionCss })`, a pure builder from a spec to the files of the static site (`ExportFile`: `path` and `contents`). `site.css` (`STYLESHEET_PATH`, the site's `siteCss` written once), then every slug of `siteSlugs` as the `index.html` of its folder (nested slugs are nested folders), with relative links, no Google font address and a stylesheet link relative to the page's folder. A one-page site writes `index.html` for its pages (they are groups) and the blog's own pages as files. Media keep their library paths until P9.2; fonts are P9.10. The caller passes `sectionCss` (`readSectionCss()` where the files are on disk).
