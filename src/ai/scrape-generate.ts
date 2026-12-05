@@ -36,6 +36,11 @@ export interface ScrapeGenerateOptions {
   site: SiteExtract;
   /** The template whose section order and variants are used. Default `DEFAULT_TEMPLATE`. */
   template?: SiteTemplate;
+  /**
+   * Page addresses the new site must not take (P8.7b): Import Again passes
+   * the stored blog's post, list and category pages.
+   */
+  reserved?: readonly string[];
   model?: string;
   maxTokens?: number;
   /** How many times an invalid answer is sent back. Default 2. */
@@ -59,7 +64,9 @@ export interface ScrapeGeneratedResult {
 export async function generateScrapedContent(
   options: ScrapeGenerateOptions,
 ): Promise<ScrapeGeneratedResult> {
-  const plan = planScrapedSite(options.site, options.template);
+  const plan = planScrapedSite(options.site, options.template, {
+    ...(options.reserved ? { reserved: options.reserved } : {}),
+  });
   const request = buildScrapeRequest(plan, {
     model: options.model ?? DEFAULT_CLAUDE_MODEL,
     maxTokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,

@@ -12,7 +12,13 @@ import {
 import type { SiteExtract } from "@/scrape";
 import { DEFAULT_TEMPLATE, suggestScrapedStyle, type SiteSpec } from "@/spec";
 import type { Database } from "@/types/database.types";
-import { ABOUT, CONTACT, HOME, MENU } from "../ai/scrape-helpers";
+import {
+  ABOUT,
+  CONTACT,
+  DIRECTORY_PAGES,
+  HOME,
+  MENU,
+} from "../ai/scrape-helpers";
 import {
   ORG_IDS,
   PERSONAS,
@@ -54,6 +60,13 @@ const routes: Record<string, FakeRoute> = {
   [`${WWW}/img/logo.png`]: { type: "image/png", body: png(200, 80) },
   [`${WWW}/img/loaf.jpg`]: { type: "image/jpeg", body: jpeg(1200, 800) },
   [`${WWW}/img/oven.jpg`]: { type: "image/jpeg", body: jpeg(800, 600) },
+  // P8.7b: a site with pages of other kinds.
+  ...Object.fromEntries(
+    Object.entries(DIRECTORY_PAGES).map(([path, body]) => [
+      `https://northside.example${path}`,
+      html(body),
+    ]),
+  ),
 };
 
 function network() {
@@ -301,5 +314,67 @@ describe("Import Again against the real database", () => {
     expect(out.ok ? "ok" : out.failure.code).toBe("site_not_found");
     expect(deps.network.calls).toHaveLength(0);
     expect(await versionsOf()).toEqual(before);
+  });
+});
+
+describe("Import Again of a site with pages of other kinds (P8.7b)", () => {
+  it("saves the next version with every page, the team's work on a page of its own kept, earlier versions unchanged", async () => {
+    const directoryAi = () => ({
+      client: createMockClaude([loadClaudeFixture("scrape-mapping-directory")]),
+    });
+    const deps = await depsFor("admin", { ai: directoryAi() });
+    const read = await readSite(deps, {
+      address: "https://northside.example/",
+    });
+    if (!read.ok) throw new Error(`read failed: ${read.failure.code}`);
+    const first = await importSite(deps, {
+      address: read.address,
+      site: read.site,
+      style: suggestScrapedStyle(read.site, DEFAULT_TEMPLATE).choice,
+    });
+    if (!first.ok) throw new Error(`import failed: ${first.failure.code}`);
+    const id = first.siteId;
+    const at = async (version: number) =>
+      (await getVersion(db, { organisationId: A, siteId: id, version })).spec;
+    const v1 = await at(1);
+    // Version 2: the team hides the plumbers' text.
+    await saveSite(db, {
+      organisationId: A,
+      siteId: id,
+      baseVersion: 1,
+      authorId: userId("team"),
+      spec: {
+        ...v1,
+        pages: v1.pages.map((page) => ({
+          ...page,
+          sections: page.sections.map((s) =>
+            s.id === "sec_plumbers_custom" ? { ...s, visible: false } : s,
+          ),
+        })),
+      },
+      changeSummary: "Team changes",
+    });
+    const v2 = await at(2);
+
+    const again = await depsFor("team", { ai: directoryAi() });
+    const reread = await readSiteAgain(again, { siteId: id });
+    if (!reread.ok) throw new Error(`read failed: ${reread.failure.code}`);
+    const out = await importSiteAgain(again, {
+      siteId: id,
+      baseVersion: 2,
+      site: reread.site,
+    });
+    if (!out.ok) throw new Error(`import failed: ${out.failure.code}`);
+    expect(out.version).toBe(3);
+    const v3 = await at(3);
+    expect(v3.pages.map((p) => p.slug)).toEqual(v1.pages.map((p) => p.slug));
+    expect(v3.navigation.header).toEqual(v1.navigation.header);
+    const plumbers = v3.pages.find((p) => p.slug === "plumbers")!;
+    expect(
+      plumbers.sections.find((s) => s.id === "sec_plumbers_custom")!.visible,
+    ).toBe(false);
+    expect(v3.redirects).toEqual(v1.redirects);
+    expect(await at(1)).toEqual(v1);
+    expect(await at(2)).toEqual(v2);
   });
 });

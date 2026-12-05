@@ -198,12 +198,17 @@ export function studioMapped() {
  * questions among them), an address made valid (`/Areas_We_Cover.html`), a
  * page at `/home` (the home page's own name), an FAQ page, a page with a
  * picture and no text, and contact. Written by hand, not read from a site.
+ * The home page links to every page in that order, so a crawl reads them as
+ * listed (P8.7b, the Import Again tests and the e2e).
  */
 export const DIRECTORY = "https://northside.example";
 
 export const DIRECTORY_PAGES: Record<string, string> = {
   "/": `<html lang="en-GB"><head><title>Northside Trades | Leeds</title>
 <meta name="description" content="Trusted local trades in Leeds, checked by us."></head><body>
+<header><nav><a href="/">Home</a> <a href="/about">About</a> <a href="/plumbers">Plumbers</a>
+<a href="/electricians/">Electricians</a> <a href="/Areas_We_Cover.html">Areas</a> <a href="/home">Welcome</a>
+<a href="/faq">FAQ</a> <a href="/photos">Photos</a> <a href="/contact">Contact</a></nav></header>
 <main>
   <h1>Find a trusted tradesperson</h1><p>Every trade on the list is checked by us.</p>
   <h2>How it works</h2><p>Pick a trade, read who does what, then call them direct.</p>

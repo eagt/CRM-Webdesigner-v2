@@ -1,6 +1,13 @@
 import { createServer, type Server } from "node:http";
 import { TEST_SITE_URL_HEADER } from "../../src/crm/site-import/network";
-import { ABOUT, CONTACT, HOME, MENU } from "../../tests/ai/scrape-helpers";
+import {
+  ABOUT,
+  CONTACT,
+  DIRECTORY,
+  DIRECTORY_PAGES,
+  HOME,
+  MENU,
+} from "../../tests/ai/scrape-helpers";
 import { jpeg, png } from "../../tests/scrape/image-bytes";
 
 /**
@@ -13,6 +20,7 @@ import { jpeg, png } from "../../tests/scrape/image-bytes";
  * private address typed in the test is still refused before it gets here.
  *
  * `http://fennel.example/` redirects to `https://www.fennel.example/` (P7.9).
+ * `https://northside.example/` is the trades directory (P8.7b).
  * Anything else is a 404 (robots.txt too: no robots.txt allows everything).
  */
 export const FAKE_SITE_PORT = 3190;
@@ -32,6 +40,13 @@ const ROUTES: Record<string, Route> = {
   [`${WWW}/img/logo.png`]: { type: "image/png", body: png(200, 80) },
   [`${WWW}/img/loaf.jpg`]: { type: "image/jpeg", body: jpeg(1200, 800) },
   [`${WWW}/img/oven.jpg`]: { type: "image/jpeg", body: jpeg(800, 600) },
+  // P8.7b: the trades directory, a site with pages of other kinds.
+  ...Object.fromEntries(
+    Object.entries(DIRECTORY_PAGES).map(([path, body]) => [
+      `${DIRECTORY}${path}`,
+      { type: "text/html; charset=utf-8", body },
+    ]),
+  ),
 };
 
 export interface FakeSite {

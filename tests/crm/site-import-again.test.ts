@@ -1,7 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mapScrapedSite } from "@/ai";
-import { importSiteAgain, readSiteAgain } from "@/crm/site-import/again";
+import {
+  blogAddresses,
+  importSiteAgain,
+  mergeRedirects,
+  readSiteAgain,
+} from "@/crm/site-import/again";
 import type { ImportDeps } from "@/crm/site-import/run";
 import { FAILURE, NOTES, SUMMARY } from "@/crm/site-import/strings";
 import { SiteRepositoryError } from "@/crm/sites";
@@ -9,7 +14,13 @@ import type { SiteExtract } from "@/scrape";
 import { DEFAULT_TEMPLATE, siteSpecSchema, type SiteSpec } from "@/spec";
 import type { Database } from "@/types/database.types";
 import { createMockClaude, loadClaudeFixture } from "../mocks/claude";
-import { ABOUT, CONTACT, HOME, MENU } from "../ai/scrape-helpers";
+import {
+  ABOUT,
+  CONTACT,
+  DIRECTORY_PAGES,
+  HOME,
+  MENU,
+} from "../ai/scrape-helpers";
 import { publicResolver, routeFetch, type FakeRoute } from "../scrape/net";
 
 // P7.11: "Import Again" on a site made from a URL. Two server steps, as the
@@ -573,5 +584,267 @@ describe("importSiteAgain: failures", () => {
     expect(await importSiteAgain(deps({ actor: null }), again())).toEqual(
       failure("not_signed_in"),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// P8.7b: Import Again with pages of their own
+// ---------------------------------------------------------------------------
+
+const NORTHSIDE = "https://northside.example";
+
+function directoryRoutes(): Record<string, FakeRoute> {
+  return Object.fromEntries(
+    Object.entries(DIRECTORY_PAGES).map(([path, body]) => [
+      `${NORTHSIDE}${path}`,
+      html(body),
+    ]),
+  );
+}
+
+/** The directory, read and mapped as a first import would save it (version 3). */
+async function directoryStored(): Promise<{
+  spec: SiteSpec;
+  site: SiteExtract;
+}> {
+  const { readSite } = await import("@/crm/site-import/run");
+  const read = await readSite(deps({ network: network(directoryRoutes()) }), {
+    address: `${NORTHSIDE}/`,
+  });
+  if (!read.ok) throw new Error(`read failed: ${read.failure.code}`);
+  const mapped = await mapScrapedSite({
+    client: createMockClaude([loadClaudeFixture("scrape-mapping-directory")]),
+    site: read.site,
+    template: DEFAULT_TEMPLATE,
+    sourceUrl: `${NORTHSIDE}/`,
+    siteId: SITE_ID,
+    updatedBy: AUTHOR,
+    now: new Date("2026-12-03T10:00:00.000Z"),
+  });
+  return {
+    spec: siteSpecSchema.parse({
+      ...mapped.spec,
+      meta: { ...mapped.spec.meta, id: SITE_ID, version: 3 },
+    }),
+    site: read.site,
+  };
+}
+
+/** The directory's recorded answer, with a page's key renamed (its address changed). */
+function directoryAnswer(rename: Record<string, string> = {}) {
+  const fixture = structuredClone(
+    loadClaudeFixture("scrape-mapping-directory"),
+  );
+  const input = fixture.response.toolUses![0]!.input as {
+    pages: Record<string, unknown>;
+  };
+  for (const [from, to] of Object.entries(rename)) {
+    input.pages[to] = input.pages[from];
+    delete input.pages[from];
+  }
+  return fixture;
+}
+
+async function importDirectoryAgain(
+  spec: SiteSpec,
+  site: SiteExtract,
+  answer = directoryAnswer(),
+) {
+  stored = spec;
+  const out = await importSiteAgain(
+    deps({
+      network: network(directoryRoutes()),
+      ai: { client: ai([answer]) },
+    }),
+    again({ site }),
+  );
+  if (!out.ok) throw new Error(`import failed: ${out.failure.code}`);
+  const [, saved] = repo.save.mock.calls[0] as unknown as [
+    unknown,
+    { spec: SiteSpec },
+  ];
+  return { out, spec: siteSpecSchema.parse(saved.spec) };
+}
+
+const BLOG_LIST = {
+  id: "sec_team_blog",
+  type: "blogPost",
+  variant: "default",
+  content: {},
+  media: [],
+  visible: true,
+};
+
+const post = (slug: string, category?: string) => ({
+  id: `post_${slug.replace(/-/g, "_")}`,
+  slug,
+  title: slug,
+  date: "2026-11-01",
+  author: "Northside",
+  tags: [],
+  excerpt: "",
+  body: "Text.",
+  status: "published",
+  ...(category ? { category } : {}),
+});
+
+describe("Import Again with pages of their own (P8.7b)", () => {
+  it("keeps every page, its ids, and the team's work on a page of its own", async () => {
+    const first = await directoryStored();
+    const worked = structuredClone(first.spec);
+    const plumbers = worked.pages.find((p) => p.id === "page_plumbers")!;
+    plumbers.sections.find((s) => s.id === "sec_plumbers_custom")!.visible =
+      false;
+    const pricing = plumbers.sections.find(
+      (s) => s.id === "sec_plumbers_pricing",
+    )!;
+    if (pricing.type === "pricing") {
+      pricing.content.plans[0]!.button = {
+        label: "Book a Call-out",
+        target: { kind: "page", pageId: "page_contact" },
+      };
+    }
+    // A section the team added by hand, after the prices.
+    plumbers.sections.splice(2, 0, {
+      id: "sec_team_note",
+      type: "custom",
+      variant: "default",
+      content: { blocks: [{ kind: "text", body: "Ask for Dan." }] },
+      media: [],
+      visible: true,
+    } as SiteSpec["pages"][number]["sections"][number]);
+
+    const { spec } = await importDirectoryAgain(
+      siteSpecSchema.parse(worked),
+      first.site,
+    );
+    expect(spec.pages.map((p) => [p.id, p.slug])).toEqual(
+      first.spec.pages.map((p) => [p.id, p.slug]),
+    );
+    const next = spec.pages.find((p) => p.id === "page_plumbers")!;
+    expect(next.sections.map((s) => [s.id, s.visible])).toEqual([
+      ["sec_plumbers_custom", false],
+      ["sec_plumbers_pricing", true],
+      ["sec_team_note", true],
+      ["sec_plumbers_footer", true],
+    ]);
+    const nextPricing = next.sections[1]!;
+    if (nextPricing.type !== "pricing") throw new Error("not pricing");
+    expect(nextPricing.content.plans[0]).toMatchObject({
+      name: "Call-out",
+      button: { label: "Book a Call-out" },
+    });
+    expect(spec.navigation.header.map((l) => l.label)).toEqual(
+      first.spec.navigation.header.map((l) => l.label),
+    );
+  });
+
+  it("never gives a new page the address of the stored blog's post, list or category pages", async () => {
+    const first = await directoryStored();
+    // The team removed the plumbers page, put the blog on home and wrote a
+    // post at /plumbers, then a category page at /category/news and a
+    // second list page at /page/2.
+    const worked = structuredClone(first.spec) as SiteSpec;
+    worked.pages = worked.pages.filter((p) => p.id !== "page_plumbers");
+    worked.navigation.header = worked.navigation.header.filter(
+      (l) => l.target.kind !== "page" || l.target.pageId !== "page_plumbers",
+    );
+    worked.pages[0]!.sections.splice(
+      1,
+      0,
+      BLOG_LIST as SiteSpec["pages"][number]["sections"][number],
+    );
+    worked.blog = siteSpecSchema.shape.blog.parse({
+      posts: [post("plumbers", "News"), post("opening-day")],
+      settings: { postsPerPage: 1, categories: ["News"] },
+    });
+    const { spec } = await importDirectoryAgain(
+      siteSpecSchema.parse(worked),
+      first.site,
+      directoryAnswer({ page_plumbers: "page_plumbers-2" }),
+    );
+    const slugs = spec.pages.map((p) => p.slug);
+    expect(slugs).toContain("plumbers-2");
+    expect(slugs).not.toContain("plumbers");
+    // The blog and its list stay as the team made them.
+    expect(spec.blog).toEqual(worked.blog);
+    expect(spec.pages[0]!.sections.map((s) => s.id)).toContain("sec_team_blog");
+  });
+
+  it("removes a stored redirect whose address is now a page, so it cannot hide the page", async () => {
+    const first = await directoryStored();
+    // As a site imported before P8.7 was saved: /plumbers was "not used" and
+    // redirected home, and there was no plumbers page.
+    const worked = structuredClone(first.spec) as SiteSpec;
+    worked.pages = worked.pages.filter((p) => p.id !== "page_plumbers");
+    worked.navigation.header = worked.navigation.header.filter(
+      (l) => l.target.kind !== "page" || l.target.pageId !== "page_plumbers",
+    );
+    worked.redirects = [
+      ...worked.redirects,
+      { from: "/plumbers", to: "/" },
+      { from: "/old-offers", to: "/faq" },
+    ];
+    const { spec, out } = await importDirectoryAgain(
+      siteSpecSchema.parse(worked),
+      first.site,
+    );
+    expect(spec.pages.map((p) => p.slug)).toContain("plumbers");
+    expect(spec.redirects.map((r) => r.from)).not.toContain("/plumbers");
+    // The team's other redirects stay.
+    expect(spec.redirects).toContainEqual({ from: "/old-offers", to: "/faq" });
+    expect(out.notes).toContain(NOTES.redirectsHidingPages(1));
+  });
+});
+
+describe("blogAddresses", () => {
+  it("lists the post, list and category pages of the stored blog, under its page and at the top", () => {
+    const { spec } = { spec: siteSpecSchema.parse(stored) };
+    const withBlog = structuredClone(spec) as SiteSpec;
+    const about = withBlog.pages.find((p) => p.slug === "about")!;
+    about.sections.unshift(
+      BLOG_LIST as SiteSpec["pages"][number]["sections"][number],
+    );
+    withBlog.blog = siteSpecSchema.shape.blog.parse({
+      posts: [
+        post("first", "News"),
+        post("second"),
+        { ...post("draft"), status: "draft" },
+      ],
+      settings: { postsPerPage: 1, categories: ["News", "Empty"] },
+    });
+    expect([...blogAddresses(siteSpecSchema.parse(withBlog))].sort()).toEqual(
+      [
+        "about/first",
+        "about/second",
+        "about/page/2",
+        "about/category/news",
+        // At the top too: the blog's list moves to home when its page goes.
+        "first",
+        "second",
+        "page/2",
+        "category/news",
+      ].sort(),
+    );
+  });
+
+  it("is empty when no page shows the blog", () => {
+    expect(blogAddresses(stored)).toEqual([]);
+  });
+});
+
+describe("mergeRedirects", () => {
+  it("drops a stored redirect from a page's own address, ignoring case, and keeps the rest", () => {
+    const spec = siteSpecSchema.parse({
+      ...stored,
+      redirects: [
+        { from: "/About", to: "/" },
+        { from: "/old", to: "/about" },
+      ],
+    });
+    expect(mergeRedirects(spec, [{ from: "/menu", to: "/services" }])).toEqual([
+      { from: "/old", to: "/about" },
+      { from: "/menu", to: "/services" },
+    ]);
   });
 });
