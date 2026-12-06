@@ -131,6 +131,11 @@
   outline-offset: 2px;
 }
 
+/* The spam trap (P9.11): people never see it; a bot that fills it is dropped by the form service. */
+.contact__trap {
+  display: none;
+}
+
 .contact__error,
 .contact__alert {
   margin: 0;
