@@ -477,3 +477,10 @@ The Claude mock imports the `ClaudeClient` types from `src/ai/client.ts` (P3.3),
 
 - **`tests/export/zip.test.ts` (unit):** the zip of studio, restaurant and the blog fixture: layout (`README.md`, `site/`, `data/`, none of the spec in `site/`), read back with `unzipSync`, deterministic bytes, unsafe and repeated paths refused, file names.
 - **`tests/integration/export-events.test.ts` (needs `pnpm db:start`):** `ReviewFixture` people through the repository functions and with real sessions: who may export, ask, open, close, decline, fulfil; the audit rows; the trigger against the server key; the policies for administrator, team, client, an unassigned client and another organisation's administrator; append-only. `SiteFixtures.cleanup()` removes `export_events` through the same test-only door as `review_events`.
+
+## Export screen and routes (P9.8b)
+
+- **`tests/crm/export-panel.test.tsx` (component, axe):** the panel in every role and state; every button label Title Case; the large warning, form problems and failures.
+- **`tests/integration/export-build.test.ts`, `export-download.test.ts` (need `pnpm db:start`):** `buildSiteExport`, `checkSiteExport` and `downloadSiteExport` for every role with a fake media fetcher; the audit row and the zip's paths.
+- **`e2e/export.spec.ts` (project `e2e-export`, last of the seeded-organisation chain):** the real routes with real sign-ins. A tiny server on `127.0.0.1:3191` answers every media request; the test server has `EXPORT_TEST_MEDIA_ORIGIN` pointing at it (`playwright.config.ts`, `src/crm/export/origin.ts`; ignored unless plain http on this machine, and always at Vercel; never set it on a hosted server). The fixture's pictures are moved from the `.example` host to `/media/` paths so nothing leaves this machine. `removeTestOrganisation` clears `export_events` through the same test-only door as `review_events`.
+- **`screenshots/export.spec.ts`:** `/dev/export/<state>` (nine states) at the seven widths, no horizontal page scroll. The `-linux` baselines come from the workflow, never a local run.

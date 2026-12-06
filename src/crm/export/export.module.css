@@ -1,0 +1,103 @@
+/* The export screen (P9.8b). Only the CRM tokens (globals.css), no raw values. */
+
+.panel {
+  display: grid;
+  gap: var(--crm-space-3);
+}
+
+.heading {
+  margin: var(--crm-space-5) 0 0;
+  font-size: var(--crm-text-large);
+}
+
+.stateLine {
+  margin: 0;
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 2px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-subtle);
+}
+
+.stateLine[data-open="true"] {
+  border-color: var(--crm-color-success);
+  background: var(--crm-color-success-bg);
+  color: var(--crm-color-success);
+}
+
+.stateLine[data-waiting="true"] {
+  border-color: var(--crm-color-warning);
+  background: var(--crm-color-warning-bg);
+  color: var(--crm-color-warning);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-3);
+  align-items: start;
+}
+
+.summary {
+  display: grid;
+  gap: var(--crm-space-3);
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-success);
+  border-radius: var(--crm-radius);
+}
+
+.summary h2,
+.problems h2 {
+  margin: 0;
+  font-size: var(--crm-text-large);
+}
+
+.facts {
+  margin: 0;
+  padding-inline-start: var(--crm-space-4);
+}
+
+.large {
+  margin: 0;
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 2px solid var(--crm-color-warning);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-warning-bg);
+  color: var(--crm-color-warning);
+  font-weight: 700;
+}
+
+.problems {
+  display: grid;
+  gap: var(--crm-space-3);
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-error);
+  border-radius: var(--crm-radius);
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.tableWrap:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border-bottom: 1px solid var(--crm-color-divider);
+  text-align: start;
+  overflow-wrap: break-word;
+  vertical-align: top;
+}
+
+/* Addresses and file names have no spaces: they may break anywhere. */
+.table code {
+  overflow-wrap: anywhere;
+}

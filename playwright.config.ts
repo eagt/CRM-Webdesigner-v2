@@ -25,6 +25,7 @@ const ORG_SPECS = [
   /admin\.spec\.ts$/, // P5.6
   /review\.spec\.ts$/, // P6.1 to P6.6
   /site-import\.spec\.ts$/, // P7.10
+  /export\.spec\.ts$/, // P9.8b
 ];
 
 export default defineConfig({
@@ -104,6 +105,13 @@ export default defineConfig({
       dependencies: ["e2e-review"],
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      name: "e2e-export",
+      testDir: "./e2e",
+      testMatch: ORG_SPECS[8],
+      dependencies: ["e2e-import"],
+      use: { ...devices["Desktop Chrome"] },
+    },
     // Screenshot tests, one project per width: `pnpm test:screenshots`.
     // Baselines are stored per project and platform next to each spec.
     ...SCREENSHOT_WIDTHS.map((width) => ({
@@ -144,6 +152,9 @@ export default defineConfig({
         // instead of the internet (P7.10, src/crm/site-import/network.ts); the
         // address guard still checks every address it is asked for.
         IMPORT_TEST_SITE_SERVER: "http://127.0.0.1:3190",
+        // The export reads the media library from the e2e's own server
+        // (P9.8b, src/crm/export/origin.ts), never from the internet.
+        EXPORT_TEST_MEDIA_ORIGIN: "http://127.0.0.1:3191",
         // Whatever .env.local holds, this server can never reach the real AI,
         // and it has no encryption secret of the owner's (the admin spec checks
         // what happens when keys cannot be stored).
