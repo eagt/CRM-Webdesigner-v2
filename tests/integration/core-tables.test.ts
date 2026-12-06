@@ -183,8 +183,9 @@ describe("table shape", () => {
     // section grants (assignment, site, project, grantor); and review_comments
     // (P6.2): project, site, version, author membership, parent, author, resolver;
     // project_notes (P6.3): project, author membership, author; and
-    // review_events (P6.4): project, site, version, actor membership, actor.
-    expect(rows).toHaveLength(41);
+    // review_events (P6.4): project, site, version, actor membership, actor;
+    // and export_events (P9.8): the same five.
+    expect(rows).toHaveLength(46);
     expect(rows.filter((r) => r.confdeltype !== "r")).toEqual([]);
   });
 
