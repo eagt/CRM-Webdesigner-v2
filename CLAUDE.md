@@ -49,7 +49,7 @@ Code lives in `src/`. Each folder has a short `README.md` saying what belongs th
 - The boundaries are enforced by ESLint (`importBoundaries` in `eslint.config.mjs`) and tested in `tests/lint/`. Everything an export needs (`spec`, `sections`, `renderer`) never depends on our servers.
 - The lint rule matches the `@/` alias and climbing relative paths (`../crm`). It does not resolve other import forms.
 - To change a boundary, change `importBoundaries`, the test and this table together, and say why in the commit.
-- `src/app` (routes) and `src/types` (generated types) are outside this table and may import from any folder.
+- `src/app` (routes), `src/pages` (Pages Router API routes for the export, which must import `react-dom/server`; see its `README.md`) and `src/types` (generated types) are outside this table and may import from any folder.
 - A new top-level folder in `src/` needs a `README.md` and an entry here.
 
 ## Coding rules

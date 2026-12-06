@@ -28,7 +28,7 @@ describe.each(sites)("the zip of %s", (_name, load) => {
     const paths = exportEntries(pkg).map((e) => e.path);
     expect(paths[0]).toBe(README_PATH);
     for (const f of [...pkg.files, ...pkg.media]) {
-      expect(paths).toContain(`${SITE_FOLDER}${f.path}`);
+      expect(paths).toContain(`${SITE_FOLDER}/${f.path}`);
     }
     for (const f of pkg.data) expect(paths).toContain(f.path);
     expect(paths).toHaveLength(
@@ -36,13 +36,27 @@ describe.each(sites)("the zip of %s", (_name, load) => {
     );
     // The spec never sits inside the folder a client uploads.
     for (const p of paths) {
-      if (p.startsWith(SITE_FOLDER)) {
-        expect(p.startsWith(`${SITE_FOLDER}${DATA_FOLDER}/`)).toBe(false);
+      if (p.startsWith(`${SITE_FOLDER}/`)) {
+        expect(p.startsWith(`${SITE_FOLDER}/${DATA_FOLDER}/`)).toBe(false);
         expect(p).not.toMatch(/spec\.json$/);
       } else {
         expect(p === README_PATH || p.startsWith(`${DATA_FOLDER}/`)).toBe(true);
       }
     }
+  });
+
+  it("names the entries by literal path, not by the constants under test", async () => {
+    const pkg = await build(load());
+    const paths = exportEntries(pkg).map((e) => e.path);
+    expect(paths[0]).toBe("README.md");
+    expect(paths.some((p) => /^site\/.+\.html$/.test(p))).toBe(true);
+    expect(paths).toContain("site/site.css");
+    expect(paths).toContain("data/spec.json");
+    expect(paths).toContain("data/media-files.json");
+    expect(paths.every((p) => !p.startsWith("sitesite"))).toBe(true);
+    expect(
+      paths.filter((p) => !p.startsWith("site/") && !p.startsWith("data/")),
+    ).toEqual(["README.md"]);
   });
 
   it("reads back to the same bytes", async () => {
@@ -52,10 +66,10 @@ describe.each(sites)("the zip of %s", (_name, load) => {
     expect(Object.keys(out)).toEqual(exportEntries(pkg).map((e) => e.path));
     expect(out[README_PATH]).toEqual(enc.encode(pkg.readme.contents));
     for (const f of pkg.files) {
-      expect(out[`${SITE_FOLDER}${f.path}`]).toEqual(enc.encode(f.contents));
+      expect(out[`${SITE_FOLDER}/${f.path}`]).toEqual(enc.encode(f.contents));
     }
     for (const m of pkg.media) {
-      expect(out[`${SITE_FOLDER}${m.path}`]).toEqual(m.bytes);
+      expect(out[`${SITE_FOLDER}/${m.path}`]).toEqual(m.bytes);
     }
     for (const f of pkg.data) {
       expect(out[f.path]).toEqual(enc.encode(f.contents));

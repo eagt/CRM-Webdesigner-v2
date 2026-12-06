@@ -41,11 +41,11 @@ export function exportEntries(pkg: ExportPackage): ZipEntry[] {
   const entries: ZipEntry[] = [
     { path: README_PATH, bytes: encoder.encode(pkg.readme.contents) },
     ...pkg.files.map((f) => ({
-      path: `${SITE_FOLDER}${safePath(f.path)}`,
+      path: `${SITE_FOLDER}/${safePath(f.path)}`,
       bytes: encoder.encode(f.contents),
     })),
     ...pkg.media.map((m) => ({
-      path: `${SITE_FOLDER}${safePath(m.path)}`,
+      path: `${SITE_FOLDER}/${safePath(m.path)}`,
       bytes: m.bytes,
     })),
     ...pkg.data.map((f) => ({
