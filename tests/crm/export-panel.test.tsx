@@ -311,6 +311,16 @@ describe("checking an export", () => {
     expect(screen.queryByRole("button", { name: "Download Zip" })).toBeNull();
   });
 
+  it("says what to do when a font could not be fetched (P9.10)", async () => {
+    panel("admin", adminStatus, {
+      actions: { check: async () => ({ ok: false, code: "fonts" }) },
+    });
+    await act(async () => fireEvent.click(button("Check Export")));
+    expect(screen.getByRole("alert").textContent).toBe(EXPORT.failure.fonts);
+    expect(EXPORT.failure.fonts).toMatch(/font/i);
+    expect(EXPORT.returned.fonts).toBe(EXPORT.failure.fonts);
+  });
+
   it("with several sites the person picks one; a change drops the summary", async () => {
     const check = vi.fn(async () => checked());
     panel("admin", adminStatus, {

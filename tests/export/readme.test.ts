@@ -13,6 +13,7 @@ import {
 import { readSectionCss } from "@/renderer/section-css";
 import { FIRST_PARTY_DOMAINS, siteSpecSchema, type SiteSpec } from "@/spec";
 import { fixtureSpec } from "../renderer/helpers";
+import { mockFontFetcher } from "../helpers/font-fetcher";
 import { invalidFixture } from "../spec/fixtures";
 
 const sectionCss = readSectionCss();
@@ -49,7 +50,11 @@ const sites: [string, () => SiteSpec][] = [
 ];
 
 const pack = (spec: SiteSpec) =>
-  buildExportPackage(spec, { sectionCss, fetcher });
+  buildExportPackage(spec, {
+    sectionCss,
+    fetcher,
+    fontFetcher: mockFontFetcher(),
+  });
 
 /** The text of a `## ` section, up to the next `## ` heading (not `###`). */
 const section = (readme: string, heading: string): string | undefined => {
@@ -240,7 +245,7 @@ describe("exportReadme: the package's README", () => {
     expect(section(readme, "Videos that stay online")).toBeUndefined();
   });
 
-  it("names each font, its licence only where it was checked, and that the files are not included yet", async () => {
+  it("names each font, its licence only where it was checked, and which files are in the package", async () => {
     const studio = section(
       (await pack(fixtureSpec("valid-studio"))).readme.contents,
       "Fonts",
@@ -248,7 +253,12 @@ describe("exportReadme: the package's README", () => {
     expect(studio).toContain("Space Grotesk");
     expect(studio).toContain("Inter");
     expect(studio).toContain("SIL Open Font License 1.1");
-    expect(studio).toMatch(/not included/i);
+    // The curated families are in the package, with their licences.
+    expect(studio).toMatch(/Space Grotesk[^\n]*`fonts\/space-grotesk\/`/);
+    expect(studio).toMatch(/Inter[^\n]*`fonts\/inter\/`/);
+    expect(studio).toContain("OFL.txt");
+    expect(studio).not.toMatch(/not included in this package yet/i);
+    expect(studio).not.toMatch(/googleapis|gstatic/);
 
     const restaurant = section(
       (await pack(fixtureSpec("valid-restaurant"))).readme.contents,
@@ -257,6 +267,11 @@ describe("exportReadme: the package's README", () => {
     expect(restaurant).toContain("Cormorant Garamond");
     expect(restaurant).toContain("Lumi Sans");
     expect(restaurant).toMatch(/Lumi Sans[^\n]*not recorded/);
+    expect(restaurant).toMatch(/Lumi Sans[^\n]*not in the package/);
+    expect(restaurant).toMatch(
+      /Cormorant Garamond[^\n]*`fonts\/cormorant-garamond\/`/,
+    );
+    expect(restaurant).toMatch(/similar font from their own device/);
 
     const uncurated = section(
       (
@@ -272,6 +287,7 @@ describe("exportReadme: the package's README", () => {
       "Fonts",
     )!;
     expect(uncurated).toMatch(/Comic Neue[^\n]*not checked/);
+    expect(uncurated).toMatch(/Comic Neue[^\n]*not in the package/);
   });
 
   it("lists a font a single section chooses", async () => {
@@ -357,7 +373,10 @@ describe("exportReadme: the package's README", () => {
       expect(pkg.files.map((f) => f.path)).not.toContain(README_PATH);
       expect(pkg.data.map((f) => f.path)).not.toContain(README_PATH);
       expect(pkg.totalBytes).toBe(
-        packageSize([...pkg.files, ...pkg.data, pkg.readme], pkg.media),
+        packageSize(
+          [...pkg.files, ...pkg.data, pkg.readme],
+          [...pkg.media, ...pkg.fonts],
+        ),
       );
     },
   );

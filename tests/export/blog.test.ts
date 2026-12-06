@@ -19,6 +19,7 @@ import {
   type SiteSpec,
 } from "@/spec";
 import { editedSpec, fixtureSpec } from "../renderer/helpers";
+import { mockFontFetcher } from "../helpers/font-fetcher";
 import type { Json } from "../spec/helpers";
 
 const postsOf = (raw: Json) => (raw.blog as { posts: Json[] }).posts;
@@ -336,7 +337,11 @@ describe("buildExportPackage with the blog", () => {
     "%s: the blog files follow the spec files in data, counted in totalBytes",
     async (_, load) => {
       const spec = load();
-      const pkg = await buildExportPackage(spec, { sectionCss, fetcher });
+      const pkg = await buildExportPackage(spec, {
+        sectionCss,
+        fetcher,
+        fontFetcher: mockFontFetcher(),
+      });
       // The redirect map follows them (P9.5, redirects.test.ts).
       expect(pkg.data).toEqual([
         ...exportSpecFiles(spec),
@@ -345,7 +350,10 @@ describe("buildExportPackage with the blog", () => {
       ]);
       expect(pkg.files.map((f) => f.path)).not.toContain(BLOG_JSON_PATH);
       expect(pkg.totalBytes).toBe(
-        packageSize([...pkg.files, ...pkg.data, pkg.readme], pkg.media),
+        packageSize(
+          [...pkg.files, ...pkg.data, pkg.readme],
+          [...pkg.media, ...pkg.fonts],
+        ),
       );
     },
   );

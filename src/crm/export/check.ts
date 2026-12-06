@@ -1,8 +1,9 @@
 import { readSectionCss } from "@/renderer/section-css";
+import { httpFontFetcher } from "@/export/fonts-fetch";
 import type { FormProblem } from "@/export/forms";
 import type { Viewer } from "../portal/viewer";
 import { appMediaFetcher, buildSiteExport, type BuildDeps } from "./build";
-import { exportMediaOrigin } from "./origin";
+import { exportMediaOrigin, exportTestOrigin } from "./origin";
 
 /**
  * The export screen's "Check Export" (P9.8b): builds the package for a person
@@ -20,14 +21,23 @@ export type CheckExportOutcome =
       totalBytes: number;
       large: boolean;
     }
-  | { ok: false; code: "invalid" | "not_found" | "not_allowed" | "failed" }
+  | {
+      ok: false;
+      code: "invalid" | "not_found" | "not_allowed" | "failed" | "fonts";
+    }
   | { ok: false; code: "forms"; problems: FormProblem[] };
 
 /** The section CSS from disk and the media library's origin; `null` when no origin is configured. */
 export function defaultBuildDeps(): BuildDeps | null {
   const origin = exportMediaOrigin();
   if (!origin) return null;
-  return { sectionCss: readSectionCss(), fetcher: appMediaFetcher(origin) };
+  return {
+    sectionCss: readSectionCss(),
+    fetcher: appMediaFetcher(origin),
+    fontFetcher: httpFontFetcher({
+      testOrigin: exportTestOrigin() ?? undefined,
+    }),
+  };
 }
 
 export async function checkSiteExport(

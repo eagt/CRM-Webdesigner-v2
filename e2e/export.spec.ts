@@ -1,3 +1,8 @@
+import {
+  mockFontCss,
+  oflText,
+  woff2Bytes,
+} from "../tests/helpers/font-fetcher";
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
@@ -80,9 +85,25 @@ test.beforeAll(async ({ browser }) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   // Every picture the studio fixture holds is answered with a few bytes.
-  mediaServer = createServer((_req, res) => {
-    res.writeHead(200, { "content-type": "application/octet-stream" });
-    res.end(Buffer.from("e2e media bytes"));
+  // The fonts too (P9.10): `/fonts-test/...` stands in for Google's CSS API,
+  // `fonts.gstatic.com` and the licence files, so nothing leaves this machine.
+  mediaServer = createServer((req, res) => {
+    const url = req.url ?? "/";
+    if (url.startsWith("/fonts-test/css2?")) {
+      res.writeHead(200, { "content-type": "text/css" });
+      res.end(
+        mockFontCss(`https://fonts.googleapis.com/css2?${url.split("?")[1]}`),
+      );
+    } else if (url.startsWith("/fonts-test/gstatic/")) {
+      res.writeHead(200, { "content-type": "font/woff2" });
+      res.end(Buffer.from(woff2Bytes(url)));
+    } else if (url.startsWith("/fonts-test/ofl/")) {
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.end(oflText("E2E Family"));
+    } else {
+      res.writeHead(200, { "content-type": "application/octet-stream" });
+      res.end(Buffer.from("e2e media bytes"));
+    }
   });
   await new Promise<void>((done) =>
     mediaServer.listen(MEDIA_PORT, "127.0.0.1", done),
@@ -192,6 +213,17 @@ test.describe("the administrator", () => {
     expect(
       new TextDecoder().decode(entries["site/site.css"]).length,
     ).toBeGreaterThan(2000);
+    // The fonts are in the site folder, with their licences, and the
+    // stylesheet loads them by relative address (P9.10).
+    expect(paths.some((p) => /^site\/fonts\/[a-z-]+\/.+\.woff2$/.test(p))).toBe(
+      true,
+    );
+    expect(paths.some((p) => /^site\/fonts\/[a-z-]+\/OFL\.txt$/.test(p))).toBe(
+      true,
+    );
+    expect(new TextDecoder().decode(entries["site/site.css"])).toMatch(
+      /^@font-face\{font-family:"[^"]+";[^}]*src:url\("fonts\//,
+    );
     // The bytes came from the media origin.
     const media = paths.find((p) => p.startsWith("site/media/"))!;
     expect(new TextDecoder().decode(entries[media])).toBe("e2e media bytes");

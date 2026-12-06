@@ -8,13 +8,18 @@ import { README_PATH, SITE_FOLDER } from "@/export/readme";
 import { exportEntries, exportZip, zipFileName } from "@/export/zip";
 import { readSectionCss } from "@/renderer/section-css";
 import { fixtureSpec } from "../renderer/helpers";
+import { mockFontFetcher } from "../helpers/font-fetcher";
 
 const sectionCss = readSectionCss();
 const fetcher: MediaFetcher = {
   fetch: async (source) => new TextEncoder().encode(`bytes of ${source}`),
 };
 const build = (spec: unknown) =>
-  buildExportPackage(spec, { sectionCss, fetcher });
+  buildExportPackage(spec, {
+    sectionCss,
+    fetcher,
+    fontFetcher: mockFontFetcher(),
+  });
 
 const sites: [string, () => unknown][] = [
   ["valid-studio", () => fixtureSpec("valid-studio")],
@@ -27,12 +32,16 @@ describe.each(sites)("the zip of %s", (_name, load) => {
     const pkg = await build(load());
     const paths = exportEntries(pkg).map((e) => e.path);
     expect(paths[0]).toBe(README_PATH);
-    for (const f of [...pkg.files, ...pkg.media]) {
+    for (const f of [...pkg.files, ...pkg.media, ...pkg.fonts]) {
       expect(paths).toContain(`${SITE_FOLDER}/${f.path}`);
     }
     for (const f of pkg.data) expect(paths).toContain(f.path);
     expect(paths).toHaveLength(
-      1 + pkg.files.length + pkg.media.length + pkg.data.length,
+      1 +
+        pkg.files.length +
+        pkg.media.length +
+        pkg.fonts.length +
+        pkg.data.length,
     );
     // The spec never sits inside the folder a client uploads.
     for (const p of paths) {

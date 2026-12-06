@@ -9,6 +9,12 @@ import {
 } from "./media";
 import { exportBlogFiles } from "./blog";
 import {
+  fetchExportFonts,
+  withFontFaces,
+  type FontBytes,
+  type FontFetcher,
+} from "./fonts";
+import {
   assertFormsPostToThirdParty,
   checkExportForms,
   type ExportForm,
@@ -31,13 +37,17 @@ import {
  * whether the export screen should warn that it is large (P9.8 shows it), and
  * the site's forms (P9.6: page file, endpoint; for the README and the screen
  * of P9.8), and the README (P9.7: `README.md` at the package root, beside the
- * site folder and `data/`). A form that would post to our servers, the site's own
+ * site folder and `data/`), and the fonts (P9.10: `fonts/` in the site
+ * folder, one file per face and subset, an `OFL.txt` per family; their rules
+ * are the front of `site.css`). A form that would post to our servers, the site's own
  * domain or a relative address stops the build with an `ExportFormsError`.
  * Only `fetcher` reads anything; the zip is P9.8's.
  */
 export interface ExportPackage {
   files: ExportFile[];
   media: MediaBytes[];
+  /** Font files and licence texts, paths from the site's root (P9.10). */
+  fonts: FontBytes[];
   data: ExportFile[];
   totalBytes: number;
   large: boolean;
@@ -47,6 +57,8 @@ export interface ExportPackage {
 
 export interface ExportPackageOptions extends StaticSiteOptions {
   fetcher: MediaFetcher;
+  /** Where the fonts are read from (P9.10): `httpFontFetcher()`, or a mock. Required, so no export reaches the network by accident. */
+  fontFetcher: FontFetcher;
 }
 
 export async function buildExportPackage(
@@ -55,9 +67,9 @@ export async function buildExportPackage(
 ): Promise<ExportPackage> {
   const spec = migrateSpec(input);
   const redirects = exportRedirectFiles(spec);
-  const files = [...buildStaticSite(spec, options), ...redirects.site];
+  const built = [...buildStaticSite(spec, options), ...redirects.site];
   // Checked before any media is fetched, so a bad form fails fast (P9.6).
-  const forms = checkExportForms(files, spec);
+  const forms = checkExportForms(built, spec);
   assertFormsPostToThirdParty(forms);
   const data = [
     ...exportSpecFiles(spec),
@@ -65,11 +77,18 @@ export async function buildExportPackage(
     ...redirects.data,
   ];
   const media = await fetchExportMedia(exportMedia(spec), options.fetcher);
+  // The fonts are fetched once, here; a failure stops the export (P9.10).
+  const fonts = await fetchExportFonts(spec, options.fontFetcher);
+  const files = withFontFaces(built, fonts.css);
   const readme = exportReadme(spec, { files, data, forms: forms.forms });
-  const totalBytes = packageSize([...files, ...data, readme], media);
+  const totalBytes = packageSize(
+    [...files, ...data, readme],
+    [...media, ...fonts.files],
+  );
   return {
     files,
     media,
+    fonts: fonts.files,
     data,
     totalBytes,
     large: isLargePackage(totalBytes),

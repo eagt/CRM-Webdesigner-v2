@@ -19,6 +19,7 @@ import {
   type SiteSpec,
 } from "@/spec";
 import { fixtureSpec } from "../renderer/helpers";
+import { mockFontFetcher } from "../helpers/font-fetcher";
 
 const sectionCss = readSectionCss();
 const fetcher: MediaFetcher = { fetch: async () => new Uint8Array(3) };
@@ -279,7 +280,11 @@ describe("assertFormsPostToThirdParty and the package", () => {
 
   it("puts the checked forms in the package", async () => {
     const spec = fixtureSpec("valid-restaurant");
-    const pkg = await buildExportPackage(spec, { sectionCss, fetcher });
+    const pkg = await buildExportPackage(spec, {
+      sectionCss,
+      fetcher,
+      fontFetcher: mockFontFetcher(),
+    });
     expect(pkg.forms).toEqual(checkExportForms(pkg.files, spec).forms);
     expect(pkg.forms.map((f) => f.page)).toEqual(["visit/find-us/index.html"]);
   });
@@ -294,7 +299,11 @@ describe("assertFormsPostToThirdParty and the package", () => {
       };
       raw.forms[0]!.endpoint = endpoint;
       await expect(
-        buildExportPackage(raw, { sectionCss, fetcher }),
+        buildExportPackage(raw, {
+          sectionCss,
+          fetcher,
+          fontFetcher: mockFontFetcher(),
+        }),
       ).rejects.toThrow(SpecMigrationError);
     }
   });

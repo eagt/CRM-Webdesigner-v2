@@ -12,6 +12,7 @@ import {
 import { readSectionCss } from "@/renderer/section-css";
 import { brandPalette, type SiteSpec } from "@/spec";
 import { editedSpec, fixtureSpec } from "../renderer/helpers";
+import { mockFontFetcher } from "../helpers/font-fetcher";
 
 // P9.2: the export carries a copy of every media file the site shows, in one
 // folder, under names made from the library id (stable, collision-free), and
@@ -304,11 +305,18 @@ describe("buildExportPackage", () => {
   it("returns the pages, the media files, the total size and whether it is large", async () => {
     const spec = fixtureSpec("valid-studio");
     const fetcher: MediaFetcher = { fetch: async () => bytes(100) };
-    const pkg = await buildExportPackage(spec, { sectionCss, fetcher });
+    const pkg = await buildExportPackage(spec, {
+      sectionCss,
+      fetcher,
+      fontFetcher: mockFontFetcher(),
+    });
     expect(pkg.media.map((m) => m.path)).toEqual(pathsOf(spec));
     expect(pkg.files.some((f) => f.path === "index.html")).toBe(true);
     expect(pkg.totalBytes).toBe(
-      packageSize([...pkg.files, ...pkg.data, pkg.readme], pkg.media),
+      packageSize(
+        [...pkg.files, ...pkg.data, pkg.readme],
+        [...pkg.media, ...pkg.fonts],
+      ),
     );
     expect(pkg.large).toBe(false);
   });
@@ -319,6 +327,7 @@ describe("buildExportPackage", () => {
     const pkg = await buildExportPackage(fixtureSpec("valid-studio"), {
       sectionCss,
       fetcher,
+      fontFetcher: mockFontFetcher(),
     });
     expect(pkg.large).toBe(true);
   });

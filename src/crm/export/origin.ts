@@ -29,16 +29,24 @@ function origin(value: string | undefined): URL | null {
   }
 }
 
-export function exportMediaOrigin(env: Env = process.env): string | null {
+/**
+ * The end-to-end tests' own server, when it is set and allowed: plain http on
+ * this machine, never at Vercel. The media and (P9.10) the fonts are read
+ * from it instead of the internet.
+ */
+export function exportTestOrigin(env: Env = process.env): string | null {
   const test = origin(env[TEST_MEDIA_ORIGIN_ENV]);
-  if (
-    test &&
+  return test &&
     !env.VERCEL &&
     test.protocol === "http:" &&
     LOOPBACK.has(test.hostname)
-  ) {
-    return test.origin;
-  }
+    ? test.origin
+    : null;
+}
+
+export function exportMediaOrigin(env: Env = process.env): string | null {
+  const test = exportTestOrigin(env);
+  if (test) return test;
   const api = origin(env.NEXT_PUBLIC_SUPABASE_URL);
   return api ? api.origin : null;
 }
