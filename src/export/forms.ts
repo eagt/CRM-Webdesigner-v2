@@ -194,5 +194,23 @@ ${rows}
 4. Do the same in every page file that lists the old address, then upload the changed files.
 
 The form sends a normal web form post. Each field is sent under its own name (the \`name\` of the field in the page). After sending, the visitor sees the form service's own thank-you page, so set that page up at the service if it offers it. Use an address that starts with \`https://\`, so the answers are encrypted on the way.
+
+### Hidden fields and spam protection
+
+A form can carry extra fields the visitor never sees. They are in the page as \`<input type="hidden" ...>\` lines inside the \`<form>\`, and as one empty text field (the "honeypot", inside a block with \`aria-hidden="true"\`). Keep them when you change the address, and change them to what the new service asks for.
+
+| Service | Needs | Spam trap | Redirect after sending |
+| --- | --- | --- | --- |
+| Web3Forms | A hidden field \`access_key\` with your key. The key is public by design (the service says you need not hide it), but it only works for the account that made it. | \`botcheck\`. The service calls this trap deprecated and less effective, and recommends a captcha. | A hidden field \`redirect\` with a full https address. The free plan allows only an address on the same domain, and the service says it is for forms without JavaScript. |
+| Formspree | Nothing extra. | A text field \`_gotcha\`. A send that fills it is ignored. | Set in the form's settings at the service, not in the page. A paid feature. |
+| Basin | Nothing extra. | \`_gotcha\` by default; a custom name needs a paid plan. | A paid feature. |
+
+Other services may need other fields. Read the service's own page before you rely on any of this: the limits of the free plans change.
+
+Where this was checked (6 December 2026):
+
+- Web3Forms: <https://docs.web3forms.com/getting-started/faq.md>, <https://docs.web3forms.com/getting-started/customizations/spam-protection/spam-protection.md>, <https://docs.web3forms.com/getting-started/customizations/redirection.md>. The free plan's limits (messages per month and so on) are on its pricing page, which could not be read when this was written, so they are not stated here.
+- Formspree: <https://help.formspree.io/articles/building-your-form/honeypot-spam-filtering>, <https://help.formspree.io/articles/form-and-project-settings/thank-you-redirect>, <https://formspree.io/plans> (Free: 50 submissions a month, described as "for testing and development"; no commercial-use rule was found on those pages).
+- Basin: <https://usebasin.com/pricing>, <https://docs.usebasin.com/spam-protection/advanced-filters/>, <https://docs.usebasin.com/advanced-features/redirects/> (Free: 1 form, 50 submissions a month).
 `;
 }

@@ -432,6 +432,7 @@ The Claude mock imports the `ClaudeClient` types from `src/ai/client.ts` (P3.3),
 ### Version history (P4.8)
 
 - `tests/editor/version-history.test.tsx`: the panel with a fake `HistoryHost` (unavailable on the fixture, lazy read, list, paging, diff in words, confirm and cancel, restore adopts the new version, unsaved work kept and brought back by Undo, refusals, axe in four states). The panel has no `role="status"`, so `getByRole("status")` stays the shell's live region.
+- **Form provider extras (P9.11):** `tests/spec/schema.test.ts` (a form with and without `hiddenFields`/`honeypot`; bad names, too many, long values, clashes with visible fields and with each other), `tests/sections/contact.test.tsx` (hidden inputs, the trap's attributes and axe, both sent by `fetch`, nothing added without extras), `tests/export/forms.test.ts` (the exported page carries them and still passes the forms check; the README section names each provider's field).
 - `tests/editor/diff-words.test.ts`: pure, from real transforms on a fixture.
 - `tests/crm/version-history.test.ts`: request validation and signed-out actions (database untouched).
 - `tests/integration/version-history.test.ts`: paging with `before`, the diff pair, restore (new row, history untouched), the stale-`baseVersion` refusal, another organisation.

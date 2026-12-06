@@ -259,11 +259,40 @@ const formEndpointSchema = httpUrlSchema.superRefine((endpoint, ctx) => {
   if (problem) ctx.addIssue({ code: "custom", message: problem });
 });
 
+/**
+ * The name of a field a form sends (P9.11): a letter or underscore first, then
+ * letters, digits, `_` and `-`, at most 64. Covers `access_key`, `_gotcha`,
+ * `botcheck`, `redirect`; keeps out anything that is not a plain form name.
+ */
+const formParamNameSchema = z
+  .string()
+  .regex(
+    /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/,
+    "Use letters, digits, _ and - only, starting with a letter or _ (at most 64 characters)",
+  );
+
 const formSchema = z.strictObject({
   id: idSchema,
   fields: z.array(formFieldSchema).min(1),
   endpoint: formEndpointSchema,
   successMessage: z.string().min(1),
+  /**
+   * Provider-specific hidden fields (P9.11), sent with every answer:
+   * Web3Forms' `access_key`, a `subject`, a `redirect`. Public by nature (they
+   * are in the page's HTML), so never a secret. Optional: no `schemaVersion`
+   * bump.
+   */
+  hiddenFields: z
+    .record(formParamNameSchema, z.string().max(500))
+    .refine((fields) => Object.keys(fields).length <= 10, {
+      message: "At most 10 hidden fields",
+    })
+    .optional(),
+  /**
+   * Name of an empty trap field (Formspree's `_gotcha`) that people never see
+   * and bots fill in (P9.11). Optional: no `schemaVersion` bump.
+   */
+  honeypot: formParamNameSchema.optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -541,6 +570,31 @@ export const siteSpecSchema = z
     spec.forms.forEach((form, f) => {
       const problem = ownDomainProblem(form.endpoint, spec.meta.domain);
       if (problem) fail(["forms", f, "endpoint"], problem);
+    });
+
+    // A hidden field or the honeypot must not reuse the name of a field the
+    // visitor fills in, or of each other (the answer would be overwritten).
+    spec.forms.forEach((form, f) => {
+      const visible = new Set(form.fields.map((field) => field.id));
+      for (const name of Object.keys(form.hiddenFields ?? {})) {
+        if (visible.has(name)) {
+          fail(
+            ["forms", f, "hiddenFields"],
+            `The hidden field "${name}" has the same name as a field of the form`,
+          );
+        }
+      }
+      if (form.honeypot !== undefined) {
+        if (
+          visible.has(form.honeypot) ||
+          form.honeypot in (form.hiddenFields ?? {})
+        ) {
+          fail(
+            ["forms", f, "honeypot"],
+            `The honeypot "${form.honeypot}" has the same name as another field of the form`,
+          );
+        }
+      }
     });
 
     // A select field needs choices.

@@ -90,6 +90,21 @@ describe("checkExportForms: every form of every built page", () => {
     }
   });
 
+  it("writes a form's hidden fields and honeypot into the exported page, and still passes (P9.11)", () => {
+    const raw = structuredClone(fixtureSpec("valid-restaurant"));
+    raw.forms[0].hiddenFields = { access_key: "key-123" };
+    raw.forms[0].honeypot = "botcheck";
+    const spec = siteSpecSchema.parse(raw);
+    const files = build(spec);
+    const { forms, problems } = checkExportForms(files, spec);
+    expect(problems).toEqual([]);
+    expect(forms).toHaveLength(1);
+    const html = files.find((f) => f.path === forms[0]!.page)!.contents;
+    expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="access_key"/);
+    expect(html).toMatch(/<input[^>]*name="botcheck"/);
+    expect(html).toContain('class="contact__trap"');
+  });
+
   it("finds every contact variant's form in the variants site, and only those", () => {
     const spec = loadVariants();
     const files = build(spec);
@@ -341,6 +356,20 @@ describe("formsReadmeText: how to change a form's endpoint", () => {
 
   it("says the site has no forms when there are none", () => {
     expect(formsReadmeText([])).toMatch(/no forms/i);
+  });
+
+  it("says which provider needs which hidden field, and what the free plans lack (P9.11)", () => {
+    const text = formsReadmeText(forms);
+    expect(text).toMatch(/### Hidden fields and spam protection/);
+    expect(text).toContain("`access_key`");
+    expect(text).toContain("`_gotcha`");
+    expect(text).toContain("`botcheck`");
+    expect(text).toMatch(/Web3Forms/);
+    expect(text).toMatch(/Formspree/);
+    expect(text).toMatch(/Basin/);
+    expect(text).toMatch(/redirect/i);
+    expect(text).toMatch(/paid/i);
+    expect(text).toContain("https://docs.web3forms.com/");
   });
 
   it("is deterministic", () => {

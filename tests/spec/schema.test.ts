@@ -470,6 +470,9 @@ describe("navigation rejects bad input", () => {
   });
 });
 
+/** A visible field of `valid-small`'s first form (its `name` in the page). */
+const fieldIdOfFirstForm = "email";
+
 describe("forms reject bad input", () => {
   it.each([
     ["no fields", "fields", [], "forms.0.fields"],
@@ -485,6 +488,64 @@ describe("forms reject bad input", () => {
     expectRejectedAt(
       brokenSpec((s) => (at(s, "forms", 0)[key] = value)),
       path,
+    );
+  });
+
+  it("accepts a form without extras and with hidden fields and a honeypot (P9.11)", () => {
+    expect(siteSpecSchema.safeParse(validSpec()).success).toBe(true);
+    const spec = brokenSpec((s) => {
+      const form = at(s, "forms", 0);
+      form.hiddenFields = { access_key: "abc-123", subject: "New enquiry" };
+      form.honeypot = "_gotcha";
+    });
+    expect(siteSpecSchema.safeParse(spec).success).toBe(true);
+  });
+
+  it.each([
+    ["a name with a space", { "bad name": "x" }, "hiddenFields.bad name"],
+    ["a name starting with a digit", { "1key": "x" }, "hiddenFields.1key"],
+    ["an empty name", { "": "x" }, "hiddenFields."],
+    ["a non-string value", { key: 5 }, "hiddenFields.key"],
+    [
+      "a value over 500 characters",
+      { key: "x".repeat(501) },
+      "hiddenFields.key",
+    ],
+    [
+      "more than 10 entries",
+      Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`k${i}`, "v"])),
+      "hiddenFields",
+    ],
+    [
+      "the name of a visible field",
+      { [fieldIdOfFirstForm]: "x" },
+      "hiddenFields",
+    ],
+  ])("rejects hiddenFields with %s", (_name, value, path) => {
+    expectRejectedAt(
+      brokenSpec((s) => (at(s, "forms", 0).hiddenFields = value)),
+      `forms.0.${path}`,
+    );
+  });
+
+  it.each([
+    ["a name with a space", "bad name"],
+    ["an empty name", ""],
+    ["the name of a visible field", fieldIdOfFirstForm],
+  ])("rejects a honeypot with %s", (_name, value) => {
+    expectRejectedAt(
+      brokenSpec((s) => (at(s, "forms", 0).honeypot = value)),
+      "forms.0.honeypot",
+    );
+  });
+
+  it("rejects a honeypot that is also a hidden field", () => {
+    expectRejectedAt(
+      brokenSpec((s) => {
+        at(s, "forms", 0).hiddenFields = { _gotcha: "x" };
+        at(s, "forms", 0).honeypot = "_gotcha";
+      }),
+      "forms.0.honeypot",
     );
   });
 

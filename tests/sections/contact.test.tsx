@@ -300,6 +300,67 @@ describe.each(sectionVariants.contact)("Contact, %s variant", (variant) => {
   });
 });
 
+describe("Contact form provider extras (P9.11)", () => {
+  const withExtras: BuildOptions = {
+    spec: (spec) => {
+      spec.forms = [
+        {
+          ...fullForm,
+          hiddenFields: { access_key: "key-123", subject: "New enquiry" },
+          honeypot: "_gotcha",
+        },
+      ];
+    },
+  };
+
+  it("writes each hidden field as a hidden input with its name and value", () => {
+    const { container } = renderSection(build("contact", "split", withExtras));
+    const hidden = [
+      ...container.querySelectorAll<HTMLInputElement>("input[type=hidden]"),
+    ].map((i) => [i.name, i.value]);
+    expect(hidden).toEqual([
+      ["access_key", "key-123"],
+      ["subject", "New enquiry"],
+    ]);
+  });
+
+  it("adds an empty honeypot that people cannot see, reach or hear", async () => {
+    const { container } = renderSection(build("contact", "split", withExtras));
+    const trap = container.querySelector<HTMLInputElement>(
+      "input[name=_gotcha]",
+    )!;
+    expect(trap.value).toBe("");
+    expect(trap.tabIndex).toBe(-1);
+    expect(trap.getAttribute("autocomplete")).toBe("off");
+    expect(trap.closest("[aria-hidden=true]")).not.toBeNull();
+    // Hidden by a rule in the stylesheet, not an inline style.
+    expect(trap.getAttribute("style")).toBeNull();
+    expect(trap.closest(".contact__trap")).not.toBeNull();
+    await expectNoA11yViolations(container);
+  });
+
+  it("sends the hidden fields and the empty honeypot with fetch", async () => {
+    const fetchMock = stubFetch("ok");
+    const { container } = renderSection(build("contact", "split", withExtras));
+    fillValid();
+    await act(async () => {
+      fireEvent.submit(container.querySelector("form")!);
+    });
+    const body = (
+      fetchMock.mock.calls as unknown as [string, RequestInit][]
+    )[0]![1].body as FormData;
+    expect(body.get("access_key")).toBe("key-123");
+    expect(body.get("subject")).toBe("New enquiry");
+    expect(body.get("_gotcha")).toBe("");
+  });
+
+  it("adds nothing when the form has no extras", () => {
+    const { container } = renderSection(build("contact", "split"));
+    expect(container.querySelectorAll("input[type=hidden]")).toHaveLength(0);
+    expect(container.querySelector(".contact__trap")).toBeNull();
+  });
+});
+
 describe("Contact form without scripts", () => {
   it("is a plain HTML form: it posts to the endpoint and has no fetch of its own until submitted", () => {
     const fetchMock = stubFetch("ok");

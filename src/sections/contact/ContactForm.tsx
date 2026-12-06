@@ -36,8 +36,10 @@ type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
  *   result is announced in a `role="status"` region (success, and the focus
  *   moves there) or a `role="alert"` (the send failed; the entries are kept).
  *
- * Provider extras (spam traps, access keys) are not handled here: see
- * `docs/tasks.md`, P2.7 notes.
+ * Provider extras (P9.11): `form.hiddenFields` are written as hidden inputs
+ * and `form.honeypot` as an empty trap input that people cannot see or reach
+ * (`aria-hidden`, `tabIndex -1`, hidden by `.contact__trap`). Both go with
+ * the answers, in the plain post and in the `fetch`.
  */
 export function ContactForm({ form, idPrefix, labelledBy }: ContactFormProps) {
   const [status, setStatus] = useState<Status>("idle");
@@ -120,6 +122,20 @@ export function ContactForm({ form, idPrefix, labelledBy }: ContactFormProps) {
             <p className="section-text section-text--muted">
               {uiText.requiredNote}
             </p>
+          ) : null}
+          {Object.entries(form.hiddenFields ?? {}).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
+          {form.honeypot ? (
+            <div className="contact__trap" aria-hidden="true">
+              <input
+                type="text"
+                name={form.honeypot}
+                tabIndex={-1}
+                autoComplete="off"
+                defaultValue=""
+              />
+            </div>
           ) : null}
           {form.fields.map((field) => (
             <Field
