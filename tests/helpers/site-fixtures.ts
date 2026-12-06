@@ -174,6 +174,17 @@ export class SiteFixtures {
         await db.query(
           "alter table public.review_events enable trigger review_events_immutable_row",
         );
+        // Export steps and audit rows (P9.8): same door.
+        await db.query(
+          "alter table public.export_events disable trigger export_events_immutable_row",
+        );
+        await db.query(
+          "delete from public.export_events where project_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
+          [this.projects, this.orgs],
+        );
+        await db.query(
+          "alter table public.export_events enable trigger export_events_immutable_row",
+        );
         // Project notes (P6.3): same door.
         await db.query(
           "alter table public.project_notes disable trigger project_notes_immutable_row",
