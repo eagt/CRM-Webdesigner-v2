@@ -15,6 +15,8 @@ import { buildStaticSite } from "@/export/static-site";
 import { readSectionCss } from "@/renderer/section-css";
 import { FIRST_PARTY_DOMAINS, siteSpecSchema, type SiteSpec } from "@/spec";
 import { fixtureSpec } from "../renderer/helpers";
+import { fetchExportFonts, withFontFaces } from "@/export/fonts";
+import { mockFontFetcher } from "../helpers/font-fetcher";
 import { invalidFixture } from "../spec/fixtures";
 
 const sectionCss = readSectionCss();
@@ -400,22 +402,36 @@ describe("every site", () => {
     "%s: the package carries the site files after the pages, the CSV after the blog, counted in totalBytes",
     async (_, load) => {
       const spec = load();
-      const pkg = await buildExportPackage(spec, { sectionCss, fetcher });
+      const pkg = await buildExportPackage(spec, {
+        sectionCss,
+        fetcher,
+        fontFetcher: mockFontFetcher(),
+      });
       const { site, data } = exportRedirectFiles(spec);
-      expect(pkg.files).toEqual([
-        ...buildStaticSite(spec, { sectionCss }),
-        ...site,
-      ]);
+      const fonts = await fetchExportFonts(spec, mockFontFetcher());
+      expect(pkg.files).toEqual(
+        withFontFaces(
+          [...buildStaticSite(spec, { sectionCss }), ...site],
+          fonts.css,
+        ),
+      );
       expect(pkg.data.slice(-data.length)).toEqual(data);
       expect(pkg.totalBytes).toBe(
-        packageSize([...pkg.files, ...pkg.data, pkg.readme], pkg.media),
+        packageSize(
+          [...pkg.files, ...pkg.data, pkg.readme],
+          [...pkg.media, ...pkg.fonts],
+        ),
       );
     },
   );
 
   it("no page or media file is called like a redirect file", async () => {
     for (const [, load] of sites) {
-      const pkg = await buildExportPackage(load(), { sectionCss, fetcher });
+      const pkg = await buildExportPackage(load(), {
+        sectionCss,
+        fetcher,
+        fontFetcher: mockFontFetcher(),
+      });
       const paths = [...pkg.files, ...pkg.media].map((f) => f.path);
       expect(new Set(paths).size).toBe(paths.length);
     }

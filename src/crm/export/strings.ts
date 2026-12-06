@@ -70,7 +70,9 @@ export const EXPORT = {
     not_allowed: "You cannot export this site.",
     wrong_state: "This has already changed. The page shows what is current.",
     failed: "The export could not be made. Try again.",
-  } satisfies Record<ExportFailure | "failed", string>,
+    fonts:
+      "A font for the site could not be downloaded, so the export was not made. Try again in a few minutes. If it keeps happening, tell the person who looks after this system.",
+  } satisfies Record<ExportFailure | "failed" | "fonts", string>,
   log: {
     heading: "Export history",
     empty: "Nothing has been exported or requested yet.",
@@ -98,6 +100,8 @@ export const EXPORT = {
     not_allowed: "You cannot export this site.",
     not_found: "This site is not available to you.",
     failed: "The export could not be made. Try again.",
+    fonts:
+      "A font for the site could not be downloaded, so the export was not made. Try again in a few minutes. If it keeps happening, tell the person who looks after this system.",
     invalid: "That request was not valid.",
   } as Record<string, string>,
 } as const;

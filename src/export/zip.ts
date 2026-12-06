@@ -4,8 +4,8 @@ import { README_PATH, SITE_FOLDER } from "./readme";
 
 /**
  * The zip of an export package (P9.8). Layout, as the README says: `README.md`
- * first, then the site folder (`site/`: pages, stylesheet, host redirect files
- * and `media/`), then `data/` (spec, media map, blog, redirect CSV). `data/` is
+ * first, then the site folder (`site/`: pages, stylesheet, host redirect files,
+ * `media/` and `fonts/`), then `data/` (spec, media map, blog, redirect CSV). `data/` is
  * never inside `site/`, so uploading the site folder never publishes the spec.
  *
  * Written with fflate (MIT, no dependencies, runs in Node and the browser).
@@ -47,6 +47,10 @@ export function exportEntries(pkg: ExportPackage): ZipEntry[] {
     ...pkg.media.map((m) => ({
       path: `${SITE_FOLDER}/${safePath(m.path)}`,
       bytes: m.bytes,
+    })),
+    ...pkg.fonts.map((f) => ({
+      path: `${SITE_FOLDER}/${safePath(f.path)}`,
+      bytes: f.bytes,
     })),
     ...pkg.data.map((f) => ({
       path: safePath(f.path),

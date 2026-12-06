@@ -20,6 +20,8 @@ const TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".mp4": "video/mp4",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain; charset=utf-8",
 };
 
 export interface StaticServer {
@@ -96,6 +98,11 @@ export async function serveStatic(root: string): Promise<StaticServer> {
     throw new Error("The static server has no port");
   return {
     origin: `http://127.0.0.1:${address.port}`,
-    close: () => new Promise<void>((done) => server.close(() => done())),
+    close: () =>
+      new Promise<void>((done) => {
+        server.close(() => done());
+        // Keep-alive connections of the browser would hold the close open.
+        server.closeAllConnections();
+      }),
   };
 }

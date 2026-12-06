@@ -6,6 +6,7 @@ import { openExportAccess } from "@/crm/export/export-access";
 import { ExportFormsError } from "@/export/forms";
 import type { MediaFetcher } from "@/export/media";
 import { withPg } from "../helpers/supabase";
+import { mockFontFetcher } from "../helpers/font-fetcher";
 import { ReviewFixture } from "../helpers/review-fixture";
 
 // P9.8b: the two things the API routes do for a person, with the media from a
@@ -19,7 +20,11 @@ afterAll(() => f.tearDown());
 const fetcher: MediaFetcher = {
   fetch: async () => new TextEncoder().encode("media"),
 };
-const deps = { sectionCss: [] as string[], fetcher };
+const deps = {
+  sectionCss: [] as string[],
+  fetcher,
+  fontFetcher: mockFontFetcher(),
+};
 const body = (over = {}) => ({
   projectId: f.project,
   siteId: f.site,
@@ -76,6 +81,22 @@ describe("checkSiteExport", () => {
       },
     });
     expect(out).toEqual({ ok: false, code: "forms", problems });
+  });
+});
+
+describe("a font that cannot be fetched (P9.10)", () => {
+  const failing = { ...deps, fontFetcher: mockFontFetcher({ failOn: "file" }) };
+
+  it("the check says so, and the download sends the person back with the reason, writing no audit row", async () => {
+    expect(await checkSiteExport(f.viewers.admin, body(), failing)).toEqual({
+      ok: false,
+      code: "fonts",
+    });
+    const out = await downloadSiteExport(f.viewers.admin, body(), failing);
+    expect(out).toEqual({
+      ok: false,
+      backTo: `/projects/${f.project}/export?failed=fonts`,
+    });
   });
 });
 

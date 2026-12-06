@@ -2,11 +2,11 @@ import {
   CURATED_FONT_LICENSE,
   isCuratedFamily,
   migrateSpec,
-  type FontSlot,
   type SiteSpec,
 } from "@/spec";
 import { BLOG_CSV_PATH, BLOG_FOLDER, BLOG_JSON_PATH } from "./blog";
 import { formsReadmeText, type ExportForm } from "./forms";
+import { exportFontFolder, usedFonts } from "./fonts";
 import { exportMedia, MEDIA_FOLDER, usedMediaIds } from "./media";
 import {
   HTACCESS_PATH,
@@ -218,52 +218,43 @@ function videosSection(spec: SiteSpec): string | undefined {
   );
 }
 
-/** Every font the site's pages use: the site's two, then those single sections choose, without repeats. */
-function usedFonts(spec: SiteSpec): FontSlot[] {
-  const all: FontSlot[] = [
-    spec.design.tokens.fonts.heading,
-    spec.design.tokens.fonts.body,
-  ];
-  for (const page of spec.pages)
-    for (const s of page.sections) {
-      if (!s.visible) continue;
-      if (s.style?.headingFont) all.push(s.style.headingFont);
-      if (s.style?.bodyFont) all.push(s.style.bodyFont);
-      for (const runs of Object.values(s.textStyles ?? {}))
-        for (const run of runs) if (run.font) all.push(run.font);
-    }
-  const seen = new Set<string>();
-  return all.filter((f) => {
-    const key = `${f.source}:${f.family}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
 const LICENCE_NAMES: Record<string, string> = {
   "OFL-1.1": "SIL Open Font License 1.1",
 };
 
 /**
- * The README's fonts section. Until P9.10 self-hosts them, the package holds
- * no font files, and it says so. A licence is named only for a listed Google
- * family (checked for the list in P2.5); any other font's licence is unknown.
+ * The README's fonts section (P9.10). A curated Google family is in the
+ * package: its files and licence text are in `fonts/<family>/` and `site.css`
+ * loads them, so the pages make no request to Google. A licence is named only
+ * for a listed Google family (checked for the list in P2.5). A Google family
+ * outside the list and an uploaded font are not in the package, and their
+ * licence is unknown; the pages show a similar font from the visitor's device.
  */
 export function fontsReadmeText(spec: SiteSpec): string {
   const licence = LICENCE_NAMES[CURATED_FONT_LICENSE] ?? CURATED_FONT_LICENSE;
-  const lines = usedFonts(spec).map((f) => {
+  const fonts = usedFonts(spec);
+  const lines = fonts.map((f) => {
     if (f.source === "upload")
-      return `- ${f.family}: a font file that was uploaded for this site. Its licence was not recorded with the site: check that it allows use on a website you host yourself.`;
+      return `- ${f.family}: a font file that was uploaded for this site. It is not in the package. Its licence was not recorded with the site: check that it allows use on a website you host yourself.`;
     if (isCuratedFamily(f.family))
-      return `- ${f.family}: from Google Fonts, under the ${licence}. It may be used on any website, including commercial ones, and may be copied to your host with the site; keep the licence text and copyright notice with the font files, and do not sell the font on its own.`;
-    return `- ${f.family}: from Google Fonts. Its licence was not checked: see the font's page on Google Fonts before copying its files.`;
+      return `- ${f.family}: from Google Fonts, under the ${licence}. Its files and the licence text with the copyright notice are in \`${exportFontFolder(f.family)}\`. It may be used on any website, including commercial ones, and may be copied to your host with the site; keep \`OFL.txt\` with the font files, and do not sell the font on its own.`;
+    return `- ${f.family}: from Google Fonts. It is not in the package, and its licence was not checked: see the font's page on Google Fonts before copying its files.`;
   });
+  const included = fonts.some(
+    (f) => f.source === "google" && isCuratedFamily(f.family),
+  );
+  const missing = fonts.some(
+    (f) => f.source === "upload" || !isCuratedFamily(f.family),
+  );
   return blocks(
     "## Fonts",
     `The site uses these fonts:`,
     lines.join("\n"),
-    `The font files are not included in this package yet, and the pages do not load them from Google, so visitors see a similar font from their own device instead. To show the exact fonts, add the font files to the site with \`@font-face\` rules in \`site.css\`, where the host serves them, and keep each font's licence file with it.`,
+    included
+      ? `The fonts marked as in the package are served from your own host (the \`fonts\` folder of the site, loaded by \`@font-face\` rules at the start of \`site.css\`). The pages do not load anything from Google, so they work offline and visitors' browsers never contact Google. Upload the whole site folder, \`fonts\` included.`
+      : `No font file is in this package, and the pages do not load any from Google.`,
+    missing &&
+      `For a font that is not in the package, visitors see a similar font from their own device instead. To show the exact font, add its file to the site with an \`@font-face\` rule in \`site.css\`, where the host serves it, and keep the font's licence file with it.`,
   );
 }
 

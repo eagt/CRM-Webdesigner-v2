@@ -15,6 +15,7 @@ import {
   type SiteSpec,
 } from "@/spec";
 import { fixtureSpec } from "../renderer/helpers";
+import { mockFontFetcher } from "../helpers/font-fetcher";
 import { invalidFixture, oldVersionFixture } from "../spec/fixtures";
 
 const sectionCss = readSectionCss();
@@ -116,12 +117,19 @@ describe("buildExportPackage with the spec", () => {
     "%s: carries the data files and counts them in totalBytes",
     async (_, load) => {
       const spec = load();
-      const pkg = await buildExportPackage(spec, { sectionCss, fetcher });
+      const pkg = await buildExportPackage(spec, {
+        sectionCss,
+        fetcher,
+        fontFetcher: mockFontFetcher(),
+      });
       // The spec files come first; the blog's follow them (P9.4, blog.test.ts).
       expect(pkg.data.slice(0, 2)).toEqual(exportSpecFiles(spec));
       expect(pkg.files.map((f) => f.path)).not.toContain(SPEC_JSON_PATH);
       expect(pkg.totalBytes).toBe(
-        packageSize([...pkg.files, ...pkg.data, pkg.readme], pkg.media),
+        packageSize(
+          [...pkg.files, ...pkg.data, pkg.readme],
+          [...pkg.media, ...pkg.fonts],
+        ),
       );
       expect(pkg.totalBytes).toBeGreaterThan(packageSize(pkg.files, pkg.media));
     },

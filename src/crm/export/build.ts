@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ExportFontsError, type FontFetcher } from "@/export/fonts";
 import { ExportFormsError, type FormProblem } from "@/export/forms";
 import { httpMediaFetcher } from "@/export/media-fetch";
 import type { MediaFetcher } from "@/export/media";
@@ -19,7 +20,13 @@ import { exportStatus } from "./export-access";
  * row). Outcomes never throw.
  */
 
-export type BuildFailure = "invalid" | "not_found" | "not_allowed" | "failed";
+export type BuildFailure =
+  | "invalid"
+  | "not_found"
+  | "not_allowed"
+  | "failed"
+  /** A font could not be fetched (P9.10): the export is not made. */
+  | "fonts";
 export type BuildOutcome =
   | {
       ok: true;
@@ -36,6 +43,8 @@ export interface BuildDeps {
   sectionCss: readonly string[];
   /** Where media are read from; the route passes `httpMediaFetcher`. */
   fetcher: MediaFetcher;
+  /** Where fonts are read from; the route passes `httpFontFetcher()`. */
+  fontFetcher: FontFetcher;
   /** For tests. */
   build?: typeof buildExportPackage;
 }
@@ -81,6 +90,7 @@ export async function buildSiteExport(
     const pkg = await (deps.build ?? buildExportPackage)(site.current.spec, {
       sectionCss: [...deps.sectionCss],
       fetcher: deps.fetcher,
+      fontFetcher: deps.fontFetcher,
     });
     return {
       ok: true,
@@ -89,6 +99,7 @@ export async function buildSiteExport(
       version: site.current.version,
     };
   } catch (error) {
+    if (error instanceof ExportFontsError) return { ok: false, code: "fonts" };
     if (error instanceof ExportFormsError) {
       return { ok: false, code: "forms", problems: error.problems };
     }

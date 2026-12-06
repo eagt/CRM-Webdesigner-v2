@@ -3,6 +3,7 @@ import { buildSiteExport } from "@/crm/export/build";
 import { openExportAccess } from "@/crm/export/export-access";
 import { ExportFormsError } from "@/export/forms";
 import type { MediaFetcher } from "@/export/media";
+import { mockFontFetcher } from "../helpers/font-fetcher";
 import { ReviewFixture } from "../helpers/review-fixture";
 
 // P9.8b: building an export for a person. Who may, which site, and the
@@ -14,7 +15,11 @@ beforeAll(() => f.setUp());
 afterAll(() => f.tearDown());
 
 const fetcher: MediaFetcher = { fetch: async () => new Uint8Array(3) };
-const deps = { sectionCss: [] as string[], fetcher };
+const deps = {
+  sectionCss: [] as string[],
+  fetcher,
+  fontFetcher: mockFontFetcher(),
+};
 const ask = (who: keyof typeof f.viewers, over = {}) =>
   buildSiteExport(
     f.viewers[who],
@@ -92,5 +97,14 @@ describe("buildSiteExport", () => {
       },
     );
     expect(out).toEqual({ ok: false, code: "failed" });
+  });
+
+  it("a font that cannot be fetched is its own failure, and no package is built", async () => {
+    const out = await buildSiteExport(
+      f.viewers.admin,
+      { projectId: f.project, siteId: f.site },
+      { ...deps, fontFetcher: mockFontFetcher({ failOn: "css" }) },
+    );
+    expect(out).toEqual({ ok: false, code: "fonts" });
   });
 });
