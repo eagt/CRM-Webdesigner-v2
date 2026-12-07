@@ -252,6 +252,80 @@ describe("Questionnaire: services", () => {
     );
   });
 
+  const field = (label: RegExp) =>
+    screen.getByLabelText(label) as HTMLInputElement | HTMLTextAreaElement;
+  /** The text of everything that describes the field (hint, error, counter). */
+  const described = (label: RegExp) =>
+    (field(label).getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" | ");
+
+  it("says the limits in the intro", () => {
+    goToServices();
+    expect(
+      screen.getByText(
+        "What do you offer? Add the main things, one per box. Each name can be up to 80 characters and each description up to 600.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("counts the characters of the name and the description", () => {
+    goToServices();
+    type(/^Service 1 name/, "Bread");
+    type(/^Service 1 description/, "Baked daily.");
+    expect(described(/^Service 1 name/)).toContain("5 of 80 characters");
+    expect(described(/^Service 1 description/)).toContain(
+      "12 of 600 characters",
+    );
+  });
+
+  it("stops typing at the limit and says so", () => {
+    goToServices();
+    type(/^Service 1 name/, "a".repeat(80));
+    expect(described(/^Service 1 name/)).toContain(
+      "You have reached the maximum of 80 characters for this field.",
+    );
+    type(/^Service 1 name/, "a".repeat(81));
+    expect(field(/^Service 1 name/).value).toHaveLength(80);
+  });
+
+  it("keeps pasted text that is too long and says how much to remove", () => {
+    goToServices();
+    type(/^Service 1 description/, "b".repeat(657));
+    expect(field(/^Service 1 description/).value).toHaveLength(657);
+    expect(described(/^Service 1 description/)).toContain(
+      "657 of 600 characters. Remove 57.",
+    );
+  });
+
+  it("gives the exact numbers when it will not continue", () => {
+    goToServices();
+    type(/^Service 1 description/, "b".repeat(657));
+    next();
+    expect(screen.getByRole("alert").textContent).toContain(
+      "657 of 600 characters. Remove 57.",
+    );
+    expect(field(/^Service 1 description/).getAttribute("aria-invalid")).toBe(
+      "true",
+    );
+    // Said once beside the field, and gone as soon as the text fits.
+    expect(
+      described(/^Service 1 description/).match(/Remove 57/g),
+    ).toHaveLength(1);
+    type(/^Service 1 description/, "Short enough.");
+    expect(
+      field(/^Service 1 description/).getAttribute("aria-invalid"),
+    ).toBeNull();
+  });
+
+  it("styles the remove button as a destructive action", () => {
+    goToServices();
+    expect(
+      screen.getByRole("button", { name: "Remove Service 1" }).className,
+    ).toContain("dangerButton");
+  });
+
   it("keeps the text of the other services when one is removed", () => {
     goToServices();
     type(/^Service 3 name/, "Edited third");

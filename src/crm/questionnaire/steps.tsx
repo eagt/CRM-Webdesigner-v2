@@ -185,6 +185,7 @@ export function ServicesStep({
             <TextField
               fieldKey={`services.${index}.name`}
               label={f.name(index + 1)}
+              maxCharacters={QUESTIONNAIRE_LIMITS.serviceName}
               error={errors[`services.${index}.name`]}
               value={service.name}
               onChange={(name) =>
@@ -196,6 +197,7 @@ export function ServicesStep({
             <TextAreaField
               fieldKey={`services.${index}.description`}
               label={f.description(index + 1)}
+              maxCharacters={QUESTIONNAIRE_LIMITS.serviceDescription}
               hint={f.descriptionHint}
               error={errors[`services.${index}.description`]}
               optional
@@ -212,7 +214,7 @@ export function ServicesStep({
             {value.length > 1 ? (
               <button
                 type="button"
-                className={styles.secondaryButton}
+                className={styles.dangerButton}
                 onClick={() => remove(index)}
               >
                 {f.remove(index + 1)}

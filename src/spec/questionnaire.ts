@@ -57,7 +57,7 @@ export const QUESTIONNAIRE_LIMITS = {
   email: 254,
   phone: 30,
   serviceName: 80,
-  serviceDescription: 300,
+  serviceDescription: 600,
   services: 8,
   audience: 400,
   toneNotes: 300,

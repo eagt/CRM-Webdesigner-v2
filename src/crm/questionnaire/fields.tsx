@@ -2,7 +2,31 @@
 
 import type { ReactNode } from "react";
 import styles from "./questionnaire.module.css";
-import { UI } from "./strings";
+import { CHARACTERS, UI } from "./strings";
+
+/**
+ * Typing stops at the limit. Longer text that arrives in one go (a paste) is
+ * kept, so nothing is cut off without the person seeing it.
+ */
+function limitedChange(
+  control: HTMLInputElement | HTMLTextAreaElement,
+  previous: string,
+  max: number | undefined,
+  onChange: (value: string) => void,
+) {
+  const next = control.value;
+  if (
+    max !== undefined &&
+    next.length > max &&
+    next.length === previous.length + 1
+  ) {
+    const caret = (control.selectionStart ?? next.length) - 1;
+    control.value = previous;
+    control.setSelectionRange(caret, caret);
+    return;
+  }
+  onChange(next);
+}
 
 /**
  * Form controls shared by the steps. Each one has a visible label, an optional
@@ -21,7 +45,17 @@ interface FieldShellProps {
   hint?: string | undefined;
   error?: string | undefined;
   optional?: boolean;
-  children: (describedBy: string | undefined) => ReactNode;
+  /** A character limit to count against, shown under the control. */
+  limit?: Limit | undefined;
+  children: (
+    describedBy: string | undefined,
+    error: string | undefined,
+  ) => ReactNode;
+}
+
+interface Limit {
+  max: number;
+  value: string;
 }
 
 function FieldShell({
@@ -30,12 +64,34 @@ function FieldShell({
   hint,
   error,
   optional,
+  limit,
   children,
 }: FieldShellProps) {
   const id = controlId(fieldKey);
   const hintId = hint ? `${id}-hint` : undefined;
-  const errorId = error ? `${id}-error` : undefined;
-  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+  // With a limit, the error follows the text: it gives the numbers while the
+  // text is too long and goes once the text fits.
+  const length = limit?.value.trim().length ?? 0;
+  const over = limit !== undefined && length > limit.max;
+  const reached = limit !== undefined && limit.value.length === limit.max;
+  let shown = error;
+  if (limit && error && length > 0) {
+    shown = over ? CHARACTERS.over(length, limit.max) : undefined;
+  }
+  const errorId = shown ? `${id}-error` : undefined;
+  const countId = limit ? `${id}-count` : undefined;
+  const describedBy =
+    [hintId, errorId, countId].filter(Boolean).join(" ") || undefined;
+
+  let count = "";
+  if (limit) {
+    if (over && !shown) count = CHARACTERS.over(length, limit.max);
+    else if (reached) count = CHARACTERS.reached(limit.max);
+    else {
+      count = CHARACTERS.count(over ? length : limit.value.length, limit.max);
+    }
+  }
+
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.label}>
@@ -49,17 +105,30 @@ function FieldShell({
           {hint}
         </p>
       ) : null}
-      {error ? (
+      {shown ? (
         <p id={errorId} className={styles.error}>
-          {error}
+          {shown}
         </p>
       ) : null}
-      {children(describedBy)}
+      {children(describedBy, shown)}
+      {limit ? (
+        <p id={countId} className={over ? styles.error : styles.hint}>
+          {count}
+        </p>
+      ) : null}
+      {limit ? (
+        // Screen readers hear the limit, not every keystroke.
+        <span className={styles.visuallyHidden} aria-live="polite">
+          {reached || over ? count : ""}
+        </span>
+      ) : null}
     </div>
   );
 }
 
 interface TextFieldProps {
+  /** Most characters allowed; counted under the control. */
+  maxCharacters?: number;
   fieldKey: string;
   label: string;
   hint?: string | undefined;
@@ -83,6 +152,7 @@ export function TextField({
   type = "text",
   autoComplete,
   inputMode,
+  maxCharacters,
 }: TextFieldProps) {
   return (
     <FieldShell
@@ -91,8 +161,11 @@ export function TextField({
       hint={hint}
       error={error}
       optional={optional}
+      limit={
+        maxCharacters === undefined ? undefined : { max: maxCharacters, value }
+      }
     >
-      {(describedBy) => (
+      {(describedBy, shown) => (
         <input
           id={controlId(fieldKey)}
           className={styles.control}
@@ -101,8 +174,10 @@ export function TextField({
           autoComplete={autoComplete}
           inputMode={inputMode}
           aria-describedby={describedBy}
-          aria-invalid={error ? true : undefined}
-          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={shown ? true : undefined}
+          onChange={(event) =>
+            limitedChange(event.target, value, maxCharacters, onChange)
+          }
         />
       )}
     </FieldShell>
@@ -110,6 +185,8 @@ export function TextField({
 }
 
 interface TextAreaFieldProps {
+  /** Most characters allowed; counted under the control. */
+  maxCharacters?: number;
   fieldKey: string;
   label: string;
   hint?: string | undefined;
@@ -129,6 +206,7 @@ export function TextAreaField({
   value,
   onChange,
   rows = 4,
+  maxCharacters,
 }: TextAreaFieldProps) {
   return (
     <FieldShell
@@ -137,16 +215,21 @@ export function TextAreaField({
       hint={hint}
       error={error}
       optional={optional}
+      limit={
+        maxCharacters === undefined ? undefined : { max: maxCharacters, value }
+      }
     >
-      {(describedBy) => (
+      {(describedBy, shown) => (
         <textarea
           id={controlId(fieldKey)}
           className={styles.control}
           rows={rows}
           value={value}
           aria-describedby={describedBy}
-          aria-invalid={error ? true : undefined}
-          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={shown ? true : undefined}
+          onChange={(event) =>
+            limitedChange(event.target, value, maxCharacters, onChange)
+          }
         />
       )}
     </FieldShell>
