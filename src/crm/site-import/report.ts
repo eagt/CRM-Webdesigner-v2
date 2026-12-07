@@ -36,6 +36,8 @@ export const IMPORT_FAILURE_CODES = [
   "needs_javascript",
   "unsafe_address",
   "too_many_redirects",
+  // X.11: the address given is a legal page.
+  "legal_page",
   "no_text",
   "ai_failed",
   // P7.10: the import route's own reasons (`ImportStop`).
@@ -104,6 +106,8 @@ export function importFailureCode(error: unknown): ImportFailureCode {
         return "unsafe_address";
       case "too-many-redirects":
         return "too_many_redirects";
+      case "legal-page":
+        return "legal_page";
     }
   }
   if (error instanceof ScrapeMappingError) {
@@ -141,18 +145,22 @@ function pathOf(url: string): string {
 
 const MAX_LISTED = 5;
 
+/** The most legal pages named: the client has to supply each one (X.11). */
+const MAX_LEGAL_LISTED = 20;
+
 /** "/a, /b and 3 more" */
-function list(urls: readonly string[]): string {
+function list(urls: readonly string[], max = MAX_LISTED): string {
   const paths = urls.map(pathOf);
-  const shown = paths.slice(0, MAX_LISTED).join(", ");
-  const rest = paths.length - MAX_LISTED;
+  const shown = paths.slice(0, max).join(", ");
+  const rest = paths.length - max;
   return rest > 0 ? `${shown} and ${rest} more` : shown;
 }
 
 /**
  * Plain sentences about the parts of the site the crawl did not read: the
- * page or time limit that ended it, the pages robots.txt kept out, the pages
- * that timed out and the pages that failed otherwise. Empty when the whole
+ * page or time limit that ended it, the legal pages left to the client
+ * (X.11), the pages robots.txt kept out, the pages that timed out and the
+ * pages that failed otherwise. Empty when the whole
  * site was read.
  */
 export function crawlNotes(
@@ -168,10 +176,16 @@ export function crawlNotes(
     );
     notes.push(NOTES.timeLimit(seconds, read));
   }
+  const legal = result.skipped.filter((page) => page.reason === "legal");
+  if (legal.length) {
+    const urls = legal.map((page) => page.url);
+    notes.push(NOTES.legal(urls.length, list(urls, MAX_LEGAL_LISTED)));
+  }
   const robots: string[] = [];
   const timedOut: string[] = [];
   const failed: string[] = [];
   for (const page of result.skipped) {
+    if (page.reason === "legal") continue;
     groupOf(page, robots, timedOut, failed).push(page.url);
   }
   if (robots.length) notes.push(NOTES.robots(robots.length, list(robots)));

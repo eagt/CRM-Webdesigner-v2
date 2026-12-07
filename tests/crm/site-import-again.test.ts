@@ -9,6 +9,7 @@ import {
 } from "@/crm/site-import/again";
 import type { ImportDeps } from "@/crm/site-import/run";
 import { FAILURE, NOTES, SUMMARY } from "@/crm/site-import/strings";
+import { notKeptWarning } from "@/crm/generation/strings";
 import { SiteRepositoryError } from "@/crm/sites";
 import type { SiteExtract } from "@/scrape";
 import { DEFAULT_TEMPLATE, siteSpecSchema, type SiteSpec } from "@/spec";
@@ -860,5 +861,151 @@ describe("importSiteAgain: how long the AI gets", () => {
       again(),
     );
     expect(out.ok).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// X.11: legal pages
+// ---------------------------------------------------------------------------
+
+describe("importSiteAgain: legal pages (X.11)", () => {
+  const block = (id: string, body: string) => ({
+    id,
+    type: "custom",
+    variant: "default",
+    visible: true,
+    media: [],
+    content: { blocks: [{ kind: "text", body }] },
+  });
+
+  /** The team's site with a privacy page added by hand, linked from both menus. */
+  function withPrivacyPage(): SiteSpec {
+    return siteSpecSchema.parse({
+      ...stored,
+      pages: [
+        ...stored.pages,
+        {
+          id: "page_privacy",
+          slug: "privacy",
+          title: "Privacy Notice",
+          seo: { noIndex: true },
+          sections: [block("sec_hand_privacy", "The client's own words.")],
+        },
+      ],
+      navigation: {
+        header: [
+          ...stored.navigation.header,
+          {
+            label: "Privacy",
+            target: { kind: "page", pageId: "page_privacy" },
+          },
+        ],
+        footer: [
+          {
+            label: "Privacy Notice",
+            target: { kind: "page", pageId: "page_privacy" },
+          },
+        ],
+      },
+    });
+  }
+
+  it("keeps a hand-added legal page whole, with its menu links, and says so", async () => {
+    stored = withPrivacyPage();
+    const out = await importSiteAgain(deps(), again());
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    const [, saved] = repo.save.mock.calls[0] as unknown as [
+      unknown,
+      { spec: SiteSpec },
+    ];
+    expect(saved.spec.pages.find((p) => p.id === "page_privacy")).toEqual(
+      stored.pages.find((p) => p.id === "page_privacy"),
+    );
+    // Not moved onto another page as well.
+    expect(
+      saved.spec.pages
+        .flatMap((p) => p.sections)
+        .filter((s) => s.id === "sec_hand_privacy"),
+    ).toHaveLength(1);
+    expect(saved.spec.navigation.header.at(-1)).toEqual(
+      stored.navigation.header.at(-1),
+    );
+    expect(saved.spec.navigation.footer).toEqual(stored.navigation.footer);
+    expect(out.notes).toContain(NOTES.legalKept(1, "/privacy"));
+  });
+
+  it("leaves out only a section of a kept page whose link would break, and says so", async () => {
+    const base = withPrivacyPage();
+    const gone = {
+      id: "page_gone",
+      slug: "old-offers",
+      title: "Old offers",
+      sections: [],
+    };
+    const button = {
+      id: "sec_hand_cta",
+      type: "cta",
+      variant: "banner",
+      visible: true,
+      media: [],
+      content: {
+        heading: "Offers",
+        primaryButton: {
+          label: "See Offers",
+          target: { kind: "page", pageId: "page_gone" },
+        },
+      },
+    };
+    stored = siteSpecSchema.parse({
+      ...base,
+      pages: [
+        ...base.pages.map((p) =>
+          p.id === "page_privacy"
+            ? { ...p, sections: [...p.sections, button] }
+            : p,
+        ),
+        gone,
+      ],
+    });
+    const out = await importSiteAgain(deps(), again());
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    const [, saved] = repo.save.mock.calls[0] as unknown as [
+      unknown,
+      { spec: SiteSpec },
+    ];
+    const kept = saved.spec.pages.find((p) => p.id === "page_privacy")!;
+    expect(kept.sections.map((s) => s.id)).toEqual(["sec_hand_privacy"]);
+    expect(out.notes).toContain(notKeptWarning("cta", "Privacy Notice"));
+  });
+
+  it("does not open the old site's legal page, and adds no redirect for it", async () => {
+    const routes = bakeryRoutes();
+    routes[`${WWW}/`] = html(
+      HOME.replace(
+        "</body>",
+        '<footer><a href="/privacy-policy">Privacy</a></footer></body>',
+      ),
+    );
+    routes[`${WWW}/privacy-policy`] = html("<p>Old privacy text.</p>");
+    const net = network(routes);
+    const out = await readSiteAgain(deps({ network: net }), {
+      siteId: SITE_ID,
+    });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(net.calls.map((c) => c.url)).not.toContain(`${WWW}/privacy-policy`);
+    expect(out.notes).toContain(NOTES.legal(1, "/privacy-policy"));
+
+    const done = await importSiteAgain(deps(), again({ site: out.site }));
+    expect(done.ok).toBe(true);
+    const [, saved] = repo.save.mock.calls[0] as unknown as [
+      unknown,
+      { spec: SiteSpec },
+    ];
+    expect(saved.spec.redirects.map((r) => r.from)).not.toContain(
+      "/privacy-policy",
+    );
   });
 });

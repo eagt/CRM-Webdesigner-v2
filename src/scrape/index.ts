@@ -15,6 +15,7 @@ export {
   type NetworkOptions,
 } from "./guard";
 export { extractPage, absoluteHttp } from "./parse";
+export { isLegalPage } from "./legal";
 export {
   createFetchScraper,
   httpUrl,

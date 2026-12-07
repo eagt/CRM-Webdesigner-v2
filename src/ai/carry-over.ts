@@ -42,6 +42,10 @@ import { SCRAPE_SLOTS } from "./scrape-plan";
  * more) is replaced. The kept section keeps its STORED id, so a link or a
  * comment that names it still finds it.
  *
+ * A caller may also name whole pages to keep (`keepPageIds`, X.11: legal
+ * pages). They are not rewritten, matched or moved; they stay, after the new
+ * pages, with the menu links to them.
+ *
  * What cannot be kept is said, not hidden: a section that links to a page the
  * new site does not have is left out and reported, and the result is always
  * checked with `siteSpecSchema`. If a kept section makes the spec invalid for a
@@ -477,11 +481,41 @@ export interface CarryOverResult {
  */
 export function carryOverTeamWork(
   stored: SiteSpec,
-  fresh: SiteSpec,
+  written: SiteSpec,
+  options: { keepPageIds?: readonly string[] } = {},
 ): CarryOverResult {
-  const layout = layoutOf(fresh.pages);
-  const plan = planCarryOver(stored, layout);
-  const pageIds = new Set(fresh.pages.map((page) => page.id));
+  const keep = new Set(options.keepPageIds);
+  const whole = stored.pages.filter((page) => keep.has(page.id));
+  // A kept page wins over a new one with its id or address.
+  const freshPages = written.pages.filter(
+    (page) => !whole.some((k) => k.id === page.id || k.slug === page.slug),
+  );
+  const freshIds = new Set(freshPages.map((page) => page.id));
+  const pageIds = new Set([...freshIds, ...whole.map((page) => page.id)]);
+  const linksToKept = (link: SiteSpec["navigation"]["header"][number]) =>
+    link.target.kind === "page" &&
+    whole.some(
+      (page) => link.target.kind === "page" && page.id === link.target.pageId,
+    );
+  const menu = (area: "header" | "footer") => [
+    ...written.navigation[area].filter(
+      (link) => link.target.kind !== "page" || freshIds.has(link.target.pageId),
+    ),
+    ...stored.navigation[area].filter(linksToKept),
+  ];
+  const fresh: SiteSpec = {
+    ...written,
+    pages: freshPages,
+    navigation: { header: menu("header"), footer: menu("footer") },
+  };
+  const plan = planCarryOver(
+    { ...stored, pages: stored.pages.filter((page) => !keep.has(page.id)) },
+    [
+      ...layoutOf(fresh.pages),
+      // Their ids only, so a link to one is not taken for lost.
+      ...layoutOf(whole).map((page) => ({ ...page, sections: [] })),
+    ],
+  );
   const rewritten = (pages: SiteSpec["pages"]): SiteSpec => ({
     ...stored,
     meta: {
@@ -498,6 +532,20 @@ export function carryOverTeamWork(
   /** Ids (stored) the checks below left out. */
   const rejected = new Set<string>();
   const lost: CarryOverResult["lost"] = [...plan.linkLost];
+  // On a kept page, only a section whose link would break is left out.
+  const dangles = (section: Section) =>
+    sectionRefs(section).some(
+      (ref) => ref.kind === "page" && !pageIds.has(ref.id),
+    );
+  for (const page of whole) {
+    for (const section of page.sections.filter(dangles)) {
+      lost.push({ section, fromPage: page.title });
+    }
+  }
+  const keptPages = whole.map((page) => ({
+    ...page,
+    sections: page.sections.filter((section) => !dangles(section)),
+  }));
 
   // A fresh gallery points at the gallery the import fills (P8.6c). Its
   // pictures are not copied again, so with no stored gallery of that id it
@@ -539,7 +587,7 @@ export function carryOverTeamWork(
   // Check; when a kept section breaks the spec, leave out that section alone.
   const limit = plan.matched.length + plan.handMade.length + 1;
   for (let attempt = 0; attempt < limit; attempt += 1) {
-    const pages = assemble();
+    const pages = [...assemble(), ...keptPages];
     const parsed = siteSpecSchema.safeParse(rewritten(pages));
 
     if (parsed.success) {
@@ -578,8 +626,8 @@ export function carryOverTeamWork(
   }
   // Nothing sound could be carried over: the plain rewrite.
   return {
-    spec: siteSpecSchema.parse(rewritten(fresh.pages)),
-    pages: fresh.pages,
+    spec: siteSpecSchema.parse(rewritten([...fresh.pages, ...keptPages])),
+    pages: [...fresh.pages, ...keptPages],
     plan,
     lost: [
       ...plan.linkLost,

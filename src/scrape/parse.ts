@@ -83,10 +83,26 @@ export function absoluteHttp(href: string, base: string): string | null {
   }
 }
 
+/** What a link says: its text, `aria-label`, `title` and its pictures' `alt`. */
+function labelsOf(link: Node): string[] {
+  let text = "";
+  const alts: string[] = [];
+  for (const node of walk(link)) {
+    if (node.nodeName === "#text") text += node.value ?? "";
+    else if (node.tagName === "img") alts.push(attr(node, "alt") ?? "");
+  }
+  return [text, attr(link, "aria-label"), attr(link, "title"), ...alts]
+    .map((label) => (label ?? "").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
 export function extractPage(
   html: string,
   url: string,
-): Pick<ScrapedPage, "url" | "title" | "text" | "links" | "images"> {
+): Pick<
+  ScrapedPage,
+  "url" | "title" | "text" | "links" | "linkLabels" | "images"
+> {
   const document = parse(html) as unknown as Node;
   const nodes = [...walk(document)];
 
@@ -122,12 +138,17 @@ export function extractPage(
   flush();
 
   const links: string[] = [];
+  const linkLabels: Record<string, string[]> = {};
   const images: ScrapedImage[] = [];
   for (const node of nodes) {
     if (node.tagName === "a") {
       const href = attr(node, "href");
       const absolute = href ? absoluteHttp(href, base) : null;
-      if (absolute && !links.includes(absolute)) links.push(absolute);
+      if (!absolute) continue;
+      if (!links.includes(absolute)) links.push(absolute);
+      for (const label of labelsOf(node)) {
+        (linkLabels[absolute] ??= []).push(label);
+      }
     } else if (node.tagName === "img") {
       const src = attr(node, "src");
       const absolute = src ? absoluteHttp(src, base) : null;
@@ -137,5 +158,5 @@ export function extractPage(
     }
   }
 
-  return { url, title, text: lines.join("\n"), links, images };
+  return { url, title, text: lines.join("\n"), links, linkLabels, images };
 }

@@ -173,6 +173,7 @@ export function ImportScreen({ read, run, initialState }: ImportScreenProps) {
         <section className={styles.panel} aria-labelledby={ids.title}>
           {titled(UI.address.title)}
           <p>{UI.address.intro}</p>
+          <p>{UI.legal}</p>
           <form className={styles.form} onSubmit={submitAddress} noValidate>
             <div className={styles.field}>
               <label htmlFor={`${ids.title}-address`} className={styles.label}>

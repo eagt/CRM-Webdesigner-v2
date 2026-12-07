@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ImportScreen } from "@/crm/site-import/ImportScreen";
-import { FAILURE, UI } from "@/crm/site-import/strings";
+import { FAILURE, NOTES, UI } from "@/crm/site-import/strings";
 import type {
   ImportOutcome,
   ImportRequest,
@@ -104,6 +104,28 @@ describe("ImportScreen: the address", () => {
     expect(document.activeElement).toBe(shown1);
     expect(screen.getByRole("status").textContent).toBe(UI.reading.status);
     await act(async () => pending.resolve(READ_OK));
+  });
+});
+
+describe("ImportScreen: legal pages (X.11)", () => {
+  it("says before reading that legal pages are not imported, and passes axe", async () => {
+    const { container } = setup();
+    expect(screen.getByText(UI.legal)).toBeTruthy();
+    expect(UI.legal).toMatch(/do not import legal pages/i);
+    expect(UI.legal).toMatch(/privacy.*terms.*cookies.*data processing/i);
+    expect(UI.legal).toMatch(/client/i);
+    await expectNoA11yViolations(container);
+  });
+
+  it("lists the ones skipped after reading, and passes axe", async () => {
+    const note = NOTES.legal(2, "/privacy, /terms");
+    const view = setup(async () => ({ ...READ_OK, notes: [note] }));
+    fireEvent.change(field(), { target: { value: "fennel.example" } });
+    fireEvent.click(button(UI.address.submit));
+    await screen.findByRole("heading", { name: UI.title });
+    expect(screen.getByText(note)).toBeTruthy();
+    expect(note).toContain("/privacy, /terms");
+    await expectNoA11yViolations(view.container);
   });
 });
 

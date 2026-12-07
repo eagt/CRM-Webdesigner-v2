@@ -1,4 +1,5 @@
 import { guardedFetch, type NetworkOptions } from "./guard";
+import { isLegalPage } from "./legal";
 import { extractPage } from "./parse";
 import { isTimeout, readLimited } from "./read";
 import { ScrapeError, type Scraper, type ScrapedPage } from "./types";
@@ -11,7 +12,8 @@ import { ScrapeError, type Scraper, type ScrapedPage } from "./types";
  * place behind the same `Scraper` interface.
  *
  * Every request and redirect hop goes through `guardedFetch` (P7.8): no
- * private, internal or reserved address, at most `MAX_REDIRECTS` hops.
+ * private, internal or reserved address, at most `MAX_REDIRECTS` hops. A
+ * redirect to a legal page is not followed (X.11).
  */
 
 /**
@@ -77,6 +79,7 @@ export function createFetchScraper(options: FetchScraperOptions = {}): Scraper {
   const fetchImpl = guardedFetch({
     fetch: options.fetch,
     resolve: options.resolve,
+    refuse: (url) => isLegalPage(url.href),
   });
   const userAgent = options.userAgent ?? SCRAPER_USER_AGENT;
   const timeoutMs = options.timeoutMs ?? DEFAULT_PAGE_TIMEOUT_MS;

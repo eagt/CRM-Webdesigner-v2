@@ -35,13 +35,16 @@ export interface NetworkOptions {
 
 export interface GuardOptions extends NetworkOptions {
   maxRedirects?: number;
+  /** A redirect to an address this says yes to is not followed (X.11). */
+  refuse?: (url: URL) => boolean;
 }
 
 /**
  * A `fetch` that checks every address and every redirect hop, and gives the
  * address it ended on as `response.url`. Throws a `ScrapeError`
- * (`invalid-url`, `unsafe-address`, `too-many-redirects`, `network` when a
- * name does not resolve) or what the inner fetch throws.
+ * (`invalid-url`, `unsafe-address`, `too-many-redirects`, `legal-page` for a
+ * redirect `refuse` says yes to, `network` when a name does not resolve) or
+ * what the inner fetch throws.
  */
 export function guardedFetch(
   options: GuardOptions = {},
@@ -100,6 +103,13 @@ export function guardedFetch(
           "invalid-url",
           location,
           "The site redirected to an address that is not valid.",
+        );
+      }
+      if (options.refuse?.(current)) {
+        throw new ScrapeError(
+          "legal-page",
+          current.href,
+          "The site redirected to a legal page.",
         );
       }
     }

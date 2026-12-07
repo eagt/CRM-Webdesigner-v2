@@ -21,6 +21,8 @@ export interface ScrapedPage {
   text: string;
   /** Absolute http(s) addresses of the links, in page order, once each, without `#…`. */
   links: string[];
+  /** The text of the links to each address of `links` (X.11: to know legal pages). */
+  linkLabels?: Record<string, string[]>;
   images: ScrapedImage[];
 }
 
@@ -40,7 +42,8 @@ export type ScrapeErrorKind =
   | "network" // no answer at all
   | "needs-javascript" // P7.7: nearly empty, its text is written by a script (`requireReadableText`)
   | "unsafe-address" // P7.8: a private, internal or reserved address, or a port other than 80 and 443
-  | "too-many-redirects"; // P7.8: more than `MAX_REDIRECTS` hops
+  | "too-many-redirects" // P7.8: more than `MAX_REDIRECTS` hops
+  | "legal-page"; // X.11: a legal page, which is never opened
 
 export class ScrapeError extends Error {
   readonly kind: ScrapeErrorKind;
