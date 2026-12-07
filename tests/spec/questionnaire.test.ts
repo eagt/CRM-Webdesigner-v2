@@ -222,12 +222,12 @@ describe("services step", () => {
     ).toBe(false);
     expect(
       servicesStepSchema.safeParse({
-        items: [{ name: "a", description: "b".repeat(300) }],
+        items: [{ name: "a", description: "b".repeat(600) }],
       }).success,
     ).toBe(true);
     expect(
       servicesStepSchema.safeParse({
-        items: [{ name: "a", description: "b".repeat(301) }],
+        items: [{ name: "a", description: "b".repeat(601) }],
       }).success,
     ).toBe(false);
   });

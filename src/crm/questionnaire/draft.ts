@@ -14,7 +14,7 @@ import {
   type ToneVoice,
   type UploadedLogo,
 } from "@/spec";
-import { errorMessage, type ErrorKind } from "./strings";
+import { CHARACTERS, errorMessage, type ErrorKind } from "./strings";
 
 /**
  * What the form holds while a person types: plain strings (an empty field is
@@ -222,10 +222,15 @@ export function validateStep<S extends QuestionnaireStep>(
   for (const issue of result.error.issues) {
     const id = fieldPath(step, issue.path);
     if (id in errors) continue;
-    errors[id] = errorMessage(
-      messageKey(step, issue.path),
-      kindOf(issue, input),
-    );
+    const kind = kindOf(issue, input);
+    const text = valueAt(input, issue.path);
+    // Services say exactly how far over the limit the text is.
+    errors[id] =
+      step === "services" &&
+      issue.code === "too_big" &&
+      typeof text === "string"
+        ? CHARACTERS.over(text.trim().length, Number(issue.maximum))
+        : errorMessage(messageKey(step, issue.path), kind);
   }
   return { ok: false, errors };
 }

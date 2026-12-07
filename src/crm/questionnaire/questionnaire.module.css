@@ -316,6 +316,7 @@ textarea.control {
 
 .primaryButton,
 .secondaryButton,
+.dangerButton,
 .linkButton {
   min-width: var(--crm-target);
   min-height: var(--crm-target);
@@ -342,6 +343,14 @@ textarea.control {
   border-color: var(--crm-color-border);
   color: var(--crm-color-muted);
   cursor: not-allowed;
+}
+
+/* Removes something: red, and at the far end of its row. */
+.dangerButton {
+  justify-self: end;
+  border-color: var(--crm-color-error);
+  background: var(--crm-color-surface);
+  color: var(--crm-color-error);
 }
 
 .linkButton {

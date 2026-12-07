@@ -1,9 +1,10 @@
-import type {
-  AudienceGoal,
-  FontMood,
-  PageOption,
-  QuestionnaireStep,
-  ToneVoice,
+import {
+  QUESTIONNAIRE_LIMITS,
+  type AudienceGoal,
+  type FontMood,
+  type PageOption,
+  type QuestionnaireStep,
+  type ToneVoice,
 } from "@/spec";
 
 /**
@@ -25,7 +26,7 @@ export const STEP_LABELS: Record<QuestionnaireStep | "review", string> = {
 
 export const STEP_INTRO: Record<QuestionnaireStep | "review", string> = {
   business: "Tell us the basics. We use these words as the starting point.",
-  services: "What do you offer? Add the main things, one per line.",
+  services: `What do you offer? Add the main things, one per box. Each name can be up to ${QUESTIONNAIRE_LIMITS.serviceName} characters and each description up to ${QUESTIONNAIRE_LIMITS.serviceDescription}.`,
   audience: "Who is the site for, and what should a visitor do first?",
   tone: "How should the site sound?",
   pages: "Which pages do you want?",
@@ -224,6 +225,15 @@ export const LANGUAGE_LABELS: Record<string, string> = {
 // ---------------------------------------------------------------------------
 // Errors
 // ---------------------------------------------------------------------------
+
+/** Character limits, for the fields that count them. */
+export const CHARACTERS = {
+  count: (length: number, max: number) => `${length} of ${max} characters`,
+  reached: (max: number) =>
+    `You have reached the maximum of ${max} characters for this field.`,
+  over: (length: number, max: number) =>
+    `${length} of ${max} characters. Remove ${length - max}.`,
+};
 
 export type ErrorKind = "required" | "tooLong" | "invalid";
 
