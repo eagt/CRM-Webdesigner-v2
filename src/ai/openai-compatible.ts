@@ -38,6 +38,8 @@ import {
   type ClaudeMessage,
   type ClaudeMessageParams,
 } from "./client";
+import { localFetch } from "./local-fetch";
+import { isLocalBaseUrl } from "./providers";
 
 export interface OpenAiCompatibleOptions {
   /** Without `/chat/completions`, e.g. `https://openrouter.ai/api/v1`. Validate it with `normaliseBaseUrl` first. */
@@ -53,6 +55,7 @@ type ChatToolCall = {
   id: string;
   type: "function";
   function: { name: string; arguments: string };
+  extra_content?: unknown;
 };
 
 type ChatMessage =
@@ -96,6 +99,10 @@ export function toChatRequest(params: ClaudeMessageParams): {
             name: block.name,
             arguments: JSON.stringify(block.input ?? {}),
           },
+          // Gemini refuses a correction without its "thought signature".
+          ...(block.extra_content === undefined
+            ? {}
+            : { extra_content: block.extra_content }),
         }));
       messages.push({
         role: "assistant",
@@ -209,6 +216,9 @@ export function fromChatResponse(
           : `call_${index}`,
       name: fn.name,
       input,
+      ...(isRecord(call) && call.extra_content !== undefined
+        ? { extra_content: call.extra_content }
+        : {}),
     });
   }
 
@@ -288,18 +298,41 @@ function redact(message: string, apiKey: string | undefined): string {
   return apiKey ? message.split(apiKey).join("[key]") : message;
 }
 
+/** How long a service on this machine gets for one answer: ten minutes. */
+export const LOCAL_TIMEOUT_MS = 600_000;
+
+/**
+ * Gemini's models think before they write, and the thinking uses the answer's
+ * token limit, so an import was cut off. Asked to think less, one takes about
+ * 50 s, too close to the usual 60 s.
+ */
+export const GEMINI_TIMEOUT_MS = 120_000;
+const isGemini = (baseUrl: string) =>
+  URL.parse(baseUrl)?.hostname === "generativelanguage.googleapis.com";
+
 export function createOpenAiCompatibleClient(
   options: OpenAiCompatibleOptions,
 ): ClaudeClient {
   if (typeof window !== "undefined") {
     throw new Error("The AI client must only be created on the server");
   }
-  const doFetch = options.fetch ?? fetch;
+  // A model on this machine is slow, and sending a request again after it ran
+  // out of time would only start the answer from nothing.
+  const local = isLocalBaseUrl(options.baseUrl);
+  const doFetch = options.fetch ?? (local ? localFetch : fetch);
   const baseUrl = options.baseUrl.replace(/\/+$/, "");
   const apiKey = options.apiKey?.trim();
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const gemini = isGemini(baseUrl);
+  const timeoutMs =
+    options.timeoutMs ??
+    (local
+      ? LOCAL_TIMEOUT_MS
+      : gemini
+        ? GEMINI_TIMEOUT_MS
+        : DEFAULT_TIMEOUT_MS);
 
   return {
+    local,
     messages: {
       async create(params) {
         let response: Response;
@@ -310,7 +343,10 @@ export function createOpenAiCompatibleClient(
               "content-type": "application/json",
               ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
             },
-            body: JSON.stringify(toChatRequest(params).body),
+            body: JSON.stringify({
+              ...toChatRequest(params).body,
+              ...(gemini ? { reasoning_effort: "low" } : {}),
+            }),
             signal: AbortSignal.timeout(timeoutMs),
             // A redirect could carry the key to another host.
             redirect: "error",
@@ -324,7 +360,7 @@ export function createOpenAiCompatibleClient(
             timedOut
               ? `The AI service did not answer within ${timeoutMs} ms`
               : "The AI service could not be reached",
-            { retryable: true, cause },
+            { retryable: !(local && timedOut), cause },
           );
         }
 

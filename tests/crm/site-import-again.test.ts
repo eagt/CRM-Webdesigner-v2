@@ -848,3 +848,17 @@ describe("mergeRedirects", () => {
     ]);
   });
 });
+
+describe("importSiteAgain: how long the AI gets", () => {
+  it("a service on this machine may still be writing after five minutes", async () => {
+    let looked = 0;
+    const out = await importSiteAgain(
+      deps({
+        ai: { client: Object.assign(ai(), { local: true }) },
+        clock: () => (looked++ === 0 ? 0 : 300_000),
+      }),
+      again(),
+    );
+    expect(out.ok).toBe(true);
+  });
+});

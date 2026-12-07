@@ -18,7 +18,14 @@ export interface ClaudeTool {
 
 export type ClaudeContentBlock =
   | { type: "text"; text: string }
-  | { type: "tool_use"; id: string; name: string; input: unknown }
+  | {
+      type: "tool_use";
+      id: string;
+      name: string;
+      input: unknown;
+      /** Another service's data on its own call, sent back with it (Gemini). */
+      extra_content?: unknown;
+    }
   | {
       type: "tool_result";
       tool_use_id: string;
@@ -52,6 +59,8 @@ export interface ClaudeMessage {
 }
 
 export interface ClaudeClient {
+  /** The service runs on this machine: slow, and no host ends the request. */
+  readonly local?: boolean;
   messages: { create(params: ClaudeMessageParams): Promise<ClaudeMessage> };
 }
 

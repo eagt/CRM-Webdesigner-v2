@@ -679,3 +679,30 @@ describe("importSite: the site", () => {
     expect(out.ok).toBe(true);
   });
 });
+
+describe("importSite: how long the AI gets", () => {
+  /** The import starts at 0; every later look at the clock is `later`. */
+  async function importAt(later: number, local: boolean) {
+    const { address, site } = await readBakery();
+    let looked = 0;
+    return importSite(
+      deps({
+        ai: { client: Object.assign(ai(), local ? { local } : {}) },
+        clock: () => (looked++ === 0 ? 0 : later),
+      }),
+      { address, site, style: choiceFor(site) },
+    );
+  }
+
+  it("a service on this machine may still be writing after five minutes", async () => {
+    expect((await importAt(300_000, true)).ok).toBe(true);
+  });
+
+  it("a hosted service may not", async () => {
+    expect(await importAt(200_000, false)).toEqual(failure("ai_failed"));
+  });
+
+  it("a service on this machine is stopped at ten minutes", async () => {
+    expect(await importAt(600_000, true)).toEqual(failure("ai_failed"));
+  });
+});

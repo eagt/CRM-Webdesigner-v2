@@ -104,8 +104,9 @@ export const FAILURE_CODES = [
   "limit_site",
   /** Another request for this site is still running (another tab, say). */
   "busy",
-  // The four `AiGenerationError` codes:
+  // The `AiGenerationError` codes:
   "api_error",
+  "timeout",
   "no_output",
   "truncated",
   "invalid_output",

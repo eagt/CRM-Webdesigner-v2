@@ -1,8 +1,10 @@
-// Local development setup: a local admin, one project and an email sender, so a
-// fresh `pnpm db:reset` can be made usable with one command (`pnpm db:dev-setup`).
+// Local development setup: a local admin, one project, an email sender and the local
+// AI service, so a fresh `pnpm db:reset` is usable after one command
+// (`pnpm db:dev-setup`).
 // Safe to run again. Refuses to run unless .env.local points at this machine.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { setUpLocalAi } from "./ai-provider.mjs";
 
 const env = Object.fromEntries(
   readFileSync(".env.local", "utf8")
@@ -20,7 +22,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(url)) {
 }
 
 const EMAIL = "admin@local.test";
-const PASSWORD = "local-admin-pass-1";
+const PASSWORD = "1234567890";
 const container = "supabase_db_webdesigner-crm";
 const sql = (q) =>
   execFileSync(
@@ -48,6 +50,14 @@ if (!userId) {
   });
   if (!res.ok) throw new Error(`creating the admin failed: ${res.status}`);
   userId = (await res.json()).id;
+} else {
+  // A test run can recreate this user with another password: set it again.
+  const res = await fetch(`${url}/auth/v1/admin/users/${userId}`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ password: PASSWORD, email_confirm: true }),
+  });
+  if (!res.ok) throw new Error(`resetting the password failed: ${res.status}`);
 }
 
 const org = sql("select id from organisations order by created_at limit 1");
@@ -61,6 +71,10 @@ sql(
 );
 sql(
   `update organisation_settings set email_sender_address='crm@example.com', email_sender_name=coalesce(email_sender_name,'Webdesigner CRM') where organisation_id='${org}'`,
+);
+
+console.log(
+  await setUpLocalAi({ env, sql, fetch, organisationId: org, userId }),
 );
 
 console.log(`Local setup done. Sign in with ${EMAIL} / ${PASSWORD}`);

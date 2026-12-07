@@ -208,6 +208,7 @@ describe("retryRequest", () => {
     const request = rewriteSection(site(3), "sec_home_hero");
     for (const code of [
       "api_error",
+      "timeout",
       "no_output",
       "truncated",
       "invalid_output",

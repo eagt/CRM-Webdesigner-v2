@@ -3,6 +3,7 @@ export * from "./carry-over";
 export * from "./client";
 export * from "./content";
 export * from "./generate";
+export * from "./local-fetch";
 export * from "./openai-compatible";
 export * from "./prompt";
 export * from "./providers";

@@ -36,7 +36,7 @@ import {
 import { uploadLimitBytes } from "../media/limits";
 import { getOrganisationSettings } from "../organisation-settings-repository";
 import { createSite } from "../site-repository";
-import { withDeadline } from "./deadline";
+import { aiBudgets, withDeadline } from "./deadline";
 import {
   crawlNotes,
   ImportStop,
@@ -70,17 +70,13 @@ import type { ImportOutcome, ReadOutcome } from "./types";
  *
  * Time: the page's `maxDuration` is 300 s, the most Vercel Hobby allows.
  * Reading is bounded by the crawl (60 s, plus one page's 10 s) and the
- * stylesheets (5 of 5 s). Importing gives the AI a deadline
- * (`AI_MAPPING_BUDGET_MS` for the mapping, `AI_BUDGET_MS` for everything),
+ * stylesheets (5 of 5 s). Importing gives the AI a deadline (`aiBudgets`:
+ * longer for a service on this machine),
  * the pictures have their own 45 s, and the save is one call.
  */
 
 /** Under Next's 1 MB limit for a server action's request, with the rest of it. */
 export const MAX_EXTRACT_BYTES = 600_000;
-/** From the start of `importSite`: the mapping's AI calls end by then. */
-export const AI_MAPPING_BUDGET_MS = 180_000;
-/** From the start of `importSite`: every AI call (the alt text too) ends by then. */
-export const AI_BUDGET_MS = 250_000;
 /** The address field: an address longer than a browser takes is not one. */
 const MAX_ADDRESS = 2_048;
 
@@ -278,6 +274,7 @@ export async function importSite(
 
   const clock = deps.clock ?? Date.now;
   const started = clock();
+  const budgets = aiBudgets(ai.client);
   const spent: TokenUsage = { inputTokens: 0, outputTokens: 0, calls: 0 };
   let siteId: string | undefined;
   const retry = {
@@ -289,7 +286,7 @@ export async function importSite(
   try {
     const { site, style } = parsed.data;
     const mapped = await mapScrapedSite({
-      client: withDeadline(ai.client, started + AI_MAPPING_BUDGET_MS, clock),
+      client: withDeadline(ai.client, started + budgets.mapping, clock),
       ...(ai.model ? { model: ai.model } : {}),
       site,
       template: DEFAULT_TEMPLATE,
@@ -307,7 +304,7 @@ export async function importSite(
       limitBytes,
       ...(deps.network ?? {}),
       ai: {
-        client: withDeadline(ai.client, started + AI_BUDGET_MS, clock),
+        client: withDeadline(ai.client, started + budgets.all, clock),
         ...(ai.model ? { model: ai.model } : {}),
         ...retry,
       },

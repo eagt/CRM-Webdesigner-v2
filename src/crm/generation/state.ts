@@ -107,6 +107,7 @@ const RETRYABLE: Record<FailureCode, boolean> = {
   limit_site: false,
   busy: true,
   api_error: true,
+  timeout: true,
   no_output: true,
   truncated: true,
   invalid_output: true,
