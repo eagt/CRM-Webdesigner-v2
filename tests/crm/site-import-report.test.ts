@@ -8,7 +8,7 @@ import {
   ImportStop,
   textNotes,
 } from "@/crm/site-import/report";
-import { FAILURE } from "@/crm/site-import/strings";
+import { FAILURE, NOTES } from "@/crm/site-import/strings";
 import {
   ScrapeError,
   type CrawlResult,
@@ -279,5 +279,29 @@ describe("textNotes", () => {
         ]),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("legal pages (X.11)", () => {
+  it("lists every page left to the client, however many", () => {
+    const paths = ["/privacy", "/terms", "/cookies", "/gdpr", "/legal"];
+    const urls = [...paths, "/disclaimer"].map((p) => `https://a.example${p}`);
+    expect(
+      crawlNotes({
+        pages: [],
+        stoppedBy: null,
+        skipped: urls.map((url) => ({ url, reason: "legal" as const })),
+      }),
+    ).toEqual([
+      NOTES.legal(6, "/privacy, /terms, /cookies, /gdpr, /legal, /disclaimer"),
+    ]);
+  });
+
+  it("says why an address that is itself a legal page is not imported", () => {
+    const failure = importFailure(
+      new ScrapeError("legal-page", "https://a.example/privacy", "x"),
+    );
+    expect(failure.code).toBe("legal_page");
+    expect(failure.body).toMatch(/home page/i);
   });
 });

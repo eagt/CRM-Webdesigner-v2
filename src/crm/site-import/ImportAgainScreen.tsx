@@ -164,6 +164,7 @@ export function ImportAgainScreen({
             </ul>
           </section>
           <p>{UI.again.replaced}</p>
+          <p>{UI.legal}</p>
           <div className={styles.buttons}>
             <button
               type="button"

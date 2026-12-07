@@ -6,7 +6,7 @@ import {
   type TokenUsage,
 } from "@/ai";
 import { notKeptWarning } from "../generation/strings";
-import { siteExtractSchema } from "@/scrape";
+import { isLegalPage, siteExtractSchema } from "@/scrape";
 import {
   blogPage,
   categoryLists,
@@ -65,6 +65,9 @@ import type { ImportAgainOutcome, ReadAgainOutcome } from "./types";
  *   colours are not read again, so there is no confirm step), the source, the
  *   media library and every section's pictures, hidden sections and sections
  *   added by hand (`carryOverTeamWork`).
+ * - Legal pages (X.11): the old site's are never read, and every legal page
+ *   of the stored site is kept whole with its menu links, whether added by
+ *   hand or imported before: it is the client's text.
  * - Pictures: none are copied again (`NOTES.picturesKept`). The library holds
  *   the first import's pictures and the team's, and the time budget stays
  *   inside one function call.
@@ -172,6 +175,15 @@ export function blogAddresses(spec: SiteSpec): string[] {
   return [...new Set([...under(page.slug), ...under("")])];
 }
 
+/** The stored site's legal pages (X.11), by their address or title. */
+function legalPages(spec: SiteSpec, sourceUrl: URL): SiteSpec["pages"] {
+  return spec.pages.filter(
+    (page) =>
+      page.slug !== "" &&
+      isLegalPage(new URL(`/${page.slug}`, sourceUrl).href, [page.title]),
+  );
+}
+
 /** Step 2: write the site again from what step 1 read, keep the team's work, save. */
 export async function importSiteAgain(
   deps: ImportDeps,
@@ -216,6 +228,7 @@ export async function importSiteAgain(
   const spent: TokenUsage = { inputTokens: 0, outputTokens: 0, calls: 0 };
   try {
     const stored = site.current.spec;
+    const legal = legalPages(stored, url);
     const mapped = await mapScrapedSite({
       client: withDeadline(
         ai.client,
@@ -225,7 +238,7 @@ export async function importSiteAgain(
       ...(ai.model ? { model: ai.model } : {}),
       site: parsed.data.site,
       template: findTemplate(stored.design.template) ?? DEFAULT_TEMPLATE,
-      reserved: blogAddresses(stored),
+      reserved: [...blogAddresses(stored), ...legal.map((page) => page.slug)],
       sourceUrl: url.href,
       siteId,
       updatedBy: actor.authorId,
@@ -237,7 +250,9 @@ export async function importSiteAgain(
     });
     addUsage(spent, mapped.usage);
 
-    const carried = carryOverTeamWork(stored, mapped.spec);
+    const carried = carryOverTeamWork(stored, mapped.spec, {
+      keepPageIds: legal.map((page) => page.id),
+    });
     const merged = siteSpecSchema.safeParse({
       ...carried.spec,
       redirects: mergeRedirects(carried.spec, mapped.spec.redirects),
@@ -264,6 +279,14 @@ export async function importSiteAgain(
         ...mapped.warnings,
         ...carried.lost.map((l) => notKeptWarning(l.section.type, l.fromPage)),
         ...(hiding > 0 ? [NOTES.redirectsHidingPages(hiding)] : []),
+        ...(legal.length > 0
+          ? [
+              NOTES.legalKept(
+                legal.length,
+                legal.map((page) => `/${page.slug}`).join(", "),
+              ),
+            ]
+          : []),
         NOTES.picturesKept,
       ],
       usage: { ...spent },

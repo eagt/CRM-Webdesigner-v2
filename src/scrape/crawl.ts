@@ -1,5 +1,6 @@
 import { assertSafeUrl } from "./address";
 import { httpUrl } from "./fetch-scraper";
+import { isLegalPage } from "./legal";
 import type { Robots } from "./robots";
 import { ScrapeError, type ScrapedPage, type Scraper } from "./types";
 
@@ -16,6 +17,11 @@ import { ScrapeError, type ScrapedPage, type Scraper } from "./types";
  * robots.txt, which must also allow the page landed on. Still one origin:
  * links back to the address given are on another origin and are not
  * followed. A page whose final address was already read is not kept twice.
+ *
+ * Legal pages (X.11, `isLegalPage`: by address or link text) are never
+ * requested, do not count towards the page limit, and are listed as skipped
+ * with the reason `legal`, files among them. A start address that is one is
+ * refused (`legal-page`).
  */
 
 export interface CrawlOptions {
@@ -32,7 +38,7 @@ export interface CrawlOptions {
 
 export interface SkippedPage {
   url: string;
-  reason: "robots" | "error";
+  reason: "robots" | "error" | "legal";
   error?: ScrapeError;
 }
 
@@ -68,6 +74,9 @@ export async function crawlSite(
   // P7.8: the scraper and robots.txt check every request; refusing here too
   // means nothing at all is asked of an unsafe start.
   assertSafeUrl(first);
+  if (isLegalPage(first.href)) {
+    throw new ScrapeError("legal-page", first.href, "This is a legal page.");
+  }
   let origin = first.origin;
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
   const budget = options.timeBudgetMs ?? DEFAULT_TIME_BUDGET_MS;
@@ -82,6 +91,13 @@ export async function crawlSite(
   /** The final addresses of the pages kept. */
   const read = new Set<string>();
   let stoppedBy: CrawlResult["stoppedBy"] = null;
+  /** Keys of the legal pages found. */
+  const legal = new Set<string>();
+  const leave = (id: string, url: string) => {
+    if (legal.has(id)) return;
+    legal.add(id);
+    skipped.push({ url, reason: "legal" });
+  };
 
   while (queue.length > 0) {
     if (pages.length >= maxPages) {
@@ -110,6 +126,10 @@ export async function crawlSite(
       page = await options.scraper.scrape(url);
     } catch (error) {
       if (isFirst) throw error;
+      if (error instanceof ScrapeError && error.kind === "legal-page") {
+        leave(key(url), url);
+        continue;
+      }
       skipped.push({
         url,
         reason: "error",
@@ -144,11 +164,20 @@ export async function crawlSite(
       } catch {
         continue;
       }
-      if (target.origin !== origin || FILE.test(target.pathname)) continue;
+      if (target.origin !== origin) continue;
       const id = key(target.href);
-      if (seen.has(id)) continue;
-      seen.add(id);
       target.hash = "";
+      if (isLegalPage(target.href, page.linkLabels?.[link])) {
+        // It may be waiting already, from a link whose text did not say.
+        const waiting = queue.findIndex((url) => key(url) === id);
+        if (waiting >= 0) queue.splice(waiting, 1);
+        else if (seen.has(id)) continue; // Read before anything said so.
+        seen.add(id);
+        leave(id, target.href);
+        continue;
+      }
+      if (FILE.test(target.pathname) || seen.has(id)) continue;
+      seen.add(id);
       queue.push(target.href);
     }
   }

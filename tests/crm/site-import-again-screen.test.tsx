@@ -61,6 +61,9 @@ describe("ImportAgainScreen", () => {
     for (const line of UI.again.kept)
       expect(screen.getByText(line)).toBeTruthy();
     expect(screen.getByText(UI.again.replaced)).toBeTruthy();
+    // X.11: said before reading.
+    expect(screen.getByText(UI.legal)).toBeTruthy();
+    expect(UI.again.kept.some((line) => /legal pages/i.test(line))).toBe(true);
     expect(button("Import Again")).toBeTruthy();
     expect(
       screen

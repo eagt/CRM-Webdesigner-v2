@@ -64,6 +64,10 @@ export const UI = {
       `We could not read a font from the site, so the template's ${family} is suggested.`,
   },
 
+  /** X.11: said on both import screens before anything is read. */
+  legal:
+    "We do not import legal pages, such as privacy, terms, cookies and data processing pages. The client supplies that text, so tell them before you start. A site with a contact form normally needs a privacy notice before it is published.",
+
   accept: "Accept and Generate",
   reset: "Reset to Suggestions",
 
@@ -114,7 +118,8 @@ export const UI = {
     kept: [
       "The colours, fonts and template.",
       "The pictures, and the sections you hid or added by hand.",
-      "The redirects you already have. Old addresses with no redirect get one.",
+      "The redirects you already have. Old addresses of pages we read get one if they have none.",
+      "Legal pages already on this site, such as a privacy notice.",
     ],
     replaced:
       "The pages' text and the menu are written again, so changes made to the text by hand are replaced.",
@@ -187,6 +192,10 @@ export const FAILURE: Record<
   unsafe_address: {
     title: "That address points to a private network",
     body: "The importer reads public websites only. It does not read addresses inside a private network or on our own servers, or a site on an unusual port. Enter the site's public address, such as https://example.com.",
+  },
+  legal_page: {
+    title: "That is a legal page",
+    body: "We do not import legal pages: the client supplies that text. Nothing was read. Enter the address of the site's home page instead.",
   },
   too_many_redirects: {
     title: "The site kept sending us to other addresses",
@@ -265,6 +274,12 @@ export const NOTES = {
     `Only the first ${read} pages were read, the most one import reads. Add any other pages in the editor.`,
   timeLimit: (seconds: number, read: number) =>
     `Reading stopped after ${seconds} seconds, the longest one import may take, so only ${read === 1 ? "one page was" : `${read} pages were`} read. Add any other pages in the editor.`,
+  /** X.11. */
+  legal: (count: number, list: string) =>
+    `${count === 1 ? "One legal page was" : `${count} legal pages were`} not opened or copied: ${list}. The client must supply ${count === 1 ? "that text" : "those texts"}.`,
+  /** X.11: legal pages Import Again left as they were. */
+  legalKept: (count: number, list: string) =>
+    `${count === 1 ? "One legal page was" : `${count} legal pages were`} kept as ${count === 1 ? "it was" : "they were"}: ${list}. Check that the text is the client's own.`,
   robots: (count: number, list: string) =>
     `${pages(count)} ${count === 1 ? "was" : "were"} not read because the site's robots.txt asks importers not to: ${list}.`,
   timedOut: (count: number, list: string) =>
