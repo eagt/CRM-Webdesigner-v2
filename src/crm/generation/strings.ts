@@ -145,6 +145,10 @@ export const FAILURE: Record<FailureCode, { title: string; body: string }> = {
     title: "The AI service did not answer",
     body: "It may be busy. Nothing was changed. Try again in a moment.",
   },
+  timeout: {
+    title: "The AI took too long",
+    body: "It did not finish writing in time. Nothing was changed. Try again, or use a faster model.",
+  },
   no_output: {
     title: "The AI did not write anything",
     body: "It declined or gave no text. Nothing was changed. Try again; if it keeps happening, make your descriptions simpler.",

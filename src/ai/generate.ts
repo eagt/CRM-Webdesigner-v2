@@ -41,6 +41,8 @@ import { buildRequest, TOOL_NAME } from "./prompt";
 export type AiErrorCode =
   /** The API failed and retries ran out (see `cause`), or it refused the request. */
   | "api_error"
+  /** No answer in time (the request and any retries). */
+  | "timeout"
   /** The model answered without calling the tool (a refusal, or plain text). */
   | "no_output"
   /** The answer was cut off by the token limit: raise `maxTokens`. */
@@ -183,7 +185,9 @@ export async function runForcedTool<T>(
       );
     } catch (cause) {
       throw new AiGenerationError(
-        "api_error",
+        cause instanceof ClaudeApiError && cause.kind === "timeout"
+          ? "timeout"
+          : "api_error",
         cause instanceof Error ? cause.message : "The AI request failed",
         { usage, cause },
       );

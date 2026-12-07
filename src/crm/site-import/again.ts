@@ -28,11 +28,10 @@ import { mayStartWriting } from "../generation/permission";
 import { getOrganisationSettings } from "../organisation-settings-repository";
 import { getSite, saveSite } from "../site-repository";
 import type { Site } from "../sites";
-import { withDeadline } from "./deadline";
+import { aiBudgets, withDeadline } from "./deadline";
 import { ImportStop } from "./report";
 import {
   addUsage,
-  AI_MAPPING_BUDGET_MS,
   failed,
   LIMIT_CODE,
   readAt,
@@ -218,7 +217,11 @@ export async function importSiteAgain(
   try {
     const stored = site.current.spec;
     const mapped = await mapScrapedSite({
-      client: withDeadline(ai.client, started + AI_MAPPING_BUDGET_MS, clock),
+      client: withDeadline(
+        ai.client,
+        started + aiBudgets(ai.client).mapping,
+        clock,
+      ),
       ...(ai.model ? { model: ai.model } : {}),
       site: parsed.data.site,
       template: findTemplate(stored.design.template) ?? DEFAULT_TEMPLATE,

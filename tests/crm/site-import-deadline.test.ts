@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ClaudeApiError, type ClaudeClient, type ClaudeMessage } from "@/ai";
-import { withDeadline } from "@/crm/site-import/deadline";
+import {
+  ClaudeApiError,
+  type ClaudeClient,
+  type ClaudeMessage,
+  createOpenAiCompatibleClient,
+} from "@/ai";
+import { aiBudgets, withDeadline } from "@/crm/site-import/deadline";
 
 // P7.10: the import's AI calls must end inside the function's time limit
 // (Vercel Hobby: 300 s). The client's own timeout is 60 s a call, and a
@@ -76,5 +81,29 @@ describe("withDeadline", () => {
       () => 0,
     );
     await expect(client.messages.create(params)).rejects.toBe(failure);
+  });
+});
+
+// A model on this machine is slow, and no host ends its requests.
+describe("aiBudgets", () => {
+  it("gives a hosted service three minutes for the text, about four in all", () => {
+    expect(aiBudgets({ messages: { create: vi.fn() } })).toEqual({
+      mapping: 180_000,
+      all: 250_000,
+    });
+  });
+
+  it("gives a service on this machine ten minutes, fifteen in all", () => {
+    const client = createOpenAiCompatibleClient({
+      baseUrl: "http://localhost:11434/v1",
+    });
+    expect(aiBudgets(client)).toEqual({ mapping: 600_000, all: 900_000 });
+  });
+
+  it("does not count a remote OpenAI-compatible service as local", () => {
+    const client = createOpenAiCompatibleClient({
+      baseUrl: "https://llm.example.test/v1",
+    });
+    expect(aiBudgets(client).mapping).toBe(180_000);
   });
 });

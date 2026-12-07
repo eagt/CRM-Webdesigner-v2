@@ -157,6 +157,10 @@ CI runs the **full suite on every PR** and is the final gate. Local runs are sco
 
 When the owner is going to test a change by hand, set up the local stack without being asked, in this order: Docker running, `pnpm db:start` if not up, Mailpit container `mailpit-crm` running (`docker run -d --name mailpit-crm --restart unless-stopped -p 1025:1025 -p 8025:8025 axllent/mailpit` if missing), `pnpm db:dev-setup` (always, after any `pnpm db:reset`), then `pnpm dev` if port 3000 is free. Check that `.env.local` points at the local database before anything else. Then say the address and the sign-in (`admin@local.test`). Test on local before pushing or opening a pull request for a change the owner wants to try.
 
+## Manual test instructions
+
+When the owner asks how to test or use something by hand, give numbered steps that assume no prior knowledge. For each step, say exactly what to do: which terminal or browser, which folder, the exact command or address to type, the exact value for each field (email, password), the button to click, and what the owner should see afterwards. Never write "if you already did X" or "skip if running". Give the full sequence every time, and say what to do if a step fails. Give the sign-in address (`http://localhost:3000/sign-in`) and the credentials (`admin@local.test` / `1234567890`), not just the home address, which shows only a heading. Keep each step to one action.
+
 ## Commands
 
 ```
@@ -175,7 +179,7 @@ db:start:       pnpm db:start       (local Supabase in Docker; needs Docker runn
 db:stop:        pnpm db:stop
 db:status:      pnpm db:status      (prints the local URLs and keys for .env.local)
 db:reset:       pnpm db:reset       (re-applies supabase/migrations, then supabase/seed.sql)
-db:dev-setup:   pnpm db:dev-setup   (local only, safe to repeat: admin@local.test, one project, email sender; run after db:reset; refuses a non-local .env.local)
+db:dev-setup:   pnpm db:dev-setup   (local only, safe to repeat: admin@local.test, one project, email sender, Ollama AI service; run after db:reset; refuses a non-local .env.local)
 db:types:       pnpm db:types       (regenerates src/types/database.types.ts; run after every migration)
 ```
 

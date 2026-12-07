@@ -1,3 +1,4 @@
+import { FAILURE } from "@/crm/generation/strings";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiGenerationError } from "@/ai";
@@ -282,6 +283,7 @@ describe("outcomeFor", () => {
   it("maps each AI error to its own code and reports the tokens it spent", () => {
     for (const code of [
       "api_error",
+      "timeout",
       "no_output",
       "truncated",
       "invalid_output",
@@ -392,5 +394,14 @@ describe("siteIsWritten", () => {
       pages: written.pages.map((page) => ({ ...page, sections: [] })),
     };
     expect(siteIsWritten(answersOnly)).toBe(false);
+  });
+});
+
+describe("the timeout message", () => {
+  it("says the model took too long, not that it may be busy", () => {
+    expect(FAILURE.timeout).toEqual({
+      title: "The AI took too long",
+      body: "It did not finish writing in time. Nothing was changed. Try again, or use a faster model.",
+    });
   });
 });
