@@ -123,3 +123,69 @@ export function showSelection(
   if (options.scroll) element.scrollIntoView({ block: "start" });
   return true;
 }
+
+/** Elements that must be made afresh: changing their parts does not reload them. */
+const REPLACE_WHOLE = new Set(["VIDEO", "AUDIO", "PICTURE", "IFRAME"]);
+
+function copyAttributes(from: Element, to: Element) {
+  for (const { name } of [...to.attributes]) {
+    if (!from.hasAttribute(name)) to.removeAttribute(name);
+  }
+  for (const { name, value } of [...from.attributes]) {
+    if (to.getAttribute(name) !== value) to.setAttribute(name, value);
+  }
+}
+
+function patchChildren(current: Node, next: Node, doc: Document) {
+  [...next.childNodes].forEach((wanted, index) => {
+    const have = current.childNodes[index];
+    if (!have) {
+      current.appendChild(doc.importNode(wanted, true));
+    } else if (have.isEqualNode(wanted)) {
+      return;
+    } else if (
+      have.nodeName !== wanted.nodeName ||
+      REPLACE_WHOLE.has(have.nodeName)
+    ) {
+      current.replaceChild(doc.importNode(wanted, true), have);
+    } else if (have.nodeType === have.ELEMENT_NODE) {
+      copyAttributes(wanted as Element, have as Element);
+      patchChildren(have, wanted, doc);
+    } else {
+      have.nodeValue = wanted.nodeValue;
+    }
+  });
+  while (current.childNodes.length > next.childNodes.length) {
+    current.removeChild(current.lastChild!);
+  }
+}
+
+/**
+ * Changes the loaded preview into `html` in place, leaving what is the same
+ * untouched, so the page does not move, flash or lose its pictures. The
+ * document and its root element stay, with the listeners on them.
+ */
+export function patchDocument(doc: Document, html: string) {
+  const next = new DOMParser().parseFromString(html, "text/html");
+  copyAttributes(next.documentElement, doc.documentElement);
+  copyAttributes(next.head, doc.head);
+  patchChildren(doc.head, next.head, doc);
+  copyAttributes(next.body, doc.body);
+  patchChildren(doc.body, next.body, doc);
+}
+
+/**
+ * Scrolls the preview to a section only when none of it is on screen. Only the
+ * frame moves: `scrollIntoView` would move the editor's own page too.
+ */
+export function revealSection(
+  doc: Document,
+  plan: PagePlan,
+  sectionId: string,
+) {
+  const element = findSectionElement(doc, plan, sectionId);
+  const view = doc.defaultView;
+  if (!element || !view) return;
+  const { top, bottom } = element.getBoundingClientRect();
+  if (bottom <= 0 || top >= view.innerHeight) view.scrollBy(0, top);
+}

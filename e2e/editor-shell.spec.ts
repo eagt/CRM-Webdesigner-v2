@@ -432,6 +432,15 @@ test("reorder by dragging a row onto another", async ({ page }) => {
   );
 });
 
+/**
+ * What the preview shows now. An edit changes the loaded page in place, so the
+ * frame's `srcdoc` is only what it was first loaded with.
+ */
+const shownHtml = (page: Page) =>
+  previewFrame(page)
+    .locator("html")
+    .evaluate((node) => `<!DOCTYPE html>${node.outerHTML}`);
+
 test("add a section after the selected one, then change its layout", async ({
   page,
 }) => {
@@ -455,8 +464,7 @@ test("add a section after the selected one, then change its layout", async ({
   ).toHaveCount(1);
 
   // The layout of the new section, by keyboard.
-  const frame = page.locator('iframe[title^="Preview of the"]');
-  const before = await frame.getAttribute("srcdoc");
+  const before = await shownHtml(page);
   const layout = page.getByLabel("Layout of Services");
   await expect(layout).toHaveValue("grid");
   await layout.focus();
@@ -465,7 +473,7 @@ test("add a section after the selected one, then change its layout", async ({
     "Services layout changed to List.",
   );
   await expect(layout).toBeFocused();
-  await expect.poll(() => frame.getAttribute("srcdoc")).not.toBe(before);
+  await expect.poll(() => shownHtml(page)).not.toBe(before);
   await expect(
     previewFrame(page).getByRole("heading", { name: "Our services" }),
   ).toBeVisible();
@@ -564,7 +572,7 @@ test("the edited editor and the edited site meet WCAG 2.2 AA (axe, with contrast
   // The edited preview (starter content included), in a page of its own.
   const frame = page.locator('iframe[title^="Preview of the"]');
   const box = await frame.boundingBox();
-  const html = (await frame.getAttribute("srcdoc")) ?? "";
+  const html = await shownHtml(page);
   const copy = await page.context().newPage();
   await blockOtherHosts(copy);
   await copy.setViewportSize({
@@ -604,9 +612,7 @@ test("pick a library image for a section by keyboard, and close with Escape", as
 }) => {
   await openEditor(page);
   const opener = await openAboutPicker(page);
-  const before = await page
-    .locator('iframe[title^="Preview of the"]')
-    .getAttribute("srcdoc");
+  const before = await shownHtml(page);
   // The library is a list of radios, "Use <name>" (P3.19): Space chooses one,
   // which uses it and closes the picker.
   const use = page.getByRole("radio", { name: /^Use .*work/i }).first();
@@ -617,11 +623,7 @@ test("pick a library image for a section by keyboard, and close with Escape", as
   await expect(
     page.getByRole("heading", { name: /^Choose media for/ }),
   ).toHaveCount(0);
-  expect(
-    await page
-      .locator('iframe[title^="Preview of the"]')
-      .getAttribute("srcdoc"),
-  ).not.toBe(before);
+  await expect.poll(() => shownHtml(page)).not.toBe(before);
 
   // Escape closes an open picker and gives focus back.
   await opener.click();

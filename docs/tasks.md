@@ -810,6 +810,17 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Decisions: **(1)** An address that is itself a legal page is refused before any request (`legal_page`): reading it would break the rule, and switching to the home page would import something the person did not ask for. **(2)** An old legal address gets no redirect: there is no page to send it to, and sending it to Home would look like the notice. A page later added at the same address answers it. Stored redirects stay as they are. **(3)** Import Again keeps every stored legal page, imported ones too, so a client's text is never deleted. **(4)** Refund, returns and cancellation policies, disclaimers, accessibility and modern slavery statements count as legal. **(5)** A top-level page called only "Cookies", "Terms" or "Privacy" counts as legal, even if it means something else; it is listed, so the person sees it. Inside another part of the site (`/shop/cookies`) it does not.
   - Left: English only. Generating from a real site and Import Again were not tried by hand. See X.13.
 - [ ] **X.13** **(found in X.11)** The editor cannot add a page (or edit redirects), so the client's legal text has nowhere to go as a page of its own, and the import notes that say "add it in the editor" for pages are not true. Decide how a legal page is added (title, address, the client's text pasted in unchanged), keep it through Write Again as Import Again does, and say whether publishing a site with a contact form and no privacy notice warns (P11.1).
+- [ ] **X.14** Header style (owner request, 2026-12-08, found testing Phase 8). Do this before X.15.
+  - Why: the header has no editing of its own. Only the logo (and its size and background), sticky on or off, the links and the site-wide colours and fonts can be changed.
+  - Build: clicking the header in the editor preview selects it and opens a panel for its background colour, text colour, font, text size and height, with the same contrast checks and fixes as a section's style. An optional, additive key in the spec: a site without it looks as today. The export and the dark theme follow it.
+  - Open: width (full width or the content width) is decided in the task; see X.6.
+- [ ] **X.15** Side bar (owner question, 2026-12-08). Wait until a real client needs it.
+  - Why: the app has no side bar. A custom section with columns only places content side by side inside that one section.
+  - Decide first: what it holds, which pages show it, left or right, and what it becomes on a phone. It changes the page layout, the editor and the export.
+- [x] **X.16** Fixes found testing Phase 8 (owner, 2026-12-08).
+  - The Features "Alternating" layout let a large picture squeeze the text to nothing and widen the page (`features.css`; test `e2e/section-overflow.spec.ts`, which serves pictures with a natural size, unlike the screenshot stand-ins).
+  - Text typed on the preview reaches the panels as it is typed.
+  - An edit changes the loaded preview in place (`patchDocument`), so it no longer reloads or scrolls the editor page.
 
 ---
 
