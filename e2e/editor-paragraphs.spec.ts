@@ -60,3 +60,70 @@ test("a heading still finishes on Enter", async ({ page }) => {
   await expect(heading).not.toHaveAttribute("contenteditable");
   await expect(heading).toHaveText("Design that gets remembered now");
 });
+
+test("text typed on the preview shows in the panel at once, and back", async ({
+  page,
+}) => {
+  await blockOtherHosts(page);
+  await page.goto("/dev/editor/fixture/valid-studio");
+  const preview = page.frameLocator('iframe[title^="Preview of the"]');
+  const heading = preview.getByRole("heading", { level: 1 });
+  const before = (await heading.textContent())!;
+  const field = page
+    .getByRole("complementary", { name: "Edit panels" })
+    .getByRole("textbox", { name: /^Heading\b/ });
+
+  await heading.click();
+  await expect(heading).toHaveAttribute("contenteditable", "plaintext-only");
+  await caretAtEnd(heading);
+  // Letter by letter, the caret staying where it is, and not finished.
+  await page.keyboard.type(" and yours");
+  await expect(field).toHaveValue(`${before} and yours`);
+  await expect(heading).toHaveAttribute("contenteditable", "plaintext-only");
+
+  await field.fill("From the panel");
+  await expect(heading).toHaveText("From the panel");
+});
+
+test("typing in the panel does not reload or move the preview", async ({
+  page,
+}) => {
+  await blockOtherHosts(page);
+  await page.goto("/dev/editor/fixture/valid-studio");
+  const frame = page.locator('iframe[title^="Preview of the"]');
+  const preview = page.frameLocator('iframe[title^="Preview of the"]');
+  const second = preview.locator("p", { hasText: SECOND });
+  await second.click();
+  const root = preview.locator("html");
+  // Every reload of the frame is counted.
+  await frame.evaluate((node: HTMLIFrameElement & { loads?: number }) => {
+    node.loads = 0;
+    node.addEventListener("load", () => (node.loads = node.loads! + 1));
+  });
+  // A place part way down the page.
+  const place = await root.evaluate((node) => {
+    const view = node.ownerDocument.defaultView!;
+    view.scrollBy(0, 120);
+    return view.scrollY;
+  });
+  const field = page
+    .getByRole("complementary", { name: "Edit panels" })
+    .getByRole("textbox", { name: /^Heading\b/ });
+  // A change that keeps the heading on one line, so nothing else moves.
+  const typed = `${(await field.inputValue()).slice(0, -1)}z`;
+  expect(typed).not.toBe(await field.inputValue());
+  await field.fill(typed);
+
+  await expect(preview.getByRole("heading", { name: typed })).toBeAttached();
+  // Time for a reload, if one had been started, to finish.
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(500);
+  expect(
+    await frame.evaluate(
+      (node: HTMLIFrameElement & { loads?: number }) => node.loads,
+    ),
+  ).toBe(0);
+  expect(
+    await root.evaluate((node) => node.ownerDocument.defaultView!.scrollY),
+  ).toBe(place);
+});

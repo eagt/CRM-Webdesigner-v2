@@ -67,6 +67,8 @@
   .features--alternating .features__image,
   .features--alternating .features__body {
     flex: 1 1 0;
+    /* Without this a picture keeps its natural width and squeezes the text. */
+    min-width: 0;
   }
 
   .features--alternating .features__item--no-image .features__body {

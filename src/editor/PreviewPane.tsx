@@ -1,12 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { SiteSpec } from "@/spec";
 import { deviceWidth, type DeviceId } from "./devices";
 import { UI } from "./strings";
 import {
   findSectionElement,
   pageSlugOfHref,
+  patchDocument,
+  revealSection,
   sectionIdOf,
   showSelection,
 } from "./preview-dom";
@@ -17,7 +26,10 @@ import {
   type Path,
   type TextTarget,
 } from "./inline-edit";
-import { renderPreviewDocument } from "./preview-document";
+import {
+  renderPreviewDocument,
+  type PreviewDocument,
+} from "./preview-document";
 import styles from "./editor.module.css";
 
 export interface PreviewPaneProps {
@@ -36,8 +48,10 @@ export interface PreviewPaneProps {
   onSelectSection?: ((sectionId: string) => void) | undefined;
   /**
    * Text typed straight on the preview: the section, the path of the string in
-   * its content and the new text. Returns whether the edit was accepted; when
-   * not, the old text is put back. Without it the preview text is not editable.
+   * its content and the new text. Called as the person types, so the panels
+   * show it at once. Returns whether the edit was accepted; when nothing typed
+   * was accepted, the old text is put back. Without it the preview text is not
+   * editable.
    */
   onEditText?:
     ((sectionId: string, path: Path, value: string) => boolean) | undefined;
@@ -59,6 +73,10 @@ export interface PreviewPaneProps {
    */
   postId?: string | null;
 }
+
+/** The sections drawn, in order: changes when one is added, moved or removed. */
+const orderOf = ({ plan }: PreviewDocument) =>
+  [...plan.main, ...plan.footers].map((section) => section.id).join(" ");
 
 /** The editor's own highlight colour: read from its token, never from the site. */
 function highlightColor(): string {
@@ -102,36 +120,28 @@ export function PreviewPane({
   const frameRef = useRef<HTMLIFrameElement>(null);
   const attachedTo = useRef<HTMLElement | null>(null);
   const refocus = useRef(false);
-  const edited = useRef(false);
   /** The selection came from a click in the preview: it is already in view. */
   const pickedHere = useRef(false);
-  /** How far a post's page was scrolled (P8.5b): typing in its body redraws it. */
-  const postScroll = useRef(0);
-  const shown = useRef<{
-    html: string | null;
-    slug: string;
-    postId: string | null;
-  }>({
-    html: null,
-    slug,
-    postId,
-  });
 
   const preview = useMemo(
     () => renderPreviewDocument(spec, slug, sectionCss, { theme, postId }),
     [spec, slug, sectionCss, theme, postId],
   );
 
-  // The same page drawn again from a changed spec is an edit (P4.2).
-  useEffect(() => {
-    const before = shown.current;
-    edited.current =
-      before.html !== null &&
-      before.slug === slug &&
-      before.postId === postId &&
-      before.html !== preview.html;
-    shown.current = { html: preview.html, slug, postId };
-  }, [preview.html, slug, postId]);
+  // The document the frame starts with. Later ones are put there by the effect
+  // below, so React never reloads the frame on its own.
+  const [firstHtml] = useState(preview.html);
+  /** What the frame shows, or is loading. */
+  const shown = useRef({
+    html: firstHtml,
+    order: orderOf(preview),
+    slug,
+    postId,
+    loading: false,
+  });
+  // True while text is typed on the page: the typed words are already there,
+  // and drawing the page again would lose the caret.
+  const [typing, setTyping] = useState(false);
 
   // Always the newest values, for handlers set up once per document.
   const latest = useRef({
@@ -145,7 +155,7 @@ export function PreviewPane({
     onEditText,
     onTextTarget,
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = {
       preview,
       slug,
@@ -164,7 +174,7 @@ export function PreviewPane({
     showSelection(doc, current.plan, id, { color: highlightColor(), scroll });
   }, []);
 
-  /** Makes the clicked text typeable; the new text goes to the spec when focus leaves it. */
+  /** Makes the clicked text typeable; the new text goes to the spec as it is typed. */
   const startTextEdit = useCallback(
     (
       doc: Document,
@@ -175,9 +185,9 @@ export function PreviewPane({
       const {
         spec: current,
         preview: shown,
-        onEditText: commit,
+        onEditText: editable,
       } = latest.current;
-      if (!commit || !clicked) return;
+      if (!editable || !clicked) return;
       const section = current.pages
         .flatMap((page) => page.sections)
         .find((candidate) => candidate.id === sectionId);
@@ -202,6 +212,21 @@ export function PreviewPane({
       const html = element as HTMLElement;
       const whiteSpace = html.style.whiteSpace;
       let finished = false;
+      /** The last typed text the draft accepted. */
+      let sent = before;
+      const offer = (text: string) =>
+        latest.current.onEditText?.(sectionId, path, text) ?? false;
+      const send = (typed: string) => {
+        const accepted = offer(stored(typed));
+        if (accepted) sent = typed;
+        return accepted;
+      };
+      const onInput = () => {
+        const next = readEditedText(element, mode).text;
+        if (finished || next === sent) return;
+        setTyping(true);
+        send(next);
+      };
       const dotted = path.join(".");
       // The chosen words, as offsets into the stored text: the selection
       // inside this element, or the whole text when nothing is selected.
@@ -238,6 +263,7 @@ export function PreviewPane({
         element.removeAttribute("contenteditable");
         html.style.whiteSpace = whiteSpace;
         element.removeEventListener("focusout", onBlur);
+        element.removeEventListener("input", onInput);
         element.removeEventListener("keydown", onKey);
         doc.removeEventListener("selectionchange", onSelection);
       };
@@ -245,16 +271,18 @@ export function PreviewPane({
         if (finished) return;
         finish();
         const next = readEditedText(element, mode).text;
-        if (next === before) return;
-        if (!commit?.(sectionId, path, stored(next))) {
+        if (next !== sent && !send(next) && sent === before) {
           element.innerHTML = originalHtml;
         }
+        setTyping(false);
       }
       function onKey(event: Event) {
         const { key, ctrlKey, metaKey } = event as KeyboardEvent;
         if (key === "Escape") {
           finish();
           element.innerHTML = originalHtml;
+          if (sent !== before) offer(value);
+          setTyping(false);
         } else if (
           key === "Enter" &&
           (mode === "single" || ctrlKey || metaKey)
@@ -276,6 +304,7 @@ export function PreviewPane({
       // A new line typed in a long text shows as one while typing.
       if (mode !== "single") html.style.whiteSpace = "pre-wrap";
       element.addEventListener("focusout", onBlur);
+      element.addEventListener("input", onInput);
       element.addEventListener("keydown", onKey);
       (element as HTMLElement).focus();
       if (
@@ -302,10 +331,6 @@ export function PreviewPane({
     const root = doc.documentElement;
     if (attachedTo.current === root) return;
     attachedTo.current = root;
-    const view = doc.defaultView;
-    view?.addEventListener("scroll", () => {
-      if (latest.current.postId !== null) postScroll.current = view.scrollY;
-    });
     root.addEventListener("click", (event) => {
       const clicked = event.target as Element | null;
       const link = clicked?.closest?.("a");
@@ -372,17 +397,9 @@ export function PreviewPane({
       latest.current.onSelectSection?.(sectionId);
       startTextEdit(doc, sectionId, clicked, true);
     });
-    // A reload caused by an edit (a move, a new layout) starts at the top:
-    // bring the selected section back into view. Showing a page does not scroll.
-    if (latest.current.postId !== null) {
-      // A post's page has no section to bring into view: an edit keeps the
-      // place being read; another post starts at the top.
-      if (edited.current) view?.scrollTo(0, postScroll.current);
-      else postScroll.current = 0;
-    } else {
-      select(doc, edited.current);
-    }
-    edited.current = false;
+    shown.current.loading = false;
+    // A post's page has no section to bring into view.
+    if (latest.current.postId === null) select(doc, false);
     if (refocus.current) {
       refocus.current = false;
       frameRef.current?.focus();
@@ -394,6 +411,38 @@ export function PreviewPane({
   useEffect(() => {
     attach();
   }, [attach]);
+
+  // The page changed. An edit of the page shown is made in place, so it stays
+  // where the person is reading; another page or post loads the frame.
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const was = shown.current;
+    const samePage = was.slug === slug && was.postId === postId;
+    if (!frame || (samePage && (typing || was.html === preview.html))) return;
+    const doc = frame.contentDocument;
+    const loaded =
+      !was.loading && !!doc && attachedTo.current === doc.documentElement;
+    const order = orderOf(preview);
+    shown.current = {
+      html: preview.html,
+      order,
+      slug,
+      postId,
+      loading: !loaded,
+    };
+    if (!samePage || !loaded) {
+      frame.setAttribute("srcdoc", preview.html);
+      return;
+    }
+    patchDocument(doc, preview.html);
+    if (postId !== null) return;
+    const moved = was.order !== order;
+    const id = latest.current.selectedSectionId;
+    // A section added or moved is brought to the top. Any other edit leaves
+    // the page where it is, unless the section edited is off screen.
+    select(doc, moved);
+    if (!moved && id !== null) revealSection(doc, preview.plan, id);
+  }, [preview, slug, postId, typing, select]);
 
   // A new selection: outline it and bring it into view.
   useEffect(() => {
@@ -424,7 +473,7 @@ export function PreviewPane({
             ? UI.previewFrame(pageTitle)
             : UI.previewPost(pageTitle)
         }
-        srcDoc={preview.html}
+        srcDoc={firstHtml}
         sandbox="allow-same-origin"
         onLoad={attach}
       />
