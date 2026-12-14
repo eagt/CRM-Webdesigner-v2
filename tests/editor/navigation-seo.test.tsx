@@ -26,10 +26,10 @@ describe("navigation panel", () => {
   it("lists header and footer links with labelled fields and passes axe", async () => {
     const { container } = shell();
     expect(
-      within(nav()).getByRole("group", { name: "Header links" }),
+      within(nav()).getByRole("group", { name: "Navbar links" }),
     ).toBeTruthy();
     expect(
-      within(nav()).getByRole("textbox", { name: "Header link 1 text" }),
+      within(nav()).getByRole("textbox", { name: "Navbar link 1 text" }),
     ).toHaveProperty("value", studio.navigation.header[0].label);
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
@@ -37,7 +37,7 @@ describe("navigation panel", () => {
   it("offers pages of the site (and a web address) as targets, nothing else", () => {
     shell();
     const select = within(nav()).getByRole("combobox", {
-      name: "Header link 1 goes to",
+      name: "Navbar link 1 goes to",
     }) as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent)).toEqual([
       ...studio.pages.map((p) => p.title),
@@ -48,12 +48,12 @@ describe("navigation panel", () => {
   it("changes a link's text and target, announces, and the draft follows", () => {
     shell();
     type(
-      within(nav()).getByRole("textbox", { name: "Header link 1 text" }),
+      within(nav()).getByRole("textbox", { name: "Navbar link 1 text" }),
       "Welcome",
     );
     expect(srcdoc()).toContain("Welcome");
     const select = within(nav()).getByRole("combobox", {
-      name: "Header link 1 goes to",
+      name: "Navbar link 1 goes to",
     });
     type(select, studio.pages[1].id);
     expect(status()).toContain(`now goes to ${studio.pages[1].title}`);
@@ -62,7 +62,7 @@ describe("navigation panel", () => {
   it("keeps a refused empty text in the field and ties the error to it", () => {
     shell();
     const field = within(nav()).getByRole("textbox", {
-      name: "Header link 1 text",
+      name: "Navbar link 1 text",
     });
     type(field, "");
     expect(field.getAttribute("aria-invalid")).toBe("true");
@@ -101,36 +101,36 @@ describe("navigation panel", () => {
 
   it("refuses a bad web address with an alert, and adds a good one", () => {
     shell();
-    const group = within(nav()).getByRole("group", { name: "Header links" });
+    const group = within(nav()).getByRole("group", { name: "Navbar links" });
     type(
-      within(group).getByRole("combobox", { name: "New header link goes to" }),
+      within(group).getByRole("combobox", { name: "New navbar link goes to" }),
       "external",
     );
     type(
-      within(group).getByRole("textbox", { name: "New header link text" }),
+      within(group).getByRole("textbox", { name: "New navbar link text" }),
       "Blog",
     );
     type(
       within(group).getByRole("textbox", {
-        name: "New header link web address",
+        name: "New navbar link web address",
       }),
       "javascript:alert(1)",
     );
     fireEvent.click(
-      within(group).getByRole("button", { name: "Add Link to Header" }),
+      within(group).getByRole("button", { name: "Add Link to Navbar" }),
     );
     expect(within(group).getByRole("alert").textContent).toContain("https://");
     type(
       within(group).getByRole("textbox", {
-        name: "New header link web address",
+        name: "New navbar link web address",
       }),
       "https://example.com/blog",
     );
     fireEvent.click(
-      within(group).getByRole("button", { name: "Add Link to Header" }),
+      within(group).getByRole("button", { name: "Add Link to Navbar" }),
     );
     expect(within(group).queryByRole("alert")).toBeNull();
-    expect(status()).toContain("Blog added to the header");
+    expect(status()).toContain("Blog added to the navbar");
   });
 
   it("moves with the keyboard, keeps focus, and ends with aria-disabled (not disabled)", () => {
@@ -246,12 +246,12 @@ describe("search and sharing panel", () => {
   it("is one undo step per edit and the undo brings it back", () => {
     shell();
     type(
-      within(nav()).getByRole("textbox", { name: "Header link 1 text" }),
+      within(nav()).getByRole("textbox", { name: "Navbar link 1 text" }),
       "Changed",
     );
     fireEvent.click(screen.getByRole("button", { name: "Undo Last Change" }));
     expect(
-      within(nav()).getByRole("textbox", { name: "Header link 1 text" }),
+      within(nav()).getByRole("textbox", { name: "Navbar link 1 text" }),
     ).toHaveProperty("value", studio.navigation.header[0].label);
   });
 });

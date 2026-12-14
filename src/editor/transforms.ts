@@ -8,6 +8,7 @@ import {
   type SectionType,
   type SiteSpec,
   type TextStyles,
+  type HeaderStyle,
 } from "@/spec";
 import type { ContentIssue } from "./content-form";
 import {
@@ -455,6 +456,41 @@ export function setSectionStyle(
   );
   if (!next) return refuse("invalid");
   return { ok: true, spec: next };
+}
+
+export type HeaderStylePatch = {
+  [Key in keyof HeaderStyle]?: HeaderStyle[Key] | undefined;
+};
+
+/**
+ * Change the header's own look (X.14, `design.navbar`): the parts set are
+ * changed, a part set to `undefined` goes back to the site's, and a style
+ * with no part left is removed. Parsed with `siteSpecSchema`.
+ */
+export function setHeaderStyle(
+  spec: SiteSpec,
+  patch: HeaderStylePatch,
+): EditResult {
+  const merged: Record<string, unknown> = { ...spec.design.navbar };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete merged[key];
+    else merged[key] = value;
+  }
+  const header = Object.keys(merged).length > 0 ? merged : undefined;
+  if (
+    JSON.stringify(header ?? null) ===
+    JSON.stringify(spec.design.navbar ?? null)
+  ) {
+    return refuse("unchanged");
+  }
+  const design: Record<string, unknown> = { ...spec.design };
+  delete design.navbar;
+  const parsed = siteSpecSchema.safeParse({
+    ...spec,
+    design: header ? { ...design, navbar: header } : design,
+  });
+  if (!parsed.success) return refuse("invalid");
+  return { ok: true, spec: parsed.data };
 }
 
 /**

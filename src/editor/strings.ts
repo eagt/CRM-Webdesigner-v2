@@ -443,6 +443,25 @@ export const UI = {
     resetDone: (label: string) =>
       `The ${label} section follows the site's design again.`,
   },
+  /** The header's own look (X.14). */
+  headerStyle: {
+    heading: "Navbar style",
+    help: "The bar at the top of every page. Anything left as the site's follows the Design panel. A navbar with its own background looks the same in the light and dark themes.",
+    background: "Navbar background colour",
+    text: "Navbar text colour",
+    font: "Navbar font",
+    textSize: "Navbar text size",
+    height: "Navbar height",
+    heightNormal: "Normal",
+    heights: { short: "Short", tall: "Tall" },
+    width: "Navbar width",
+    widthFull: "Full width",
+    widthContent: "Lined up with the sections",
+    textHard: "Navbar text is hard to read on this background.",
+    fix: "Fix Colours",
+    reset: "Reset to Site Style",
+    selected: "Navbar selected. Its style is in the panel on the right.",
+  },
   textStyle: {
     legend: "Style of the selected text",
     help: "Click a text on the page, or select some words in it. Only that text changes; the rest of the section stays as it is.",
@@ -813,13 +832,13 @@ export const UI = {
   // P3.19: the logo panel.
   logo: {
     heading: "Logo",
-    help: "The picture in the site's header, and, resized, the browser-tab icon. Pick one from the library or upload a new file.",
+    help: "The picture in the site's navbar, and, resized, the browser-tab icon. Pick one from the library or upload a new file.",
     name: "Logo",
     upload: "Upload Logo",
     uploadReplace: "Upload New Logo",
     fileLabel: "Logo file",
     uploading: "Uploading the logo. Please wait.",
-    uploaded: (alt: string) => `The logo ${alt} is in the header.`,
+    uploaded: (alt: string) => `The logo ${alt} is in the navbar.`,
     fileHint: "Use a PNG or WebP with a transparent background.",
     jpegWarning:
       "This logo is a JPEG, so it has no transparent background and shows as a box. Use a PNG or WebP, or set a background colour below.",
@@ -827,7 +846,7 @@ export const UI = {
     noBackground: "(none)",
     clearBackground: "Remove Background Colour",
     size: "Logo size",
-    sizeHelp: "How tall the logo is in the header.",
+    sizeHelp: "How tall the logo is in the navbar.",
     sizes: { sm: "Small", md: "Medium", lg: "Large" },
     remove: "Remove Logo",
     removeHelp: "The file stays in the library.",
@@ -848,33 +867,33 @@ export const UI = {
     // P3.21: a second logo for the dark theme. The box's name is the owner's.
     darkToggle: "Logo Dark site",
     darkHelp:
-      "Shown in the header instead of the logo while the site is in the dark theme. Use a light version, such as white on a transparent background.",
+      "Shown in the navbar instead of the logo while the site is in the dark theme. Use a light version, such as white on a transparent background.",
     darkUpload: "Upload Dark Logo",
     darkUploadReplace: "Upload New Dark Logo",
     darkFileLabel: "Dark logo file",
     darkUploading: "Uploading the dark logo. Please wait.",
     darkCurrent: (alt: string) => `Dark logo: ${alt}`,
     darkUploaded: (alt: string) =>
-      `The dark logo ${alt} is in the header in the dark theme.`,
+      `The dark logo ${alt} is in the navbar in the dark theme.`,
     darkRemoved: "Dark logo no longer used. The file stays in the library.",
   },
   // P4.9: navigation and search/sharing details.
   nav: {
     heading: "Navigation",
-    help: "The links in the site's header and footer. A link goes to a page of this site or to a web address.",
+    help: "The links in the site's navbar and footer. A link goes to a page of this site or to a web address.",
     onePage: "One-page site",
     onePageHelp:
-      "All pages sit on one page. A click on a header link shows just that part, and scrolling shows them all again. The preview here stays page by page.",
-    stickyHeader: "Sticky header",
+      "All pages sit on one page. A click on a navbar link shows just that part, and scrolling shows them all again. The preview here stays page by page.",
+    stickyHeader: "Sticky navbar",
     stickyHeaderHelp:
-      "The header stays at the top of the window while the page scrolls.",
+      "The navbar stays at the top of the window while the page scrolls.",
     stickyHeaderChanged: (on: boolean) =>
-      on ? "The header is now sticky." : "The header is no longer sticky.",
+      on ? "The navbar is now sticky." : "The navbar is no longer sticky.",
     onePageChanged: (on: boolean) =>
       on
         ? "The site is now one page."
         : "The site is now one page per address.",
-    header: "Header links",
+    header: "Navbar links",
     footer: "Footer links",
     none: "No links yet.",
     labelOf: (area: string, n: number) => `${area} link ${n} text`,
@@ -903,8 +922,8 @@ export const UI = {
     relabelled: (label: string) => `Link text changed to ${label}.`,
     notChanged: "Nothing changed.",
     notAllowed: "That change is not possible.",
-    areaName: { header: "header", footer: "footer" },
-    areaTitle: { header: "Header", footer: "Footer" },
+    areaName: { header: "navbar", footer: "footer" },
+    areaTitle: { header: "Navbar", footer: "Footer" },
   },
   seo: {
     heading: "Search and sharing",

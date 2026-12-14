@@ -24,7 +24,7 @@ import {
 } from "./blog";
 import { endpointProblem, ownDomainProblem } from "./endpoint";
 import { mediaItemSchema, type MediaAccepts } from "./media";
-import { sectionRefs, sectionSchema } from "./sections";
+import { headerStyleSchema, sectionRefs, sectionSchema } from "./sections";
 import { storedQuestionnaireAnswersSchema } from "./questionnaire";
 import { tokensSchema } from "./tokens";
 import { CURRENT_SCHEMA_VERSION } from "./version";
@@ -149,6 +149,8 @@ const designSchema = z.strictObject({
   /** PLACEHOLDER(P10.3): parsed DESIGN.md guidelines. */
   designMd: jsonObjectSchema.optional(),
   tokens: tokensSchema,
+  /** The navbar's own look (X.14). Optional, additive: no `schemaVersion` bump. */
+  navbar: headerStyleSchema.optional(),
 });
 
 // ---------------------------------------------------------------------------

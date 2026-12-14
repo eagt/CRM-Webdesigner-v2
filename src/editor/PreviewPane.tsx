@@ -13,6 +13,8 @@ import { deviceWidth, type DeviceId } from "./devices";
 import { UI } from "./strings";
 import {
   findSectionElement,
+  HEADER_ELEMENT,
+  HEADER_SELECTION,
   pageSlugOfHref,
   patchDocument,
   revealSection,
@@ -46,6 +48,8 @@ export interface PreviewPaneProps {
    * section it lands. Without it the preview only shows.
    */
   onSelectSection?: ((sectionId: string) => void) | undefined;
+  /** The header was clicked (X.14), other than a link to another page. */
+  onSelectHeader?: (() => void) | undefined;
   /**
    * Text typed straight on the preview: the section, the path of the string in
    * its content and the new text. Called as the person types, so the panels
@@ -110,6 +114,7 @@ export function PreviewPane({
   selectedSectionId,
   onOpenPage,
   onSelectSection,
+  onSelectHeader,
   onEditText,
   onTextTarget,
   device = "desktop",
@@ -152,6 +157,7 @@ export function PreviewPane({
     spec,
     onOpenPage,
     onSelectSection,
+    onSelectHeader,
     onEditText,
     onTextTarget,
   });
@@ -164,6 +170,7 @@ export function PreviewPane({
       spec,
       onOpenPage,
       onSelectSection,
+      onSelectHeader,
       onEditText,
       onTextTarget,
     };
@@ -335,6 +342,18 @@ export function PreviewPane({
       const clicked = event.target as Element | null;
       const link = clicked?.closest?.("a");
       const href = link?.getAttribute("href") ?? null;
+      if (clicked?.closest?.(HEADER_ELEMENT)) {
+        const to = pageSlugOfHref(href);
+        const leaves =
+          (to !== null && to !== latest.current.slug) || href?.startsWith("#");
+        if (!leaves && latest.current.onSelectHeader) {
+          event.preventDefault();
+          pickedHere.current =
+            latest.current.selectedSectionId !== HEADER_SELECTION;
+          latest.current.onSelectHeader();
+          return;
+        }
+      }
       if (link && href?.startsWith("#")) {
         // A one-page site's header link points at a page's group. The frame
         // has no script, and a bare "#id" would navigate the frame itself (to

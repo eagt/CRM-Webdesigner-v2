@@ -64,6 +64,8 @@ describe("the editor shell: what is on the screen", () => {
       // The edit panels sit to the right of the preview.
       // P4.3: the copy panel, before anything is selected.
       "Edit text",
+      // X.14: the header's own style.
+      "Navbar style",
       // P4.5: the design panel.
       "Design",
       // P4.9: navigation links and search/sharing details.

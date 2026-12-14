@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { BlogPostView, SectionView } from "@/sections";
 import { markSection } from "./text-runs";
-import { sectionThemeColours, type Section } from "@/spec";
+import { sectionThemeColours, type Section, type SectionStyle } from "@/spec";
 import type { PageHead } from "./head";
 import type { PagePlan, SitePalette } from "./page";
 import { pageText } from "./strings";
@@ -49,80 +49,78 @@ export function PageBody({ plan }: { plan: PagePlan }) {
         {pageText.skipToContent}
       </a>
       {navigation.length > 0 || head.themeSwitch ? (
-        <header
-          className={
-            head.stickyHeader
-              ? "site-header site-header--sticky"
-              : "site-header"
-          }
-        >
-          <a className="site-header__link site-header__name" href={homeHref}>
-            {head.logo ? (
-              // The site name next to it is the link's name, so the picture
-              // adds nothing for a screen reader: empty alt text.
-              // eslint-disable-next-line @next/next/no-img-element -- plain <img>: the export has no image server
-              <img
-                className={[
-                  "site-header__logo",
-                  // With a dark logo (P3.21) the stylesheet hides this one in
-                  // the dark theme; without one the class is not written.
-                  head.darkLogo ? "site-header__logo--light" : "",
-                  head.logo.backgroundColor ? "site-header__logo--filled" : "",
-                  logoSizeClass(head.logo.size),
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                style={
-                  head.logo.backgroundColor
-                    ? ({
-                        "--logo-background": head.logo.backgroundColor,
-                      } as CSSProperties)
-                    : undefined
-                }
-                src={head.logo.url}
-                alt=""
-                width={head.logo.width}
-                height={head.logo.height}
-              />
-            ) : null}
-            {head.darkLogo ? (
-              // The logo for the dark theme (P3.21): shown instead of the one
-              // above while the site is dark, by the stylesheet alone, so it
-              // needs no script. The logo's size, not its background colour.
-              // eslint-disable-next-line @next/next/no-img-element -- plain <img>: the export has no image server
-              <img
-                className={[
-                  "site-header__logo",
-                  "site-header__logo--dark",
-                  logoSizeClass(head.logo?.size),
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                src={head.darkLogo.url}
-                alt=""
-                width={head.darkLogo.width}
-                height={head.darkLogo.height}
-              />
-            ) : null}
-            {head.siteName}
-          </a>
-          <nav aria-label={pageText.mainNav}>
-            {/* role="list": Safari drops the list semantics of a list with no markers. */}
-            <ul className="site-header__list" role="list">
-              {navigation.map((item) => (
-                <li key={`${item.label}|${item.href}`}>
-                  <a
-                    className="site-header__link"
-                    href={item.href}
-                    aria-current={item.current ? "page" : undefined}
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          {head.themeSwitch ? <ThemeToggle /> : null}
+        <header {...headerLook(head, palette)}>
+          <HeaderContent contained={head.headerStyle?.width === "content"}>
+            <a className="site-header__link site-header__name" href={homeHref}>
+              {head.logo ? (
+                // The site name next to it is the link's name, so the picture
+                // adds nothing for a screen reader: empty alt text.
+                // eslint-disable-next-line @next/next/no-img-element -- plain <img>: the export has no image server
+                <img
+                  className={[
+                    "site-header__logo",
+                    // With a dark logo (P3.21) the stylesheet hides this one in
+                    // the dark theme; without one the class is not written.
+                    head.darkLogo ? "site-header__logo--light" : "",
+                    head.logo.backgroundColor
+                      ? "site-header__logo--filled"
+                      : "",
+                    logoSizeClass(head.logo.size),
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  style={
+                    head.logo.backgroundColor
+                      ? ({
+                          "--logo-background": head.logo.backgroundColor,
+                        } as CSSProperties)
+                      : undefined
+                  }
+                  src={head.logo.url}
+                  alt=""
+                  width={head.logo.width}
+                  height={head.logo.height}
+                />
+              ) : null}
+              {head.darkLogo ? (
+                // The logo for the dark theme (P3.21): shown instead of the one
+                // above while the site is dark, by the stylesheet alone, so it
+                // needs no script. The logo's size, not its background colour.
+                // eslint-disable-next-line @next/next/no-img-element -- plain <img>: the export has no image server
+                <img
+                  className={[
+                    "site-header__logo",
+                    "site-header__logo--dark",
+                    logoSizeClass(head.logo?.size),
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  src={head.darkLogo.url}
+                  alt=""
+                  width={head.darkLogo.width}
+                  height={head.darkLogo.height}
+                />
+              ) : null}
+              {head.siteName}
+            </a>
+            <nav aria-label={pageText.mainNav}>
+              {/* role="list": Safari drops the list semantics of a list with no markers. */}
+              <ul className="site-header__list" role="list">
+                {navigation.map((item) => (
+                  <li key={`${item.label}|${item.href}`}>
+                    <a
+                      className="site-header__link"
+                      href={item.href}
+                      aria-current={item.current ? "page" : undefined}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            {head.themeSwitch ? <ThemeToggle /> : null}
+          </HeaderContent>
         </header>
       ) : null}
       {/* tabIndex -1: the skip link moves focus here, in every browser. */}
@@ -174,6 +172,72 @@ function StyledSection({
 }) {
   const style = section.style;
   if (!style) return <>{children}</>;
+  const vars = colourVars(style, palette);
+  if (style.headingFont) vars["--font-heading"] = fontStack(style.headingFont);
+  if (style.bodyFont) vars["--font-body"] = fontStack(style.bodyFont);
+  const classes = [
+    "section-style",
+    style.headingSize ? `section-style--heading-${style.headingSize}` : "",
+    style.bodySize ? `section-style--body-${style.bodySize}` : "",
+  ].filter(Boolean);
+  return (
+    <div
+      className={classes.join(" ")}
+      data-section-style=""
+      style={Object.keys(vars).length > 0 ? (vars as CSSProperties) : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The header's content, in the sections' own container when it is lined up
+ * with them (X.14); otherwise straight in the header, as before.
+ */
+function HeaderContent({
+  contained,
+  children,
+}: {
+  contained: boolean;
+  children: React.ReactNode;
+}) {
+  return contained ? (
+    <div className="site-header__inner section-container">{children}</div>
+  ) : (
+    <>{children}</>
+  );
+}
+
+/** The header's classes and variables: its sticky choice and own look (X.14). */
+function headerLook(head: PageHead, palette: SitePalette) {
+  const own = head.headerStyle;
+  const vars = own ? colourVars(own, palette) : {};
+  if (own?.font) {
+    vars["--font-heading"] = fontStack(own.font);
+    vars["--font-body"] = fontStack(own.font);
+  }
+  const className = [
+    "site-header",
+    head.stickyHeader ? "site-header--sticky" : "",
+    own ? "section-style" : "",
+    own?.textSize ? `site-header--text-${own.textSize}` : "",
+    own?.height ? `site-header--${own.height}` : "",
+    own?.width ? "site-header--contained" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return {
+    className,
+    style: Object.keys(vars).length > 0 ? (vars as CSSProperties) : undefined,
+  };
+}
+
+/** The colour variables of a section's or the header's own colours. */
+function colourVars(
+  style: SectionStyle,
+  palette: SitePalette,
+): Record<string, string> {
   const vars: Record<string, string> = {};
   if (palette.dark) {
     // A site with a dark theme (P3.20a): a colour that differs between the
@@ -201,22 +265,7 @@ function StyledSection({
     if (style.buttonColor)
       vars["--color-primary"] = style.buttonColor.toLowerCase();
   }
-  if (style.headingFont) vars["--font-heading"] = fontStack(style.headingFont);
-  if (style.bodyFont) vars["--font-body"] = fontStack(style.bodyFont);
-  const classes = [
-    "section-style",
-    style.headingSize ? `section-style--heading-${style.headingSize}` : "",
-    style.bodySize ? `section-style--body-${style.bodySize}` : "",
-  ].filter(Boolean);
-  return (
-    <div
-      className={classes.join(" ")}
-      data-section-style=""
-      style={Object.keys(vars).length > 0 ? (vars as CSSProperties) : undefined}
-    >
-      {children}
-    </div>
-  );
+  return vars;
 }
 
 /**

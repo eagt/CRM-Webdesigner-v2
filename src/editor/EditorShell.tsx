@@ -62,6 +62,8 @@ import { GalleryPanel } from "./GalleryPanel";
 import { BlogPanel } from "./BlogPanel";
 import { Gate } from "./Gate";
 import { FoldPanel } from "./FoldPanel";
+import { HeaderStylePanel } from "./HeaderStylePanel";
+import { HEADER_SELECTION } from "./preview-dom";
 import { DraftPrompt, SavePanel, type DraftNote } from "./SavePanel";
 import type { SaveStatus } from "./save-status";
 import type { SaveHost } from "./save-types";
@@ -82,7 +84,9 @@ import {
   changeVariant,
   moveSection,
   newMediaId,
+  setHeaderStyle,
   setSectionStyle,
+  type HeaderStylePatch,
   setTextStyles,
   setSectionVisible,
   updateMediaItem,
@@ -242,6 +246,15 @@ export function EditorShell({
   const [device, setDevice] = useState<DeviceId>(DEFAULT_DEVICE);
   // The post open in the blog panel (P8.5b): view state, never in the spec.
   const [openPostId, setOpenPostId] = useState<string | null>(null);
+  // X.14: the header was chosen in the preview. A count, so choosing it again
+  // opens a closed panel; 0 is not chosen. View state, never in the spec.
+  const [headerPick, setHeaderPick] = useState(0);
+  const headerPanel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (headerPick > 0) {
+      headerPanel.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [headerPick]);
   // P3.20a: which theme the preview shows, for a site with a dark theme.
   const [previewDark, setPreviewDark] = useState(false);
   const hasDarkTheme = spec.design.tokens.darkColors !== undefined;
@@ -262,6 +275,7 @@ export function EditorShell({
   );
 
   const openPage = (pageId: string) => {
+    setHeaderPick(0);
     setHistory(breakRun);
     const next = selectPage(spec, selection, pageId);
     const target = spec.pages.find((candidate) => candidate.id === next.pageId);
@@ -272,6 +286,7 @@ export function EditorShell({
   };
 
   const openSection = (sectionId: string) => {
+    setHeaderPick(0);
     setHistory(breakRun);
     // On a one-page site the preview shows every page: a section of another
     // page opens that page and selects the section.
@@ -802,6 +817,23 @@ export function EditorShell({
       : null;
 
   // The selected section is open for editing only if this person may change it (P5.7).
+  const setHeader = (patch: HeaderStylePatch) => {
+    const result = setHeaderStyle(spec, patch);
+    // A colour dragged in the picker is one undo step.
+    if (result.ok) setDraft(result.spec, `header:${Object.keys(patch)}`);
+  };
+  const headerStylePanel = (
+    // The Design panel below says why; one note is enough.
+    <Gate open={rights.design}>
+      <HeaderStylePanel
+        spec={spec}
+        onStyle={setHeader}
+        openKey={headerPick}
+        rootRef={headerPanel}
+      />
+    </Gate>
+  );
+
   const sectionOpen =
     selectedSection === null || mayEditSection(rights, selectedSection.id);
   const sectionReason = rights.readOnly ? undefined : UI.rights.section;
@@ -985,7 +1017,13 @@ export function EditorShell({
           postId={previewPost?.id ?? null}
           theme={hasDarkTheme ? (previewDark ? "dark" : "light") : undefined}
           sectionCss={sectionCss}
-          selectedSectionId={selection.sectionId}
+          selectedSectionId={
+            headerPick > 0 ? HEADER_SELECTION : selection.sectionId
+          }
+          onSelectHeader={() => {
+            setHeaderPick((count) => count + 1);
+            setAnnouncement(UI.headerStyle.selected);
+          }}
           // A click inside a section selects it, like choosing it in the list.
           onSelectSection={openSection}
           // Typing on the preview: the same edit as typing in the panel.
@@ -1018,6 +1056,8 @@ export function EditorShell({
       </section>
 
       <aside aria-label={UI.editPanels} className={styles.panels}>
+        {/* Chosen in the preview, the header's panel comes to the top. */}
+        {headerPick > 0 ? headerStylePanel : null}
         {targetSection && textTarget && targetText !== undefined ? (
           <Gate open={sectionOpen} reason={sectionReason}>
             <TextStylePanel
@@ -1078,6 +1118,8 @@ export function EditorShell({
             />
           </Gate>
         ) : null}
+
+        {headerPick > 0 ? null : headerStylePanel}
 
         <Gate
           open={rights.design}

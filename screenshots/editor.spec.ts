@@ -565,7 +565,7 @@ test("the navigation panel after a link was renamed and a web address added", as
   await openContact(page);
   const nav = page.getByRole("region", { name: "Navigation" });
   await nav
-    .getByRole("textbox", { name: "Header link 1 text" })
+    .getByRole("textbox", { name: "Navbar link 1 text" })
     .fill("Welcome");
   await nav
     .getByRole("combobox", { name: "New footer link goes to" })

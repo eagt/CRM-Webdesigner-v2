@@ -30,6 +30,10 @@ const mainSections = (doc: Document, plan: PagePlan) =>
 
 const FOOTERS = "body > footer, body > [data-section-style]";
 
+/** The header's place in a selection: not a section id (ids hold no colon). */
+export const HEADER_SELECTION = "header:site";
+export const HEADER_ELEMENT = "body > header.site-header";
+
 /**
  * The element a section was drawn as. Sections carry no marker of their own,
  * so this uses the order the plan drew them in: the children of `<main>` are
@@ -42,6 +46,7 @@ export function findSectionElement(
   plan: PagePlan,
   sectionId: string,
 ): Element | null {
+  if (sectionId === HEADER_SELECTION) return doc.querySelector(HEADER_ELEMENT);
   const inMain = mainSections(doc, plan);
   const footers = doc.querySelectorAll(FOOTERS);
   if (

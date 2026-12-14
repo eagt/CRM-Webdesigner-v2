@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { implementedSectionTypes } from "../src/sections";
-import { sectionVariants } from "../src/spec";
+import { sectionVariants, siteSpecSchema } from "../src/spec";
 import { TEMPLATE_FIXTURE } from "../src/app/(site)/dev/site/essential-site";
 import {
   loadStyledSite,
@@ -245,4 +245,49 @@ for (const theme of ["light", "dark"] as const) {
       `${DARK_LOGO_FIXTURE}-header-${theme}.png`,
     );
   });
+}
+
+/**
+ * X.14: a header with its own style (colours, font, large text, tall, lined up
+ * with the sections, sticky), in both themes. One with only a text size and a
+ * short height shows the site's own colours following the theme.
+ */
+const headerSite = (header: object) => {
+  const spec = loadStyledSite();
+  return renderPageHtml(
+    siteSpecSchema.parse({
+      ...spec,
+      meta: { ...spec.meta, stickyHeader: true },
+      design: { ...spec.design, navbar: header },
+    }),
+    "",
+    { sectionCss: readSectionCss() },
+  );
+};
+
+const HEADERS = {
+  own: headerSite({
+    backgroundColor: "#102a43",
+    textColor: "#ffffff",
+    font: { family: "Lora", source: "google" },
+    textSize: "lg",
+    height: "tall",
+    width: "content",
+  }),
+  short: headerSite({ textSize: "sm", height: "short" }),
+};
+
+for (const [name, html] of Object.entries(HEADERS)) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`header style ${name}, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.route("**/header-style-test", (route) =>
+        route.fulfill({ contentType: "text/html", body: html }),
+      );
+      await openStable(page, "/header-style-test");
+      await expect(page.locator(".site-header")).toHaveScreenshot(
+        `header-style-${name}-${theme}.png`,
+      );
+    });
+  }
 }
