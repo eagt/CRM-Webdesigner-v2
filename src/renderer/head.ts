@@ -3,6 +3,7 @@ import {
   uncuratedGoogleFonts,
   type Page,
   type SiteSpec,
+  type HeaderStyle,
 } from "@/spec";
 
 /**
@@ -29,6 +30,8 @@ export interface PageHead {
   themeSwitch: boolean;
   /** The header stays at the top while the page scrolls (`meta.stickyHeader`). */
   stickyHeader: boolean;
+  /** The header's own look (`design.navbar`, X.14), or none. */
+  headerStyle: HeaderStyle | null;
   /** The logo shown in the header (an image of the media library), or none (P3.14). */
   logo: {
     url: string;
@@ -133,8 +136,10 @@ export function pageHead(
   const ogItem = spec.mediaLibrary.find((m) => m.id === ogId);
 
   const googleFonts = (options.fonts ?? "google") === "google";
-  // The fonts single sections of this page choose (P3.16) load with the site's.
-  const sectionFonts = page.sections.flatMap((section) =>
+  // The fonts single sections of this page choose (P3.16), and the header's
+  // (X.14), load with the site's.
+  const headerFont = spec.design.navbar?.font;
+  const ownFonts = page.sections.flatMap((section) =>
     [
       section.style?.headingFont,
       section.style?.bodyFont,
@@ -143,6 +148,7 @@ export function pageHead(
       ),
     ].filter((font): font is NonNullable<typeof font> => font !== undefined),
   );
+  const sectionFonts = headerFont ? [...ownFonts, headerFont] : ownFonts;
   const uncurated = googleFonts
     ? uncuratedGoogleFonts(spec.design.tokens.fonts, sectionFonts)
     : [];
@@ -171,6 +177,7 @@ export function pageHead(
     favicon: imageUrl(spec, spec.meta.favicon),
     themeSwitch: spec.design.tokens.darkColors !== undefined,
     stickyHeader: spec.meta.stickyHeader === true,
+    headerStyle: spec.design.navbar ?? null,
     logo: logoOf(spec),
     darkLogo: darkLogoOf(spec),
     fontsHref,

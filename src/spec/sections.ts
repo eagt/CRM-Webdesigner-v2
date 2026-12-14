@@ -78,6 +78,35 @@ export const sectionStyleSchema = z
 export type SectionStyle = z.infer<typeof sectionStyleSchema>;
 
 // ---------------------------------------------------------------------------
+// The header's own look (X.14)
+// ---------------------------------------------------------------------------
+
+export const HEADER_TEXT_SIZES = ["sm", "base", "lg", "xl"] as const;
+/** Absent is the normal height. */
+export const HEADER_HEIGHTS = ["short", "tall"] as const;
+
+/**
+ * What the site's header changes about its look (`design.navbar`). As for a
+ * section, every part is a choice and absent means "as the site". `width`
+ * `content` lines the header's content up with the sections'; its background
+ * is full width either way.
+ */
+export const headerStyleSchema = z
+  .strictObject({
+    backgroundColor: hexColorSchema.optional(),
+    textColor: hexColorSchema.optional(),
+    font: sectionFontSchema.optional(),
+    textSize: z.enum(HEADER_TEXT_SIZES).optional(),
+    height: z.enum(HEADER_HEIGHTS).optional(),
+    width: z.literal("content").optional(),
+  })
+  .refine(
+    (style) => Object.keys(style).length > 0,
+    "A style has at least one part; leave it out for none",
+  );
+export type HeaderStyle = z.infer<typeof headerStyleSchema>;
+
+// ---------------------------------------------------------------------------
 // The look of one text, or a few words of it (P3.17)
 // ---------------------------------------------------------------------------
 

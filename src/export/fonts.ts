@@ -76,6 +76,7 @@ export function usedFonts(spec: SiteSpec): FontSlot[] {
     spec.design.tokens.fonts.heading,
     spec.design.tokens.fonts.body,
   ];
+  if (spec.design.navbar?.font) all.push(spec.design.navbar.font);
   for (const page of spec.pages)
     for (const s of page.sections) {
       if (!s.visible) continue;

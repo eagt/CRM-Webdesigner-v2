@@ -17,7 +17,7 @@ describe("editor button labels built from names", () => {
       "Choose an Image or Video",
     );
     expect(UI.media.replace("a video")).toBe("Replace a Video");
-    expect(UI.nav.add("header")).toBe("Add Link to Header");
+    expect(UI.nav.add("navbar")).toBe("Add Link to Navbar");
   });
 
   it("title-cases the colour name in a suggestion, not the colour", () => {

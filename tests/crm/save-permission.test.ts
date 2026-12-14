@@ -477,3 +477,30 @@ describe("the editor's rights agree with the server's", () => {
     expect(editorRights(team()).readOnly).toBeNull();
   });
 });
+
+describe("the header's style (X.14)", () => {
+  it("is design: it needs the design right, and a client cannot save it", () => {
+    const before = fixtureSpec("valid-studio");
+    const after = {
+      ...before,
+      design: {
+        ...before.design,
+        navbar: { backgroundColor: "#102030" },
+      },
+    };
+    const team = {
+      role: "team" as const,
+      assigned: true,
+      sectionLimit: null,
+    };
+    expect(denialsFor({ ...team, capabilities: [] }, before, after)).toEqual([
+      "design",
+    ]);
+    expect(
+      denialsFor({ ...team, capabilities: ["design_tokens"] }, before, after),
+    ).toEqual([]);
+    expect(
+      denialsFor({ ...team, role: "client", capabilities: [] }, before, after),
+    ).toEqual(["client"]);
+  });
+});

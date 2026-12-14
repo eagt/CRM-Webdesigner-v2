@@ -192,6 +192,39 @@ main[data-single] .page-group:not([data-active]) {
   background-color: var(--color-background);
 }
 
+/* The header's own look (X.14, design.navbar). Text size and height are steps;
+   links keep their full-size targets at every height. */
+.site-header--text-sm { font-size: var(--text-sm); }
+.site-header--text-base { font-size: var(--text-base); }
+.site-header--text-lg { font-size: var(--text-lg); }
+.site-header--text-xl { font-size: var(--text-xl); }
+.site-header--text-sm .site-header__name { font-size: var(--text-base); }
+.site-header--text-base .site-header__name { font-size: var(--text-lg); }
+.site-header--text-lg .site-header__name { font-size: var(--text-xl); }
+.site-header--text-xl .site-header__name { font-size: var(--text-2xl); }
+
+/* Lined up with the sections: the inner box is the sections' container. */
+.site-header--contained {
+  padding-inline: 0;
+}
+
+.site-header__inner {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-24);
+}
+
+.site-header--short {
+  padding-block: 0;
+}
+
+.site-header--tall {
+  padding-block: var(--space-32);
+}
+
 /* The logo (P3.14): a fixed height, the width follows the picture. */
 .site-header__logo {
   display: block;

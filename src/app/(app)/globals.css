@@ -39,6 +39,9 @@
   --crm-editor-max-width: 90rem;
   --crm-sidebar-width: 18rem;
   --crm-panel-width: 24rem;
+  /* Laptops (80rem to 96rem): narrower side columns, so the preview keeps 640px+. */
+  --crm-sidebar-width-laptop: 15rem;
+  --crm-panel-width-laptop: 20rem;
   --crm-preview-height: 36rem;
   --crm-preview-height-wide: max(24rem, calc(100vh - 12rem));
 

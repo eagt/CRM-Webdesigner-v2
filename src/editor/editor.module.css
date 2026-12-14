@@ -256,12 +256,13 @@
   }
 }
 
-/* Wide screens: lists, preview and edit panels side by side, using the whole width. */
-@media (min-width: 96rem) {
+/* Laptops (12-inch and up, 1280px) and wider: lists, preview and edit panels side by side. */
+@media (min-width: 80rem) {
   .shell {
     grid-template-columns:
-      var(--crm-sidebar-width) minmax(0, 1fr)
-      var(--crm-panel-width);
+      var(--crm-sidebar-width-laptop) minmax(0, 1fr)
+      var(--crm-panel-width-laptop);
+    gap: var(--crm-space-3);
   }
 
   .panels {
@@ -278,6 +279,16 @@
     overflow-y: auto;
     position: sticky;
     inset-block-start: calc(var(--crm-header-height, 0px) + var(--crm-space-2));
+  }
+}
+
+/* Wide screens: the side columns at full width. */
+@media (min-width: 96rem) {
+  .shell {
+    grid-template-columns:
+      var(--crm-sidebar-width) minmax(0, 1fr)
+      var(--crm-panel-width);
+    gap: var(--crm-space-4);
   }
 }
 

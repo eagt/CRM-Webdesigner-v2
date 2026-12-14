@@ -800,6 +800,11 @@ test("design: change a colour and a font, see a contrast warning, take the sugge
   // Too faint: the warning is beside the colour, with a suggested shade.
   await primary.fill("#ffeb99");
   await expect(design.getByText(/^Primary colour #ffeb99 has/)).toBeVisible();
+  // From 1280px the Design panel is in its own scrolling column, and typing in
+  // it scrolls the page so the Save Version button sits half under the sticky
+  // account header, which axe reads as a small target (as in the restore test).
+  // Back to the top of the page before the scan; all rules still run.
+  await page.evaluate(() => window.scrollTo(0, 0));
   expect(await axeViolations(page), "axe with a warning showing").toEqual([]);
   await design
     .getByRole("button", { name: /^Set Primary Colour to #[0-9a-f]{6}$/ })
@@ -822,6 +827,9 @@ test("design: change a colour and a font, see a contrast warning, take the sugge
 test("device previews: the frame is as wide as the device, its media queries answer, and the draft is untouched", async ({
   page,
 }) => {
+  // A 13-inch laptop: the Desktop pane beside both side columns reaches the
+  // 768px (md) layout. At 1280px it reaches 640px (sm); see the laptop tests.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await openEditor(page);
   const frame = page.locator('iframe[title^="Preview of the"]');
   const group = page.getByRole("group", { name: "Preview size" });
@@ -1280,14 +1288,14 @@ test("navigation and search: edit a link and a page's SEO, see the preview follo
 
   // Navigation: rename the first header link; the preview's header follows.
   const nav = page.getByRole("region", { name: "Navigation" });
-  const label = nav.getByRole("textbox", { name: "Header link 1 text" });
+  const label = nav.getByRole("textbox", { name: "Navbar link 1 text" });
   await label.fill("Start here");
   await expect(label).toBeFocused();
   await expect(
     frame.getByRole("link", { name: "Start here" }).first(),
   ).toBeVisible();
   // Only pages of the site (and a web address) are offered as targets.
-  const target = nav.getByRole("combobox", { name: "Header link 1 goes to" });
+  const target = nav.getByRole("combobox", { name: "Navbar link 1 goes to" });
   expect(await target.locator("option").allTextContents()).toEqual([
     "Home",
     "Services",
@@ -1349,7 +1357,7 @@ test("navigation and search: edit a link and a page's SEO, see the preview follo
   await expect(
     page
       .getByRole("region", { name: "Navigation" })
-      .getByRole("textbox", { name: "Header link 2 text" }),
+      .getByRole("textbox", { name: "Navbar link 2 text" }),
   ).toHaveValue("Start here");
 });
 
@@ -1557,8 +1565,8 @@ test("the account header is on the editor, before the skip link and the editor's
 test("the account header stays at the top of the editor, and the side columns stay below it", async ({
   page,
 }) => {
-  // The side columns are sticky from 96rem (1536px) up.
-  await page.setViewportSize({ width: 1600, height: 700 });
+  // The side columns are sticky from 80rem (1280px) up.
+  await page.setViewportSize({ width: 1280, height: 700 });
   await openEditor(page);
   await page.mouse.wheel(0, 3000);
   await expect
@@ -1573,6 +1581,40 @@ test("the account header stays at the top of the editor, and the side columns st
     .boundingBox();
   expect(pages!.y).toBeGreaterThanOrEqual(box!.y + box!.height);
 });
+
+// 1280px: a 12-inch laptop. 1440px: a 13-inch MacBook. The Desktop preview
+// must still reach the site's 640px (sm) and 768px (md) layouts.
+for (const [width, pane] of [
+  [1280, 640],
+  [1440, 768],
+] as const) {
+  test(`on a ${width}px laptop the edit panels sit beside the preview, not under it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openEditor(page);
+    const preview = await page
+      .locator('iframe[title^="Preview of the"]')
+      .boundingBox();
+    const panels = await page
+      .getByRole("complementary", { name: "Edit panels" })
+      .boundingBox();
+    expect(panels!.x).toBeGreaterThanOrEqual(preview!.x + preview!.width);
+    expect(panels!.x + panels!.width).toBeLessThanOrEqual(width);
+    expect(
+      await page
+        .locator('iframe[title^="Preview of the"]')
+        .evaluate((el) => el.clientWidth),
+      "the Desktop preview's width",
+    ).toBeGreaterThanOrEqual(pane);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      "no sideways scroll",
+    ).toBe(true);
+  });
+}
 
 test("the links reach the answers screen and the account", async ({ page }) => {
   await openEditor(page);

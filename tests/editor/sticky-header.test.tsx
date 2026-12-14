@@ -42,7 +42,7 @@ describe("the sticky header box", () => {
     render(
       <StickyHeaderToggle spec={studio} onSpec={onSpec} announce={() => {}} />,
     );
-    const box = screen.getByRole("checkbox", { name: /Sticky header/ });
+    const box = screen.getByRole("checkbox", { name: /Sticky navbar/ });
     expect((box as HTMLInputElement).checked).toBe(false);
     fireEvent.click(box);
     expect(onSpec.mock.calls[0]![0].meta.stickyHeader).toBe(true);
