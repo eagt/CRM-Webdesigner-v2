@@ -674,7 +674,37 @@
 
 /* A device wider than the pane scrolls sideways: the frame keeps its true width. */
 .previewViewport {
+  position: relative;
   overflow-x: auto;
+}
+
+/* X.17: drag handles on the edges of the chosen text, over the preview frame. */
+.boxLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.boxHandle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid var(--crm-color-primary);
+  border-radius: 50%;
+  background: #fff;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.boxHandle_left,
+.boxHandle_right {
+  cursor: ew-resize;
+}
+
+.boxHandle_top,
+.boxHandle_bottom {
+  cursor: ns-resize;
 }
 
 .previewViewport > .frame {

@@ -97,3 +97,7 @@ Every `valid-*.json` fixture of `tests/fixtures/spec` is built as a static site 
 - **Reduced motion (WCAG 2.3.3).** The block is written for every `motion` value. It sets the motion properties to zero and cuts any animation, transition or smooth scroll short (`0.01ms !important`; the one use of `!important`, a safety net for anything that ignores the token).
 - **Fonts.** The builder only names the fonts. How a visitor's browser gets them is `googleFontsCssUrl(tokens.fonts)` in `@/spec` (P2.5); the page puts that address in a `<link>` after checking `uncuratedGoogleFonts` (see "Spec to pages to HTML").
 - **Not here:** the global accessibility baseline: skip link, focus audit and touch-target audit (P2.9).
+
+## Text boxes (X.17)
+
+`markSection` wraps a text that has a box in marks (private-use characters `U+E003` to `U+E005`, like the runs' `U+E000` to `U+E002`); `finishMarkup` turns them into `<span data-text-box class="section-textbox section-textbox--w-60 section-textbox--above-16">`, checked with `textBoxSchema` again. A long text is boxed paragraph by paragraph (an address line by line). The classes are in `src/sections/shared/shared.css`: the width applies from 640px, so on a phone the text is full width; the spaces are `--space-*` tokens, and a negative space is a class with `n` before the number (`section-textbox--above-n16`: `margin-block-start: calc(-1 * var(--space-16))`, which design-lint accepts). The width is a share of the element the text sits in (its column or card), not of the whole section. No script, so the export is the same HTML.

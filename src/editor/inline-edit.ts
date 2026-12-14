@@ -171,6 +171,24 @@ export function findEditableText(
 }
 
 /**
+ * The element that shows the text at `path` (dotted) of a section, or `null`:
+ * what a drag handle (X.17) is drawn around after the page was drawn again.
+ */
+export function findTextElement(
+  sectionElement: Element,
+  content: unknown,
+  path: string,
+): Element | null {
+  for (const candidate of sectionElement.querySelectorAll("*")) {
+    const hit = findEditableText(sectionElement, candidate, content, {
+      links: true,
+    });
+    if (hit && hit.path.join(".") === path) return hit.element;
+  }
+  return null;
+}
+
+/**
  * How a text typed on the page is read back (P3.20b): a long text (a key the
  * form gives a text area) keeps its paragraphs, an address its lines, and
  * every other text is one line.

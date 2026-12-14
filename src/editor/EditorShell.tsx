@@ -47,6 +47,8 @@ import { PageList } from "./PageList";
 import { SeoPanel } from "./SeoPanel";
 import { setAtPath, stringLeaves, type TextTarget } from "./inline-edit";
 import { TextStylePanel } from "./TextStylePanel";
+import { TextBoxPanel } from "./TextBoxPanel";
+import { applyBoxPatch, type TextBoxPatch } from "./text-box";
 import {
   applyRunPatch,
   reconcileTextStyles,
@@ -87,6 +89,7 @@ import {
   setHeaderStyle,
   setSectionStyle,
   type HeaderStylePatch,
+  setTextBoxes,
   setTextStyles,
   setSectionVisible,
   updateMediaItem,
@@ -451,6 +454,28 @@ export function EditorShell({
     if (result.ok) {
       setDraft(result.spec, `textstyle:${textTarget.sectionId}`);
       setAnnouncement(UI.textStyle.changed);
+    }
+  };
+
+  /** A change to the box of a text (X.17), from the panel or a drag on the preview. */
+  const boxText = (sectionId: string, path: string, patch: TextBoxPatch) => {
+    const section = spec.pages
+      .flatMap((candidate) => candidate.sections)
+      .find((candidate) => candidate.id === sectionId);
+    if (!section || !mayEditSection(rights, sectionId)) return;
+    const old = section.textBoxes ?? {};
+    const box = applyBoxPatch(old[path], patch);
+    const boxes = { ...old };
+    if (box) boxes[path] = box;
+    else delete boxes[path];
+    const result = setTextBoxes(
+      spec,
+      sectionId,
+      Object.keys(boxes).length > 0 ? boxes : undefined,
+    );
+    if (result.ok) {
+      setDraft(result.spec, `textbox:${sectionId}:${path}`);
+      setAnnouncement(UI.textBox.changed);
     }
   };
 
@@ -1028,6 +1053,7 @@ export function EditorShell({
           onSelectSection={openSection}
           // Typing on the preview: the same edit as typing in the panel.
           onTextTarget={setTextTarget}
+          onBoxText={sectionOpen ? boxText : undefined}
           onEditText={
             sectionOpen
               ? (sectionId, path, value) => {
@@ -1067,6 +1093,12 @@ export function EditorShell({
               siteColors={spec.design.tokens.colors}
               sectionStyle={targetSection.style}
               onPatch={styleText}
+            />
+            <TextBoxPanel
+              box={targetSection.textBoxes?.[textTarget.path]}
+              onPatch={(patch) =>
+                boxText(textTarget.sectionId, textTarget.path, patch)
+              }
             />
           </Gate>
         ) : null}

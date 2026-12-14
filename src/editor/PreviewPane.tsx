@@ -11,6 +11,7 @@ import {
 import type { SiteSpec } from "@/spec";
 import { deviceWidth, type DeviceId } from "./devices";
 import { UI } from "./strings";
+import { dragPatch, type BoxEdge, type TextBoxPatch } from "./text-box";
 import {
   findSectionElement,
   HEADER_ELEMENT,
@@ -23,6 +24,7 @@ import {
 } from "./preview-dom";
 import {
   findEditableText,
+  findTextElement,
   readEditedText,
   textMode,
   type Path,
@@ -65,6 +67,13 @@ export interface PreviewPaneProps {
    * are selected. Stays reported after the text is left, so the panel can act on it.
    */
   onTextTarget?: ((target: TextTarget) => void) | undefined;
+  /**
+   * The box of a text changed by dragging its edges (X.17): the same change as
+   * the panel's. Without it no handles are drawn.
+   */
+  onBoxText?:
+    | ((sectionId: string, path: string, patch: TextBoxPatch) => void)
+    | undefined;
   /** A link to another page of the site was followed inside the preview. */
   onOpenPage: (slug: string) => void;
   /** The device size (P4.6): the frame's width. Default: as wide as the pane. */
@@ -117,6 +126,7 @@ export function PreviewPane({
   onSelectHeader,
   onEditText,
   onTextTarget,
+  onBoxText,
   device = "desktop",
   theme,
   postId = null,
@@ -144,6 +154,12 @@ export function PreviewPane({
     postId,
     loading: false,
   });
+  /** The text the drag handles are drawn around (X.17). */
+  const [boxTarget, setBoxTarget] = useState<{
+    sectionId: string;
+    path: string;
+    element: Element;
+  } | null>(null);
   // True while text is typed on the page: the typed words are already there,
   // and drawing the page again would lose the caret.
   const [typing, setTyping] = useState(false);
@@ -160,6 +176,7 @@ export function PreviewPane({
     onSelectHeader,
     onEditText,
     onTextTarget,
+    onBoxText,
   });
   useLayoutEffect(() => {
     latest.current = {
@@ -173,6 +190,7 @@ export function PreviewPane({
       onSelectHeader,
       onEditText,
       onTextTarget,
+      onBoxText,
     };
   });
 
@@ -253,6 +271,7 @@ export function PreviewPane({
           start = read.offsetOf(range.startContainer, range.startOffset);
           end = read.offsetOf(range.endContainer, range.endOffset);
         }
+        setBoxTarget({ sectionId, path: dotted, element });
         latest.current.onTextTarget?.({
           sectionId,
           path: dotted,
@@ -496,6 +515,173 @@ export function PreviewPane({
         sandbox="allow-same-origin"
         onLoad={attach}
       />
+      {onBoxText && boxTarget && boxTarget.sectionId === selectedSectionId ? (
+        <TextBoxHandles
+          key={`${boxTarget.sectionId}:${boxTarget.path}`}
+          frame={frameRef}
+          target={boxTarget}
+          preview={preview}
+          spec={spec}
+          onBox={onBoxText}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const EDGES: BoxEdge[] = ["top", "right", "bottom", "left"];
+
+/**
+ * Drag handles on the edges of the chosen text (X.17), drawn over the frame.
+ * Dragging a side changes the width, dragging the top or bottom the space
+ * above or below; the panel has the same values for a person who cannot drag
+ * (WCAG 2.2, 2.5.7), so the handles are for the pointer only.
+ */
+function TextBoxHandles({
+  frame,
+  target,
+  preview,
+  spec,
+  onBox,
+}: {
+  frame: React.RefObject<HTMLIFrameElement | null>;
+  target: { sectionId: string; path: string; element: Element };
+  preview: PreviewDocument;
+  spec: SiteSpec;
+  onBox: (sectionId: string, path: string, patch: TextBoxPatch) => void;
+}) {
+  const layer = useRef<HTMLDivElement>(null);
+  const [rect, setRect] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const section = spec.pages
+    .flatMap((page) => page.sections)
+    .find((candidate) => candidate.id === target.sectionId);
+
+  /** The text's element now: the page may have been drawn again since it was chosen. */
+  const current = (): Element | null => {
+    if (target.element.isConnected) return target.element;
+    const doc = frame.current?.contentDocument;
+    const sectionElement =
+      doc && findSectionElement(doc, preview.plan, target.sectionId);
+    if (!sectionElement || !section) return null;
+    return findTextElement(sectionElement, section.content, target.path);
+  };
+
+  const measure = () => {
+    const element = current();
+    const iframe = frame.current;
+    const viewport = layer.current?.parentElement;
+    if (!element || !iframe || !viewport)
+      return setRect((was) => (was ? null : was));
+    const inner = element.getBoundingClientRect();
+    const outer = iframe.getBoundingClientRect();
+    const pane = viewport.getBoundingClientRect();
+    const next = {
+      left: outer.left - pane.left + viewport.scrollLeft + inner.left,
+      top: outer.top - pane.top + viewport.scrollTop + inner.top,
+      width: inner.width,
+      height: inner.height,
+    };
+    // The same numbers are not a change: setting them again would loop.
+    setRect((was) =>
+      was &&
+      was.left === next.left &&
+      was.top === next.top &&
+      was.width === next.width &&
+      was.height === next.height
+        ? was
+        : next,
+    );
+  };
+
+  useLayoutEffect(() => {
+    measure();
+    const win = frame.current?.contentWindow;
+    win?.addEventListener("scroll", measure);
+    win?.addEventListener("resize", measure);
+    return () => {
+      win?.removeEventListener("scroll", measure);
+      win?.removeEventListener("resize", measure);
+    };
+  });
+
+  const begin = (edge: BoxEdge) => (event: React.PointerEvent) => {
+    const element = current();
+    if (!element || !section) return;
+    event.preventDefault();
+    const handle = event.currentTarget as HTMLElement;
+    handle.setPointerCapture(event.pointerId);
+    const box = section.textBoxes?.[target.path];
+    const parent = element.parentElement ?? element;
+    const style = parent.ownerDocument.defaultView!.getComputedStyle(parent);
+    const containerPx =
+      parent.getBoundingClientRect().width -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight);
+    const start = {
+      x: event.clientX,
+      y: event.clientY,
+      startWidthPx: element.getBoundingClientRect().width,
+      containerPx,
+      startAbove: box?.above,
+      startBelow: box?.below,
+    };
+    const move = (next: PointerEvent) => {
+      onBox(
+        target.sectionId,
+        target.path,
+        dragPatch({
+          edge,
+          dx: next.clientX - start.x,
+          dy: next.clientY - start.y,
+          startWidthPx: start.startWidthPx,
+          containerPx: start.containerPx,
+          startAbove: start.startAbove,
+          startBelow: start.startBelow,
+        }),
+      );
+    };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  };
+
+  return (
+    <div ref={layer} className={styles.boxLayer} aria-hidden="true">
+      {rect
+        ? EDGES.map((edge) => (
+            <div
+              key={edge}
+              data-box-handle={edge}
+              title={UI.textBox.handle[edge]}
+              className={`${styles.boxHandle} ${styles[`boxHandle_${edge}`]}`}
+              style={{
+                left:
+                  edge === "right"
+                    ? rect.left + rect.width
+                    : edge === "left"
+                      ? rect.left
+                      : rect.left + rect.width / 2,
+                top:
+                  edge === "bottom"
+                    ? rect.top + rect.height
+                    : edge === "top"
+                      ? rect.top
+                      : rect.top + rect.height / 2,
+              }}
+              onPointerDown={begin(edge)}
+            />
+          ))
+        : null}
     </div>
   );
 }
