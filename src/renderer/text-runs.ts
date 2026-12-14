@@ -1,8 +1,11 @@
 import {
   runThemeColour,
+  textBoxSchema,
   textRunSchema,
   type Section,
   type SectionStyle,
+  type TextBox,
+  type TextBoxes,
   type TextRun,
   type TextStyles,
 } from "@/spec";
@@ -95,9 +98,10 @@ export function markSection<S extends Section>(
   palette?: SitePalette,
 ): S {
   const styles = section.textStyles as TextStyles | undefined;
-  if (!styles) return section;
+  const boxes = section.textBoxes as TextBoxes | undefined;
+  if (!styles && !boxes) return section;
   let content: unknown = section.content;
-  for (const [path, runs] of Object.entries(styles)) {
+  for (const [path, runs] of Object.entries(styles ?? {})) {
     const text = getAt(content, path);
     if (typeof text !== "string") continue;
     content = setAt(
@@ -106,7 +110,85 @@ export function markSection<S extends Section>(
       mark(text, runs, section.style, palette),
     );
   }
+  for (const [path, box] of Object.entries(boxes ?? {})) {
+    const text = getAt(content, path);
+    if (typeof text !== "string") continue;
+    content = setAt(content, path.split("."), markBox(text, box, path));
+  }
   return { ...section, content };
+}
+
+/**
+ * A text with a box (X.17) is wrapped in marks that become a `<span>` in the
+ * finished HTML, like a run. Each paragraph of a long text (or each line of an
+ * address) gets its own box, so the marks never straddle two `<p>`s.
+ */
+const BOX_OPEN = "\ue003";
+const BOX_SEP = "\ue004";
+const BOX_CLOSE = "\ue005";
+
+function markBox(text: string, box: TextBox, path: string): string {
+  const key = path.split(".").pop();
+  const split = key === "address" ? /(\r?\n)/ : /(\r?\n\s*\r?\n)/;
+  const open = `${BOX_OPEN}${encodeURIComponent(JSON.stringify(box))}${BOX_SEP}`;
+  return text
+    .split(split)
+    .map((part, i) =>
+      i % 2 === 1 || part.trim() === "" ? part : `${open}${part}${BOX_CLOSE}`,
+    )
+    .join("");
+}
+
+const BOX_MARK = new RegExp(
+  `${BOX_OPEN}([A-Za-z0-9%_.~!*'()-]*)${BOX_SEP}`,
+  "g",
+);
+const BOX_ANY = /[\ue003-\ue005]/g;
+
+function boxSpanOf(encoded: string): string {
+  let box: unknown;
+  try {
+    box = JSON.parse(decodeURIComponent(encoded));
+  } catch {
+    return "";
+  }
+  const parsed = textBoxSchema.safeParse(box);
+  if (!parsed.success) return "";
+  const { width, above, below } = parsed.data;
+  const classes = ["section-textbox"];
+  if (above !== undefined)
+    classes.push(`section-textbox--above-${spaceName(above)}`);
+  if (below !== undefined)
+    classes.push(`section-textbox--below-${spaceName(below)}`);
+  if (width !== undefined) classes.push(`section-textbox--w-${width}`);
+  return `<span data-text-box="" class="${classes.join(" ")}">`;
+}
+
+/** A space as a class name part: `16`, or `n16` for -16 (a class cannot have a minus sign there safely). */
+function spaceName(px: number): string {
+  return px < 0 ? `n${-px}` : String(px);
+}
+
+/** Turns the box marks in finished HTML into spans, with the same care as the runs. */
+function finishBoxes(html: string): string {
+  if (!html.includes(BOX_OPEN)) return html;
+  const clean = html.replace(TAG, (tag) => tag.replace(BOX_ANY, ""));
+  const opened = clean.replace(BOX_MARK, (_all, encoded: string) =>
+    boxSpanOf(encoded),
+  );
+  let depth = 0;
+  return opened.replace(
+    new RegExp(`<span data-text-box=|${BOX_CLOSE}`, "g"),
+    (token) => {
+      if (token === BOX_CLOSE) {
+        if (depth === 0) return "";
+        depth -= 1;
+        return "</span>";
+      }
+      depth += 1;
+      return token;
+    },
+  );
 }
 
 const MARK = new RegExp(`${OPEN}([A-Za-z0-9%_.~!*'()-]*)${SEP}`, "g");
@@ -148,7 +230,8 @@ function spanOf(encoded: string): string {
  * Turns the marks in finished HTML into spans. A mark that landed inside a tag
  * (a text also used as an attribute) is dropped, so the markup stays valid.
  */
-export function finishMarkup(html: string): string {
+export function finishMarkup(source: string): string {
+  const html = finishBoxes(source);
   if (!html.includes(OPEN)) return html;
   const clean = html.replace(TAG, (tag) => tag.replace(ANY, ""));
   const opened = clean.replace(MARK, (_all, encoded: string) =>

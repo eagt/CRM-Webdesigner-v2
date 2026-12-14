@@ -494,6 +494,26 @@ export const UI = {
       single: "Typing on the page: Enter or clicking away finishes.",
     },
   },
+  // X.17: the box of a text.
+  textBox: {
+    legend: "Size of the selected text",
+    help: "Drag the edges of the selected text on the page, or use these controls. The words wrap onto more or fewer lines; the font size stays as it is.",
+    width: "Width of the selected text",
+    widthHelp:
+      "A share of the space the text sits in. On a phone the text is always full width.",
+    above: "Space above the selected text",
+    below: "Space below the selected text",
+    none: "None",
+    reset: "Reset Box",
+    resetHelp: "Takes the width and the spaces off the selected text.",
+    changed: "Size of the selected text changed.",
+    handle: {
+      left: "Drag to change the width from the left",
+      right: "Drag to change the width from the right",
+      top: "Drag to change the space above",
+      bottom: "Drag to change the space below",
+    },
+  },
   tokens: {
     heading: "Design",
     help: "Colours, fonts and shapes are chosen from fixed lists, so the site stays consistent and readable.",

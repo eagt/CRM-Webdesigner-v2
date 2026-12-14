@@ -7,6 +7,7 @@ import {
   type SectionStyle,
   type SectionType,
   type SiteSpec,
+  type TextBoxes,
   type TextStyles,
   type HeaderStyle,
 } from "@/spec";
@@ -518,6 +519,37 @@ export function setTextStyles(
       const rest: Record<string, unknown> = { ...candidate };
       delete rest.textStyles;
       return styles ? { ...rest, textStyles: styles } : rest;
+    }),
+  );
+  if (!next) return refuse("invalid");
+  return { ok: true, spec: next };
+}
+
+/**
+ * Set a section's `textBoxes` (X.17), or take them all away with `undefined`.
+ * Parsed with `siteSpecSchema`; no change is `unchanged`.
+ */
+export function setTextBoxes(
+  spec: SiteSpec,
+  sectionId: string,
+  boxes: TextBoxes | undefined,
+): EditResult {
+  const found = locate(spec, sectionId);
+  if (!found) return refuse("unknown-section");
+  if (
+    JSON.stringify(boxes ?? null) ===
+    JSON.stringify(found.section.textBoxes ?? null)
+  ) {
+    return refuse("unchanged");
+  }
+  const next = withSections(
+    spec,
+    found.page.id,
+    found.page.sections.map((candidate) => {
+      if (candidate.id !== sectionId) return candidate;
+      const rest: Record<string, unknown> = { ...candidate };
+      delete rest.textBoxes;
+      return boxes ? { ...rest, textBoxes: boxes } : rest;
     }),
   );
   if (!next) return refuse("invalid");

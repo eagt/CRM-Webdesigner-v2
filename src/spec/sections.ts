@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { MediaAccepts } from "./media";
 import { isCuratedFamily } from "./fonts";
+import { SPACING_SCALE } from "./tokens";
 import {
   externalTargetSchema,
   hexColorSchema,
@@ -171,6 +172,65 @@ export const textStylesSchema = z.record(
 );
 export type TextStyles = z.infer<typeof textStylesSchema>;
 
+/** The least width a text box can be given, as a share of the space it sits in (X.17). */
+export const TEXT_BOX_MIN_WIDTH = 20;
+
+/**
+ * The negative spaces a text can be given (X.17): steps of the spacing scale up
+ * to 48, to pull a text up into the block above it or the next text closer.
+ * The cap (no -64 or -96) keeps a text from being pulled away entirely.
+ */
+export const TEXT_BOX_NEGATIVE_SPACES = [-48, -32, -24, -16, -8, -4] as const;
+
+/** Every space a box can have, from the most negative to the most. */
+export const TEXT_BOX_SPACES: readonly number[] = [
+  ...TEXT_BOX_NEGATIVE_SPACES,
+  ...SPACING_SCALE,
+];
+
+const textBoxSpace = z
+  .number()
+  .refine(
+    (px) => TEXT_BOX_SPACES.includes(px),
+    "A step of the spacing scale, or a negative step down to -48",
+  );
+
+/**
+ * The box of one text (X.17): its width as a share (percent, in steps of 5) of
+ * the space it sits in, so it scales with the screen, and the space added above and below
+ * it, in steps of the spacing scale (negative too, down to -48). Never a fixed height, so text is never
+ * cut off. Every part is a choice; a box with none is left out.
+ */
+export const textBoxSchema = z
+  .strictObject({
+    width: z
+      .number()
+      .int()
+      .min(TEXT_BOX_MIN_WIDTH)
+      .max(100)
+      .multipleOf(5)
+      .optional(),
+    above: textBoxSpace.optional(),
+    below: textBoxSpace.optional(),
+  })
+  .refine(
+    (box) =>
+      box.width !== undefined ||
+      box.above !== undefined ||
+      box.below !== undefined,
+    "A box changes at least one thing; leave it out for none",
+  );
+export type TextBox = z.infer<typeof textBoxSchema>;
+
+/** The boxes of a section, by the path of the text in `content`, as `textStyles`. */
+export const textBoxesSchema = z.record(
+  z
+    .string()
+    .regex(/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z0-9]+)*$/, "A path of the content"),
+  textBoxSchema,
+);
+export type TextBoxes = z.infer<typeof textBoxesSchema>;
+
 // ---------------------------------------------------------------------------
 // Shared content pieces
 // ---------------------------------------------------------------------------
@@ -252,6 +312,8 @@ function defineSection<
     style: sectionStyleSchema.optional(),
     /** The look of single texts and words inside this section (P3.17). */
     textStyles: textStylesSchema.optional(),
+    /** The width of single texts and the space around them (X.17). */
+    textBoxes: textBoxesSchema.optional(),
   });
 }
 
