@@ -750,7 +750,9 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 
 ## Phase 10: More templates and DESIGN.md support
 
-- [ ] **P10.1** Add 3 to 5 more templates (token bundles + variants + section order), each screenshot-tested.
+- [x] **P10.1** Add 3 to 5 more templates (token bundles + variants + section order), each screenshot-tested.
+  - Decisions: **(1) Four templates, additive, no `schemaVersion` bump:** `heritage` (burgundy, Playfair Display over Lora, sharp corners, outline buttons, lists and a table, about before services), `studio` (indigo, Space Grotesk over Inter, ratio 1.333 fluid, square, no shadow, no motion, gallery first), `friendly` (burnt orange, Fredoka over Nunito, full radius, large shadow, card CTA) and `quiet` (slate, DM Sans over Public Sans, ratio 1.125 fixed, soft buttons, no shadow or motion). Each palette is `generatePalette(<primary>)`, written out, with nothing adjusted, and passes `checkContrast`. **(2) Fonts:** only families of the curated list, each already checked as OFL in P2.5; no new font. **(3) Variants** are the photo-free ones, and no template repeats another's set. **(4) Screenshots:** one `template-<id>` page per template on the dev site (the bakery answers with no brand colour, built by the real questionnaire functions), 7 widths each; `essential`'s baselines did not move. Fonts are not requested in the shots, so the CSS fallback stack shows (docs/testing.md).
+  - Left for later: the picker and switching (**P10.2**). Linux baselines for the new shots come from the workflow.
 - [ ] **P10.2** Template picker in questionnaire and editor; switching template keeps content.
 - [ ] **P10.3** DESIGN.md parser: extract colours, fonts, spacing and guidelines into `design.tokens` and `design.designMd`, snapped to scales.
 - [ ] **P10.4** DESIGN.md validation report: what was applied, what was adjusted (e.g. contrast), what was ignored.

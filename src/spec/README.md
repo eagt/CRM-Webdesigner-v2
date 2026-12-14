@@ -217,7 +217,7 @@ A form may only post to a third-party service, so an exported site never depends
 - **`starterSpec(answers, { ..., template? })`** builds from `DEFAULT_TEMPLATE` unless told otherwise: `design.template` is its id and `design.tokens` is `brandToTokens(brand, template)`.
 - **`orderSections(template, page, types)`** sorts section types into the template's order for that kind of page: stable, and a type the template does not list for the page goes after the listed ones.
 - **`essential`**: teal `#0f766e` on a light tint (the written-out result of `generatePalette`, passing `checkContrast`), Manrope over Source Sans 3, 18px body on a minor-third scale (fluid), `lg` corners, `md` shadows, solid buttons, subtle motion. Variants: centered hero, text about, grid services, split contact, simple footer: the ones that look finished without a photo or footer links (the AI writes no media; the starter has no footer links). Home order: hero, services, about, contact.
-- **Adding a template** is additive (P10): another entry in `TEMPLATES`; the tests in `tests/spec/templates.test.ts` run for every entry (variants allowed, tokens valid and AA, fonts listed, a non-fluid scale never paired with a large ratio, order uses only drawn sections).
+- **Adding a template** is additive (P10; four more arrived with P10.1): another entry in `TEMPLATES`; the tests in `tests/spec/templates.test.ts` run for every entry (variants allowed, tokens valid and AA, fonts listed, a non-fluid scale never paired with a large ratio, order uses only drawn sections).
 - Tests: `tests/spec/templates.test.ts`.
 
 ## Media helpers (P4.4)

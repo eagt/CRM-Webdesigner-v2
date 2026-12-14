@@ -186,6 +186,38 @@ describe.each(TEMPLATES.map((template) => [template.id, template] as const))(
 );
 
 describe("the list of templates", () => {
+  // P10.1: four more templates, each a different look.
+  it("ships essential and four more, in a fixed order", () => {
+    expect(TEMPLATES.map((t) => t.id)).toEqual([
+      "essential",
+      "heritage",
+      "studio",
+      "friendly",
+      "quiet",
+    ]);
+  });
+
+  it("gives every template its own tokens, so a picker shows five different looks", () => {
+    const looks = TEMPLATES.map((t) =>
+      JSON.stringify([
+        t.tokens.colors.primary,
+        t.tokens.fonts,
+        t.tokens.radius,
+        t.tokens.shadows,
+        t.tokens.buttonStyle,
+      ]),
+    );
+    expect(new Set(looks).size).toBe(TEMPLATES.length);
+    const names = TEMPLATES.map((t) => t.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("does not repeat the variant set of the first template", () => {
+    for (const template of TEMPLATES.slice(1)) {
+      expect(template.variants).not.toEqual(DEFAULT_TEMPLATE.variants);
+    }
+  });
+
   it("has unique ids, and the first is the default", () => {
     const ids = TEMPLATES.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
