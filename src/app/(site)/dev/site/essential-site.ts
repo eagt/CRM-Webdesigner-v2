@@ -3,14 +3,17 @@ import { join } from "node:path";
 import { applyContent, generatedContentSchema, planContent } from "@/ai";
 import {
   DEFAULT_TEMPLATE,
+  findTemplate,
   questionnaireAnswersSchema,
   starterSpec,
+  TEMPLATES,
   type SiteSpec,
+  type SiteTemplate,
 } from "@/spec";
 
 /**
- * The `template-essential` dev site (P3.5): what the questionnaire path builds
- * with the first template, so the screenshot tests can look at it at every
+ * The `template-<id>` dev sites (P3.5, one per template since P10.1): what the
+ * questionnaire path builds with that template, so the screenshot tests can look at it at every
  * width. The bakery answers as a one-page site with NO brand colour (so the
  * template's own palette shows), and the recorded (synthetic) AI text, put
  * together by the same functions the generation flow uses: `starterSpec`,
@@ -20,12 +23,27 @@ import {
  */
 export const TEMPLATE_FIXTURE = "template-essential";
 
+/** The dev site's name for a template. */
+export const templateFixture = (id: string) => `template-${id}`;
+
+/** The dev sites of every template, in the order of `TEMPLATES`. */
+export const TEMPLATE_FIXTURES = TEMPLATES.map((t) => templateFixture(t.id));
+
+/** The template a `template-<id>` name stands for, or `undefined`. */
+export function templateOfFixture(name: string): SiteTemplate | undefined {
+  return name.startsWith("template-")
+    ? findTemplate(name.slice("template-".length))
+    : undefined;
+}
+
 const read = (...path: string[]): unknown =>
   JSON.parse(
     readFileSync(join(process.cwd(), "tests", "fixtures", ...path), "utf8"),
   );
 
-export function loadTemplateSite(): SiteSpec {
+export function loadTemplateSite(
+  template: SiteTemplate = DEFAULT_TEMPLATE,
+): SiteSpec {
   const raw = structuredClone(read("questionnaire", "bakery.json")) as {
     brand: Record<string, unknown>;
   };
@@ -38,7 +56,7 @@ export function loadTemplateSite(): SiteSpec {
     pages: { wanted: ["home"] },
     brand,
   });
-  const plan = planContent(answers, DEFAULT_TEMPLATE);
+  const plan = planContent(answers, template);
   const recorded = read("claude", "site-content-bakery.json") as {
     response: { toolUses: { input: unknown }[] };
   };
@@ -54,10 +72,10 @@ export function loadTemplateSite(): SiteSpec {
     ),
   );
   const starter = starterSpec(answers, {
-    siteId: "template-essential",
+    siteId: templateFixture(template.id),
     now: "2026-11-27T10:00:00.000Z",
     updatedBy: "user_1",
-    template: DEFAULT_TEMPLATE,
+    template,
   });
   return applyContent(starter, answers, { content, plan }).spec;
 }

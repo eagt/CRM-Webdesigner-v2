@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { implementedSectionTypes } from "../src/sections";
 import { sectionVariants, siteSpecSchema } from "../src/spec";
-import { TEMPLATE_FIXTURE } from "../src/app/(site)/dev/site/essential-site";
+import { TEMPLATE_FIXTURES } from "../src/app/(site)/dev/site/essential-site";
 import {
   loadStyledSite,
   STYLED_FIXTURE,
@@ -36,8 +36,8 @@ import {
  *   header, hero, the rest of the page and the footer. `valid-restaurant` also
  *   has `fluid: false` with an 18px body and a 1.333 ratio, so its biggest
  *   heading is the largest step the type scale can produce at 320px.
- * - `template`: the home page of a questionnaire site built with the first
- *   template (P3.5): its palette (no brand colour), corners, shadows, type
+ * - `template-<id>`: the home page of a questionnaire site built with each
+ *   template (P3.5, P10.1): its palette (no brand colour), corners, shadows, type
  *   scale and section order, as the generation flow makes them.
  * - `styled-themes` (P3.20a): styled sections and words on a site with a dark
  *   theme, in the light theme and in the dark one (the device's preference,
@@ -163,10 +163,13 @@ for (const fixture of FIXTURE_HOMES) {
   });
 }
 
-test("template essential", async ({ page }) => {
-  await openStable(page, `/dev/site/${TEMPLATE_FIXTURE}`);
-  await shot(page, TEMPLATE_FIXTURE);
-});
+// P3.5, P10.1: one page per template (the questionnaire site it builds).
+for (const fixture of TEMPLATE_FIXTURES) {
+  test(fixture.replace("-", " "), async ({ page }) => {
+    await openStable(page, `/dev/site/${fixture}`);
+    await shot(page, fixture);
+  });
+}
 
 const STYLED_HTML = renderPageHtml(loadStyledSite(), "", {
   sectionCss: readSectionCss(),

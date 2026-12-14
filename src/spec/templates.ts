@@ -180,11 +180,312 @@ const essential: SiteTemplate = {
 };
 
 /**
+ * **Heritage**: a traditional, trustworthy look for firms, restaurants and
+ * shops that want to feel established. Deep burgundy on warm white, Playfair
+ * Display headings over Lora text, sharp corners, a light shadow, outlined
+ * buttons and subtle motion. The palette is `generatePalette("#7f1d1d")`
+ * (nothing adjusted), written out so tuning the generator cannot change it.
+ *
+ * Home leads with who you are (about) before what you offer, then the proof
+ * (testimonials), prices and questions. Lists and a table instead of cards, a
+ * single large quote and a stacked contact make it read like a printed page.
+ */
+const heritage: SiteTemplate = {
+  id: "heritage",
+  name: "Heritage",
+  description:
+    "A traditional, serif look for established firms: who you are first, then what you offer, with lists and one large quote.",
+  tokens: {
+    colors: {
+      primary: "#7f1d1d",
+      secondary: "#775956",
+      background: "#fffbfa",
+      text: "#302827",
+      states: {
+        success: "#118226",
+        warning: "#986600",
+        error: "#d22e2c",
+        info: "#0072c5",
+      },
+    },
+    fonts: {
+      heading: { family: "Playfair Display", source: "google" },
+      body: { family: "Lora", source: "google" },
+    },
+    typeScale: { baseSize: 18, ratio: 1.25, fluid: true },
+    spacing: { scale: [4, 8, 16, 24, 32, 48, 64, 96] },
+    radius: "sm",
+    shadows: "sm",
+    buttonStyle: "outline",
+    motion: "subtle",
+  },
+  variants: {
+    hero: "centered",
+    about: "text",
+    services: "list",
+    features: "grid",
+    team: "list",
+    testimonials: "single",
+    pricing: "table",
+    gallery: "grid",
+    faq: "list",
+    cta: "card",
+    contact: "stacked",
+    footer: "simple",
+  },
+  sectionOrder: {
+    home: [
+      "hero",
+      "about",
+      "services",
+      "features",
+      "custom",
+      "gallery",
+      "team",
+      "testimonials",
+      "pricing",
+      "faq",
+      "cta",
+      "contact",
+    ],
+    about: ["about"],
+    services: ["services"],
+    contact: ["contact"],
+  },
+};
+
+/**
+ * **Studio**: a confident, high-contrast look for agencies, makers and tech
+ * services. Indigo on near white, Space Grotesk headings over Inter text, a
+ * large 1.333 scale (fluid, so a phone keeps modest headings), square corners,
+ * no shadows, outlined buttons and no motion. The palette is
+ * `generatePalette("#4338ca")` (nothing adjusted).
+ *
+ * Home shows the work first: hero, gallery, services, features, then who and
+ * what people say.
+ */
+const studio: SiteTemplate = {
+  id: "studio",
+  name: "Studio",
+  description:
+    "A bold, square-cornered look for agencies and makers: your work first, then what you do.",
+  tokens: {
+    colors: {
+      primary: "#4338ca",
+      secondary: "#5a5f77",
+      background: "#fbfbff",
+      text: "#272934",
+      states: {
+        success: "#0d8124",
+        warning: "#986600",
+        error: "#d22e2c",
+        info: "#0072c5",
+      },
+    },
+    fonts: {
+      heading: { family: "Space Grotesk", source: "google" },
+      body: { family: "Inter", source: "google" },
+    },
+    typeScale: { baseSize: 18, ratio: 1.333, fluid: true },
+    spacing: { scale: [4, 8, 16, 24, 32, 48, 64, 96] },
+    radius: "none",
+    shadows: "none",
+    buttonStyle: "outline",
+    motion: "none",
+  },
+  variants: {
+    hero: "centered",
+    about: "text",
+    services: "grid",
+    features: "grid",
+    team: "grid",
+    testimonials: "single",
+    pricing: "cards",
+    gallery: "masonry",
+    faq: "list",
+    cta: "banner",
+    contact: "stacked",
+    footer: "simple",
+  },
+  sectionOrder: {
+    home: [
+      "hero",
+      "gallery",
+      "services",
+      "features",
+      "custom",
+      "about",
+      "team",
+      "testimonials",
+      "pricing",
+      "faq",
+      "cta",
+      "contact",
+    ],
+    about: ["about"],
+    services: ["services"],
+    contact: ["contact"],
+  },
+};
+
+/**
+ * **Friendly**: a warm, rounded look for cafés, schools, clinics and family
+ * services. Burnt orange on a cream tint, Fredoka headings over Nunito text,
+ * fully rounded corners, a large soft shadow, solid buttons
+ * and subtle motion. The palette is `generatePalette("#c2410c")` (nothing
+ * adjusted). The scale is fluid with a 1.2 ratio so headings stay gentle.
+ *
+ * Home says hello first: hero, about, services, then what customers say, the
+ * team and prices.
+ */
+const friendly: SiteTemplate = {
+  id: "friendly",
+  name: "Friendly",
+  description:
+    "A warm, rounded look for cafés, schools and family services: say hello, then show what you do.",
+  tokens: {
+    colors: {
+      primary: "#c2410c",
+      secondary: "#765a51",
+      background: "#fffbf9",
+      text: "#322724",
+      states: {
+        success: "#118226",
+        warning: "#986600",
+        error: "#d22e2c",
+        info: "#0072c5",
+      },
+    },
+    fonts: {
+      heading: { family: "Fredoka", source: "google" },
+      body: { family: "Nunito", source: "google" },
+    },
+    typeScale: { baseSize: 18, ratio: 1.2, fluid: true },
+    spacing: { scale: [4, 8, 16, 24, 32, 48, 64, 96] },
+    radius: "full",
+    shadows: "lg",
+    buttonStyle: "solid",
+    motion: "subtle",
+  },
+  variants: {
+    hero: "centered",
+    about: "text",
+    services: "grid",
+    features: "grid",
+    team: "grid",
+    testimonials: "grid",
+    pricing: "cards",
+    gallery: "grid",
+    faq: "accordion",
+    cta: "card",
+    contact: "split",
+    footer: "simple",
+  },
+  sectionOrder: {
+    home: [
+      "hero",
+      "about",
+      "services",
+      "features",
+      "custom",
+      "testimonials",
+      "team",
+      "gallery",
+      "pricing",
+      "faq",
+      "cta",
+      "contact",
+    ],
+    about: ["about"],
+    services: ["services"],
+    contact: ["contact"],
+  },
+};
+
+/**
+ * **Quiet**: a restrained, editorial look for consultants, writers and
+ * professionals. Slate on a cool white, DM Sans headings over Public Sans
+ * text, a small 1.125 ratio on a fixed scale (a gentle scale, so no fluid
+ * sizing is needed), small corners, no shadows, soft buttons and no motion. The
+ * palette is `generatePalette("#334155")` (nothing adjusted).
+ *
+ * Home is plain and short to scan: hero, services as a list, about, then the
+ * rest.
+ */
+const quiet: SiteTemplate = {
+  id: "quiet",
+  name: "Quiet",
+  description:
+    "A restrained, editorial look for consultants and professionals: plain lists, no shadows and no motion.",
+  tokens: {
+    colors: {
+      primary: "#334155",
+      secondary: "#5c6167",
+      background: "#fafcfe",
+      text: "#28292b",
+      states: {
+        success: "#118226",
+        warning: "#986600",
+        error: "#d22e2c",
+        info: "#0072c5",
+      },
+    },
+    fonts: {
+      heading: { family: "DM Sans", source: "google" },
+      body: { family: "Public Sans", source: "google" },
+    },
+    typeScale: { baseSize: 18, ratio: 1.125, fluid: false },
+    spacing: { scale: [4, 8, 16, 24, 32, 48, 64, 96] },
+    radius: "sm",
+    shadows: "none",
+    buttonStyle: "soft",
+    motion: "none",
+  },
+  variants: {
+    hero: "centered",
+    about: "text",
+    services: "list",
+    features: "grid",
+    team: "list",
+    testimonials: "single",
+    pricing: "table",
+    gallery: "grid",
+    faq: "list",
+    cta: "banner",
+    contact: "split",
+    footer: "simple",
+  },
+  sectionOrder: {
+    home: [
+      "hero",
+      "services",
+      "about",
+      "features",
+      "custom",
+      "testimonials",
+      "pricing",
+      "team",
+      "gallery",
+      "faq",
+      "cta",
+      "contact",
+    ],
+    about: ["about"],
+    services: ["services"],
+    contact: ["contact"],
+  },
+};
+
+/**
  * Every template, in the order a picker shows them. The first is
- * `DEFAULT_TEMPLATE`. More arrive with P10.
+ * `DEFAULT_TEMPLATE`.
  */
 export const TEMPLATES: readonly SiteTemplate[] = Object.freeze([
   deepFreeze(essential),
+  deepFreeze(heritage),
+  deepFreeze(studio),
+  deepFreeze(friendly),
+  deepFreeze(quiet),
 ]);
 
 /** The template a new questionnaire site gets. */
