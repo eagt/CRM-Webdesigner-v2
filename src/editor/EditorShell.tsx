@@ -215,6 +215,7 @@ export function EditorShell({
   const [focusUndo, setFocusUndo] = useState(0);
   const undoRef = useRef<HTMLButtonElement>(null);
   const summaryRef = useRef<HTMLTextAreaElement>(null);
+  const focusAfterSave = useRef<HTMLElement | null>(null);
   // A different spec from the host (another site, a newer version) is a new
   // baseline: it replaces the draft and its history. React's way to reset state on a prop change.
   const [baseline, setBaseline] = useState<SiteSpec>(initialSpec);
@@ -582,6 +583,17 @@ export function EditorShell({
             : { kind: "unsaved-here" }
           : { kind: "clean", version };
 
+  // The save form may have unmounted in this commit. Only recover focus when
+  // its former control was removed and the person has not focused elsewhere.
+  useEffect(() => {
+    const previous = focusAfterSave.current;
+    if (!previous) return;
+    focusAfterSave.current = null;
+    if (!previous.isConnected && document.activeElement === document.body) {
+      undoRef.current?.focus();
+    }
+  });
+
   const undoStep = () => {
     if (!canUndo(history)) {
       setAnnouncement(UI.save.nothingToUndo);
@@ -639,20 +651,12 @@ export function EditorShell({
       }));
     setSaving(false);
     if (outcome.ok) {
-      // The save form disappears after a successful save. If its focused
-      // control disappears too, return focus to a stable editor control.
       const focused = document.activeElement;
-      const focusWasInForm =
-        summaryRef.current?.form?.contains(focused) ?? false;
-      if (focusWasInForm && focused instanceof HTMLElement) {
-        requestAnimationFrame(() => {
-          if (
-            !focused.isConnected &&
-            document.activeElement === document.body
-          ) {
-            undoRef.current?.focus();
-          }
-        });
+      if (
+        focused instanceof HTMLElement &&
+        summaryRef.current?.form?.contains(focused)
+      ) {
+        focusAfterSave.current = focused;
       }
       setSaved(snapshot);
       setVersion(outcome.version);
