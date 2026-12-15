@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type Ref } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import {
   adjustShade,
   contrastWarnings,
@@ -23,6 +23,8 @@ export interface HeaderStylePanelProps {
   /** Changes when the header is chosen in the preview: a closed panel opens. */
   openKey?: unknown;
   rootRef?: Ref<HTMLElement>;
+  /** Extra controls of the navbar, shown first (the sticky box). */
+  extra?: ReactNode;
 }
 
 /**
@@ -35,6 +37,7 @@ export function HeaderStylePanel({
   onStyle,
   openKey,
   rootRef,
+  extra,
 }: HeaderStylePanelProps) {
   const headingId = useId();
   const own: HeaderStyle | Record<string, never> = spec.design.navbar ?? {};
@@ -64,6 +67,7 @@ export function HeaderStylePanel({
       rootRef={rootRef}
     >
       <p className={styles.help}>{T.help}</p>
+      {extra}
 
       <ColourPart
         name={T.background}

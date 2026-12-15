@@ -8,7 +8,7 @@ import { resolveViewer } from "@/crm/portal/viewer";
 
 /** The projects a person may look at (P6.1): `/projects`. */
 export const metadata: Metadata = {
-  title: "Projects | Webdesigner CRM",
+  title: "Companies | Webdesigner CRM",
   robots: { index: false, follow: false },
 };
 

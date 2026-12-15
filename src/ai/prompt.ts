@@ -70,7 +70,7 @@ export function userPrompt(
   const parts = plan.slots.map((slot) => `- ${SLOT_BRIEF[slot](TEXT_LIMITS)}`);
   if (plan.heroButton) {
     parts.push(
-      `- hero.buttonLabel (at most ${TEXT_LIMITS.buttonLabel} characters): the label of the hero button, which leads to the contact section; it should match the visitor's main (first) goal.`,
+      `- Inside the hero object, include buttonLabel (at most ${TEXT_LIMITS.buttonLabel} characters): the label of the hero button, which leads to the contact section; it should match the visitor's main (first) goal.`,
     );
   }
   if (plan.writeSeo) {

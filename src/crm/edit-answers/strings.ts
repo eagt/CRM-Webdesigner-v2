@@ -6,7 +6,7 @@
 export const UI = {
   title: "Edit the questionnaire answers",
   intro: (version: number) =>
-    `These are the answers the site was written from, as saved in version ${version}. Changing them does not change the text of the site until you write it again.`,
+    `These are the answers saved in version ${version}. Changing them does not change the site's text until you write it again. The Look choice is recorded in the answers but does not change the site's design, even when you rewrite it. To change the design, choose a template in the editor.`,
   submit: "Save answers",
   saving: "Saving your answers…",
   /** The one live region says this while the form is idle. */

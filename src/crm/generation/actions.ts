@@ -2,6 +2,7 @@
 
 import { resolveAiClient } from "../ai-provider-settings-repository";
 import { resolveGenerationActor } from "./actor";
+import { actorForCompany } from "./company-actor";
 import { runGeneration } from "./run";
 import type { GenerationOutcome } from "./types";
 
@@ -22,6 +23,24 @@ export async function generateSiteAction(
       actor,
       // The organisation's own choice of AI service (P3.7a), or the Claude key
       // from the environment. Without an actor nothing is called.
+      ai: actor ? await resolveAiClient(actor.db, actor.organisationId) : null,
+    },
+    request,
+  );
+}
+
+/** The company in the URL is untrusted and is checked on every request. */
+export async function generateCompanySiteAction(
+  projectId: string,
+  request: unknown,
+): Promise<GenerationOutcome> {
+  const actor = await actorForCompany(
+    await resolveGenerationActor(),
+    projectId,
+  );
+  return runGeneration(
+    {
+      actor,
       ai: actor ? await resolveAiClient(actor.db, actor.organisationId) : null,
     },
     request,

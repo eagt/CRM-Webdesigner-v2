@@ -96,7 +96,7 @@ The page list, the section list and a live preview. P4.2 added reorder, add from
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `history.ts`                      | Undo history of whole valid specs: `commit` (same-key runs merge), `undo`, `redo`, `breakRun`, limit 100. No selection, no device      |
 | `drafts.ts`                       | Drafts kept on the device (`localStorage`, one per site, parsed with `siteSpecSchema` on the way back), `sameContent` (ignores `meta`) |
-| `SavePanel.tsx`, `save-status.ts` | Undo, redo, summary, Save version, the one status line; the prompt for a found draft                                                   |
+| `SavePanel.tsx`, `save-status.ts` | Summary (Undo and Redo sit beside the preview size buttons), Save version, the one status line; the prompt for a found draft           |
 | `save-types.ts`                   | `SaveHost`: how a version is written and where drafts are kept; the host passes it, a host with none (the fixture) cannot save         |
 
 A draft is not a version. A version is written only by Save version, through `src/crm/save-version.ts` (`saveSite`, `baseVersion` check). The editor never reaches a database.

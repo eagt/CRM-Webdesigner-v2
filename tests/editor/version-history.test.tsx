@@ -104,12 +104,11 @@ const open = async () => {
 const announced = () => screen.getByRole("status").textContent;
 
 describe("the history panel", () => {
-  it("says it is unavailable where the host has no repository", () => {
+  it("hides version history where the host has no repository", () => {
     render(<EditorShell spec={studio} sectionCss={sectionCss} />);
     expect(
-      screen.getByRole("heading", { level: 2, name: H.heading }),
-    ).toBeTruthy();
-    expect(screen.getByText(H.unavailable)).toBeTruthy();
+      screen.queryByRole("heading", { level: 2, name: H.heading }),
+    ).toBeNull();
     expect(screen.queryByRole("button", { name: H.show })).toBeNull();
   });
 
@@ -170,7 +169,7 @@ describe("the history panel", () => {
       history: {
         list: async () => ({ ok: true, entries: [entry(1)], hasMore: false }),
       },
-      version: 1,
+      version: 2,
     });
     await open();
     fireEvent.click(button(H.showChanges(1)));
@@ -243,13 +242,13 @@ describe("the history panel", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Editing Restored" }),
     ).toBeTruthy();
-    expect(screen.getByText(UI.save.status.clean(4))).toBeTruthy();
+    expect(screen.getByText("No unsaved changes.")).toBeTruthy();
     await waitFor(() => expect(history.list).toHaveBeenCalledTimes(2));
     // The list was read again, and that did not replace the restore's message.
     await waitFor(() => expect(screen.getByText("Summary 3")).toBeTruthy());
     expect(announced()).toBe(H.restored(2, 4, false));
     expect(document.activeElement).toBe(
-      screen.getByRole("heading", { level: 2, name: H.heading }),
+      screen.getByRole("heading", { level: 2, name: /^Version history/ }),
     );
   });
 
@@ -261,7 +260,7 @@ describe("the history panel", () => {
         { name: "Add About" },
       ),
     );
-    expect(screen.getByText(UI.save.status.unsaved)).toBeTruthy();
+    expect(screen.getAllByText(UI.save.status.unsaved)[0]).toBeTruthy();
     await open();
     fireEvent.click(button(H.restore(2)));
     const group = await screen.findByRole("group", {
@@ -273,10 +272,10 @@ describe("the history panel", () => {
     );
     await waitFor(() => expect(announced()).toBe(H.restored(2, 4, true)));
     expect(restoreCalls).toHaveLength(1);
-    expect(screen.getByText(UI.save.status.clean(4))).toBeTruthy();
+    expect(screen.getByText("No unsaved changes.")).toBeTruthy();
     fireEvent.click(button(UI.save.undo));
     // The unsaved work is back, and is unsaved again.
-    expect(screen.getByText(UI.save.status.unsaved)).toBeTruthy();
+    expect(screen.getAllByText(UI.save.status.unsaved)[0]).toBeTruthy();
     expect(
       screen.getByRole("heading", { level: 1, name: "Editing Studio North" }),
     ).toBeTruthy();
@@ -325,7 +324,7 @@ describe("the history panel", () => {
         await screen.findByRole("button", { name: H.confirmYes(2) }),
       );
       expect((await screen.findByRole("alert")).textContent).toContain(message);
-      expect(screen.getByText(UI.save.status.clean(3))).toBeTruthy();
+      expect(screen.getByText("No unsaved changes.")).toBeTruthy();
       expect(announced()).toBe(message);
     },
   );

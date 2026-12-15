@@ -88,6 +88,7 @@ async function Body({
         projectId={projectId}
         role={viewer.role}
         sites={sites.filter((s) => s !== null)}
+        initialSiteId={first(query.site)}
         status={status.status}
         failed={first(query.failed)}
         actions={{

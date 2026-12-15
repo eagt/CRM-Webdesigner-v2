@@ -6,6 +6,7 @@ import { resolveAiClient } from "../ai-provider-settings-repository";
 import { createSessionClient } from "../auth/session";
 import { resolveGenerationActor } from "../generation/actor";
 import type { GenerationActor } from "../generation/actor";
+import { actorForCompany } from "../generation/company-actor";
 import { importSiteAgain, readSiteAgain } from "./again";
 import { importNetwork } from "./network";
 import { importSite, readSite, type ImportDeps } from "./run";
@@ -52,6 +53,30 @@ export async function importSiteAction(
   request: unknown,
 ): Promise<ImportOutcome> {
   return importSite(await depsFor(await resolveGenerationActor()), request);
+}
+
+export async function readCompanySiteAction(
+  projectId: string,
+  request: unknown,
+): Promise<ReadOutcome> {
+  return readSite(
+    await depsFor(
+      await actorForCompany(await resolveGenerationActor(), projectId),
+    ),
+    request,
+  );
+}
+
+export async function importCompanySiteAction(
+  projectId: string,
+  request: unknown,
+): Promise<ImportOutcome> {
+  return importSite(
+    await depsFor(
+      await actorForCompany(await resolveGenerationActor(), projectId),
+    ),
+    request,
+  );
 }
 
 /** P7.11: Import Again, step 1 (`/sites/<id>/import-again` sets `maxDuration`). */

@@ -550,7 +550,7 @@ test("an edit is a draft, not a version: a reload starts again from the stored s
   page,
 }) => {
   await openEditor(page);
-  await expect(page.getByText("No unsaved changes.")).toBeVisible();
+  await expect(saveStatus(page)).toContainText("No unsaved changes.");
   await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
   await expect(sectionsRegion(page).getByRole("listitem")).toHaveCount(7);
   await page.reload();
@@ -877,7 +877,7 @@ test("device previews: the frame is as wide as the device, its media queries ans
   await group.getByRole("button", { name: /^Desktop/ }).click();
   await expect.poll(async () => (await inside()).width).toBe(pane);
   expect(await frame.getAttribute("srcdoc")).toBe(srcdoc);
-  await expect(page.getByText("No unsaved changes.")).toBeVisible();
+  await expect(saveStatus(page)).toContainText("No unsaved changes.");
 });
 
 test("edits and kept drafts alone wrote no version: the site still has version 1 only", async () => {
@@ -970,10 +970,10 @@ test("undo, redo, a draft kept across a reload, and a saved version with its sum
   await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
   await expect(items).toHaveCount(7);
   await expect(saveStatus(page)).toHaveText("Unsaved changes.");
-  const undo = saveGroup(page).getByRole("button", {
+  const undo = page.getByRole("button", {
     name: "Undo Last Change",
   });
-  const redo = saveGroup(page).getByRole("button", { name: "Redo Change" });
+  const redo = page.getByRole("button", { name: "Redo Change" });
   await undo.focus();
   await page.keyboard.press("Enter");
   await expect(items).toHaveCount(6);
@@ -1016,7 +1016,7 @@ test("undo, redo, a draft kept across a reload, and a saved version with its sum
     "Draft restored. You can undo it.",
   );
   await expect(
-    saveGroup(page).getByRole("button", { name: "Undo Last Change" }),
+    page.getByRole("button", { name: "Undo Last Change" }),
   ).toBeFocused();
   // A draft is not a version.
   expect((await readSites(stack))[0].versions.map((v) => v.version)).toEqual([
@@ -1036,7 +1036,9 @@ test("undo, redo, a draft kept across a reload, and a saved version with its sum
   await save.focus();
   await page.keyboard.press("Enter");
   await expect(saveStatus(page)).toHaveText("Version 2 saved.");
-  await expect(save).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Undo Last Change" }),
+  ).toBeFocused();
 
   // The database has the new version, with its summary and the signed-in person as author.
   const [site] = await readSites(stack);
@@ -1119,7 +1121,7 @@ test("version history: list, see what a version changed, restore it as a new ver
   expect(before.map((v) => v.version)).toEqual([1, 2, 3]);
 
   // Nothing is read until the team asks; then the list is newest first.
-  const history = page.getByRole("region", { name: "Version history" });
+  const history = page.getByRole("region", { name: /^Version history/ });
   await history.getByRole("button", { name: "Show Version History" }).click();
   const list = history.getByRole("list", { name: "Versions, newest first" });
   const rows = list.getByRole("listitem");
@@ -1195,7 +1197,7 @@ test("version history: list, see what a version changed, restore it as a new ver
     "No unsaved changes. This is version 4.",
   );
   await expect(
-    history.getByRole("heading", { level: 2, name: "Version history" }),
+    history.getByRole("heading", { level: 2, name: /^Version history/ }),
   ).toBeFocused();
   await expect(rows).toHaveCount(4);
   await expect(rows.first()).toContainText("Version 4");
@@ -1217,12 +1219,10 @@ test("version history: list, see what a version changed, restore it as a new ver
   expect(strip(site.versions[3].spec)).toEqual(strip(site.versions[0].spec));
 
   // Undo brings the unsaved work back; Redo goes to the restored version again.
-  await saveGroup(page)
-    .getByRole("button", { name: "Undo Last Change" })
-    .click();
+  await page.getByRole("button", { name: "Undo Last Change" }).click();
   await expect(items).toHaveCount(unsaved);
   await expect(saveStatus(page)).toHaveText("Unsaved changes.");
-  await saveGroup(page).getByRole("button", { name: "Redo Change" }).click();
+  await page.getByRole("button", { name: "Redo Change" }).click();
   await expect(saveStatus(page)).toHaveText(
     "No unsaved changes. This is version 4.",
   );
@@ -1261,7 +1261,7 @@ test("a restore from a stale editor is refused in words and writes nothing", asy
     authorId: E2E_AUTHOR_ID,
     changeSummary: "Saved by someone else, again",
   });
-  const history = page.getByRole("region", { name: "Version history" });
+  const history = page.getByRole("region", { name: /^Version history/ });
   await history.getByRole("button", { name: "Show Version History" }).click();
   await history.getByRole("button", { name: "Restore version 2" }).click();
   await history.getByRole("button", { name: "Yes, restore version 2" }).click();
@@ -1499,7 +1499,7 @@ test("two people edit one site: overlapping changes are blocked in words, nothin
     `Version ${before + 1} was saved by someone else; you are on version ${before}.`,
   );
   await expect(
-    saveGroup(b).getByRole("button", { name: "Undo Last Change" }),
+    b.getByRole("button", { name: "Undo Last Change" }),
   ).toBeFocused();
 
   // The database still refuses the stale save; the choices come back.
@@ -1529,9 +1529,7 @@ test("the fixed example can undo and redo but cannot save, and says so", async (
   await expect(
     saveGroup(page).getByRole("button", { name: "Save Version" }),
   ).toHaveAttribute("aria-disabled", "true");
-  await saveGroup(page)
-    .getByRole("button", { name: "Undo Last Change" })
-    .click();
+  await page.getByRole("button", { name: "Undo Last Change" }).click();
   await expect(items).toHaveCount(before);
   await expect(saveStatus(page)).toHaveText("No changes.");
   await context.close();
@@ -1550,7 +1548,7 @@ test("the account header is on the editor, before the skip link and the editor's
 }) => {
   await openEditor(page);
   await expect(
-    accountHeader(page).getByRole("link", { name: "Projects" }),
+    accountHeader(page).getByRole("link", { name: "Companies" }),
   ).toBeVisible();
   await expect(siteLinks(page).getByRole("link")).toHaveCount(1);
   await expect(siteLinks(page).getByRole("button")).toHaveCount(0);
@@ -1656,7 +1654,7 @@ test("leaving through the account header also keeps the draft", async ({
   await openEditor(page);
   await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
   // Straight away, before the autosave pause has passed.
-  await accountHeader(page).getByRole("link", { name: "Projects" }).click();
+  await accountHeader(page).getByRole("link", { name: "Companies" }).click();
   await expect(page).toHaveURL(`${EDITOR_SERVER}/projects`);
   await openEditor(page);
   await expect(

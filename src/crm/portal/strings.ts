@@ -9,17 +9,17 @@ export const PORTAL = {
     writeSite: "Write My Site",
     importAgain: "Import Again",
   },
-  listTitle: "Your projects",
+  listTitle: "Your companies",
   newSite: "New Site",
-  importSite: "Import a Site",
-  listIntro: "The projects you can look at and give feedback on.",
+  importSite: "Import Site",
+  listIntro: "The companies you can look at and give feedback on.",
   listEmpty:
-    "You have no projects yet. When the agency adds you to a project, it appears here.",
-  listFailed: "Your projects could not be read. Try again.",
+    "You have no companies yet. When the agency adds you to a company, it appears here.",
+  listFailed: "Your companies could not be read. Try again.",
   open: (name: string) => `Open ${name}`,
   notFound:
-    "This project is not available to you. Check the address, or ask the person who sent it.",
-  failed: "This project could not be read. Try again.",
+    "This company is not available to you. Check the address, or ask the person who sent it.",
+  failed: "This company could not be read. Try again.",
   noSite:
     "There is no site to look at yet. It appears here as soon as the team has made it.",
   noSiteQuestionnaire: "Fill in the questionnaire",
@@ -27,7 +27,7 @@ export const PORTAL = {
   previewFrame: (page: string) => `Preview of the page ${page}`,
   pagesNav: "Pages of the site",
   homePage: "Home",
-  siteChoice: "Sites in this project",
+  siteChoice: "Sites in this company",
   siteLabel: (n: number) => `Site ${n}`,
   historyHeading: "Versions",
   historyIntro:

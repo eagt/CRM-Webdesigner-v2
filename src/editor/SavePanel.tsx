@@ -8,10 +8,6 @@ export type DraftNote = "none" | "kept" | "not-kept";
 export interface SavePanelProps {
   status: SaveStatus;
   draftNote: DraftNote;
-  canUndo: boolean;
-  canRedo: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
   /** Can this host write versions at all, and is there something to write? */
   canSave: boolean;
   summary: string;
@@ -19,14 +15,91 @@ export interface SavePanelProps {
   /** A problem with the summary, shown under it and tied to it. */
   summaryProblem: string | null;
   onSave: () => void;
-  undoRef?: Ref<HTMLButtonElement>;
-  summaryRef?: Ref<HTMLInputElement>;
+  summaryRef?: Ref<HTMLTextAreaElement>;
+  showForm: boolean;
 }
 
 const MAX_SUMMARY = 500;
 
+/** A curved arrow in the text colour. Drawn for the eye only: the label says it. */
+function ArrowIcon({ flip }: { flip: boolean }) {
+  return (
+    <svg
+      className={styles.undoArrow}
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      aria-hidden="true"
+      focusable="false"
+      style={flip ? { transform: "scaleX(-1)" } : undefined}
+    >
+      <path
+        d="M9 14 4 9l5-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export interface UndoRedoProps {
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  undoRef?: Ref<HTMLButtonElement>;
+}
+
 /**
- * Undo, redo, the version summary, "Save Version" and the status line (P4.7).
+ * Undo and Redo, drawn beside the preview size buttons, where the person
+ * looks at the result. An unavailable button is `aria-disabled`, not
+ * `disabled`, so it keeps focus.
+ */
+export function UndoRedo({
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  undoRef,
+}: UndoRedoProps) {
+  return (
+    <div role="group" aria-label={UI.save.undoRedo} className={styles.undoRedo}>
+      <button
+        ref={undoRef}
+        type="button"
+        className={`${styles.undoButton}`}
+        aria-disabled={!canUndo}
+        onClick={onUndo}
+      >
+        <ArrowIcon flip={false} />
+        {UI.save.undo}
+      </button>
+      <button
+        type="button"
+        className={`${styles.undoButton}`}
+        aria-disabled={!canRedo}
+        onClick={onRedo}
+      >
+        <ArrowIcon flip />
+        {UI.save.redo}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The version summary, "Save Version" and the status line (P4.7).
  * A labelled group, not a landmark. The status line is the one live message:
  * its first part is a polite live region that changes only when the situation
  * does, and the draft note beside it is not live, so autosaving while someone
@@ -36,17 +109,13 @@ const MAX_SUMMARY = 500;
 export function SavePanel({
   status,
   draftNote,
-  canUndo,
-  canRedo,
-  onUndo,
-  onRedo,
   canSave,
   summary,
   onSummary,
   summaryProblem,
   onSave,
-  undoRef,
   summaryRef,
+  showForm,
 }: SavePanelProps) {
   const ids = useId();
   const helpId = `${ids}-help`;
@@ -56,13 +125,14 @@ export function SavePanel({
     <div role="group" aria-label={UI.save.region} className={styles.saveBar}>
       <p className={styles.saveStatus}>
         <span
-          aria-live="polite"
-          aria-atomic="true"
+          aria-hidden="true"
           className={
             statusIsProblem(status) ? styles.saveStatusError : undefined
           }
         >
-          {statusText(status)}
+          {status.kind === "clean" && status.version !== null
+            ? "No unsaved changes."
+            : statusText(status)}
         </span>{" "}
         <span>
           {draftNote === "kept"
@@ -72,66 +142,49 @@ export function SavePanel({
               : UI.save.draft.none}
         </span>
       </p>
-      <div className={styles.saveButtons}>
-        <button
-          ref={undoRef}
-          type="button"
-          className={styles.saveButton}
-          aria-disabled={!canUndo}
-          onClick={onUndo}
+      {showForm ? (
+        <form
+          className={`${styles.field} ${styles.saveSummary}`}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave();
+          }}
         >
-          {UI.save.undo}
-        </button>
-        <button
-          type="button"
-          className={styles.saveButton}
-          aria-disabled={!canRedo}
-          onClick={onRedo}
-        >
-          {UI.save.redo}
-        </button>
-      </div>
-      <form
-        className={styles.field}
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave();
-        }}
-      >
-        <label htmlFor={`${ids}-summary`} className={styles.label}>
-          {UI.save.summaryLabel}
-        </label>
-        <input
-          ref={summaryRef}
-          id={`${ids}-summary`}
-          className={styles.input}
-          type="text"
-          value={summary}
-          maxLength={MAX_SUMMARY}
-          aria-required="true"
-          aria-invalid={summaryProblem ? true : undefined}
-          aria-describedby={summaryProblem ? `${helpId} ${errorId}` : helpId}
-          onChange={(event) => onSummary(event.target.value)}
-        />
-        <p id={helpId} className={styles.help}>
-          {UI.save.summaryHelp}
-        </p>
-        {summaryProblem ? (
-          <p id={errorId} className={styles.errorText}>
-            {summaryProblem}
+          <label htmlFor={`${ids}-summary`} className={styles.label}>
+            {UI.save.summaryLabel}
+          </label>
+          <textarea
+            ref={summaryRef}
+            id={`${ids}-summary`}
+            className={styles.input}
+            rows={3}
+            value={summary}
+            maxLength={MAX_SUMMARY}
+            aria-required="true"
+            aria-invalid={summaryProblem ? true : undefined}
+            aria-describedby={summaryProblem ? `${helpId} ${errorId}` : helpId}
+            onChange={(event) => onSummary(event.target.value)}
+          />
+          <p id={helpId} className={styles.help}>
+            {UI.save.summaryHelp}
           </p>
-        ) : null}
-        <div className={styles.saveButtons}>
-          <button
-            type="submit"
-            className={styles.saveButton}
-            aria-disabled={!canSave || saving}
-          >
-            {saving ? UI.save.saving : UI.save.saveVersion}
-          </button>
-        </div>
-      </form>
+          {summaryProblem ? (
+            <p id={errorId} className={styles.errorText}>
+              {summaryProblem}
+            </p>
+          ) : null}
+          <div className={styles.saveButtons}>
+            <button
+              type="submit"
+              className={styles.saveButton}
+              aria-disabled={!canSave || saving}
+            >
+              {saving ? UI.save.saving : UI.save.saveVersion}
+            </button>
+          </div>
+        </form>
+      ) : null}
     </div>
   );
 }

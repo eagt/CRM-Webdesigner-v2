@@ -66,8 +66,8 @@ import { Gate } from "./Gate";
 import { FoldPanel } from "./FoldPanel";
 import { HeaderStylePanel } from "./HeaderStylePanel";
 import { HEADER_SELECTION } from "./preview-dom";
-import { DraftPrompt, SavePanel, type DraftNote } from "./SavePanel";
-import type { SaveStatus } from "./save-status";
+import { DraftPrompt, SavePanel, UndoRedo, type DraftNote } from "./SavePanel";
+import { statusText, type SaveStatus } from "./save-status";
 import type { SaveHost } from "./save-types";
 import type { LibraryType } from "./section-starter";
 import { SectionLibrary } from "./SectionLibrary";
@@ -214,7 +214,8 @@ export function EditorShell({
   // Focus goes to Undo in an effect, after the message it was on is gone.
   const [focusUndo, setFocusUndo] = useState(0);
   const undoRef = useRef<HTMLButtonElement>(null);
-  const summaryRef = useRef<HTMLInputElement>(null);
+  const summaryRef = useRef<HTMLTextAreaElement>(null);
+  const focusAfterSave = useRef<HTMLElement | null>(null);
   // A different spec from the host (another site, a newer version) is a new
   // baseline: it replaces the draft and its history. React's way to reset state on a prop change.
   const [baseline, setBaseline] = useState<SiteSpec>(initialSpec);
@@ -582,6 +583,17 @@ export function EditorShell({
             : { kind: "unsaved-here" }
           : { kind: "clean", version };
 
+  // The save form may have unmounted in this commit. Only recover focus when
+  // its former control was removed and the person has not focused elsewhere.
+  useEffect(() => {
+    const previous = focusAfterSave.current;
+    if (!previous) return;
+    focusAfterSave.current = null;
+    if (!previous.isConnected && document.activeElement === document.body) {
+      undoRef.current?.focus();
+    }
+  });
+
   const undoStep = () => {
     if (!canUndo(history)) {
       setAnnouncement(UI.save.nothingToUndo);
@@ -639,6 +651,13 @@ export function EditorShell({
       }));
     setSaving(false);
     if (outcome.ok) {
+      const focused = document.activeElement;
+      if (
+        focused instanceof HTMLElement &&
+        summaryRef.current?.form?.contains(focused)
+      ) {
+        focusAfterSave.current = focused;
+      }
       setSaved(snapshot);
       setVersion(outcome.version);
       setSummary("");
@@ -856,6 +875,15 @@ export function EditorShell({
         onStyle={setHeader}
         openKey={headerPick}
         rootRef={headerPanel}
+        extra={
+          <Gate open={rights.siteWide}>
+            <StickyHeaderToggle
+              spec={spec}
+              onSpec={setDraft}
+              announce={setAnnouncement}
+            />
+          </Gate>
+        }
       />
     </Gate>
   );
@@ -919,24 +947,52 @@ export function EditorShell({
         </p>
       ) : null}
 
-      <SavePanel
-        status={status}
-        draftNote={draftNote}
-        canUndo={canUndo(history)}
-        canRedo={canRedo(history)}
-        onUndo={undoStep}
-        onRedo={redoStep}
-        canSave={saveHost !== null && dirty && !rights.readOnly}
-        summary={summary}
-        onSummary={(value) => {
-          setSummary(value);
-          setSummaryProblem(null);
-        }}
-        summaryProblem={summaryProblem}
-        onSave={() => void saveVersion()}
-        undoRef={undoRef}
-        summaryRef={summaryRef}
-      />
+      <span
+        aria-live="polite"
+        aria-atomic="true"
+        className={styles.visuallyHidden}
+      >
+        {statusText(status)}
+      </span>
+
+      {dirty ||
+      saving ||
+      (version !== null && version > 1) ||
+      status.kind === "saved" ||
+      status.kind === "behind" ? (
+        <div className={styles.saveArea}>
+          {saveHost?.history && version !== null && version > 1 ? (
+            <VersionHistoryPanel
+              host={saveHost.history}
+              currentVersion={version}
+              hasUnsaved={dirty}
+              onRestore={restoreFromHistory}
+              announce={setAnnouncement}
+              canRestore={rights.restore}
+              showCleanStatus={status.kind === "clean"}
+            />
+          ) : null}
+          {status.kind !== "clean" ||
+          !saveHost?.history ||
+          version === null ||
+          version <= 1 ? (
+            <SavePanel
+              showForm={dirty || saving}
+              status={status}
+              draftNote={draftNote}
+              canSave={saveHost !== null && dirty && !rights.readOnly}
+              summary={summary}
+              onSummary={(value) => {
+                setSummary(value);
+                setSummaryProblem(null);
+              }}
+              summaryProblem={summaryProblem}
+              onSave={() => void saveVersion()}
+              summaryRef={summaryRef}
+            />
+          ) : null}
+        </div>
+      ) : null}
 
       <div className={styles.sidebar}>
         <Gate
@@ -960,11 +1016,6 @@ export function EditorShell({
           {/* The reason is given once, in the panels below. */}
           <Gate open={rights.siteWide}>
             <OnePageToggle
-              spec={spec}
-              onSpec={setDraft}
-              announce={setAnnouncement}
-            />
-            <StickyHeaderToggle
               spec={spec}
               onSpec={setDraft}
               announce={setAnnouncement}
@@ -1021,6 +1072,13 @@ export function EditorShell({
                 UI.device.chosen(UI.device[next], deviceWidth(next)),
               );
             }}
+          />
+          <UndoRedo
+            canUndo={canUndo(history)}
+            canRedo={canRedo(history)}
+            onUndo={undoStep}
+            onRedo={redoStep}
+            undoRef={undoRef}
           />
           {hasDarkTheme ? (
             <button
@@ -1082,7 +1140,7 @@ export function EditorShell({
         />
       </section>
 
-      <aside aria-label={UI.editPanels} className={styles.panels}>
+      <aside aria-label={UI.editPanels} className={styles.panels} tabIndex={0}>
         {/* Chosen in the preview, the header's panel comes to the top. */}
         {headerPick > 0 ? headerStylePanel : null}
         {targetSection && textTarget && targetText !== undefined ? (
@@ -1194,15 +1252,6 @@ export function EditorShell({
             media={mediaEnv}
           />
         </Gate>
-
-        <VersionHistoryPanel
-          host={saveHost?.history ?? null}
-          currentVersion={version}
-          hasUnsaved={dirty}
-          onRestore={restoreFromHistory}
-          announce={setAnnouncement}
-          canRestore={rights.restore}
-        />
       </aside>
 
       <p role="status" className={styles.visuallyHidden}>

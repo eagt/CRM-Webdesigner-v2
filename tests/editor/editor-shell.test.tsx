@@ -73,8 +73,6 @@ describe("the editor shell: what is on the screen", () => {
       // P4.9: navigation links and search/sharing details.
       "Navigation",
       "Search and sharing",
-      // P4.8: the version history panel (says it is unavailable on the fixture).
-      "Version history",
     ]);
   });
 

@@ -32,7 +32,7 @@ describe("SignedInShell header", () => {
     async (r) => {
       const nav = await header(r);
       expect(nav.textContent).not.toMatch(/New site/);
-      expect(screen.getByRole("link", { name: "Projects" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Companies" })).toBeTruthy();
     },
   );
 

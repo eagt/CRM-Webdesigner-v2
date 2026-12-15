@@ -167,6 +167,9 @@ describe("a client and a team member who is not on the project", () => {
     };
     const { container } = shell(client(), host);
     expect(screen.getByRole("note").textContent).toBe(UI.rights.readOnlyClient);
+    expect(
+      screen.getByRole("complementary", { name: UI.editPanels }).tabIndex,
+    ).toBe(0);
     // Everything that changes the site is closed; nothing says "ask an administrator for the right" per panel.
     expect(screen.queryByText(UI.rights.design)).toBeNull();
     expect(
@@ -177,9 +180,9 @@ describe("a client and a team member who is not on the project", () => {
       screen.getByRole("region", { name: "Navigation" }).closest("fieldset")
         ?.disabled,
     ).toBe(true);
-    const save = screen.getByRole("button", { name: UI.save.saveVersion });
-    expect(save.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(save);
+    expect(
+      screen.queryByRole("button", { name: UI.save.saveVersion }),
+    ).toBeNull();
     expect(saves).toHaveLength(0);
     // Looking still works: choosing a section, and the preview.
     const pick = within(sectionsRegion()).getAllByRole("button", {

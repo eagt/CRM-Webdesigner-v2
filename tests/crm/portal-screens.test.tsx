@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CompanyActions } from "@/crm/portal/CompanyActions";
 import { ProjectList } from "@/crm/portal/ProjectList";
 import { ProjectScreen } from "@/crm/portal/ProjectScreen";
 import {
@@ -77,47 +78,48 @@ describe("ProjectList", () => {
     const { container, rerender } = render(
       <ProjectList outcome={{ ok: true, projects: [] }} />,
     );
-    expect(screen.getByText(/no projects yet/i)).toBeTruthy();
+    expect(screen.getByText(/no companies yet/i)).toBeTruthy();
     await expectNoA11yViolations(container);
     rerender(<ProjectList outcome={{ ok: false, code: "failed" }} />);
     expect(screen.getByRole("alert").textContent).toMatch(/could not be read/);
   });
 });
 
-describe("ProjectList: New site", () => {
-  const some: ProjectListOutcome = {
-    ok: true,
-    projects: [{ id: PROJECT, name: "Bakery" }],
-  };
-
-  it("links to the questionnaire when the person may start a site", () => {
-    render(<ProjectList outcome={some} canCreate />);
+describe("company site actions", () => {
+  it("keeps creation off the company list and points each action at the selected company and site", () => {
+    render(
+      <>
+        <ProjectList
+          outcome={{ ok: true, projects: [{ id: PROJECT, name: "Bakery" }] }}
+          canCreate
+        />
+        <CompanyActions projectId={PROJECT} siteId={SITE} role="admin" />
+      </>,
+    );
     expect(
       screen.getByRole("link", { name: "New Site" }).getAttribute("href"),
-    ).toBe("/questionnaire");
-  });
-
-  it("still shows it when there are no projects yet", () => {
-    render(<ProjectList outcome={{ ok: true, projects: [] }} canCreate />);
-    expect(screen.getByRole("link", { name: "New Site" })).toBeTruthy();
-  });
-
-  it("links to the site import beside it (P7.10)", () => {
-    render(<ProjectList outcome={some} canCreate />);
+    ).toBe(`/projects/${PROJECT}/new-site`);
     expect(
-      screen.getByRole("link", { name: "Import a Site" }).getAttribute("href"),
-    ).toBe("/import");
+      screen.getByRole("link", { name: "Import Site" }).getAttribute("href"),
+    ).toBe(`/projects/${PROJECT}/import`);
+    expect(
+      screen.getByRole("link", { name: "Export Site" }).getAttribute("href"),
+    ).toBe(`/projects/${PROJECT}/export?site=${SITE}`);
   });
-
-  it("hides it from a client (writing a site is the team's)", () => {
-    render(<ProjectList outcome={some} canCreate={false} />);
+  it("keeps the existing role and no-site restrictions", () => {
+    const { rerender } = render(
+      <CompanyActions projectId={PROJECT} role="admin" />,
+    );
+    expect(screen.queryByRole("link", { name: "Export Site" })).toBeNull();
+    rerender(<CompanyActions projectId={PROJECT} siteId={SITE} role="team" />);
+    expect(screen.getByRole("link", { name: "New Site" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Export Site" })).toBeNull();
+    rerender(
+      <CompanyActions projectId={PROJECT} siteId={SITE} role="client" />,
+    );
     expect(screen.queryByRole("link", { name: "New Site" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Import a Site" })).toBeNull();
-  });
-
-  it("hides it when not told the person may start a site", () => {
-    render(<ProjectList outcome={some} />);
-    expect(screen.queryByRole("link", { name: "New Site" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Import Site" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Export Site" })).toBeTruthy();
   });
 });
 
@@ -232,7 +234,7 @@ describe("ProjectScreen", () => {
       />,
     );
     const nav = screen.getByRole("navigation", {
-      name: "Sites in this project",
+      name: "Sites in this company",
     });
     expect(within(nav).getAllByRole("link")).toHaveLength(2);
     expect(

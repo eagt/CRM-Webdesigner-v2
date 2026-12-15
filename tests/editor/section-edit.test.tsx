@@ -46,7 +46,7 @@ describe("the draft", () => {
     shell();
     expect(screen.getByText(UI.save.status.clean(null))).toBeTruthy();
     fireEvent.click(add("About"));
-    expect(screen.getByText(UI.save.status.unsavedHere)).toBeTruthy();
+    expect(screen.getAllByText(UI.save.status.unsavedHere)[0]).toBeTruthy();
   });
 
   it("is replaced when the host passes another spec", () => {

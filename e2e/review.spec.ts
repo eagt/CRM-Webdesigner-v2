@@ -159,10 +159,10 @@ test.describe("client portal (P6.1)", () => {
   }) => {
     await blockOtherHosts(page);
     await page.goto("/account");
-    await page.getByRole("link", { name: "Projects" }).click();
+    await page.getByRole("link", { name: "Companies" }).click();
     await expect(page).toHaveURL(`${SERVER}/projects`);
     await expect(
-      page.getByRole("heading", { level: 1, name: "Your projects" }),
+      page.getByRole("heading", { level: 1, name: "Your companies" }),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Open E2E project" }),
@@ -237,7 +237,7 @@ test.describe("a client with no project (P6.1)", () => {
   }) => {
     await blockOtherHosts(page);
     await page.goto("/projects");
-    await expect(page.getByText(/no projects yet/i)).toBeVisible();
+    await expect(page.getByText(/no companies yet/i)).toBeVisible();
     expect(await axeViolations(page), "axe on the empty list").toEqual([]);
     await page.goto(`/projects/${E2E_PROJECT_ID}`);
     await expect(page.locator("main p[role=alert]")).toContainText(

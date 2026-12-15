@@ -185,7 +185,7 @@ test.describe("the administrator", () => {
     await blockOtherHosts(page);
     await page.goto(`/projects/${E2E_PROJECT_ID}`);
     await page.getByRole("link", { name: "Export Site" }).click();
-    await expect(page).toHaveURL(`${SERVER}${EXPORT_URL}`);
+    await expect(page).toHaveURL(`${SERVER}${EXPORT_URL}?site=${siteId}`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Export" }),
     ).toBeVisible();
