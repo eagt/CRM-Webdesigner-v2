@@ -234,7 +234,7 @@ describe("ProjectScreen", () => {
       />,
     );
     const nav = screen.getByRole("navigation", {
-      name: "Sites in this project",
+      name: "Sites in this company",
     });
     expect(within(nav).getAllByRole("link")).toHaveLength(2);
     expect(

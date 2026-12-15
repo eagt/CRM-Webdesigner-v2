@@ -440,11 +440,9 @@ test("a client can look at the editor and change nothing", async ({
   await expect(
     page.getByRole("textbox", { name: "Heading (required)" }),
   ).toBeDisabled();
-  await expect(
-    page
-      .getByRole("group", { name: "Save and undo" })
-      .getByRole("button", { name: "Save Version" }),
-  ).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("button", { name: "Save Version" })).toHaveCount(
+    0,
+  );
   expect(await axeViolations(page), "axe on a client's editor").toEqual([]);
   await context.close();
 });

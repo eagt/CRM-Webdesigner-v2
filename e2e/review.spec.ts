@@ -159,10 +159,10 @@ test.describe("client portal (P6.1)", () => {
   }) => {
     await blockOtherHosts(page);
     await page.goto("/account");
-    await page.getByRole("link", { name: "Projects" }).click();
+    await page.getByRole("link", { name: "Companies" }).click();
     await expect(page).toHaveURL(`${SERVER}/projects`);
     await expect(
-      page.getByRole("heading", { level: 1, name: "Your projects" }),
+      page.getByRole("heading", { level: 1, name: "Your companies" }),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Open E2E project" }),

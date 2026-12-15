@@ -273,14 +273,17 @@ describe("saving a version", () => {
     const { host } = fakeHost({ version: 4 });
     shell({ saveHost: host });
     expect(liveStatus()).toBe(UI.save.status.clean(4));
-    expect(isDisabled(button(UI.save.saveVersion))).toBe(true);
+    expect(
+      screen.queryByRole("button", { name: UI.save.saveVersion }),
+    ).toBeNull();
   });
 
-  it("with nothing new to save, says so and writes nothing", () => {
+  it("with nothing new to save, there is no save control and nothing is written", () => {
     const { host, calls } = fakeHost();
     shell({ saveHost: host });
-    fireEvent.click(button(UI.save.saveVersion));
-    expect(hiddenStatus()).toBe(UI.save.nothingToSave);
+    expect(
+      screen.queryByRole("button", { name: UI.save.saveVersion }),
+    ).toBeNull();
     expect(calls).toEqual([]);
   });
 
@@ -307,6 +310,7 @@ describe("saving a version", () => {
   it("limits the summary to 500 characters in the field", () => {
     const { host } = fakeHost();
     shell({ saveHost: host });
+    addAbout();
     expect(summaryBox().maxLength).toBe(500);
   });
 
@@ -325,10 +329,9 @@ describe("saving a version", () => {
     expect(calls[0].spec.pages[0].sections).toHaveLength(
       studio.pages[0].sections.length + 1,
     );
-    // The summary is spent, focus stayed, and a second save needs a new change.
-    expect(summaryBox().value).toBe("");
-    expect(document.activeElement).toBe(save);
-    expect(isDisabled(save)).toBe(true);
+    // The spent form disappears and focus returns to a stable control.
+    expect(screen.queryByLabelText(UI.save.summaryLabel)).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(undoButton()));
     // Undo still works after a save, and makes the draft differ again.
     fireEvent.click(undoButton());
     expect(liveStatus()).toBe(UI.save.status.unsaved);
@@ -354,6 +357,22 @@ describe("saving a version", () => {
     expect(calls).toHaveLength(1);
     await act(async () => release({ ok: true, version: 2 }));
     expect(liveStatus()).toBe(UI.save.status.saved(2));
+  });
+
+  it("does not steal focus if the person leaves the save form while saving", async () => {
+    let release: (outcome: SaveOutcome) => void = () => {};
+    const { host } = fakeHost({
+      outcome: () => new Promise<SaveOutcome>((resolve) => (release = resolve)),
+    });
+    shell({ saveHost: host });
+    addAbout();
+    type(summaryBox(), "A change");
+    fireEvent.click(button(UI.save.saveVersion));
+    const other = button(UI.save.undo);
+    other.focus();
+    await act(async () => release({ ok: true, version: 2 }));
+    await waitFor(() => expect(liveStatus()).toBe(UI.save.status.saved(2)));
+    expect(document.activeElement).toBe(other);
   });
 
   it("saves from the keyboard: Enter in the summary", async () => {
@@ -676,6 +695,7 @@ describe("accessibility of the save controls", () => {
   it("labels the group and the summary, and is reachable by keyboard in reading order", () => {
     const { host } = fakeHost();
     shell({ saveHost: host });
+    addAbout();
     const group = screen.getByRole("group", { name: UI.save.region });
     const controls = within(group)
       .getAllByRole("button")
@@ -702,7 +722,7 @@ describe("save controls follow edits", () => {
     type(field, "Added an About section");
     fireEvent.click(button(UI.save.saveVersion));
     await waitFor(() =>
-      expect(screen.getByText(UI.save.status.saved(2))).toBeTruthy(),
+      expect(screen.getAllByText(UI.save.status.saved(2))[0]).toBeTruthy(),
     );
     expect(calls).toHaveLength(1);
     expect(screen.queryByLabelText(UI.save.summaryLabel)).toBeNull();

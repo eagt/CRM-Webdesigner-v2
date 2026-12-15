@@ -67,7 +67,7 @@ import { FoldPanel } from "./FoldPanel";
 import { HeaderStylePanel } from "./HeaderStylePanel";
 import { HEADER_SELECTION } from "./preview-dom";
 import { DraftPrompt, SavePanel, UndoRedo, type DraftNote } from "./SavePanel";
-import type { SaveStatus } from "./save-status";
+import { statusText, type SaveStatus } from "./save-status";
 import type { SaveHost } from "./save-types";
 import type { LibraryType } from "./section-starter";
 import { SectionLibrary } from "./SectionLibrary";
@@ -639,6 +639,21 @@ export function EditorShell({
       }));
     setSaving(false);
     if (outcome.ok) {
+      // The save form disappears after a successful save. If its focused
+      // control disappears too, return focus to a stable editor control.
+      const focused = document.activeElement;
+      const focusWasInForm =
+        summaryRef.current?.form?.contains(focused) ?? false;
+      if (focusWasInForm && focused instanceof HTMLElement) {
+        requestAnimationFrame(() => {
+          if (
+            !focused.isConnected &&
+            document.activeElement === document.body
+          ) {
+            undoRef.current?.focus();
+          }
+        });
+      }
       setSaved(snapshot);
       setVersion(outcome.version);
       setSummary("");
@@ -927,6 +942,14 @@ export function EditorShell({
             : UI.rights.readOnlyUnassigned}
         </p>
       ) : null}
+
+      <span
+        aria-live="polite"
+        aria-atomic="true"
+        className={styles.visuallyHidden}
+      >
+        {statusText(status)}
+      </span>
 
       {dirty ||
       saving ||

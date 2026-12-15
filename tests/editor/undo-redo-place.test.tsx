@@ -31,6 +31,7 @@ describe("Undo and Redo", () => {
 
   it("are not in the save bar any more", () => {
     shell();
+    fireEvent.click(screen.getByRole("button", { name: "Add About" }));
     const bar = screen.getByRole("group", { name: UI.save.region });
     expect(
       bar.contains(screen.getByRole("button", { name: UI.save.undo })),

@@ -526,7 +526,9 @@ test("unsaved changes on a host that cannot save, with Undo available", async ({
 }) => {
   await addServicesOnContact(page);
   await expect(
-    page.getByText(/^Unsaved changes\. Saving is not available/),
+    page
+      .locator('span[aria-hidden="true"]')
+      .filter({ hasText: /^Unsaved changes\. Saving is not available/ }),
   ).toBeVisible();
   await shot(page, "save-unsaved");
 });
@@ -537,31 +539,24 @@ test("after an undo: no changes, Redo available", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText(
     "Undone. Nothing more to undo.",
   );
-  await expect(page.getByText("No changes.")).toBeVisible();
+  await expect(page.locator('span[aria-live="polite"]')).toHaveText(
+    "No changes.",
+  );
   await shot(page, "save-undone");
 });
 
 /**
- * P4.8: the version history panel on a fixed example. The fixture has no
- * repository, so the panel has no list to show and says so in words (every
- * other editor shot has it at the end of the sidebar too). The panel's stored
- * states (list, diff, confirmation) carry real dates and author data, so they
- * cannot be pixel-stable; they are covered by the component tests and the e2e.
+ * P4.8: the fixed example has no repository, so history controls are hidden.
+ * Stored history states contain real dates and are covered by component and
+ * end-to-end tests instead of screenshots.
  */
-test("the version history says it is unavailable on a fixed example", async ({
-  page,
-}) => {
+test("the fixed example has no version history controls", async ({ page }) => {
   await open(page);
   await pagesNav(page)
     .getByRole("button", { name: /^Contact/ })
     .click();
-  const history = page.getByRole("region", { name: "Version history" });
-  await history.scrollIntoViewIfNeeded();
   await expect(
-    history.getByText(/^Version history is not available here/),
-  ).toBeVisible();
-  await expect(
-    history.getByRole("button", { name: "Show Version History" }),
+    page.getByRole("button", { name: "Show Version History" }),
   ).toHaveCount(0);
   await shot(page, "history-unavailable");
 });

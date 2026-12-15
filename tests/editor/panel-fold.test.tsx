@@ -24,7 +24,6 @@ const panels = () => [
   screen.getByRole("region", { name: "Design" }),
   screen.getByRole("region", { name: "Navigation" }),
   screen.getByRole("region", { name: "Search and sharing" }),
-  screen.getByRole("region", { name: "Version history" }),
 ];
 
 describe("folding editor panels", () => {

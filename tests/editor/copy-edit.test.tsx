@@ -125,7 +125,7 @@ describe("editing text", () => {
     expect(select(0).textContent).toContain("A better heading");
     expect(document.activeElement).toBe(heading);
     // Still a draft: unsaved, and this host cannot save.
-    expect(screen.getByText(/^Unsaved changes\./)).toBeTruthy();
+    expect(screen.getAllByText(/^Unsaved changes\./)[0]).toBeTruthy();
   });
 
   it("edits a long text in a text area", () => {

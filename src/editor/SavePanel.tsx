@@ -125,8 +125,7 @@ export function SavePanel({
     <div role="group" aria-label={UI.save.region} className={styles.saveBar}>
       <p className={styles.saveStatus}>
         <span
-          aria-live="polite"
-          aria-atomic="true"
+          aria-hidden="true"
           className={
             statusIsProblem(status) ? styles.saveStatusError : undefined
           }

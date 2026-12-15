@@ -155,8 +155,7 @@ afterEach(() => vi.useRealTimers());
 describe("finding out that the site moved on", () => {
   it("says it is unavailable on the fixed example, and asks nothing", () => {
     render(<EditorShell spec={studio} sectionCss={sectionCss} />);
-    expect(screen.getByText(UI.history.unavailable)).toBeTruthy();
-    expect(UI.history.unavailable).toMatch(/newer versions is not available/);
+    expect(screen.queryByRole("button", { name: UI.history.show })).toBeNull();
     noticeGone();
   });
 
