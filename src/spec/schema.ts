@@ -5,7 +5,6 @@ import {
   httpUrlSchema,
   idSchema,
   isoDateTimeSchema,
-  jsonObjectSchema,
   languageTagSchema,
   mediaIdSchema,
   pageSlugSchema,
@@ -22,6 +21,7 @@ import {
   postPageSlug,
   publishedPosts,
 } from "./blog";
+import { storedDesignMdSchema } from "./design-md";
 import { endpointProblem, ownDomainProblem } from "./endpoint";
 import { mediaItemSchema, type MediaAccepts } from "./media";
 import { headerStyleSchema, sectionRefs, sectionSchema } from "./sections";
@@ -146,8 +146,8 @@ const sourceSchema = z.discriminatedUnion("origin", [
 const designSchema = z.strictObject({
   /** A template id, or `custom`. */
   template: z.string().min(1),
-  /** PLACEHOLDER(P10.3): parsed DESIGN.md guidelines. */
-  designMd: jsonObjectSchema.optional(),
+  /** Parsed DESIGN.md, or an unchanged legacy JSON object. */
+  designMd: storedDesignMdSchema.optional(),
   tokens: tokensSchema,
   /** The navbar's own look (X.14). Optional, additive: no `schemaVersion` bump. */
   navbar: headerStyleSchema.optional(),

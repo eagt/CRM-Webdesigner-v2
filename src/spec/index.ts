@@ -3,6 +3,7 @@ export * from "./brand";
 export * from "./breakpoints";
 export * from "./contrast";
 export * from "./diff";
+export * from "./design-md";
 export * from "./endpoint";
 export * from "./fonts";
 export * from "./media";
