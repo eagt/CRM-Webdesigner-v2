@@ -167,6 +167,9 @@ describe("a client and a team member who is not on the project", () => {
     };
     const { container } = shell(client(), host);
     expect(screen.getByRole("note").textContent).toBe(UI.rights.readOnlyClient);
+    expect(
+      screen.getByRole("complementary", { name: UI.editPanels }).tabIndex,
+    ).toBe(0);
     // Everything that changes the site is closed; nothing says "ask an administrator for the right" per panel.
     expect(screen.queryByText(UI.rights.design)).toBeNull();
     expect(

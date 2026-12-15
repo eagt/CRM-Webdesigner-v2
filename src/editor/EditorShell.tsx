@@ -1140,7 +1140,7 @@ export function EditorShell({
         />
       </section>
 
-      <aside aria-label={UI.editPanels} className={styles.panels}>
+      <aside aria-label={UI.editPanels} className={styles.panels} tabIndex={0}>
         {/* Chosen in the preview, the header's panel comes to the top. */}
         {headerPick > 0 ? headerStylePanel : null}
         {targetSection && textTarget && targetText !== undefined ? (
