@@ -11,18 +11,34 @@ In the current data model a company is a `projects` row. The existing `archived_
 The application is currently used by the owner's agency and its collaborators, but it must retain organisation isolation so other agencies can use the product later. A company in the interface is a project belonging to an organisation; it is not itself the agency's organisation.
 
 - The owner is the administrator. Collaborators are internal users with the `team` role; they do not need to become administrators.
-- Collaborators can create, view, edit, soft-delete and restore **any company in their own organisation**, including companies created or deleted by another collaborator. These company-management rights do not depend on project assignment.
-- Collaborators should also be able to manage the contents inside those companies as needed. Audit the existing features and specify and implement the necessary team permissions for each operation, including direct server requests and database policies. Do not assume that changing the company list alone grants access to its sites, editor, content or other features.
+- **Rule (owner, 2026-12-15):** a team member works only on companies they are assigned to. Without an assignment they cannot see, open, edit, delete, restore or export a company, nor work on its sites. The administrator manages every company in the organisation. A team member who creates a company is assigned to it at once.
+- Within an assigned company the existing rules still apply: capability grants and section limits, and export stays administrator-only.
 - Clients do not gain internal team permissions. Users from another organisation must never gain access. Organisation identity and role must come from the authenticated session, never from browser input. Keep privileged operations such as account or organisation administration separately controlled.
 - These are requirements for the planned work, not a description of current behavior. The current project list limits team members to assigned projects, the database permits project insert and update only to administrators, and the archive helper expects an administrator check. The implementation must change and test those boundaries.
+
+## Progress
+
+Mark a step complete only after its implementation and relevant verification are complete. Record test results and migration requirements in step 11.
+
+- [x] 1. Confirm existing behaviour and map access and archive boundaries.
+- [x] 2. Define and enforce the management and organisation-access contract.
+- [x] 3. Implement company creation and safe renaming.
+- [x] 4. Implement confirmed, atomic soft deletion.
+- [x] 5. Add the deleted-companies view and restoration.
+- [x] 6. Add company-card controls.
+- [x] 7. Build the edit modal.
+- [x] 8. Build the delete modal.
+- [ ] 9. Verify dialog accessibility and focus handling. Left: manual screen-reader check (axe and keyboard focus tests pass).
+- [x] 10. Review archive effects and concurrent requests.
+- [x] 11. Complete tests and document results and migration requirements.
 
 ## Implementation steps
 
 1. **Confirm the existing behavior and boundaries.** Review the relevant Next.js documentation installed in `node_modules/next/dist/docs/`, the project list, viewer and access helpers, archive repository, project update policies, and existing modal and server-action patterns. Map routes and operations that can access an archived project or its sites, including export, editing, comments and direct links. Decide which existing read-only access should remain consistent with the archive design.
 
-2. **Define the management contract.** Use the signed-in viewer's organisation and user ID, validate project IDs, and check the project's organisation and the actor's role for every request. The administrator and any team member may manage projects in their own organisation without assignment; a client, unauthenticated user or member of another organisation must be refused without disclosing project details. Recheck access for archived projects without relying on helpers that only accept live projects. Update project listing and access checks consistently, while retaining appropriate client restrictions. Audit and update the database row-level security policies, column privileges and service-role call sites as needed; avoid broad grants and test both direct database access and server actions.
+2. **Define the management contract.** Use the signed-in viewer's organisation and user ID, validate project IDs, and check the project's organisation and the actor's role for every request. The administrator may manage any project in their own organisation, and a team member only the projects assigned to them; a client, unauthenticated user or member of another organisation must be refused without disclosing project details. Recheck access for archived projects without relying on helpers that only accept live projects. Update project listing and access checks consistently, while retaining appropriate client restrictions. Audit and update the database row-level security policies, column privileges and service-role call sites as needed; avoid broad grants and test both direct database access and server actions.
 
-3. **Implement company creation and a safe rename operation.** Add a creation entry point and server operation for administrators and team members, with validated company names and organisation derived from the session. Refresh the company list after creation. Add a server-side action and repository operation that accept a project ID and proposed name. Trim surrounding whitespace, reject an empty name, apply a reasonable maximum length consistent with existing conventions, and update only a live project in the actor's organisation after authorization. Return clear validation and failure outcomes. Existing project update RLS allows administrators only, so implement team access through an appropriately checked server-side path or a narrowly scoped database policy; review column privileges and avoid granting broad updates. Do not expose the service-role key to the browser.
+3. **Implement company creation and a safe rename operation.** Add a creation entry point and server operation for administrators and team members, with validated company names and organisation derived from the session. Refresh the company list after creation. Add a server-side action and repository operation that accept a project ID and proposed name. Trim surrounding whitespace, reject an empty name, apply a reasonable maximum length consistent with existing conventions, and update only a live project in the actor's organisation after authorization. Return clear validation and failure outcomes. Existing project update RLS allows administrators only, so team access is a server-side path that checks the assignment or a narrowly scoped database policy; review column privileges and avoid granting broad updates. Do not expose the service-role key to the browser.
 
 4. **Implement confirmed soft deletion.** The delete action must fetch and compare the current stored company name on the server, using an exact, case-sensitive match. If the name changed since the dialog opened, reject the request and ask the user to try again. Authorize the actor and atomically ensure the name and live state still match when setting `archived_at`; do not rely on a client-side match or a separate unchecked read followed by a write. Preserve the project, sites, assignments and history. The existing archive helper requires an administrator check and does not itself perform the name comparison, so adapt or wrap it safely for this flow.
 
@@ -42,10 +58,22 @@ The application is currently used by the owner's agency and its collaborators, b
 
 ## Acceptance criteria
 
-- Eligible team users see Edit and Delete on the same card as the company name; clients do not.
+- Administrators and assigned team members see Edit and Delete on the same card as the company name; clients do not.
 - Editing saves a valid new name and updates the card; errors are actionable.
 - Deletion requires the exact current name and archives the company without erasing its data.
-- Eligible team users can find and restore archived companies, returning them to the live list with their data intact.
+- Assigned team members (and the administrator) can find and restore archived companies, returning them to the live list with their data intact.
 - All actions enforce organisation and role and organisation checks server-side, including direct requests.
-- Collaborators can create companies and manage company contents within their own organisation, with other organisations and clients kept separate.
+- Collaborators can create companies (and are assigned to them) and work on the companies they are assigned to, with other organisations and clients kept separate.
 - Dialogs and restore controls work with keyboard and assistive technology.
+
+## Implementation and verification notes
+
+**Migration.** `20261215160000_company_team_access.sql` must reach the hosted project before the application is deployed. It does three things: browser sessions may insert only a company's name and organisation (archive state is server-only), the site-version trigger now locks the site and company so a delete cannot race a version write, and `projects_name_max_length` limits names to 120 characters (`NOT VALID`, so older longer names stay readable while every new insert and rename is checked). It changes no access policy. Hosted status is unknown: `supabase migration list --linked` and `db push --dry-run` answered 403 for this account. If it was already applied, the in-place edits must become a new follow-up migration. Run `pnpm db:types` if the schema changes again.
+
+**Access.** Create, rename, delete and restore run on the server. An administrator may act on any company in the organisation. A team member may act only on companies they are assigned to, and gets the same answer as for a missing company otherwise. A client, a signed-out caller and another organisation are refused. Archived companies and sites take no new version, and writing, saving, history and import-again refuse them. Export rules are unchanged from before this feature.
+
+**Known limits.**
+- The assignment check and the write are two steps. An administrator removing the assignment at the same moment could let one last change through. The window is small and the change is the team member's own company.
+- Deleting a company during an AI generation or an import in flight: the database trigger refuses the final version write, but the AI cost is already spent.
+- Screen-reader behaviour is not tested by hand. Axe checks and keyboard focus tests cover the dialogs.
+- A browser session of an administrator can still rename directly (name column only, 120 characters).

@@ -57,7 +57,9 @@ export async function saveVersionFor(
     if (loaded.kind === "no-member") {
       return { ok: false, reason: "not-allowed", denied: ["unassigned"] };
     }
-    if (loaded.kind === "ok" && loaded.rights.role !== "admin") {
+    // The site is not in this organisation, or it or its company is archived.
+    if (loaded.kind === "no-site") return { ok: false, reason: "failed" };
+    if (loaded.rights.role !== "admin") {
       const next = siteSpecSchema.safeParse(spec);
       if (!next.success) return { ok: false, reason: "invalid" };
       const current = await getSite(actor.db, {

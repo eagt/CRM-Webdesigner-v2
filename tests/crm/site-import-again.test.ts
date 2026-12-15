@@ -298,6 +298,7 @@ describe("readSiteAgain", () => {
     expect(asked).toEqual({
       organisationId: ORG,
       projectId: SITE_PROJECT,
+      siteId: SITE_ID,
       userId: AUTHOR,
     });
   });

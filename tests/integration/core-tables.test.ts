@@ -513,7 +513,8 @@ describe("what anon and authenticated can do with the four tables", () => {
       "authenticated",
       {
         organisations: ["SELECT"],
-        projects: ["INSERT", "SELECT"],
+        // INSERT and UPDATE on projects are column-level (below), not table-level.
+        projects: ["SELECT"],
         sites: ["SELECT"],
         site_versions: ["SELECT"],
       },
@@ -537,6 +538,25 @@ describe("what anon and authenticated can do with the four tables", () => {
       expect(allowed).toEqual(expected);
     },
   );
+
+  it("authenticated may insert only a company's organisation and name, and rename it, nothing else", async () => {
+    const { rows } = await withPg((db) =>
+      db.query<{ c: string; i: boolean; u: boolean }>(
+        `select c,
+                has_column_privilege('authenticated', 'public.projects', c, 'INSERT') as i,
+                has_column_privilege('authenticated', 'public.projects', c, 'UPDATE') as u
+         from unnest(array['id','organisation_id','name','created_at','archived_at']) as c`,
+      ),
+    );
+    const by = Object.fromEntries(rows.map((r) => [r.c, [r.i, r.u]]));
+    expect(by).toEqual({
+      id: [false, false],
+      organisation_id: [true, false],
+      name: [true, true],
+      created_at: [false, false],
+      archived_at: [false, false],
+    });
+  });
 
   it.each(["anon", "authenticated"])(
     "%s is refused by RLS alone, even if it were granted every privilege",

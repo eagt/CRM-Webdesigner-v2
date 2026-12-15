@@ -96,6 +96,7 @@ async function writableSite(
   const may = await mayStartWriting(actor.db, {
     organisationId: actor.organisationId,
     projectId: site.projectId,
+    siteId,
     userId: actor.authorId,
   });
   if (!may) throw new ImportStop("not_allowed");

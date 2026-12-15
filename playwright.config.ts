@@ -26,6 +26,7 @@ const ORG_SPECS = [
   /review\.spec\.ts$/, // P6.1 to P6.6
   /site-import\.spec\.ts$/, // P7.10
   /export\.spec\.ts$/, // P9.8b
+  /company-lifecycle\.spec\.ts$/, // company create, rename, delete, restore
 ];
 
 export default defineConfig({
@@ -110,6 +111,13 @@ export default defineConfig({
       testDir: "./e2e",
       testMatch: ORG_SPECS[8],
       dependencies: ["e2e-import"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "e2e-company",
+      testDir: "./e2e",
+      testMatch: ORG_SPECS[9],
+      dependencies: ["e2e-export"],
       use: { ...devices["Desktop Chrome"] },
     },
     // Screenshot tests, one project per width: `pnpm test:screenshots`.

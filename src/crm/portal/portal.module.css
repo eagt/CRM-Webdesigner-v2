@@ -30,6 +30,8 @@
 .projectItem {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2);
   min-height: var(--crm-target);
   padding: var(--crm-space-2) var(--crm-space-3);
   border: 1px solid var(--crm-color-divider);
@@ -134,4 +136,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--crm-space-3);
+}
+
+.companyButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2);
 }

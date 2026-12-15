@@ -238,6 +238,7 @@ async function run(
     !(await mayStartWriting(db, {
       organisationId,
       projectId,
+      siteId: request.siteId,
       userId: authorId,
     }))
   ) {

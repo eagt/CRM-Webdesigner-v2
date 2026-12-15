@@ -12,8 +12,32 @@ import { getProjectAccess } from "../access";
  */
 export async function mayStartWriting(
   db: SupabaseClient<Database>,
-  input: { organisationId: string; projectId: string; userId: string },
+  input: {
+    organisationId: string;
+    projectId: string;
+    userId: string;
+    siteId?: string;
+  },
 ): Promise<boolean> {
+  const project = await db
+    .from("projects")
+    .select("id")
+    .eq("id", input.projectId)
+    .eq("organisation_id", input.organisationId)
+    .is("archived_at", null)
+    .maybeSingle();
+  if (project.error || !project.data) return false;
+  if (input.siteId) {
+    const site = await db
+      .from("sites")
+      .select("id")
+      .eq("id", input.siteId)
+      .eq("project_id", input.projectId)
+      .eq("organisation_id", input.organisationId)
+      .is("archived_at", null)
+      .maybeSingle();
+    if (site.error || !site.data) return false;
+  }
   const access = await getProjectAccess(db, input).catch(() => null);
   if (!access) return false;
   return access.role === "admin" || (access.role === "team" && access.assigned);
