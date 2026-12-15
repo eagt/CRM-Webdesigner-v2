@@ -1,6 +1,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  loadDarkLogoSite,
+  DARK_LOGO_URLS,
+} from "@/app/(site)/dev/site/dark-logo-site";
 import { withLocalSampleImages } from "@/app/(site)/dev/site/sample-media";
 import { siteSpecSchema } from "@/spec";
 import { fixtureSpec } from "../renderer/helpers";
@@ -18,6 +22,16 @@ describe("withLocalSampleImages", () => {
       expect(image.url).toMatch(/^\/media\/sample-[a-z0-9_-]+\.svg$/);
       expect(existsSync(join(process.cwd(), "public", image.url))).toBe(true);
     }
+  });
+
+  it("keeps other fixture images whose local samples do not exist", () => {
+    const result = withLocalSampleImages(loadDarkLogoSite());
+    expect(
+      result.mediaLibrary.find((item) => item.id === "img_logo")?.url,
+    ).toBe(DARK_LOGO_URLS.light);
+    expect(
+      result.mediaLibrary.find((item) => item.id === "img_logo_dark")?.url,
+    ).toBe(DARK_LOGO_URLS.dark);
   });
 
   it("changes only the image addresses and is still a valid spec", () => {

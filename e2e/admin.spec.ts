@@ -393,7 +393,11 @@ test("what the administrator allowed shows in the editor, and the allowed save i
     .getByRole("group", { name: "Save and undo" })
     .getByRole("button", { name: "Save Version" })
     .click();
-  await expect(page.getByText(/Version 2 saved\./)).toBeVisible();
+  await expect(
+    page
+      .getByRole("group", { name: "Save and undo" })
+      .getByText(/Version 2 saved\./),
+  ).toBeVisible();
   await context.close();
 });
 
