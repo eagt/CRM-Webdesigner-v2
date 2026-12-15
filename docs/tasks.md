@@ -840,6 +840,9 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Built: Create Company, Edit and Delete (type the exact name) on each card, a Deleted companies list with Restore, server-side checks, migration `20261215160000` (applied to the hosted project 2026-12-15).
   - Left: a manual screen-reader check (axe and keyboard tests pass); a delete during an AI generation still spends its cost.
 
+
+- [ ] **X.19** Investigate the macOS 320px editor copy-edited screenshot baseline. During P10.3, `screenshots/editor.spec.ts` ("the copy form after an edit") differed by 19,924 pixels both on the task branch and on an unmodified main build, in an isolated local stack. Determine the cause and fix the test or baseline with evidence; the Linux CI screenshots are a separate check.
+
 ---
 
 ## Deferred: multi-agency (only when a real second agency exists)
