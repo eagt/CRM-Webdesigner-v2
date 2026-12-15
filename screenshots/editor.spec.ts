@@ -421,6 +421,20 @@ async function openDesign(page: Page) {
   return design;
 }
 
+test("the template panel after Heritage was chosen on a hand-edited site (P10.2)", async ({
+  page,
+}) => {
+  await openDesign(page);
+  const panel = page.getByRole("region", { name: "Template" });
+  await panel.getByRole("radio", { name: "Heritage" }).check();
+  await panel.getByRole("button", { name: "Apply Template" }).click();
+  await expect(panel.getByRole("alert")).toContainText("Your content stays");
+  await shot(page, "template-asked");
+  await panel.getByRole("button", { name: "Replace My Settings" }).click();
+  await expect(panel.getByText("Current template: Heritage.")).toBeVisible();
+  await shot(page, "template-applied");
+});
+
 test("the design panel after a colour, a font, corners and buttons were changed", async ({
   page,
 }) => {

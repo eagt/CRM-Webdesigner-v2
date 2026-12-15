@@ -502,3 +502,30 @@ describe("the uploaded logo in the draft", () => {
     );
   });
 });
+
+// P10.2: the template the person picked in the brand step.
+describe("the template choice", () => {
+  it("starts on the default template and leaves it out of the answers", () => {
+    const draft = emptyDraft();
+    expect(draft.brand.template).toBe("essential");
+    expect(stepInput("brand", draft)).not.toHaveProperty("template");
+  });
+
+  it("writes another template into the brand answers and reads it back", () => {
+    const draft = emptyDraft();
+    draft.brand.fontMood = "classic";
+    draft.brand.template = "heritage";
+    const brand = stepInput("brand", draft) as { template?: string };
+    expect(brand.template).toBe("heritage");
+    const back = answersToDraft(
+      questionnaireAnswersSchema.parse({
+        ...bakery,
+        brand: { ...bakery.brand, template: "heritage" },
+      }),
+    );
+    expect(back.brand.template).toBe("heritage");
+    expect(
+      answersToDraft(questionnaireAnswersSchema.parse(bakery)).brand.template,
+    ).toBe("essential");
+  });
+});

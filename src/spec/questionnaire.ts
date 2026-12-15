@@ -265,6 +265,18 @@ export const brandStepSchema = z.strictObject({
    * site is dark. `both`: light and dark, with a switch in the header.
    */
   theme: z.enum(THEMES).optional(),
+  /**
+   * The template the person picked (P10.2): the id of one of `TEMPLATES`. Absent
+   * means the default template. The id is plain text, like `design.template`,
+   * so a template this code does not know falls back to the default
+   * (`templateForAnswers`). It is the choice made when the site was built; after
+   * that, `design.template` is the truth (the editor can switch it).
+   */
+  template: z
+    .string()
+    .max(40)
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "A template id")
+    .optional(),
   fontMood: z.enum(FONT_MOODS),
   /** A font the person would like. Resolved by `resolveFontChoice`. */
   fontName: namedFontSchema.optional(),

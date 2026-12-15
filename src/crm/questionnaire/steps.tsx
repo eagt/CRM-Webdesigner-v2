@@ -3,10 +3,13 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
   AUDIENCE_GOALS,
+  DEFAULT_TEMPLATE,
+  findTemplate,
   FONT_MOODS,
   LANGUAGE_OPTIONS,
   PAGE_OPTIONS,
   QUESTIONNAIRE_LIMITS,
+  TEMPLATES,
   THEMES,
   TONE_VOICES,
   type QuestionnaireAnswers,
@@ -484,6 +487,21 @@ export function BrandStep({
 
   return (
     <>
+      {/* The look comes first: it is the base the colours and fonts below are laid over. */}
+      <RadioGroup
+        fieldKey="brand.template"
+        legend={f.template.legend}
+        hint={f.template.hint}
+        error={errors["brand.template"]}
+        value={value.template}
+        onChange={(template) => set({ template })}
+        choices={TEMPLATES.map((template) => ({
+          value: template.id,
+          label: template.name,
+          hint: template.description,
+        }))}
+      />
+
       <LogoUpload
         value={value.logo}
         onChange={(logo) => set({ logo })}
@@ -675,6 +693,13 @@ export function ReviewStep({ answers, onEdit }: ReviewProps) {
           <Row
             label={L.logoUrl}
             value={brand.logo ? "Uploaded" : brand.logoUrl}
+          />
+          <Row
+            label={L.template}
+            value={
+              (brand.template && findTemplate(brand.template)?.name) ||
+              DEFAULT_TEMPLATE.name
+            }
           />
           <Row label={L.brandColor} value={brand.brandColor} />
           <Row label={L.secondaryColor} value={brand.secondaryColor} />

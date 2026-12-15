@@ -72,6 +72,15 @@ The page list, the section list and a live preview. P4.2 added reorder, add from
 
 **Dark theme (P3.20a).** `setColor`, `applyContrastFixes` and `colourWarnings` take a `theme` (`light`, the default, is `colors`; `dark` is `darkColors`). `addDarkTheme` makes `darkColors` from the main primary (the questionnaire's "Light and Dark" palette) and `removeDarkTheme` takes it away. The panel draws one `ColourSet` per palette; the dark one's fields are named "… (dark theme)". The preview's "Show the Dark Theme" toggle passes `theme` to `renderPreviewDocument`, which writes `data-theme` on the page (the frame runs no script).
 
+## Template picker (P10.2)
+
+| Path                     | What                                                                                                                                                                                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `template-transforms.ts` | `switchTemplate(spec, id, { keepColours?, keepFonts? })`, `planTemplateSwitch`, `replacedByHand`: spec in, new spec out, parsed, nothing mutated or saved                                                                                                       |
+| `TemplatePanel.tsx`      | The **Template** region above Design: the templates with their descriptions, the keep boxes (only when colours or fonts are the person's) and **Apply Template**; asks first (**Replace My Settings** / **Cancel**) when settings set by hand would be replaced |
+
+**Rules.** A switch changes `design.template`, `design.tokens` and the variants of the types a template has a variant for. It never touches content, styled text, media, forms, navigation, SEO or the order of pages and sections. Colours and fonts that differ from the current template's are the person's and stay by default; a `custom` site's always count as theirs. Saving the draft is what makes the version (it is one undoable edit). The template data lives in `src/spec/templates.ts`; this panel reads it and never copies a value.
+
 ## Device previews (P4.6)
 
 | Path               | What                                                                                           |

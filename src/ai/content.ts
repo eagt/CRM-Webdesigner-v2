@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   DEFAULT_TEMPLATE,
   orderSections,
+  templateForAnswers,
   type PageOption,
   type QuestionnaireAnswers,
   type SiteTemplate,
@@ -101,7 +102,7 @@ const pageIdOf = (page: string) => `page_${page}`;
  */
 export function planContent(
   answers: QuestionnaireAnswers,
-  template: SiteTemplate = DEFAULT_TEMPLATE,
+  template: SiteTemplate = templateForAnswers(answers),
 ): ContentPlan {
   const wanted = new Set(answers.pages.wanted);
   const hasContact = Object.keys(contactDetails(answers)).length > 0;

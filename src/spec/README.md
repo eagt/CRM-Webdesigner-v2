@@ -218,7 +218,8 @@ A form may only post to a third-party service, so an exported site never depends
 - **`orderSections(template, page, types)`** sorts section types into the template's order for that kind of page: stable, and a type the template does not list for the page goes after the listed ones.
 - **`essential`**: teal `#0f766e` on a light tint (the written-out result of `generatePalette`, passing `checkContrast`), Manrope over Source Sans 3, 18px body on a minor-third scale (fluid), `lg` corners, `md` shadows, solid buttons, subtle motion. Variants: centered hero, text about, grid services, split contact, simple footer: the ones that look finished without a photo or footer links (the AI writes no media; the starter has no footer links). Home order: hero, services, about, contact.
 - **Adding a template** is additive (P10; four more arrived with P10.1): another entry in `TEMPLATES`; the tests in `tests/spec/templates.test.ts` run for every entry (variants allowed, tokens valid and AA, fonts listed, a non-fluid scale never paired with a large ratio, order uses only drawn sections).
-- Tests: `tests/spec/templates.test.ts`.
+- **`brand.template`** (P10.2): the questionnaire's optional answer, the id of a template picked before the site is built. Additive, so no `schemaVersion` bump. `templateForAnswers(answers)` returns that template, or `DEFAULT_TEMPLATE` for no answer or an id this code does not know; `starterSpec`, `planContent` and `rewriteLayout` use it when no template is passed. After the build `design.template` is the truth (the editor's switch, `src/editor/template-transforms.ts`, changes it and leaves the answers alone).
+- Tests: `tests/spec/templates.test.ts`, `tests/spec/answers-template.test.ts`.
 
 ## Media helpers (P4.4)
 
