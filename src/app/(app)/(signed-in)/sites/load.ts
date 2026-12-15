@@ -10,6 +10,8 @@ import {
 } from "@/crm/save-permission";
 import { getQuestionnaireAnswers } from "@/crm/questionnaire-repository";
 import { getSite } from "@/crm/site-repository";
+import { resolveViewer } from "@/crm/portal/viewer";
+import { mayViewProject } from "@/crm/portal/projects";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,6 +38,20 @@ export async function loadStoredSite(siteId: string) {
       organisationId: actor.organisationId,
       siteId,
     });
+    const viewer = await resolveViewer();
+    const live = await actor.db
+      .from("sites")
+      .select("id")
+      .eq("id", siteId)
+      .eq("organisation_id", actor.organisationId)
+      .is("archived_at", null)
+      .maybeSingle();
+    if (
+      !viewer ||
+      !live.data ||
+      !(await mayViewProject(viewer, site.projectId))
+    )
+      notFound();
     return {
       spec: site.current.spec,
       version: site.current.version,
@@ -92,6 +108,7 @@ export async function loadStoredAnswers(siteId: string) {
   const actor = await actorOrNotFound();
   if (!UUID.test(siteId)) notFound();
   try {
+    await loadStoredSite(siteId);
     return await getQuestionnaireAnswers(actor.db, {
       organisationId: actor.organisationId,
       siteId,

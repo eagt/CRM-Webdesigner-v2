@@ -16,10 +16,16 @@ const mocks = vi.hoisted(() => ({
   getQuestionnaireAnswers: vi.fn(),
   getOrganisationSettings: vi.fn(),
   orgStorageUsage: vi.fn(),
+  resolveViewer: vi.fn(),
+  mayViewProject: vi.fn(),
 }));
 
 vi.mock("@/crm/generation/actor", () => ({
   resolveGenerationActor: mocks.resolveGenerationActor,
+}));
+vi.mock("@/crm/portal/viewer", () => ({ resolveViewer: mocks.resolveViewer }));
+vi.mock("@/crm/portal/projects", () => ({
+  mayViewProject: mocks.mayViewProject,
 }));
 vi.mock("@/crm/site-repository", () => ({ getSite: mocks.getSite }));
 vi.mock("@/crm/questionnaire-repository", () => ({
@@ -36,7 +42,13 @@ const NOT_FOUND = /NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/;
 const SITE = "11111111-1111-4111-8111-111111111111";
 const ORG = "22222222-2222-4222-8222-222222222222";
 const spec = siteSpecSchema.parse(studio);
-const db = { name: "db" };
+const query = {
+  select: () => query,
+  eq: () => query,
+  is: () => query,
+  maybeSingle: async () => ({ data: { id: SITE } }),
+};
+const db = { name: "db", from: () => query };
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
@@ -46,7 +58,12 @@ beforeEach(() => {
     projectId: "p",
     authorId: "u",
   });
-  mocks.getSite.mockResolvedValue({ current: { spec, version: 4 } });
+  mocks.resolveViewer.mockResolvedValue({ organisationId: ORG });
+  mocks.mayViewProject.mockResolvedValue(true);
+  mocks.getSite.mockResolvedValue({
+    projectId: "p",
+    current: { spec, version: 4 },
+  });
   mocks.getQuestionnaireAnswers.mockResolvedValue({
     answers: null,
     version: 4,
@@ -57,7 +74,11 @@ beforeEach(() => {
 
 describe("the signed-in site screens' loaders", () => {
   it("read the spec and version of a site of the person's own organisation", async () => {
-    expect(await loadStoredSite(SITE)).toEqual({ spec, version: 4 });
+    expect(await loadStoredSite(SITE)).toEqual({
+      spec,
+      version: 4,
+      projectId: "p",
+    });
     expect(mocks.getSite).toHaveBeenCalledExactlyOnceWith(db, {
       organisationId: ORG,
       siteId: SITE,

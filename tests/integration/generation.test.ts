@@ -261,7 +261,8 @@ describe("create: the answers are saved first, then the site is written", () => 
         { kind: "create", answers: bakery() },
       ),
     );
-    expect(outcome.code).toBe("not_found");
+    // Checked before anything else, so a foreign project is simply refused.
+    expect(outcome.code).toBe("not_allowed");
     expect(outcome.site).toBeUndefined();
     expect(claude.calls).toHaveLength(0);
   });
@@ -1091,7 +1092,7 @@ describe("the usage log (P3.7)", () => {
           ),
         )
       ).code,
-    ).toBe("not_found");
+    ).toBe("not_allowed");
     expect(claude.calls).toHaveLength(0);
     expect(await usageRows(o.org)).toHaveLength(before);
     // Nothing was reserved against the other organisation's project either.

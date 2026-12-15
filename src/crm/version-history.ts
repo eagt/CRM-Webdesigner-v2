@@ -94,15 +94,18 @@ function failure(error: unknown): HistoryFailure {
 async function mayView(
   actor: GenerationActor,
   siteId: string,
-): Promise<boolean> {
+): Promise<"yes" | "no" | "missing"> {
   const loaded = await loadSaveRights(actor.db, {
     organisationId: actor.organisationId,
     siteId,
     userId: actor.authorId,
   });
-  if (loaded.kind === "no-site") return true;
-  if (loaded.kind === "no-member") return false;
-  return loaded.rights.role === "admin" || loaded.rights.assigned;
+  // Not in this organisation, or archived (the site or its company).
+  if (loaded.kind === "no-site") return "missing";
+  if (loaded.kind === "no-member") return "no";
+  return loaded.rights.role === "admin" || loaded.rights.assigned
+    ? "yes"
+    : "no";
 }
 
 /** A page of the history, newest first; `before` is the lowest version already shown. */
@@ -113,9 +116,9 @@ export async function listHistoryFor(
   const parsed = listSchema.safeParse(request);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   try {
-    if (!(await mayView(actor, parsed.data.siteId))) {
-      return { ok: false, reason: "not-allowed" };
-    }
+    const may = await mayView(actor, parsed.data.siteId);
+    if (may === "missing") return { ok: false, reason: "not-found" };
+    if (may === "no") return { ok: false, reason: "not-allowed" };
     // One more than a page, to know whether there is another page.
     const rows = await listVersions(actor.db, {
       organisationId: actor.organisationId,
@@ -148,9 +151,9 @@ export async function compareVersionFor(
       version: n,
     });
   try {
-    if (!(await mayView(actor, siteId))) {
-      return { ok: false, reason: "not-allowed" };
-    }
+    const may = await mayView(actor, siteId);
+    if (may === "missing") return { ok: false, reason: "not-found" };
+    if (may === "no") return { ok: false, reason: "not-allowed" };
     const [current, previous] = await Promise.all([
       at(version),
       version > 1 ? at(version - 1) : Promise.resolve(null),
@@ -187,10 +190,8 @@ export async function restoreVersionFor(
       siteId: parsed.data.siteId,
       userId: actor.authorId,
     });
-    if (
-      loaded.kind === "no-member" ||
-      (loaded.kind === "ok" && !canRestore(loaded.rights))
-    ) {
+    if (loaded.kind === "no-site") return { ok: false, reason: "not-found" };
+    if (loaded.kind === "no-member" || !canRestore(loaded.rights)) {
       return { ok: false, reason: "not-allowed" };
     }
     const saved = await restoreVersion(actor.db, {

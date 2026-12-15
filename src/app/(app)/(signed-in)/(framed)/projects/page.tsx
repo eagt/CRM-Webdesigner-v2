@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import authStyles from "@/crm/auth/auth.module.css";
+import { listAssignedProjects } from "@/crm/access";
+import { listProjects } from "@/crm/archive";
+import { CompanyManager } from "@/crm/portal/CompanyManager";
 import { ProjectList } from "@/crm/portal/ProjectList";
 import { listViewableProjects } from "@/crm/portal/projects";
 import { PORTAL } from "@/crm/portal/strings";
@@ -21,11 +24,36 @@ async function Projects() {
       </p>
     );
   }
+  const outcome = await listViewableProjects(viewer);
+  if (viewer.role === "client" || !outcome.ok)
+    return <ProjectList outcome={outcome} />;
+  const archived = await listProjects(viewer.db, {
+    organisationId: viewer.organisationId,
+    includeArchived: true,
+  }).catch(() => null);
+  if (!archived)
+    return (
+      <p role="alert" className={authStyles.error}>
+        {PORTAL.listFailed}
+      </p>
+    );
+  // A team member finds, and may restore, only the deleted companies they are
+  // assigned to; an administrator finds all of them.
+  const mine =
+    viewer.role === "team"
+      ? new Set(
+          await listAssignedProjects(viewer.db, {
+            organisationId: viewer.organisationId,
+            userId: viewer.userId,
+          }).catch(() => []),
+        )
+      : null;
   return (
-    <ProjectList
-      outcome={await listViewableProjects(viewer)}
-      // Writing a site is the team's, never a client's (P5.10).
-      canCreate={viewer.role !== "client"}
+    <CompanyManager
+      projects={outcome.projects}
+      deleted={archived.filter(
+        (p) => p.archivedAt !== null && (!mine || mine.has(p.id)),
+      )}
     />
   );
 }

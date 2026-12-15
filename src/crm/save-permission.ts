@@ -309,7 +309,9 @@ export async function loadSaveRights(
 ): Promise<LoadedRights> {
   const site = await db
     .from("sites")
-    .select("project_id")
+    .select("project_id, projects!inner(archived_at)")
+    .is("archived_at", null)
+    .is("projects.archived_at", null)
     .eq("id", input.siteId)
     .eq("organisation_id", input.organisationId)
     .maybeSingle();

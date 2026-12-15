@@ -833,6 +833,10 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - The Features "Alternating" layout let a large picture squeeze the text to nothing and widen the page (`features.css`; test `e2e/section-overflow.spec.ts`, which serves pictures with a natural size, unlike the screenshot stand-ins).
   - Text typed on the preview reaches the panels as it is typed.
   - An edit changes the loaded preview in place (`patchDocument`), so it no longer reloads or scrolls the editor page.
+- [x] **X.18** Create, edit, delete and restore a company (owner request, 2026-12-15). Plan and results: `docs/Edit Delete Company.md`.
+  - Rule (owner, 2026-12-15): a team member works only on companies they are assigned to; the administrator manages all; a team member who creates a company is assigned to it at once.
+  - Built: Create Company, Edit and Delete (type the exact name) on each card, a Deleted companies list with Restore, server-side checks, migration `20261215160000` (applied to the hosted project 2026-12-15).
+  - Left: a manual screen-reader check (axe and keyboard tests pass); a delete during an AI generation still spends its cost.
 
 ---
 
