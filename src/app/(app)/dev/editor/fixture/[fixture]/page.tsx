@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { devPreviewsEnabled } from "@/app/dev-previews";
 import { fixtureNames, loadFixture } from "@/app/(site)/dev/site/fixtures";
+import { withLocalSampleImages } from "@/app/(site)/dev/site/sample-media";
 import { EditorShell } from "@/editor/EditorShell";
 import { readSectionCss } from "@/renderer/section-css";
 
@@ -33,5 +34,10 @@ export default async function EditorFixturePage({
   if (!devPreviewsEnabled()) notFound();
   const spec = loadFixture(fixture);
   if (!spec) notFound();
-  return <EditorShell spec={spec} sectionCss={readSectionCss()} />;
+  return (
+    <EditorShell
+      spec={withLocalSampleImages(spec)}
+      sectionCss={readSectionCss()}
+    />
+  );
 }

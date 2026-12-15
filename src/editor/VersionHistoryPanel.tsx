@@ -23,6 +23,7 @@ export interface VersionHistoryPanelProps {
   announce: (message: string) => void;
   /** May this person restore (P5.7)? When not, there is no Restore button and the panel says so. */
   canRestore?: boolean;
+  showCleanStatus?: boolean;
 }
 
 export type RestoreResult =
@@ -55,6 +56,7 @@ export function VersionHistoryPanel({
   hasUnsaved,
   onRestore,
   canRestore = true,
+  showCleanStatus = false,
   announce,
 }: VersionHistoryPanelProps) {
   const ids = useId();
@@ -200,8 +202,19 @@ export function VersionHistoryPanel({
   return (
     <FoldPanel
       rootRef={root}
+      compactHeading
       headingId={`${ids}-h`}
-      heading={H.heading}
+      heading={
+        <>
+          {" "}
+          {H.heading}
+          {currentVersion !== null ? (
+            <span className={styles.historyVersion}>
+              Version {currentVersion}
+            </span>
+          ) : null}
+        </>
+      }
       headingRef={headingRef}
       headingTabIndex={-1}
     >
@@ -224,6 +237,9 @@ export function VersionHistoryPanel({
         >
           {open ? H.hide : H.show}
         </button>
+        {showCleanStatus ? (
+          <span className={styles.historyCleanStatus}>No unsaved changes.</span>
+        ) : null}
       </div>
       <div id={listId}>
         {open ? (

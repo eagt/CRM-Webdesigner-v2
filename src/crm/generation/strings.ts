@@ -150,8 +150,8 @@ export const FAILURE: Record<FailureCode, { title: string; body: string }> = {
     body: "It did not finish writing in time. Nothing was changed. Try again, or use a faster model.",
   },
   no_output: {
-    title: "The AI did not write anything",
-    body: "It declined or gave no text. Nothing was changed. Try again; if it keeps happening, make your descriptions simpler.",
+    title: "The AI did not return usable content",
+    body: "The service declined or did not return the requested content. Nothing was changed. Try again, or check the model and service settings if this continues.",
   },
   truncated: {
     title: "The AI's answer was cut short",

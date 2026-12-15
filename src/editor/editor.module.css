@@ -73,6 +73,10 @@
   gap: var(--crm-space-2);
 }
 
+.foldHeadCompact {
+  justify-content: flex-start;
+}
+
 .foldButton {
   display: inline-grid;
   flex: none;
@@ -246,6 +250,8 @@
   .title,
   .note,
   .saveBar,
+  .saveArea,
+  .siteLinks,
   .newerNotice,
   .draftPrompt {
     grid-column: 1 / -1;
@@ -739,6 +745,14 @@
   border-radius: var(--crm-radius);
 }
 
+.saveSummary {
+  max-width: 42rem;
+}
+
+.saveSummary textarea {
+  resize: vertical;
+}
+
 .saveButtons {
   display: flex;
   flex-wrap: wrap;
@@ -771,6 +785,69 @@
 .saveButton:focus-visible {
   outline: var(--crm-focus-width) solid var(--crm-color-primary);
   outline-offset: 2px;
+}
+
+.undoRedo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2);
+  margin-inline-start: auto;
+}
+
+/* Filled in the primary colour when there is something to undo or redo. An
+   unavailable one is dashed and muted, not colour alone. */
+.undoButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--crm-space-2);
+  min-height: var(--crm-target);
+  padding: var(--crm-space-1) var(--crm-space-3);
+  border: 1px solid var(--crm-color-primary);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-primary);
+  color: var(--crm-color-on-primary, #fff);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.undoButton:hover {
+  filter: brightness(0.92);
+}
+
+.undoButton[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--crm-color-border);
+  background: var(--crm-color-surface);
+  color: var(--crm-color-muted);
+  cursor: not-allowed;
+  filter: none;
+}
+
+.undoButton:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+.undoArrow {
+  flex: none;
+}
+
+.historyCleanStatus {
+  align-self: center;
+  color: var(--crm-color-muted);
+  font-weight: 600;
+  margin-inline-start: var(--crm-space-3);
+}
+
+.historyVersion {
+  display: inline-block;
+  margin-inline-start: var(--crm-space-3);
+  padding: var(--crm-space-1) var(--crm-space-2);
+  border-radius: 999px;
+  background: var(--crm-color-success-bg);
+  color: var(--crm-color-success);
+  font-weight: 600;
 }
 
 .saveStatus {

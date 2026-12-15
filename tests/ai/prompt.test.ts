@@ -88,9 +88,11 @@ describe("the prompt", () => {
     expect(text).toContain("- about:");
     expect(text).toContain("- services:");
     expect(text).not.toContain("- contact:");
-    expect(text).not.toContain("hero.buttonLabel");
+    expect(text).not.toContain("Inside the hero object, include buttonLabel");
     const all = bakery();
-    expect(userPrompt(planContent(all), all)).toContain("hero.buttonLabel");
+    expect(userPrompt(planContent(all), all)).toContain(
+      "Inside the hero object, include buttonLabel",
+    );
   });
 
   it("is deterministic", () => {

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import authStyles from "@/crm/auth/auth.module.css";
 import { ProjectScreen } from "@/crm/portal/ProjectScreen";
+import { CompanyActions } from "@/crm/portal/CompanyActions";
 import { loadProjectView } from "@/crm/portal/projects";
-import { EXPORT } from "@/crm/export/strings";
 import { PORTAL } from "@/crm/portal/strings";
 import {
   addCommentAction,
@@ -28,7 +27,7 @@ import { readSectionCss } from "@/renderer/section-css";
  * does not exist. Kept out of search engines.
  */
 export const metadata: Metadata = {
-  title: "Project | Webdesigner CRM",
+  title: "Company | Webdesigner CRM",
   robots: { index: false, follow: false },
 };
 
@@ -88,15 +87,12 @@ async function Body({
       <h1 className={authStyles.title}>
         {outcome.ok ? outcome.project.name : PORTAL.listTitle}
       </h1>
-      {outcome.ok && viewer.role !== "team" ? (
-        <p>
-          <Link
-            className={authStyles.link}
-            href={`/projects/${encodeURIComponent(projectId)}/export`}
-          >
-            {EXPORT.openLink}
-          </Link>
-        </p>
+      {outcome.ok ? (
+        <CompanyActions
+          projectId={projectId}
+          siteId={outcome.site?.id}
+          role={viewer.role}
+        />
       ) : null}
       <ProjectScreen
         // The team's links to the site's editor and answers; never a client's.

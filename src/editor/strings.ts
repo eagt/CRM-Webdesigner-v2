@@ -189,6 +189,7 @@ export const UI = {
   // P4.7: undo, redo, drafts and versions. `notSaved` (P4.2) is replaced by `save.status`.
   save: {
     region: "Save and undo",
+    undoRedo: "Undo and Redo",
     undo: "Undo Last Change",
     redo: "Redo Change",
     undone: (remaining: number) =>

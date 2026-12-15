@@ -680,9 +680,33 @@ describe("accessibility of the save controls", () => {
     const controls = within(group)
       .getAllByRole("button")
       .map((b) => b.textContent);
-    expect(controls).toEqual([UI.save.undo, UI.save.redo, UI.save.saveVersion]);
+    // Undo and Redo moved beside the preview size buttons.
+    expect(controls).toEqual([UI.save.saveVersion]);
     expect(summaryBox().getAttribute("aria-required")).toBe("true");
     // Native controls only: nothing with a positive tabindex.
     expect(group.querySelector("[tabindex]:not([tabindex='0'])")).toBeNull();
+  });
+});
+
+describe("save controls follow edits", () => {
+  it("shows the summary only for edits and hides it after saving", async () => {
+    const { host, calls } = fakeHost();
+    shell({ saveHost: host });
+    expect(screen.queryByLabelText(UI.save.summaryLabel)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: UI.save.saveVersion }),
+    ).toBeNull();
+    addAbout();
+    const field = screen.getByLabelText(UI.save.summaryLabel);
+    expect(field.tagName).toBe("TEXTAREA");
+    type(field, "Added an About section");
+    fireEvent.click(button(UI.save.saveVersion));
+    await waitFor(() =>
+      expect(screen.getByText(UI.save.status.saved(2))).toBeTruthy(),
+    );
+    expect(calls).toHaveLength(1);
+    expect(screen.queryByLabelText(UI.save.summaryLabel)).toBeNull();
+    addAbout();
+    expect(screen.getByLabelText(UI.save.summaryLabel)).toBeTruthy();
   });
 });

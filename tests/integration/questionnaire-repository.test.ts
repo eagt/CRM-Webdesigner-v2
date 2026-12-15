@@ -35,6 +35,20 @@ const base = () => ({
 });
 
 describe("createSiteFromAnswers", () => {
+  it("saves the chosen Heritage design in the starter before any AI call", async () => {
+    const answers = {
+      ...bakery,
+      brand: { ...bakery.brand, template: "heritage" },
+    };
+    const site = await createSiteFromAnswers(db, { ...base(), answers });
+    const { current } = await getSite(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.id,
+    });
+    expect(current.spec.design.template).toBe("heritage");
+    expect(getAnswers(current.spec).brand.template).toBe("heritage");
+  });
+
   it("stores the starter spec as version 1, with the answers in the source", async () => {
     const site = await createSiteFromAnswers(db, {
       ...base(),
@@ -108,7 +122,10 @@ describe("saveQuestionnaireAnswers", () => {
       ...base(),
       answers: bakery,
     });
-    const edited = structuredClone(bakery);
+    const edited = {
+      ...structuredClone(bakery),
+      brand: { ...bakery.brand, template: "heritage" },
+    };
     edited.audience.description = "Everyone within walking distance.";
     const saved = await saveQuestionnaireAnswers(db, {
       organisationId: AGENCY_ID,
@@ -137,9 +154,12 @@ describe("saveQuestionnaireAnswers", () => {
     expect(getAnswers(v2.spec).audience.description).toBe(
       "Everyone within walking distance.",
     );
+    expect(getAnswers(v2.spec).brand.template).toBe("heritage");
+    expect(v2.spec.design.template).toBe(v1.spec.design.template);
     const diff = diffSpecs(v1.spec, v2.spec);
     expect(diff.source.map((c) => c.path.join("."))).toEqual([
       "questionnaireAnswers.audience.description",
+      "questionnaireAnswers.brand.template",
     ]);
     expect(diff.pages).toEqual({
       added: [],

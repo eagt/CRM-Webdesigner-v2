@@ -43,6 +43,7 @@ export function ExportPanel({
   status,
   failed,
   actions,
+  initialSiteId,
 }: {
   projectId: string;
   role: Role;
@@ -51,11 +52,14 @@ export function ExportPanel({
   /** Why the download route sent the person back (`?failed=`). */
   failed: string | null;
   actions: ExportActions;
+  initialSiteId?: string | null;
 }) {
   const router = useRouter();
   const id = useId();
   const [pending, start] = useTransition();
-  const [siteId, setSiteId] = useState(sites[0]?.id ?? "");
+  const [siteId, setSiteId] = useState(
+    sites.find((site) => site.id === initialSiteId)?.id ?? sites[0]?.id ?? "",
+  );
   const [checked, setChecked] = useState<CheckExportOutcome | null>(null);
   const [requestNote, setRequestNote] = useState("");
   const [declineNote, setDeclineNote] = useState("");

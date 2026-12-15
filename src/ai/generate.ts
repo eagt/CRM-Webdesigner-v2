@@ -150,6 +150,8 @@ export interface ForcedToolOptions<T> {
   toolName: string;
   /** The schema the tool's input must pass. */
   schema: z.ZodType<T>;
+  /** Correct a known response-shape variation before schema validation. */
+  normalizeInput?: (input: unknown) => unknown;
   maxRepairs?: number;
   maxRetries?: number;
   retryDelayMs?: number;
@@ -219,7 +221,9 @@ export async function runForcedTool<T>(
       );
     }
 
-    const parsed = schema.safeParse(call.input);
+    const parsed = schema.safeParse(
+      options.normalizeInput?.(call.input) ?? call.input,
+    );
     if (parsed.success) {
       return {
         data: parsed.data,
@@ -276,6 +280,7 @@ export async function generateContent(
     request,
     toolName: TOOL_NAME,
     schema: generatedContentSchema(plan, answers),
+    normalizeInput: normalizeHeroButton,
   });
   return {
     content: result.data,
@@ -284,6 +289,23 @@ export async function generateContent(
     model: result.model,
     attempts: result.attempts,
   };
+}
+
+/** Some models interpret the prompt's former dotted field name literally. */
+function normalizeHeroButton(input: unknown): unknown {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  const object = input as Record<string, unknown>;
+  const hero = object.hero;
+  if (
+    !Object.hasOwn(object, "hero.buttonLabel") ||
+    !hero ||
+    typeof hero !== "object" ||
+    Array.isArray(hero) ||
+    Object.hasOwn(hero, "buttonLabel")
+  )
+    return input;
+  const { ["hero.buttonLabel"]: buttonLabel, ...rest } = object;
+  return { ...rest, hero: { ...hero, buttonLabel } };
 }
 
 /**

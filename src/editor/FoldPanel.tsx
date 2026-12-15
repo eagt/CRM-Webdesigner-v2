@@ -15,6 +15,7 @@ export interface FoldPanelProps {
   headingTabIndex?: number;
   /** When this changes, a closed panel opens again (a new section chosen). */
   openKey?: unknown;
+  compactHeading?: boolean;
 }
 
 /**
@@ -33,6 +34,7 @@ export function FoldPanel({
   headingRef,
   headingTabIndex,
   openKey,
+  compactHeading = false,
 }: FoldPanelProps) {
   const [open, setOpen] = useState(true);
   const [seenKey, setSeenKey] = useState(openKey);
@@ -48,7 +50,9 @@ export function FoldPanel({
       aria-labelledby={headingId}
       className={styles.panel}
     >
-      <div className={styles.foldHead}>
+      <div
+        className={`${styles.foldHead} ${compactHeading ? styles.foldHeadCompact : ""}`}
+      >
         <h2
           id={headingId}
           ref={headingRef}

@@ -34,6 +34,32 @@ async function rejection(
 }
 
 describe("generateContent", () => {
+  it("accepts a dotted hero button key when the model puts it at the root", async () => {
+    const step = good();
+    const input = step.response.toolUses![0]!.input as Record<string, unknown>;
+    const hero = input.hero as Record<string, unknown>;
+    input["hero.buttonLabel"] = hero.buttonLabel;
+    delete hero.buttonLabel;
+    const client = createMockClaude([step]);
+    const result = await generateContent({ client, answers: bakery() });
+    expect(result.content.hero?.buttonLabel).toBe("Find us");
+    expect(client.calls).toHaveLength(1);
+  });
+
+  it("does not silently choose between conflicting button labels", async () => {
+    const step = good();
+    const input = step.response.toolUses![0]!.input as Record<string, unknown>;
+    input["hero.buttonLabel"] = "Different";
+    const error = await rejection(
+      generateContent({
+        client: createMockClaude([step]),
+        answers: bakery(),
+        maxRepairs: 0,
+      }),
+    );
+    expect(error.code).toBe("invalid_output");
+  });
+
   it("makes one call when the first answer is valid, with the recorded usage", async () => {
     const claude = createMockClaude([good()]);
     const result = await generateContent({

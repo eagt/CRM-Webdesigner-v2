@@ -61,3 +61,28 @@ describe("the drawn header", () => {
     expect(css).toMatch(/\.site-header--sticky\s*{[^}]*position:\s*sticky/);
   });
 });
+
+describe("the sticky box's place", () => {
+  it("is in the Navbar style panel, above the navbar background colour", async () => {
+    const { HeaderStylePanel } = await import("@/editor/HeaderStylePanel");
+    render(
+      <HeaderStylePanel
+        spec={studio}
+        onStyle={() => {}}
+        extra={
+          <StickyHeaderToggle
+            spec={studio}
+            onSpec={() => {}}
+            announce={() => {}}
+          />
+        }
+      />,
+    );
+    const box = screen.getByRole("checkbox", { name: /Sticky navbar/ });
+    const background = screen.getByText("Navbar background colour");
+    expect(
+      box.compareDocumentPosition(background) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});

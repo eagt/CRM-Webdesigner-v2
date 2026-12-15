@@ -970,10 +970,10 @@ test("undo, redo, a draft kept across a reload, and a saved version with its sum
   await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
   await expect(items).toHaveCount(7);
   await expect(saveStatus(page)).toHaveText("Unsaved changes.");
-  const undo = saveGroup(page).getByRole("button", {
+  const undo = page.getByRole("button", {
     name: "Undo Last Change",
   });
-  const redo = saveGroup(page).getByRole("button", { name: "Redo Change" });
+  const redo = page.getByRole("button", { name: "Redo Change" });
   await undo.focus();
   await page.keyboard.press("Enter");
   await expect(items).toHaveCount(6);
@@ -1016,7 +1016,7 @@ test("undo, redo, a draft kept across a reload, and a saved version with its sum
     "Draft restored. You can undo it.",
   );
   await expect(
-    saveGroup(page).getByRole("button", { name: "Undo Last Change" }),
+    page.getByRole("button", { name: "Undo Last Change" }),
   ).toBeFocused();
   // A draft is not a version.
   expect((await readSites(stack))[0].versions.map((v) => v.version)).toEqual([
@@ -1217,12 +1217,10 @@ test("version history: list, see what a version changed, restore it as a new ver
   expect(strip(site.versions[3].spec)).toEqual(strip(site.versions[0].spec));
 
   // Undo brings the unsaved work back; Redo goes to the restored version again.
-  await saveGroup(page)
-    .getByRole("button", { name: "Undo Last Change" })
-    .click();
+  await page.getByRole("button", { name: "Undo Last Change" }).click();
   await expect(items).toHaveCount(unsaved);
   await expect(saveStatus(page)).toHaveText("Unsaved changes.");
-  await saveGroup(page).getByRole("button", { name: "Redo Change" }).click();
+  await page.getByRole("button", { name: "Redo Change" }).click();
   await expect(saveStatus(page)).toHaveText(
     "No unsaved changes. This is version 4.",
   );
@@ -1499,7 +1497,7 @@ test("two people edit one site: overlapping changes are blocked in words, nothin
     `Version ${before + 1} was saved by someone else; you are on version ${before}.`,
   );
   await expect(
-    saveGroup(b).getByRole("button", { name: "Undo Last Change" }),
+    b.getByRole("button", { name: "Undo Last Change" }),
   ).toBeFocused();
 
   // The database still refuses the stale save; the choices come back.
@@ -1529,9 +1527,7 @@ test("the fixed example can undo and redo but cannot save, and says so", async (
   await expect(
     saveGroup(page).getByRole("button", { name: "Save Version" }),
   ).toHaveAttribute("aria-disabled", "true");
-  await saveGroup(page)
-    .getByRole("button", { name: "Undo Last Change" })
-    .click();
+  await page.getByRole("button", { name: "Undo Last Change" }).click();
   await expect(items).toHaveCount(before);
   await expect(saveStatus(page)).toHaveText("No changes.");
   await context.close();

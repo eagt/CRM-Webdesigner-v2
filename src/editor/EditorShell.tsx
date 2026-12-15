@@ -66,7 +66,7 @@ import { Gate } from "./Gate";
 import { FoldPanel } from "./FoldPanel";
 import { HeaderStylePanel } from "./HeaderStylePanel";
 import { HEADER_SELECTION } from "./preview-dom";
-import { DraftPrompt, SavePanel, type DraftNote } from "./SavePanel";
+import { DraftPrompt, SavePanel, UndoRedo, type DraftNote } from "./SavePanel";
 import type { SaveStatus } from "./save-status";
 import type { SaveHost } from "./save-types";
 import type { LibraryType } from "./section-starter";
@@ -214,7 +214,7 @@ export function EditorShell({
   // Focus goes to Undo in an effect, after the message it was on is gone.
   const [focusUndo, setFocusUndo] = useState(0);
   const undoRef = useRef<HTMLButtonElement>(null);
-  const summaryRef = useRef<HTMLInputElement>(null);
+  const summaryRef = useRef<HTMLTextAreaElement>(null);
   // A different spec from the host (another site, a newer version) is a new
   // baseline: it replaces the draft and its history. React's way to reset state on a prop change.
   const [baseline, setBaseline] = useState<SiteSpec>(initialSpec);
@@ -856,6 +856,15 @@ export function EditorShell({
         onStyle={setHeader}
         openKey={headerPick}
         rootRef={headerPanel}
+        extra={
+          <Gate open={rights.siteWide}>
+            <StickyHeaderToggle
+              spec={spec}
+              onSpec={setDraft}
+              announce={setAnnouncement}
+            />
+          </Gate>
+        }
       />
     </Gate>
   );
@@ -919,24 +928,44 @@ export function EditorShell({
         </p>
       ) : null}
 
-      <SavePanel
-        status={status}
-        draftNote={draftNote}
-        canUndo={canUndo(history)}
-        canRedo={canRedo(history)}
-        onUndo={undoStep}
-        onRedo={redoStep}
-        canSave={saveHost !== null && dirty && !rights.readOnly}
-        summary={summary}
-        onSummary={(value) => {
-          setSummary(value);
-          setSummaryProblem(null);
-        }}
-        summaryProblem={summaryProblem}
-        onSave={() => void saveVersion()}
-        undoRef={undoRef}
-        summaryRef={summaryRef}
-      />
+      {dirty ||
+      saving ||
+      (version !== null && version > 1) ||
+      status.kind === "saved" ||
+      status.kind === "behind" ? (
+        <div className={styles.saveArea}>
+          {saveHost?.history && version !== null && version > 1 ? (
+            <VersionHistoryPanel
+              host={saveHost.history}
+              currentVersion={version}
+              hasUnsaved={dirty}
+              onRestore={restoreFromHistory}
+              announce={setAnnouncement}
+              canRestore={rights.restore}
+              showCleanStatus={status.kind === "clean"}
+            />
+          ) : null}
+          {status.kind !== "clean" ||
+          !saveHost?.history ||
+          version === null ||
+          version <= 1 ? (
+            <SavePanel
+              showForm={dirty || saving}
+              status={status}
+              draftNote={draftNote}
+              canSave={saveHost !== null && dirty && !rights.readOnly}
+              summary={summary}
+              onSummary={(value) => {
+                setSummary(value);
+                setSummaryProblem(null);
+              }}
+              summaryProblem={summaryProblem}
+              onSave={() => void saveVersion()}
+              summaryRef={summaryRef}
+            />
+          ) : null}
+        </div>
+      ) : null}
 
       <div className={styles.sidebar}>
         <Gate
@@ -960,11 +989,6 @@ export function EditorShell({
           {/* The reason is given once, in the panels below. */}
           <Gate open={rights.siteWide}>
             <OnePageToggle
-              spec={spec}
-              onSpec={setDraft}
-              announce={setAnnouncement}
-            />
-            <StickyHeaderToggle
               spec={spec}
               onSpec={setDraft}
               announce={setAnnouncement}
@@ -1021,6 +1045,13 @@ export function EditorShell({
                 UI.device.chosen(UI.device[next], deviceWidth(next)),
               );
             }}
+          />
+          <UndoRedo
+            canUndo={canUndo(history)}
+            canRedo={canRedo(history)}
+            onUndo={undoStep}
+            onRedo={redoStep}
+            undoRef={undoRef}
           />
           {hasDarkTheme ? (
             <button
@@ -1194,15 +1225,6 @@ export function EditorShell({
             media={mediaEnv}
           />
         </Gate>
-
-        <VersionHistoryPanel
-          host={saveHost?.history ?? null}
-          currentVersion={version}
-          hasUnsaved={dirty}
-          onRestore={restoreFromHistory}
-          announce={setAnnouncement}
-          canRestore={rights.restore}
-        />
       </aside>
 
       <p role="status" className={styles.visuallyHidden}>
