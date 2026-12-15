@@ -61,7 +61,6 @@ test("the first page", async ({ page }) => {
   expect(
     [...new Set(attempts.map((url) => new URL(url).hostname))].sort(),
   ).toEqual([
-    "assets.studio-north.example",
     // The testimonial video's file host (drawn since P8.1b).
     "cdn.open-doors.example",
     "fonts.googleapis.com",

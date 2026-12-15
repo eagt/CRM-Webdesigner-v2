@@ -26,12 +26,13 @@ describe("withLocalSampleImages", () => {
 
   it("keeps other fixture images whose local samples do not exist", () => {
     const result = withLocalSampleImages(loadDarkLogoSite());
-    expect(
-      result.mediaLibrary.find((item) => item.id === "img_logo")?.url,
-    ).toBe(DARK_LOGO_URLS.light);
-    expect(
-      result.mediaLibrary.find((item) => item.id === "img_logo_dark")?.url,
-    ).toBe(DARK_LOGO_URLS.dark);
+    const images = result.mediaLibrary.filter((item) => item.kind === "image");
+    expect(images.find((item) => item.id === "img_logo")?.url).toBe(
+      DARK_LOGO_URLS.light,
+    );
+    expect(images.find((item) => item.id === "img_logo_dark")?.url).toBe(
+      DARK_LOGO_URLS.dark,
+    );
   });
 
   it("changes only the image addresses and is still a valid spec", () => {
