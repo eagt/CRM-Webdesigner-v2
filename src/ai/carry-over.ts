@@ -6,6 +6,7 @@ import {
   sectionSchema,
   siteSpecSchema,
   starterSpec,
+  templateForAnswers,
   type Page,
   type QuestionnaireAnswers,
   type Section,
@@ -86,7 +87,7 @@ const layoutOf = (pages: readonly Page[]): LayoutPage[] =>
  */
 export function rewriteLayout(
   answers: QuestionnaireAnswers,
-  template: SiteTemplate = DEFAULT_TEMPLATE,
+  template: SiteTemplate = templateForAnswers(answers),
 ): LayoutPage[] {
   const starter = starterSpec(answers, {
     siteId: "pending",

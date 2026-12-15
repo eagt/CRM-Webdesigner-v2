@@ -171,6 +171,10 @@ export const FIELDS = {
         hint: "A Dark Theme button in the top bar lets visitors switch. It starts with their device setting.",
       },
     },
+    template: {
+      legend: "Which look should the site start from?",
+      hint: "The layout, shapes and type of the site. Your colours and fonts, if you give them, are laid over it, and you can change the look later in the editor.",
+    },
     fontMood: {
       legend: "Font mood",
       hint: "The feel of the lettering.",
@@ -300,6 +304,7 @@ export const FIELD_ERRORS: Record<
     invalid: "Enter a colour as # and six hex digits, such as #1a73e8.",
   },
   "brand.theme": { invalid: "Choose Light, Dark, or Light and Dark." },
+  "brand.template": { invalid: "Choose one of the looks." },
   "brand.fontMood": { required: "Choose a font mood." },
   "brand.fontName": {
     invalid: "Use letters, numbers, spaces and hyphens only.",
@@ -382,6 +387,7 @@ export const REVIEW_LABELS = {
   backgroundColor: "Background colour",
   textColor: "Text colour",
   theme: "Theme",
+  template: "Look",
   fontMood: "Font mood",
   fontName: "Font",
 } as const;
@@ -428,6 +434,8 @@ export function fieldLabel(key: string): string {
       return FIELDS.brand.textColor.label;
     case "brand.theme":
       return REVIEW_LABELS.theme;
+    case "brand.template":
+      return FIELDS.brand.template.legend;
     case "brand.fontMood":
       return FIELDS.brand.fontMood.legend;
     case "brand.fontName":

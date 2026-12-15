@@ -1,5 +1,6 @@
 import type { ZodIssue } from "zod";
 import {
+  DEFAULT_TEMPLATE,
   QUESTIONNAIRE_ANSWERS_VERSION,
   QUESTIONNAIRE_STEPS,
   questionnaireAnswersSchema,
@@ -53,6 +54,8 @@ export interface QuestionnaireDraft {
     textColor: string;
     /** Which theme the site has. `light` is the default and is left out of the answers. */
     theme: Theme;
+    /** The template id (P10.2). The default template is left out of the answers. */
+    template: string;
     fontMood: FontMood | "";
     fontName: string;
   };
@@ -82,6 +85,7 @@ export function emptyDraft(): QuestionnaireDraft {
       backgroundColor: "",
       textColor: "",
       theme: "light",
+      template: DEFAULT_TEMPLATE.id,
       fontMood: "",
       fontName: "",
     },
@@ -154,6 +158,7 @@ export function stepInput(
         backgroundColor: optional(b.backgroundColor)?.toLowerCase(),
         textColor: optional(b.textColor)?.toLowerCase(),
         theme: b.theme === "light" ? undefined : b.theme,
+        template: b.template === DEFAULT_TEMPLATE.id ? undefined : b.template,
         fontMood: b.fontMood || undefined,
         fontName: optional(b.fontName),
       });
@@ -291,6 +296,7 @@ export function answersToDraft(
       backgroundColor: brand.backgroundColor ?? "",
       textColor: brand.textColor ?? "",
       theme: brand.theme ?? "light",
+      template: brand.template ?? DEFAULT_TEMPLATE.id,
       fontMood: brand.fontMood,
       fontName: brand.fontName ?? "",
     },

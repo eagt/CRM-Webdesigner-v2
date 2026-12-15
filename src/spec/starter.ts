@@ -7,7 +7,7 @@ import {
   type QuestionnaireAnswers,
 } from "./questionnaire";
 import { siteSpecSchema, type SiteSpec } from "./schema";
-import { DEFAULT_TEMPLATE, type SiteTemplate } from "./templates";
+import { DEFAULT_TEMPLATE, findTemplate, type SiteTemplate } from "./templates";
 import { CURRENT_SCHEMA_VERSION } from "./version";
 
 /**
@@ -59,16 +59,28 @@ export interface StarterSpecInput {
   now: string;
   /** The user id of the author. */
   updatedBy: string;
-  /** The template to build from; `DEFAULT_TEMPLATE` when absent. */
+  /** The template to build from; the one the answers name, else `DEFAULT_TEMPLATE`, when absent. */
   template?: SiteTemplate;
+}
+
+/**
+ * The template the answers name (`brand.template`, P10.2), or `DEFAULT_TEMPLATE`
+ * when they name none or one this code does not know.
+ */
+export function templateForAnswers(
+  answers: QuestionnaireAnswers,
+): SiteTemplate {
+  const id = answers.brand.template;
+  return (id === undefined ? undefined : findTemplate(id)) ?? DEFAULT_TEMPLATE;
 }
 
 export function starterSpec(
   answers: QuestionnaireAnswers,
-  { siteId, now, updatedBy, template = DEFAULT_TEMPLATE }: StarterSpecInput,
+  { siteId, now, updatedBy, template: given }: StarterSpecInput,
 ): SiteSpec {
   const checked = questionnaireAnswersSchema.parse(answers);
   const { business } = checked;
+  const template = given ?? templateForAnswers(checked);
   const pages = PAGE_OPTIONS.filter((page) =>
     checked.pages.wanted.includes(page),
   );

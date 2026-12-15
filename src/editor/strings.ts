@@ -514,6 +514,39 @@ export const UI = {
       bottom: "Drag to change the space below",
     },
   },
+  template: {
+    heading: "Template",
+    help: "A template sets the shapes, type sizes and the layout of each section. Your text, pictures, styled text and the order of your sections stay as they are.",
+    current: (name: string | null) =>
+      name === null
+        ? "Current template: custom. The design was edited by hand."
+        : `Current template: ${name}.`,
+    choose: "Choose a template",
+    keepColours:
+      "Keep my colours (a switch would otherwise use the template's colours)",
+    keepFonts:
+      "Keep my fonts (a switch would otherwise use the template's fonts)",
+    apply: "Apply Template",
+    parts: {
+      typeScale: "type scale",
+      spacing: "spacing",
+      radius: "corner radius",
+      shadows: "shadows",
+      buttonStyle: "button style",
+      motion: "motion",
+      colours: "colours",
+      fonts: "fonts",
+    },
+    confirm: (name: string, parts: string) =>
+      `Switching to ${name} replaces settings you changed: ${parts}. Your content stays.`,
+    confirmYes: "Replace My Settings",
+    confirmNo: "Cancel",
+    applied: (name: string) =>
+      `Template ${name} applied. Save to keep it as a new version.`,
+    already: (name: string) => `The site already uses ${name}.`,
+    refused: "That template could not be applied.",
+    cancelled: "Template not changed.",
+  },
   tokens: {
     heading: "Design",
     help: "Colours, fonts and shapes are chosen from fixed lists, so the site stays consistent and readable.",

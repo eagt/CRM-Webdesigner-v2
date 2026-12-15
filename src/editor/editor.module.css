@@ -514,6 +514,24 @@
   flex: none;
 }
 
+/* A template: radio and name on one line, its description under the name. */
+.templateChoice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--crm-space-2);
+  align-items: center;
+}
+
+.templateChoice input {
+  width: var(--crm-space-4);
+  height: var(--crm-space-4);
+}
+
+.templateChoice .help {
+  grid-column: 2;
+  margin: 0;
+}
+
 .readOnly {
   margin: 0;
   padding: var(--crm-space-1) var(--crm-space-2);

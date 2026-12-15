@@ -3,6 +3,7 @@ import {
   DEFAULT_TEMPLATE,
   questionnaireAnswersSchema,
   starterSpec,
+  templateForAnswers,
   type QuestionnaireAnswers,
   type SiteSpec,
   type SiteTemplate,
@@ -329,7 +330,7 @@ export async function generateSpecFromAnswers(
     options.answers,
   );
   const now = options.now ?? new Date();
-  const template = options.template ?? DEFAULT_TEMPLATE;
+  const template = options.template ?? templateForAnswers(answers);
   const starter = starterSpec(answers, {
     siteId: options.siteId ?? "pending",
     now: now.toISOString(),
