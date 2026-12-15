@@ -81,8 +81,9 @@ test.describe.configure({ mode: "serial" });
 test("a private address is refused before any request", async ({ page }) => {
   await blockOtherHosts(page);
   await page.goto(`${SERVER}/projects`);
-  await page.getByRole("link", { name: "Import a Site" }).click();
-  await expect(page).toHaveURL(`${SERVER}/import`);
+  await page.getByRole("link", { name: "Open E2E project" }).click();
+  await page.getByRole("link", { name: "Import Site", exact: true }).click();
+  await expect(page).toHaveURL(`${SERVER}/projects/${E2E_PROJECT_ID}/import`);
   expect(await axeViolations(page)).toEqual([]);
 
   await page.getByLabel("Site address").fill("http://127.0.0.1:3190/");
