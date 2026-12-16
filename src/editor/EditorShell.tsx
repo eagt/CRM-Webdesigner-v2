@@ -76,6 +76,7 @@ import { SectionPanel } from "./SectionPanel";
 import { SiteLinks, type LeaveProblem } from "./SiteLinks";
 import type { SiteLinksHost } from "./SiteLinks";
 import { TemplatePanel } from "./TemplatePanel";
+import { DesignMdPanel } from "./DesignMdPanel";
 import { TokenPanel } from "./TokenPanel";
 import { VersionHistoryPanel, type RestoreResult } from "./VersionHistoryPanel";
 import { VariantPicker } from "./VariantPicker";
@@ -1217,6 +1218,11 @@ export function EditorShell({
           reason={rights.readOnly ? undefined : UI.rights.design}
         >
           <TemplatePanel
+            spec={spec}
+            onSpec={setDraft}
+            announce={setAnnouncement}
+          />
+          <DesignMdPanel
             spec={spec}
             onSpec={setDraft}
             announce={setAnnouncement}

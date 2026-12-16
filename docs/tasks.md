@@ -759,7 +759,8 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 - [x] **P10.3** DESIGN.md parser: extract colours, fonts, spacing and guidelines into `design.tokens` and `design.designMd`, snapped to scales.
   - Decisions: Pure bounded Markdown subset in `src/spec/design-md.ts`; `parsedDesignMdSchema` validates new output and the stored schema retains arbitrary legacy JSON objects unchanged. Colours use `brandPalette` and AA adjustment, fonts must be curated and fit their role, and requested spacing is recorded at the nearest fixed step without changing the token scale. The result reports applied, adjusted and ignored items for P10.4. See `src/spec/README.md` for supported syntax and limits.
   - Left for later: **P10.4** presents the report and the upload flow; **P10.5** owns custom font uploads. Treat file content and report text as untrusted when displayed.
-- [ ] **P10.4** DESIGN.md validation report: what was applied, what was adjusted (e.g. contrast), what was ignored.
+- [x] **P10.4** DESIGN.md validation report: what was applied, what was adjusted (e.g. contrast), what was ignored.
+  - Decisions: The editor reads a bounded local file, shows applied, adjusted and ignored entries as text, and applies the parsed tokens and guidelines as one undoable draft edit under the design permission. Unspecified tokens use parser defaults, disclosed before applying; Save Version writes the change. Unreadable or oversized files clear the previous report, and newer selections supersede older reads. P10.5 owns custom font uploads.
 - [ ] **P10.5** Optional custom font upload (licence confirmation required). **From P9.10:** the export must copy the uploaded file into `site/fonts/` with an `@font-face` rule and the recorded licence note; today an `upload` font has no file in the spec, so the export ships nothing for it.
 
 **Done when:** a user can pick from several templates or upload a DESIGN.md and get a compliant token set.
@@ -841,7 +842,7 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Left: a manual screen-reader check (axe and keyboard tests pass); a delete during an AI generation still spends its cost.
 
 
-- [ ] **X.19** Investigate the macOS 320px editor copy-edited screenshot baseline. During P10.3, `screenshots/editor.spec.ts` ("the copy form after an edit") differed by 19,924 pixels both on the task branch and on an unmodified main build, in an isolated local stack. Determine the cause and fix the test or baseline with evidence; the Linux CI screenshots are a separate check.
+- [ ] **X.19** Investigate the macOS 320px editor copy-edited screenshot baseline. During P10.3, `screenshots/editor.spec.ts` ("the copy form after an edit") differed by 19,924 pixels both on the task branch and on an unmodified main build, in an isolated local stack. Determine the cause and fix the test or baseline with evidence; the Linux CI screenshots are a separate check. During P10.4 the panel addition required a new screenshot; the P10.3 main capture and P10.4 capture are pixel-identical above the new panel, including the existing discrepancy in the preview. The old baseline remains in git history for the investigation.
 
 ---
 

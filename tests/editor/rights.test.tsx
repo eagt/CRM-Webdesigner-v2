@@ -75,8 +75,11 @@ describe("a team member with nothing extra", () => {
     // Disabled by the closed fieldset around the library (`:disabled` counts ancestors).
     expect(add.matches(":disabled")).toBe(true);
     // The design panel's fields are disabled and the reason is in words.
-    const design = screen.getByRole("region", { name: /^Design/ });
+    const design = screen.getByRole("region", { name: "Design" });
     expect(design.closest("fieldset")?.disabled).toBe(true);
+    expect(screen.getByLabelText("Choose DESIGN.md").matches(":disabled")).toBe(
+      true,
+    );
     expect(screen.getByText(UI.rights.design)).toBeTruthy();
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
@@ -173,7 +176,7 @@ describe("a client and a team member who is not on the project", () => {
     // Everything that changes the site is closed; nothing says "ask an administrator for the right" per panel.
     expect(screen.queryByText(UI.rights.design)).toBeNull();
     expect(
-      screen.getByRole("region", { name: /^Design/ }).closest("fieldset")
+      screen.getByRole("region", { name: "Design" }).closest("fieldset")
         ?.disabled,
     ).toBe(true);
     expect(
