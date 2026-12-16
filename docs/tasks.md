@@ -761,7 +761,9 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Left for later: **P10.4** presents the report and the upload flow; **P10.5** owns custom font uploads. Treat file content and report text as untrusted when displayed.
 - [x] **P10.4** DESIGN.md validation report: what was applied, what was adjusted (e.g. contrast), what was ignored.
   - Decisions: The editor reads a bounded local file, shows applied, adjusted and ignored entries as text, and applies the parsed tokens and guidelines as one undoable draft edit under the design permission. Unspecified tokens use parser defaults, disclosed before applying; Save Version writes the change. Unreadable or oversized files clear the previous report, and newer selections supersede older reads. P10.5 owns custom font uploads.
-- [ ] **P10.5** Optional custom font upload (licence confirmation required). **From P9.10:** the export must copy the uploaded file into `site/fonts/` with an `@font-face` rule and the recorded licence note; today an `upload` font has no file in the spec, so the export ships nothing for it.
+- [x] **P10.5** Optional custom font upload (licence confirmation required). **From P9.10:** the export must copy the uploaded file into `site/fonts/` with an `@font-face` rule and the recorded licence note; today an `upload` font has no file in the spec, so the export ships nothing for it.
+  - Implementation: single-font WOFF2 files up to 4 MiB, with an explicit website-use and export confirmation and a recorded note. Upload and save require the site's design permission; stored references are checked against the organisation and storage origin. The editor preview loads the font, the edit is undoable and saved as a version, and export copies the file and note with a relative font-face rule. Legacy upload slots without files still fall back. The browser checks that it can decode the font before upload; the server checks the WOFF2 header, directory and bounded Brotli stream but does not reconstruct font outlines. WOFF2 collections are not supported. Unreferenced uploads are tracked in X.20.
+  - Tests: typecheck, lint, format, affected and new unit/component tests, full unit/component suite, full isolated integration suite and browser upload/preview/save/export flow pass. Two full macOS Playwright runs each had intermittent failures in the unchanged editor fixture's Services-selected screenshot; each failing width passed in isolation on both the branch and clean main. See X.21. Linux CI is the merge gate; no screenshot baseline was changed.
 
 **Done when:** a user can pick from several templates or upload a DESIGN.md and get a compliant token set.
 
@@ -843,6 +845,10 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 
 
 - [ ] **X.19** Investigate the macOS 320px editor copy-edited screenshot baseline. During P10.3, `screenshots/editor.spec.ts` ("the copy form after an edit") differed by 19,924 pixels both on the task branch and on an unmodified main build, in an isolated local stack. Determine the cause and fix the test or baseline with evidence; the Linux CI screenshots are a separate check. During P10.4 the panel addition required a new screenshot; the P10.3 main capture and P10.4 capture are pixel-identical above the new panel, including the existing discrepancy in the preview. The old baseline remains in git history for the investigation.
+
+- [ ] **X.20** Manage orphaned uploaded files safely. Uploading a custom font stores the object before Save Version, so an abandoned or undone draft can leave an unreferenced file. Design cleanup that preserves objects referenced by any saved version or retained draft, and cover concurrency and organisation isolation.
+
+- [ ] **X.21** Investigate intermittent sticky-toolbar capture in `screenshots/editor.spec.ts`. A full macOS Playwright run during P10.5 differed at 768px and 1280px for "another page with a section selected", around the preview toolbar; another full run differed at 390px. All three widths passed when run separately on the task branch and clean main. Determine the cause without masking a real layout change.
 
 ---
 

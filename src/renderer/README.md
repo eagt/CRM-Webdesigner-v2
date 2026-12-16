@@ -101,3 +101,5 @@ Every `valid-*.json` fixture of `tests/fixtures/spec` is built as a static site 
 ## Text boxes (X.17)
 
 `markSection` wraps a text that has a box in marks (private-use characters `U+E003` to `U+E005`, like the runs' `U+E000` to `U+E002`); `finishMarkup` turns them into `<span data-text-box class="section-textbox section-textbox--w-60 section-textbox--above-16">`, checked with `textBoxSchema` again. A long text is boxed paragraph by paragraph (an address line by line). The classes are in `src/sections/shared/shared.css`: the width applies from 640px, so on a phone the text is full width; the spaces are `--space-*` tokens, and a negative space is a class with `n` before the number (`section-textbox--above-n16`: `margin-block-start: calc(-1 * var(--space-16))`, which design-lint accepts). The width is a share of the element the text sits in (its column or card), not of the whole section. No script, so the export is the same HTML.
+
+The editor preview adds validated uploaded-font faces to its own document; static exports add self-hosted rules when packaging. Legacy upload slots without a file continue to fall back.

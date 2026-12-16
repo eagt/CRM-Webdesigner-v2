@@ -84,10 +84,26 @@ describe("the media bucket", () => {
     expect(data?.file_size_limit).toBe(50 * 1024 * 1024);
     expect(data?.allowed_mime_types).not.toContain("image/svg+xml");
     expect(data?.allowed_mime_types).toContain("video/mp4");
+    expect(data?.allowed_mime_types).toContain("font/woff2");
   });
 });
 
 describe("uploads", () => {
+  it.each(["admin", "team"] as const)(
+    "%s cannot bypass the checked font upload path",
+    async (who) => {
+      const db = await signInAs(who);
+      const result = await db.storage
+        .from(MEDIA_BUCKET)
+        .upload(
+          name(A, `${who}.woff2`),
+          new Blob(["wOF2fake"], { type: "font/woff2" }),
+          { contentType: "font/woff2" },
+        );
+      expect(result.error).not.toBeNull();
+    },
+  );
+
   it.each(["admin", "team"] as const)(
     "%s uploads under their own organisation",
     async (who) => {

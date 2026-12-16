@@ -52,6 +52,32 @@ export function EditorWithUploads({
   );
   const siteId = site?.siteId;
   const version = site?.version;
+  const fontUpload = useMemo(
+    () =>
+      siteId
+        ? async ({
+            file,
+            licenceNote,
+            licenceConfirmed,
+          }: {
+            file: File;
+            licenceNote: string;
+            licenceConfirmed: boolean;
+          }) => {
+            const form = new FormData();
+            form.set("siteId", siteId);
+            form.set("file", file);
+            form.set("licenceNote", licenceNote);
+            form.set("licenceConfirmed", String(licenceConfirmed));
+            const response = await fetch("/api/font-upload", {
+              method: "POST",
+              body: form,
+            });
+            return response.ok ? await response.json() : null;
+          }
+        : null,
+    [siteId],
+  );
   const saveHost = useMemo<SaveHost | null>(
     () =>
       siteId === undefined || version === undefined
@@ -73,7 +99,14 @@ export function EditorWithUploads({
           },
     [siteId, version],
   );
-  return <EditorShell {...shell} mediaHost={mediaHost} saveHost={saveHost} />;
+  return (
+    <EditorShell
+      {...shell}
+      mediaHost={mediaHost}
+      saveHost={saveHost}
+      fontUpload={fontUpload}
+    />
+  );
 }
 
 /** This browser's `localStorage`, or `null` where it is missing or blocked (and on the server). */

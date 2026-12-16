@@ -227,13 +227,15 @@ const LICENCE_NAMES: Record<string, string> = {
  * package: its files and licence text are in `fonts/<family>/` and `site.css`
  * loads them, so the pages make no request to Google. A licence is named only
  * for a listed Google family (checked for the list in P2.5). A Google family
- * outside the list and an uploaded font are not in the package, and their
- * licence is unknown; the pages show a similar font from the visitor's device.
+ * outside the list and a legacy upload without a file are not in the package.
+ * Uploaded fonts with files are included with their recorded licence note.
  */
 export function fontsReadmeText(spec: SiteSpec): string {
   const licence = LICENCE_NAMES[CURATED_FONT_LICENSE] ?? CURATED_FONT_LICENSE;
   const fonts = usedFonts(spec);
   const lines = fonts.map((f) => {
+    if (f.source === "upload" && f.file)
+      return `- ${f.family}: uploaded font included in the package. Licence note as recorded: ${markdownText(f.file.licenceNote)}`;
     if (f.source === "upload")
       return `- ${f.family}: a font file that was uploaded for this site. It is not in the package. Its licence was not recorded with the site: check that it allows use on a website you host yourself.`;
     if (isCuratedFamily(f.family))
@@ -241,10 +243,12 @@ export function fontsReadmeText(spec: SiteSpec): string {
     return `- ${f.family}: from Google Fonts. It is not in the package, and its licence was not checked: see the font's page on Google Fonts before copying its files.`;
   });
   const included = fonts.some(
-    (f) => f.source === "google" && isCuratedFamily(f.family),
+    (f) =>
+      (f.source === "google" && isCuratedFamily(f.family)) ||
+      (f.source === "upload" && !!f.file),
   );
-  const missing = fonts.some(
-    (f) => f.source === "upload" || !isCuratedFamily(f.family),
+  const missing = fonts.some((f) =>
+    f.source === "upload" ? !f.file : !isCuratedFamily(f.family),
   );
   return blocks(
     "## Fonts",

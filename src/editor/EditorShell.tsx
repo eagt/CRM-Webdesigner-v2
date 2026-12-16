@@ -77,6 +77,7 @@ import { SiteLinks, type LeaveProblem } from "./SiteLinks";
 import type { SiteLinksHost } from "./SiteLinks";
 import { TemplatePanel } from "./TemplatePanel";
 import { DesignMdPanel } from "./DesignMdPanel";
+import { FontUploadPanel, type FontUpload } from "./FontUploadPanel";
 import { TokenPanel } from "./TokenPanel";
 import { VersionHistoryPanel, type RestoreResult } from "./VersionHistoryPanel";
 import { VariantPicker } from "./VariantPicker";
@@ -126,6 +127,7 @@ export interface EditorShellProps {
    * saving is unavailable and says so.
    */
   saveHost?: SaveHost | null;
+  fontUpload?: FontUpload | null;
   /**
    * Links to the answers screen and the account, and Sign out (P5.1a), or
    * `null`/absent where there is no session (the fixture): nothing shows.
@@ -175,6 +177,7 @@ export function EditorShell({
   sectionCss,
   mediaHost = null,
   saveHost = null,
+  fontUpload = null,
   siteLinks = null,
   rights = FULL_RIGHTS,
 }: EditorShellProps) {
@@ -1227,6 +1230,14 @@ export function EditorShell({
             onSpec={setDraft}
             announce={setAnnouncement}
           />
+          {fontUpload && (
+            <FontUploadPanel
+              spec={spec}
+              upload={fontUpload}
+              onSpec={setDraft}
+              announce={setAnnouncement}
+            />
+          )}
           <TokenPanel
             spec={spec}
             onSpec={setDraft}

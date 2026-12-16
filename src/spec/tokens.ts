@@ -98,10 +98,51 @@ const fontFamilySchema = z
     "Use letters, numbers, spaces and hyphens only",
   );
 
-const fontSchema = z.strictObject({
-  family: fontFamilySchema,
-  source: z.enum(FONT_SOURCES),
-});
+const fontSchema = z
+  .strictObject({
+    family: fontFamilySchema,
+    source: z.enum(FONT_SOURCES),
+    file: z
+      .strictObject({
+        path: z
+          .string()
+          .max(500)
+          .regex(/^org\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[a-z0-9-]+\.woff2$/),
+        url: z.url().max(2048),
+        licenceNote: z.string().trim().min(1).max(1000),
+      })
+      .optional(),
+  })
+  .superRefine((font, ctx) => {
+    if (!font.file) return;
+    if (font.source !== "upload") {
+      ctx.addIssue({
+        code: "custom",
+        message: "Only uploaded fonts have files",
+        path: ["file"],
+      });
+      return;
+    }
+    try {
+      const url = new URL(font.file.url);
+      if (
+        /["'\\\s<>(){};]/.test(font.file.url) ||
+        !["http:", "https:"].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.search ||
+        url.hash ||
+        url.pathname !== `/storage/v1/object/public/media/${font.file.path}`
+      )
+        throw new Error();
+    } catch {
+      ctx.addIssue({
+        code: "custom",
+        message: "Invalid font file address",
+        path: ["file", "url"],
+      });
+    }
+  });
 
 /** Written out so the inferred type is a plain tuple; the line below keeps it equal to `SPACING_SCALE`. */
 type SpacingScale = [4, 8, 16, 24, 32, 48, 64, 96];
