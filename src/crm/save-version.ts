@@ -4,6 +4,7 @@ import { siteSpecSchema } from "@/spec";
 import { getSite, saveSite } from "./site-repository";
 import { denialsFor, loadSaveRights, type Denial } from "./save-permission";
 import { SiteRepositoryError } from "./sites";
+import { fontReferencesBelongTo } from "./font-upload";
 
 /**
  * Saving a version from the editor (P4.7): the server half, as a plain
@@ -59,9 +60,18 @@ export async function saveVersionFor(
     }
     // The site is not in this organisation, or it or its company is archived.
     if (loaded.kind === "no-site") return { ok: false, reason: "failed" };
+    const env: Record<string, string | undefined> = process.env;
+    const next = siteSpecSchema.safeParse(spec);
+    if (
+      !next.success ||
+      !fontReferencesBelongTo(
+        next.data,
+        actor.organisationId,
+        env.NEXT_PUBLIC_SUPABASE_URL,
+      )
+    )
+      return { ok: false, reason: "invalid" };
     if (loaded.rights.role !== "admin") {
-      const next = siteSpecSchema.safeParse(spec);
-      if (!next.success) return { ok: false, reason: "invalid" };
       const current = await getSite(actor.db, {
         organisationId: actor.organisationId,
         siteId,

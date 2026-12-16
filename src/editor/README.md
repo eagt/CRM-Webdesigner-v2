@@ -137,3 +137,7 @@ History is append-only: a restore writes a **new** version on top of the one the
 ## DESIGN.md upload (P10.4)
 
 `DesignMdPanel.tsx` reads a bounded local file, presents the parser's report as text, and applies the result to the draft only when requested. Applying replaces the design tokens (including defaults for unspecified values) and previous guidelines, marks the design custom, and uses the normal undo and Save Version path. The panel is under the design permission gate. An unreadable or oversized file clears the previous report; a later selection supersedes an earlier read.
+
+## Custom font upload (P10.5)
+
+The design-gated `FontUploadPanel` asks for a family, heading or body slot, WOFF2 file, licence note and explicit confirmation. The browser first checks that it can decode the selected font. A successful upload is one undoable draft edit; Save Version persists it. The preview writes a font-face rule for uploaded token fonts. The browser sends the file to the authenticated, site-authorized upload endpoint; storage paths are chosen by the server.

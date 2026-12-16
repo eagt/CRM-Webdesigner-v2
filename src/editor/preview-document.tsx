@@ -53,7 +53,15 @@ export function renderPreviewDocument(
   const plan = options.postId
     ? planPostPreview(spec, options.postId, render)
     : planPage(spec, slug, render);
-  const css = siteCss(spec.design.tokens, sectionCss);
+  const fonts = Object.values(spec.design.tokens.fonts)
+    .filter((font) => font.source === "upload" && font.file)
+    .map(
+      (font) =>
+        `@font-face{font-family:"${font.family}";font-style:normal;font-weight:400;font-display:swap;src:url("${font.file!.url}") format("woff2")}`,
+    )
+    .join("\n");
+  const baseCss = siteCss(spec.design.tokens, sectionCss);
+  const css = fonts ? `${fonts}\n${baseCss}` : baseCss;
   const markup = renderToStaticMarkup(
     <PageDocument plan={plan} css={css} theme={options.theme} />,
   );

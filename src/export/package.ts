@@ -78,7 +78,11 @@ export async function buildExportPackage(
   ];
   const media = await fetchExportMedia(exportMedia(spec), options.fetcher);
   // The fonts are fetched once, here; a failure stops the export (P9.10).
-  const fonts = await fetchExportFonts(spec, options.fontFetcher);
+  const fonts = await fetchExportFonts(
+    spec,
+    options.fontFetcher,
+    options.fetcher,
+  );
   const files = withFontFaces(built, fonts.css);
   const readme = exportReadme(spec, { files, data, forms: forms.forms });
   const totalBytes = packageSize(

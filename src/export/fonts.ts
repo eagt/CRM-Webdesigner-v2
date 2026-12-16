@@ -5,6 +5,8 @@ import {
   type SiteSpec,
 } from "@/spec";
 import type { ExportFile } from "./static-site";
+import { isUsableWoff2 } from "./woff2";
+import type { MediaFetcher } from "./media";
 
 /**
  * The fonts of the export (P9.10): each curated Google family the site uses
@@ -19,9 +21,9 @@ import type { ExportFile } from "./static-site";
  * downloads only the subsets their text needs, through `unicode-range`) and
  * `fonts/<family>/OFL.txt` (the licence text, which begins with the
  * copyright notice). `@font-face` rules with relative addresses go first in
- * `site.css`. A family outside the curated list and an uploaded font are not
- * fetched: no address is ever built from the spec's text (an upload has no
- * file in the spec yet: P10.5), and the README says so.
+ * `site.css`. Uploaded files with metadata are fetched through the configured
+ * media origin and packaged with the recorded licence note. Legacy uploads
+ * without files and Google families outside the curated list fall back.
  *
  * Whatever comes back from the network is checked before it is written: the
  * rules' values are matched against a strict grammar (so a hostile reply
@@ -271,6 +273,7 @@ async function fetchFamily(
 export async function fetchExportFonts(
   spec: SiteSpec,
   fetcher: FontFetcher,
+  uploadedFetcher?: MediaFetcher,
 ): Promise<ExportFonts> {
   const families = exportFontFamilies(spec);
   const css: string[] = [];
@@ -285,6 +288,41 @@ export async function fetchExportFonts(
       throw new ExportFontsError(
         `The font "${family}" could not be fetched for the export: ${reason}`,
         family,
+      );
+    }
+  }
+  for (const font of usedFonts(spec)) {
+    if (font.source !== "upload" || !font.file) continue;
+    try {
+      if (!uploadedFetcher) throw new Error("No uploaded font fetcher");
+      const bytes = await uploadedFetcher.fetch(
+        `/storage/v1/object/public/media/${font.file.path}`,
+      );
+      if (!isUsableWoff2(bytes)) throw new Error("Invalid WOFF2 file");
+      const id = font.file.path.split("/")[2];
+      const folder = `fonts/uploads/${slugOf(font.family)}-${id}/`;
+      const path = `${folder}font.woff2`;
+      files.push({ path, bytes });
+      files.push({
+        path: `${folder}licence.txt`,
+        bytes: new TextEncoder().encode(font.file.licenceNote),
+      });
+      css.push(
+        fontFaceCss(font.family, [
+          {
+            subset: "",
+            style: "normal",
+            weight: "400",
+            unicodeRange: undefined,
+            url: path,
+          },
+        ]),
+      );
+      families.push(font.family);
+    } catch (error) {
+      throw new ExportFontsError(
+        `The font "${font.family}" could not be fetched for the export: ${error instanceof Error ? error.message : String(error)}`,
+        font.family,
       );
     }
   }

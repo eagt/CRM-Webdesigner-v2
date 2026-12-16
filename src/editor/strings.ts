@@ -515,6 +515,21 @@ export const UI = {
       bottom: "Drag to change the space below",
     },
   },
+  fontUpload: {
+    heading: "Custom Font",
+    help: "Upload a single-font WOFF2 file up to 4 MiB that you are licensed to use on the website and include in its export. Choose a family name distinct from the curated fonts.",
+    family: "Font family",
+    slot: "Use for",
+    headingSlot: "Headings",
+    bodySlot: "Body text",
+    file: "Choose WOFF2 file",
+    note: "Licence note",
+    confirm: "I confirm the licence permits website use and export.",
+    error:
+      "Check the family, file, licence note and confirmation, then try again.",
+    apply: "Upload Font",
+    applied: "Font added to the draft. Save to keep it as a new version.",
+  },
   designMd: {
     heading: "Import Styles",
     help: "Choose a DESIGN.md file to review its report. Applying it replaces the current design tokens with the file’s values and defaults, and replaces any previous DESIGN.md guidelines. Your content stays.",

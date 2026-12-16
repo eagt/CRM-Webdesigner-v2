@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SiteSpec } from "@/spec";
 import type { Database } from "@/types/database.types";
+import { fontReferencesBelongTo } from "./font-upload";
 import {
   SiteRepositoryError,
   checkAuthorId,
@@ -40,6 +41,18 @@ import {
  */
 
 type Db = SupabaseClient<Database>;
+
+function checkFontReferences(spec: SiteSpec, organisationId: string): void {
+  const env: Record<string, string | undefined> = process.env;
+  if (
+    !fontReferencesBelongTo(spec, organisationId, env.NEXT_PUBLIC_SUPABASE_URL)
+  ) {
+    throw new SiteRepositoryError(
+      "invalid",
+      "Uploaded font does not belong to this organisation and storage origin",
+    );
+  }
+}
 
 const VERSION_COLUMNS = "version, spec, author_id, change_summary, created_at";
 const SUMMARY_COLUMNS = "version, author_id, change_summary, created_at";
@@ -248,6 +261,7 @@ export async function createSite(
     }),
     siteId,
   );
+  checkFontReferences(spec, organisationId);
 
   const { data, error } = await db.rpc("create_site", {
     p_organisation_id: organisationId,
@@ -346,6 +360,7 @@ export async function saveSite(
     stampRevision(input.spec, { version: next, authorId, now: new Date() }),
     siteId,
   );
+  checkFontReferences(spec, organisationId);
 
   const current = await latestVersionNumber(db, organisationId, siteId);
   if (current === null) throw notFound(siteId, " or has no versions");

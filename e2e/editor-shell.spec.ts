@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createSite, saveSite } from "../src/crm/site-repository";
+import { buildExportPackage } from "../src/export/package";
+import { mockFontFetcher } from "../tests/helpers/font-fetcher";
 import { siteSlugs } from "../src/renderer";
 import { renderPageHtml } from "../src/renderer/html";
 import { readSectionCss } from "../src/renderer/section-css";
@@ -1897,4 +1899,77 @@ test("write a post, publish it, and the saved site has its page", async ({
   expect(html).toContain("<h1");
   expect(html).toContain("Our first post");
   expect(html).toContain("<strong>every month</strong>");
+});
+
+test("upload a licensed font, preview it and save it as a version", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const before = (await readSites(stack))[0].versions.length;
+  const panel = page.getByRole("region", { name: "Custom Font" });
+  expect(
+    (await panel.getByLabel("Choose WOFF2 file").boundingBox())?.height,
+  ).toBeGreaterThanOrEqual(44);
+  expect(
+    (await panel.getByRole("checkbox").locator("..").boundingBox())?.height,
+  ).toBeGreaterThanOrEqual(44);
+  await panel.getByLabel("Font family").fill("Own Typeface");
+  await panel.getByLabel("Licence note").fill("Licensed for web and export");
+  await panel
+    .getByLabel("Choose WOFF2 file")
+    .setInputFiles(join(process.cwd(), "tests/fixtures/fonts/test-font.woff2"));
+  await panel.getByRole("checkbox").check();
+  await panel.getByRole("button", { name: "Upload Font" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Font added to the draft",
+  );
+  const frame = page.frameLocator('iframe[title^="Preview of the"]');
+  await expect
+    .poll(() => frame.locator("head style").first().textContent())
+    .toContain("Own Typeface");
+  expect(
+    await frame
+      .locator("body")
+      .evaluate(
+        async () => (await document.fonts.load('16px "Own Typeface"')).length,
+      ),
+  ).toBeGreaterThan(0);
+  await page
+    .getByRole("textbox", { name: /^What changed/ })
+    .fill("Added licensed font");
+  await saveGroup(page).getByRole("button", { name: "Save Version" }).click();
+  await expect(saveStatus(page)).toHaveText(`Version ${before + 1} saved.`);
+  const saved = siteSpecSchema.parse(
+    (await readSites(stack))[0].versions[before].spec,
+  );
+  expect(saved.design.tokens.fonts.heading).toMatchObject({
+    family: "Own Typeface",
+    source: "upload",
+    file: { licenceNote: "Licensed for web and export" },
+  });
+  const pkg = await buildExportPackage(saved, {
+    sectionCss: readSectionCss(),
+    fontFetcher: mockFontFetcher(),
+    fetcher: {
+      fetch: async (source) =>
+        source.startsWith("/storage/v1/object/public/media/")
+          ? new Uint8Array(
+              await (await fetch(new URL(source, stack.apiUrl))).arrayBuffer(),
+            )
+          : new Uint8Array(1),
+    },
+  });
+  const font = pkg.fonts.find(
+    (file) =>
+      file.path.includes("own-typeface") && file.path.endsWith(".woff2"),
+  );
+  expect(font?.bytes).toEqual(
+    new Uint8Array(
+      readFileSync(join(process.cwd(), "tests/fixtures/fonts/test-font.woff2")),
+    ),
+  );
+  expect(
+    pkg.files.find((file) => file.path === "site.css")?.contents,
+  ).toContain(`url("${font?.path}")`);
+  expect(pkg.readme.contents).toContain("Licensed for web and export");
 });
