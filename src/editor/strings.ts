@@ -515,6 +515,20 @@ export const UI = {
       bottom: "Drag to change the space below",
     },
   },
+  designMd: {
+    heading: "Import Styles",
+    help: "Choose a DESIGN.md file to review its report. Applying it replaces the current design tokens with the file’s values and defaults, and replaces any previous DESIGN.md guidelines. Your content stays.",
+    file: "Choose DESIGN.md",
+    error: "The file could not be read or is too large (maximum 64 KB).",
+    apply: "Apply DESIGN.md",
+    applied:
+      "DESIGN.md applied to the draft. Save to keep it as a new version.",
+    invalid: "The design could not be applied.",
+    appliedHeading: "Applied",
+    adjustedHeading: "Adjusted",
+    ignoredHeading: "Ignored",
+    empty: "None.",
+  },
   template: {
     heading: "Template",
     help: "A template sets the shapes, type sizes and the layout of each section. Your text, pictures, styled text and the order of your sections stay as they are.",

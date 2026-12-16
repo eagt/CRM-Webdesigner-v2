@@ -68,6 +68,8 @@ describe("the editor shell: what is on the screen", () => {
       "Navbar style",
       // P10.2: the template picker, before the design panel.
       "Template",
+      // P10.4: the DESIGN.md upload and report.
+      "Import Styles",
       // P4.5: the design panel.
       "Design",
       // P4.9: navigation links and search/sharing details.

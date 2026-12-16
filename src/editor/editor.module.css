@@ -982,3 +982,12 @@
   padding: 0;
   list-style: none;
 }
+
+/* Untrusted report values may be long, unbroken strings. */
+.designMdReport {
+  overflow-wrap: anywhere;
+}
+
+.designMdFile::file-selector-button {
+  min-height: var(--crm-target);
+}
