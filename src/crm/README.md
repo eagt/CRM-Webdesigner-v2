@@ -228,7 +228,7 @@ Table `review_events` (migration `20261130110000_review_events.sql`): one row pe
 - `notify.ts`: "the other side" is told. A client's action tells administrators and the team members assigned to the project; a team or administrator action tells the project's clients. Nobody is told about their own action. Nothing is queued when `EMAIL_PROVIDER` is empty or the organisation has no `email_sender_address`. `schedule.ts` runs it with Next's `after`, so it never delays the request; the four actions in `review/actions.ts` call it only when they saved something.
 - Env: `EMAIL_PROVIDER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `APP_URL` (see `.env.example`).
 - **Retries on a timer (P6.5c):** `drain-request.ts` is the logic of `POST /api/email/drain` (`src/app/api/email/drain/route.ts`). It needs `Authorization: Bearer <OUTBOX_DRAIN_SECRET>` (constant-time compare); a missing or wrong secret gets an empty 401, and with no secret set on the server every request is refused. Email off or invalid answers `{"status":"off"}`; otherwise it drains once and returns only `{sent, retry, failed}`. The workflow `.github/workflows/email-outbox-drain.yml` calls it every 15 minutes. GitHub may delay or skip a run, so a retry can be late; rows are also drained after each notification and by the test button.
-- **Known limit:** scheduled workflows in a public repository are disabled after 60 days with no repository activity, and a run can be dropped at busy times. If the repo goes private, re-check the Actions allowance.
+- **Known limit:** the timer is a `pg_cron` job (docs/deployment.md, "Outbox timer"). Nothing alerts when it fails (X.2).
 
 ## Exporting: who may, and the audit log (P9.8a)
 

@@ -8,7 +8,9 @@ export const DB_PORT = "55822";
 /** The fixed ports of the Playwright servers and fakes (playwright.config.ts, e2e/). */
 export const TEST_PORTS = [3100, 3101, 3190, 3191];
 
-export function parseArgs(args) {
+export function parseArgs(argv) {
+  // pnpm passes the "--" of `pnpm run deploy -- --check` on to the script.
+  const args = argv[0] === "--" ? argv.slice(1) : argv;
   if (args.length === 0) return { checkOnly: false };
   if (args.length === 1 && args[0] === "--check") return { checkOnly: true };
   throw new Error(

@@ -8,7 +8,7 @@ Full detail: `docs/project-brief.md`
 
 - Next.js (TypeScript): CRM, editor and site renderer in one codebase
 - Supabase: Postgres, auth, storage
-- Vercel: hosting and preview deploys
+- Vercel: hosting. Production deploys only with `pnpm run deploy` (no deploy on push, no CI)
 - Claude API: maps scraped content and questionnaire answers into the spec
 - Playwright or Firecrawl: URL scraping
 - Resend or Postmark: transactional email
@@ -26,7 +26,7 @@ Full detail: `docs/project-brief.md`
 This project has no budget. Never propose, set up or depend on anything that costs money, now or later.
 
 - Only offer free solutions: open-source tools, or services whose free tier covers this project's real usage. Do not offer paid plans, paid upgrades or "free trials" that turn into charges.
-- **Check before offering.** Before recommending any tool, service, plan or setting, confirm from the vendor's current official documentation that it is free for this project's situation (for example, the repo is public, one maintainer, expected usage). Name the limits that matter and link the source. If it can't be confirmed, say so instead of guessing.
+- **Check before offering.** Before recommending any tool, service, plan or setting, confirm from the vendor's current official documentation that it is free for this project's situation (for example, the repo is private, one maintainer, expected usage). Name the limits that matter and link the source. If it can't be confirmed, say so instead of guessing.
 - If the only good option costs money, say so plainly and give the best free alternative, including what it gives up.
 - Prefer free options that don't lock us in, so nothing forces a paid upgrade later.
 - Ask before creating any external account or project, even a free one.
@@ -78,7 +78,7 @@ The task list is `docs/tasks.md`. It follows the brief's build order.
 
 When the owner asks for a change (a colour, a layout, a field, a wording), make it straight away and say it is done. Run only the scoped checks for the files changed (see "Scoped test runs"). Make sure the owner can look at it locally (dev server on port 3000, local stack up).
 
-Then **stop and wait**. Do not push, open a pull request, run the Linux screenshot workflow, wait for CI or merge until the owner says the change is right and the task can close. More changes may come first; do each the same way. After the owner's go-ahead, do the whole close-out in one pass: commit, one pull request, Linux baselines if needed, green CI, squash-merge. This overrides the standing authorisation below for the push, pull request and merge steps, until the owner has approved the change.
+Then **stop and wait**. Do not push, open a pull request, merge or deploy until the owner says the change is right and the task can close. More changes may come first; do each the same way. After the owner's go-ahead, do the whole close-out in one pass: commit, one pull request, the checks under "Scoped test runs", squash-merge, `pnpm run deploy`. This overrides the standing authorisation below for the push, pull request, merge and deploy steps, until the owner has approved the change.
 
 ## Branching and pull requests
 
@@ -86,35 +86,38 @@ Then **stop and wait**. Do not push, open a pull request, run the Linux screensh
 - **Never commit code straight to `main`.** Always branch from an up-to-date `main`.
 - **Branch names:** task ID plus a short description, in lowercase with hyphens. For example `p1.2-section-schemas`, or `p0.3-p0.4-supabase-rls` for a group.
 - **Pull requests:** the title starts with the task ID or IDs (for example `P1.2: Section content schemas`). The body lists the tasks covered, what was tested, and anything left for later. The pull request includes the ticked checkboxes in `docs/tasks.md`.
-- **Merging:** merge only when CI is green and the definition of done is met. Squash-merge, so each task is one commit on `main`. Delete the branch after merging.
+- **Merging:** there is no CI. Merge only when the definition of done is met and the local checks under "Scoped test runs" have passed on the branch. Merging deploys nothing. Squash-merge, so each task is one commit on `main`. Delete the branch after merging.
 - **Phase complete:** when a phase's "Done when" check passes, tag `main` (for example `phase-1-done`) and push the tag.
-- **Branch protection:** while the repo is public, the ruleset `main` (GitHub, created 2026-11-29) applies to the default branch: changes only through a pull request (squash merge only, no approvals needed), both CI jobs (`Static checks and unit tests`, `Integration, e2e and screenshots`) must pass, no force-push, no deletion, no bypass. A job that was skipped counts as passing for GitHub, so still read the run: a draft or a "ready" race can skip a whole run (close and reopen the pull request to start a real one). The local guard `.githooks/pre-push` also rejects any push to `main` (enable once per clone with `git config core.hooksPath .githooks`; it replaces the global hooks folder, so `.githooks/post-merge` calls the global `post-merge` hook). Do not use `--no-verify` to get past it. The one recorded exception was the first push of `main` to the new repo (see `docs/local-work-log.md`). The ruleset stops applying if the repo goes back to private on the Free plan; then the discipline and the hook are all that is left.
+- **No branch protection.** `main` changes through a pull request by convention only. The local guard `.githooks/pre-push` rejects a push to `main` (enable once per clone with `git config core.hooksPath .githooks`; it replaces the global hooks folder, so `.githooks/post-merge` calls the global `post-merge` hook). Do not use `--no-verify` to get past it.
 - **Vercel:** the Hobby plan is for non-commercial use. The owner accepts this for now and will upgrade if the project is commercialised. Don't raise it again.
 
-## Repository and GitHub (decided 2026-11-29)
+## Repository, GitHub and deploying (decided 2026-12-17)
 
-The repo is `eagt/CRM-Webdesigner-v2` (the old `CRM-Webdesigner` is a private archive: never push to it). It is private first, public during development, and goes back to private when development ends. Pushes, pull requests and CI are allowed; the branching, merging and next-task rules in this file apply as written.
+The repo is `eagt/CRM-Webdesigner-v2` (the old `CRM-Webdesigner` is a private archive: never push to it). It is private, on the GitHub Free plan, with **no CI**. Never wait for checks on a pull request: there are none. Never change the repo's visibility; that is the owner's.
 
-- **While the repo is private:** do not push `main` and do not open pull requests. CI there draws on the private-repo Actions allowance, which is nearly used. Push branches and tags only (they trigger no CI).
-- **While the repo is public:** standard runners are free, so pull requests and CI run as normal. Never change the repo's visibility; that is the owner's.
-- **Standing authorisation (owner, 2026-11-29):** without asking each time, push branches and tags (phase tags once the phase's "Done when" check passes on `main`), open pull requests, squash-merge them after green CI and delete their branches, and push migrations to the hosted Supabase project with the Supabase CLI (it is logged in and linked on this machine; check `supabase migration list --linked`, apply with `supabase db push`, regenerate types and keep local and remote in step). Stop and ask only for what only the owner can do: a new external account or project, anything that costs money, secrets and keys, changing the repo's visibility, and settings in a vendor dashboard that no tool here can reach.
+- **The only way to deploy production is `pnpm run deploy`**, from a clean `main` that equals `origin/main`. It tests a fresh copy of that commit on this machine and deploys it only if everything passes. `pnpm run deploy -- --check` runs the same checks on the current commit and deploys nothing. Details: `docs/deployment.md`.
+- Never deploy another way (`vercel deploy`, `vercel --prod`, `vercel redeploy`, the dashboard's Redeploy, turning Git deployments back on): each bypasses the checks. If the command fails, fix the cause. Never edit or skip its checks to get a deploy out.
+- After a task is merged, deploy it with the command. If the deploy step itself fails, it may or may not be live: check Vercel before doing anything else.
+- The command applies no migrations. Apply them first (see below).
+- GitHub Actions runs one thing, the Supabase keep-alive. Do not add workflows: private repos have a small free allowance. The email outbox timer is a `pg_cron` job in the database.
+- **Standing authorisation (owner, 2026-11-29, updated 2026-12-17):** without asking each time, push branches and tags (phase tags once the phase's "Done when" check passes on `main`), open pull requests, squash-merge them after the local checks, delete their branches, run `pnpm run deploy`, and push migrations to the hosted Supabase project with the Supabase CLI (it is logged in and linked on this machine; check `supabase migration list --linked`, apply with `supabase db push`, regenerate types and keep local and remote in step). Stop and ask only for what only the owner can do: a new external account or project, anything that costs money, secrets and keys, changing the repo's visibility, and settings in a vendor dashboard that no tool here can reach.
 - The history was rewritten before the move (author email is the GitHub noreply address). Keep it so: no real email, secret or hosted project ref in any commit.
 
 ## Working through a phase on my own
 
 When asked to run a phase, do all its tasks in order in one session, without stopping between them, and **start each task fresh**: re-read this file, the task's entry in `docs/tasks.md`, the READMEs of the folders it touches and `docs/local-work-log.md`; branch from an up-to-date `main`; run `pnpm test:all` on `main` first (red: fix that first and say so in the log). Nothing is carried in memory between tasks except what is written in the repo.
 
-Each task: branch, build with tests, scoped local checks, pull request, green CI, squash-merge, delete the branch, confirm CI on `main`, tick the task in the same pull request. Then the next task.
+Each task: branch, build with tests, scoped local checks, pull request, squash-merge, delete the branch, tick the task in the same pull request. Then the next task. Run `pnpm run deploy` once the work that should go live is merged.
 
 **When blocked, take the best professional route, never a fake one:**
 
 - Choose the sensible default, say why under the task's "Decisions", and carry on. Do not ask.
 - If only the owner can unblock it (a new account or project, money, a secret or key, a visibility change, a vendor-dashboard setting no tool here reaches): build everything that needs none of that, behind a seam (an interface plus a free local adapter, mocks in tests), tick only what is verified, write a "Left (owner)" line on the task, add it to a "Waiting for the owner" list in `docs/local-work-log.md`, and continue with the next task that does not depend on it. Never write that something works that was not run.
-- Migrations: write them additive and backward compatible (the running site must keep working before and after). Test locally (`pnpm db:reset`, integration tests, RLS for every role). Before merging code that needs the new schema, apply it to the hosted project (`supabase migration list --linked`, `supabase db push`, check the list again), because merging to `main` deploys on Vercel. Regenerate the types (`pnpm db:types`).
+- Migrations: write them additive and backward compatible (the running site must keep working before and after). Test locally (`pnpm db:reset`, integration tests, RLS for every role). Before deploying code that needs the new schema, apply it to the hosted project (`supabase migration list --linked`, `supabase db push`, check the list again). `pnpm run deploy` does not do this. Regenerate the types (`pnpm db:types`).
 - Never skip, loosen or delete a test to get green. Read failures instead of re-running.
 - A task that adds a new dependency, service or setting: check the vendor's current official documentation that it is free for this project first (see "Cost rule").
 
-**Stop only when:** the phase's tasks are all done or all remaining ones wait for the owner; `pnpm test:all` or CI fails twice on a cause that cannot be found; or something would cost money, expose a secret or change visibility. Then: run the phase's "Done when" check and the full suite on `main`, push the phase tag if it passes, and report in this order: what was merged (PR numbers), what the owner must do (a short numbered list, only real actions), what is verified and what is not, and the prompt for the next phase.
+**Stop only when:** the phase's tasks are all done or all remaining ones wait for the owner; `pnpm test:all` or the deploy checks fail twice on a cause that cannot be found; or something would cost money, expose a secret or change visibility. Then: run the phase's "Done when" check and the full suite on `main`, push the phase tag if it passes, and report in this order: what was merged (PR numbers), what the owner must do (a short numbered list, only real actions), what is verified and what is not, and the prompt for the next phase.
 
 ## Testing (required for every task)
 
@@ -129,14 +132,14 @@ Tests are part of every task, not a separate phase. A task is done only when:
    - **Screenshot tests** (Playwright) at 320, 360, 390, 430, 768, 1024 and 1280px for every section variant and template.
    - End-to-end tests (Playwright) for each user flow when a phase completes it (questionnaire → site, edit → version, review, export, publish).
 2. **Bugs get a test.** Every bug fix comes with a test that fails before the fix and passes after it.
-3. **The scoped local checks pass** (see "Scoped test runs" below). The full suite runs in CI and must be green before merge.
-4. **CI is green** on the commit or PR.
+3. **The scoped local checks pass** (see "Scoped test runs" below). The full suite runs in `pnpm run deploy` and must be green before anything goes live.
+4. **`pnpm run deploy -- --check` is green** on the branch when the change touches shared code (see below). For other changes, the deploy's own run is the full run.
 5. **AI calls are not hit in tests.** Use recorded fixtures or mocks for the Claude API and the scraper, so tests are repeatable and free.
 6. **Tests are never deleted or skipped to make the suite pass.** If a test is wrong, fix it and explain why in the commit message.
 
 ## Scoped test runs (saves time and tokens, never weakens the gate)
 
-CI runs the **full suite on every PR** and is the final gate. Local runs are scoped to the change.
+`pnpm run deploy` runs the **full suite on a fresh copy of `main`** before every production deploy and is the final gate. Runs while working are scoped to the change.
 
 **While working and before each commit, always run:** `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, plus the tests for what changed:
 
@@ -145,13 +148,13 @@ CI runs the **full suite on every PR** and is the final gate. Local runs are sco
 - Screenshots and e2e: only if the diff touches `src/sections`, `src/renderer`, `src/editor`, design tokens, global CSS or `src/app` UI. Run just the affected specs (`pnpm exec playwright test <file>`), not the whole set.
 - Never run screenshots or e2e for docs, schema-only, AI-prompt or pure-logic changes.
 
-**Run the full `pnpm test:all` locally when the diff touches shared code:** `src/spec` schemas or types, design tokens, shared layout or global CSS, `package.json`/lockfile, config files (ESLint, Vitest, Playwright, tsconfig, Next), `supabase/migrations`, or CI workflows. Also run it before closing the last task of a phase.
+**Run the full suite with `pnpm run deploy -- --check` before merging when the diff touches shared code** (it uses a throwaway database; `pnpm test:all` resets the owner's dev database): `src/spec` schemas or types, design tokens, shared layout or global CSS, `package.json`/lockfile, config files (ESLint, Vitest, Playwright, tsconfig, Next), `supabase/migrations`, or `tools/deploy`. Also run it before closing the last task of a phase.
 
-**Merge gate (unchanged):** squash-merge only when CI is fully green. A scoped local run never replaces CI. If CI fails on something the scoped run skipped, fix it, and add that path to the full-suite list above.
+**Merge gate:** squash-merge only when the checks above have passed. A scoped run never replaces the full run in `pnpm run deploy`. If the deploy checks fail on something the scoped run skipped, fix it, and add that path to the full-suite list above.
 
 **Token hygiene:** run tests with quiet output (for example `--reporter=dot` or `2>&1 | tail -40`), read only failures, and don't re-run a passing suite unless code changed. Never re-run screenshot suites to "double check" unchanged UI. Update baselines only for files the task changed.
 
-**Phase end:** before tagging a phase, run the full suite on `main`, including e2e for the phase's user flows.
+**Phase end:** before tagging a phase, run `pnpm run deploy -- --check` on `main`, which includes e2e for the phase's user flows. Screenshot baselines are macOS only (`-darwin`).
 
 ## Local testing for the owner
 
@@ -175,6 +178,7 @@ integration:    pnpm test:integration   (needs `pnpm db:start`; resets this proj
 e2e:            pnpm test:e2e       (Playwright; builds and serves the app on port 3100)
 screenshots:    pnpm test:screenshots   (Playwright at 320/360/390/430/768/1024/1280px; update baselines: pnpm test:screenshots:update)
 full suite:     pnpm test:all       (typecheck, lint, format check, all tests; slow. See "Scoped test runs" for when to run it locally)
+deploy:         pnpm run deploy     (production; checks a fresh copy of main first. Checks only: pnpm run deploy -- --check)
 db:start:       pnpm db:start       (local Supabase in Docker; needs Docker running)
 db:stop:        pnpm db:stop
 db:status:      pnpm db:status      (prints the local URLs and keys for .env.local)

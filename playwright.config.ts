@@ -135,13 +135,13 @@ export default defineConfig({
     })),
   ],
   // Production build, not `next dev`: one fixed port, no shared dev server.
-  // CI builds in its own step (so the build is checked and happens once) and
-  // sets PLAYWRIGHT_SKIP_BUILD to serve that build.
+  // `pnpm run deploy` builds in its own step (so the build is checked and happens
+  // once) and sets PLAYWRIGHT_SKIP_BUILD to serve that build.
   //
   // The /dev preview pages (screenshots, fixtures) exist only with
   // ENABLE_DEV_PREVIEWS=true, and it must be set for the build AND the server
-  // (docs/testing.md). Here it is set for both; CI sets it on the build step
-  // and on the Playwright step. The second server serves the same build with
+  // (docs/testing.md). Here it is set for both; `pnpm run deploy` sets it on its build
+  // step and on its Playwright steps. The second server serves the same build with
   // the flag off.
   //
   // The first server talks to the local Supabase stack (sign-in, the seeded

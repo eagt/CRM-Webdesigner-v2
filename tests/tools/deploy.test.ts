@@ -22,6 +22,8 @@ describe("parseArgs", () => {
   it("deploys with no option and only checks with --check", () => {
     expect(parseArgs([])).toEqual({ checkOnly: false });
     expect(parseArgs(["--check"])).toEqual({ checkOnly: true });
+    // pnpm passes the separator of `pnpm run deploy -- --check` on to the script.
+    expect(parseArgs(["--", "--check"])).toEqual({ checkOnly: true });
   });
 
   it.each([[["--chek"]], [["--check", "--prod"]], [["--skip-tests"]]])(
