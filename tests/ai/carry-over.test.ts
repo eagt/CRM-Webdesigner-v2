@@ -456,3 +456,57 @@ describe("carryOverTeamWork: the FAQ and the CTA (bug found in P8.6b)", () => {
     });
   });
 });
+
+describe("a page added by hand (X.13)", () => {
+  const base = written(bakery());
+  const stored = siteSpecSchema.parse({
+    ...base,
+    pages: [
+      ...base.pages,
+      {
+        id: "page_added_privacy",
+        slug: "privacy",
+        title: "Privacy Notice",
+        sections: [
+          {
+            id: "sec_added_privacy_text",
+            type: "custom",
+            variant: "default",
+            visible: true,
+            media: [],
+            content: {
+              blocks: [{ kind: "text", body: "The client's own words." }],
+            },
+          },
+        ],
+      },
+    ],
+    navigation: {
+      ...base.navigation,
+      footer: [
+        {
+          label: "Privacy Notice",
+          target: { kind: "page", pageId: "page_added_privacy" },
+        },
+      ],
+    },
+  });
+  const page = stored.pages.at(-1)!;
+
+  it("is kept whole by a rewrite, with its menu link, without being named", () => {
+    const out = carryOverTeamWork(deepFreeze(stored), written(bakery()));
+    expect(out.spec.pages.at(-1)).toEqual(page);
+    expect(out.spec.navigation.footer).toContainEqual(
+      stored.navigation.footer[0],
+    );
+    expect(out.lost).toEqual([]);
+  });
+
+  it("is not listed as removed, and its text not as replaced or moved", () => {
+    const summary = summarizeRewrite(stored, rewriteLayout(bakery()));
+    expect(summary.pagesRemoved).not.toContain("Privacy Notice");
+    expect(summary.addedByHand.map((s) => s.page)).not.toContain(
+      "Privacy Notice",
+    );
+  });
+});

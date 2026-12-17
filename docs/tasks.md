@@ -772,6 +772,7 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 ## Phase 11: Publishing, domains and client text edits
 
 - [ ] **P11.1** Publish/unpublish flow with permission checks; pre-publish gate runs contrast and screenshot checks.
+  - Note **(from X.13)**: a site with a contact form and no privacy notice page gets a warning before publishing. It does not block.
 - [ ] **P11.2** Hosting for published sites (decide: ours vs client's; see open questions) and serving by site ID/domain.
   - Note **(from P3.20a)**: serve the finished HTML of `renderPageHtml` (or apply `finishMarkup` to it). A route that renders `PageBody` through React, like the dev site, shows styled words as raw marks.
 - [ ] **P11.3** Custom domains: add domain, DNS instructions, verification, SSL (e.g. Vercel domains API).
@@ -786,7 +787,18 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 
 ## Cross-cutting (run alongside all phases)
 
-- [ ] **X.1** Resolve open questions (brief section 9): client edits plan gating, hosting model, paid plans. (Single vs multi-agency: decided, see tenancy decision at the top.)
+- [x] **X.1** Resolve open questions (brief section 9): client edits plan gating, hosting model, paid plans. (Single vs multi-agency: decided, see tenancy decision at the top.)
+  - Decisions (owner, 2026-12-17): hosted by us by default, export for clients who want their own hosting; client text edits opt-in per project; paid plans yes, designed later, not blocking Phase 11. Recorded in brief section 9; checklist in `docs/going_live.md`. Backups split out as **X.22**.
+- [ ] **X.22** Backup routine for the hosted database, stored outside Supabase, with a tested restore. Must be running before real client data goes in (see `docs/going_live.md`).
+- [ ] **X.23** **(split from X.13)** Edit redirects in the editor.
+- [ ] **X.24** **(found in X.13)** `e2e/editor-shell.spec.ts` "upload a licensed font, preview it and save it as a version" fails on the owner's Mac (status stays empty after Upload Font), with and without the X.13 changes. It passed in CI for P10.5. Find the cause.
+- [ ] **X.25** Company page layout, and review with "Check UI" and "Check Functionality" (owner, 2026-12-17). Two parts, one pull request each, in this order. Page: `/projects/<id>` (`src/crm/portal`, `src/crm/review`).
+  - **Part A: company page layout, for admin and team.** (1) Header row: company name on the left; Import Site and Export Site as buttons on the right (Export Site stays admin-only). (2) Sites as tabs (Site 1, Site 2, ...) with a blue line under the selected one and "+ New Site" at the end; shown with one site too. (3) Heading naming the selected site: "Site 1 is written"; a site with no text yet says so and offers Write My Site. (4) Action buttons: Open the Editor (solid blue), Edit Answers, Import Again (only for a site imported from an address). (5) Styles as in the owner's mockup: Export Site white with blue text; Import Site, New Site, Edit Answers and Import Again grey with a dashed border. **They are all clickable, not disabled.** (6) No "View only" badge and no "You can look, but you can't change anything" text. (7) On a phone the header buttons drop under the name and the tabs scroll sideways. (8) Preview, comments, notes and history stay below. Clients keep this page and never see the team's buttons.
+  - **Part B: review, for clients, team and admin.** Two radio buttons above the preview: **Check UI** (selected on open; "Click anything to leave a comment.") and **Check Functionality** ("Buttons and links work, so you can look around."). Switchable at any time.
+    - Check UI: no click in the preview does what the site would do (buttons, navbar and page links, external links, form Send). The click opens the comment box, named after what was clicked. Pages are changed with the page list above the preview. A Mark Up (pen) button at the top right of the preview; dragging over words underlines them and opens the comment box with those words quoted. A picture or button opens the box on click. No free drawing.
+    - Check Functionality: buttons and navbar links go to their section or page inside the preview; a link to another website opens in a new tab; a form's Send shows "This is a preview, so nothing was sent" and sends nothing. No comment box opens.
+    - Tablet and up: the comment box is beside the preview, next to what was picked, with Send Comment and Cancel. Phone: no underlining; tapping a section opens the box fixed to the bottom. A "Comment on the Whole Site" button covers feedback not tied to a section. A sent comment leaves a numbered mark; replies and resolving work as today.
+    - Notes: comments, replies, resolving and pins exist (`SiteReview`, `CommentsPanel`, `PortalPreview`). The frame is `sandbox="allow-same-origin"`; do not add `allow-scripts`. Saving the underlined words needs an additive migration with RLS tests for every role, pushed to the hosted project before the merge.
 - [ ] **X.2** Error monitoring and logging (e.g. Sentry).
 - [ ] **X.3** Security review before any public exposure (auth, RLS, SSRF, uploads, AI prompt injection from scraped content).
 - [ ] **X.4** Client billing and plans (after X.1 is decided). Billing records hang off the organisation, so a future agency-billing layer can sit above them.
@@ -820,7 +832,8 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Built (2026-12-07, reading checked by the owner on a real site): `src/scrape/legal.ts` (`isLegalPage`, by whole address name or link text), used by `crawlSite` and the page scraper's redirects; legal pages are listed as skipped (`NOTES.legal`) and do not count towards the 10; both screens say so first (`UI.legal`); Import Again keeps stored legal pages whole (`carryOverTeamWork`, `keepPageIds`).
   - Decisions: **(1)** An address that is itself a legal page is refused before any request (`legal_page`): reading it would break the rule, and switching to the home page would import something the person did not ask for. **(2)** An old legal address gets no redirect: there is no page to send it to, and sending it to Home would look like the notice. A page later added at the same address answers it. Stored redirects stay as they are. **(3)** Import Again keeps every stored legal page, imported ones too, so a client's text is never deleted. **(4)** Refund, returns and cancellation policies, disclaimers, accessibility and modern slavery statements count as legal. **(5)** A top-level page called only "Cookies", "Terms" or "Privacy" counts as legal, even if it means something else; it is listed, so the person sees it. Inside another part of the site (`/shop/cookies`) it does not.
   - Left: English only. Generating from a real site and Import Again were not tried by hand. See X.13.
-- [ ] **X.13** **(found in X.11)** The editor cannot add a page (or edit redirects), so the client's legal text has nowhere to go as a page of its own, and the import notes that say "add it in the editor" for pages are not true. Decide how a legal page is added (title, address, the client's text pasted in unchanged), keep it through Write Again as Import Again does, and say whether publishing a site with a contact form and no privacy notice warns (P11.1).
+- [x] **X.13** **(found in X.11)** The editor cannot add a page (or edit redirects), so the client's legal text has nowhere to go as a page of its own, and the import notes that say "add it in the editor" for pages are not true. Decide how a legal page is added (title, address, the client's text pasted in unchanged), keep it through Write Again as Import Again does, and say whether publishing a site with a contact form and no privacy notice warns (P11.1).
+  - Decisions: **(1)** "Add a Page" under the editor's page list: title, address (suggested from the title), the text, and two link boxes: navbar (first, on by default) and footer menu (off by default; owner, 2026-12-17). The page gets a text section and a copy of the home page's footer. **(2)** The words are stored as pasted; each line becomes a paragraph, since a text block draws paragraphs. **(3)** An added page is known by its id (`page_added_`), so no schema change. Write Again and Import Again keep it whole, with its menu links. **(4)** Publishing a site with a contact form and no privacy notice **warns and does not block** (built in P11.1). **(5)** Editing redirects is split out as **X.23**. **(6)** The "One-page site" box moved to the top of the editor's left column, above Logo (owner, 2026-12-17). Checked by the owner in the app, 2026-12-17.
 - [x] **X.14** Navbar style (owner request, 2026-12-08, found testing Phase 8). Do this before X.15.
   - Why: the header has no editing of its own. Only the logo (and its size and background), sticky on or off, the links and the site-wide colours and fonts can be changed.
   - Build: clicking the header in the editor preview selects it and opens a panel for its background colour, text colour, font, text size and height, with the same contrast checks and fixes as a section's style. An optional, additive key in the spec: a site without it looks as today. The export and the dark theme follow it.
@@ -879,8 +892,10 @@ Agreed order of work (2026-12-17). Work top to bottom. When an item is done, tic
 
 **Then: before publishing**
 
-- [ ] 5. **X.13** Add a page in the editor (legal pages). Needed before P11.1.
-- [ ] 6. **X.1** Open decisions: hosting model, client-edit gating, paid plans. Needs the owner; blocks P11.2.
+- [x] 5. **X.13** Add a page in the editor (legal pages). Needed before P11.1.
+- [x] 6. **X.1** Open decisions: hosting model, client-edit gating, paid plans. Decided by the owner, 2026-12-17.
+
+- [ ] 6a. **X.25** Company page layout, and review with Check UI and Check Functionality. Next (owner, 2026-12-17).
 
 **Phase 11: publishing**
 
@@ -889,7 +904,7 @@ Agreed order of work (2026-12-17). Work top to bottom. When an item is done, tic
 - [ ] 9. **P11.2** Hosting for published sites.
 - [ ] 10. **P11.4** SEO output and redirects.
 - [ ] 11. **X.3** Security review. Must be done before any site or domain is opened to the public.
-- [ ] 12. **X.2** Error monitoring (free tier only), running before the first live site.
+- [ ] 12. **X.2** Error monitoring (free tier only) and **X.22** backups, both running before the first live site.
 - [ ] 13. **P11.3** Custom domains.
 - [ ] 14. **P11.5** Client text edits.
 - [ ] 15. **P11.6** Approval queue for client edits. Then check Phase 11's "Done when" and tag `phase-11-done`.

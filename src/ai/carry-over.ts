@@ -2,6 +2,7 @@ import {
   DEFAULT_TEMPLATE,
   readQuestionnaireAnswers,
   findTemplate,
+  isAddedPage,
   sectionRefs,
   sectionSchema,
   siteSpecSchema,
@@ -45,7 +46,8 @@ import { SCRAPE_SLOTS } from "./scrape-plan";
  *
  * A caller may also name whole pages to keep (`keepPageIds`, X.11: legal
  * pages). They are not rewritten, matched or moved; they stay, after the new
- * pages, with the menu links to them.
+ * pages, with the menu links to them. A page added by hand in the editor
+ * (`isAddedPage`, X.13) is always kept this way, named or not.
  *
  * What cannot be kept is said, not hidden: a section that links to a page the
  * new site does not have is left out and reported, and the result is always
@@ -170,7 +172,12 @@ export function planCarryOver(
   stored: SiteSpec,
   layout: readonly LayoutPage[],
 ): CarryPlan {
-  const pageIds = new Set(layout.map((page) => page.id));
+  // A page added by hand is kept whole (X.13): nothing of it is planned.
+  const own = stored.pages.filter((page) => !isAddedPage(page));
+  const pageIds = new Set([
+    ...layout.map((page) => page.id),
+    ...stored.pages.filter(isAddedPage).map((page) => page.id),
+  ]);
   const freshById = new Map(
     layout.flatMap((page) =>
       page.sections.map((s) => [s.id, { ...s, pageId: page.id }] as const),
@@ -181,7 +188,7 @@ export function planCarryOver(
   const unmatched: { section: Section; fromPage: string }[] = [];
 
   // 1. By id (same id, same type).
-  for (const page of stored.pages) {
+  for (const page of own) {
     for (const section of page.sections) {
       if (!isAiWritten(section)) continue;
       const fresh = freshById.get(section.id);
@@ -226,7 +233,7 @@ export function planCarryOver(
   // 3. Hand-made sections, kept whole.
   const handMade: HandMade[] = [];
   const linkLost: CarryPlan["linkLost"] = [];
-  for (const page of stored.pages) {
+  for (const page of own) {
     const target =
       layout.find((candidate) => candidate.id === page.id) ??
       layout.find((candidate) => candidate.slug === page.slug) ??
@@ -271,7 +278,7 @@ export function planCarryOver(
     gone,
     handMade,
     linkLost,
-    pagesRemoved: stored.pages
+    pagesRemoved: own
       .filter((page) => !layoutIds.has(page.id))
       .map((page) => page.title),
     pagesAdded: layout
@@ -486,6 +493,7 @@ export function carryOverTeamWork(
   options: { keepPageIds?: readonly string[] } = {},
 ): CarryOverResult {
   const keep = new Set(options.keepPageIds);
+  for (const page of stored.pages) if (isAddedPage(page)) keep.add(page.id);
   const whole = stored.pages.filter((page) => keep.has(page.id));
   // A kept page wins over a new one with its id or address.
   const freshPages = written.pages.filter(

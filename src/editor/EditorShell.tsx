@@ -44,6 +44,7 @@ import {
   StickyHeaderToggle,
 } from "./NavigationPanel";
 import { PageList } from "./PageList";
+import { AddPagePanel } from "./AddPagePanel";
 import { SeoPanel } from "./SeoPanel";
 import { setAtPath, stringLeaves, type TextTarget } from "./inline-edit";
 import { TextStylePanel } from "./TextStylePanel";
@@ -999,6 +1000,14 @@ export function EditorShell({
       ) : null}
 
       <div className={styles.sidebar}>
+        <Gate open={rights.siteWide}>
+          <OnePageToggle
+            spec={spec}
+            onSpec={setDraft}
+            announce={setAnnouncement}
+          />
+        </Gate>
+
         <Gate
           open={rights.siteWide}
           reason={rights.readOnly ? undefined : UI.rights.siteWide}
@@ -1019,10 +1028,13 @@ export function EditorShell({
           />
           {/* The reason is given once, in the panels below. */}
           <Gate open={rights.siteWide}>
-            <OnePageToggle
+            <AddPagePanel
               spec={spec}
-              onSpec={setDraft}
-              announce={setAnnouncement}
+              onAdd={(added) => {
+                setDraft(added.spec);
+                setChosen({ pageId: added.pageId, sectionId: null });
+                setAnnouncement(UI.addPage.added(added.title));
+              }}
             />
           </Gate>
         </FoldPanel>

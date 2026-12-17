@@ -74,10 +74,14 @@ describe("the editor of a one-page site", () => {
 });
 
 describe("where the one-page box is", () => {
-  it("sits in the page list column, before the sections", () => {
+  // Owner, 2026-12-17 (X.13): moved out of the page list, to the top of the column.
+  it("sits above the page list, not inside it", () => {
     render(<EditorShell spec={base} sectionCss={sectionCss} />);
     const box = screen.getByRole("checkbox", { name: /One-page site/ });
     const pages = screen.getByRole("navigation", { name: /pages/i });
-    expect(pages.contains(box)).toBe(true);
+    expect(pages.contains(box)).toBe(false);
+    expect(
+      box.compareDocumentPosition(pages) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

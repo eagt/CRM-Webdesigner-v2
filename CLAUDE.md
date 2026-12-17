@@ -72,7 +72,7 @@ The task list is `docs/tasks.md`. It follows the brief's build order.
 - Never tick a task whose tests are missing or failing. If a task is only partly done, leave it unticked and add a short note under it saying what's left.
 - If work turns up a new task, add it to the right phase in `docs/tasks.md` instead of doing it silently.
 - When every task in a phase is ticked, check the phase's "Done when" line before starting the next phase.
-- **Next-task prompt:** only when stopping before a phase is finished (see "Working through a phase on my own"). Then end the reply with a ready-to-paste prompt (one code block) for the next unticked task, built from the files and not from memory: files to read first; the task and a suggested branch name; context (what was just merged, with PR number and commit, and decisions later tasks must keep); scope boundaries; tests; the machine rules. At the end of a phase the final report carries the prompt for the next phase's first task instead.
+- **Next-task prompt (owner, 2026-12-15):** after **every** merge, without being asked, end the reply with a ready-to-paste prompt (one code block) for the next unticked task, built from the files and not from memory: files to read first; the task and a suggested branch name; context (what was just merged, with PR number and commit, and decisions later tasks must keep); scope boundaries; tests; the machine rules. This includes change requests, fixes and tasks outside a phase. At the end of a phase it is the prompt for the next phase's first task. When running a whole phase in one session, give it once, in the final report.
 
 ## Change requests: do it, show it, wait
 

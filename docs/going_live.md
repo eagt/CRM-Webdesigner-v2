@@ -1,0 +1,57 @@
+# Going live
+
+What must be ready before real client data goes in, before the first paying client, and for each site that goes live. Based on the X.1 decision (2026-12-17, see section 9 of `project-brief.md`). Technical detail on the current setup is in `deployment.md`.
+
+## How it works
+
+1. **Testing.** We build the site and show the client a preview on our Vercel, at our address. We pay nothing.
+2. **Going live.** The client picks a plan and pays us. We run on paid Vercel and Supabase. We connect the client's domain to their site. They keep the domain where they bought it and only change its DNS records.
+3. **Growing.** All clients share one Vercel account and one Supabase project. We don't buy one per client.
+
+If a client wants their own domain, they do not need their own hosting. If a client wants the site on their own hosting, we export it and they upload it. It then runs without us, but our edits don't reach it (each change needs a new export) and their forms need their own form service.
+
+## Before any real client data goes in
+
+- [ ] **Backups running and a restore tested** (X.22). Supabase Free has no automatic backups, so lost data could not be recovered. Keep the backups outside Supabase and never in this repo.
+- [ ] **A plan for Supabase pausing.** A Free project can be paused after about a week of low activity. A keep-alive runs every 3 days, but it is not guaranteed to prevent this. Check that it is green.
+- [ ] **Separate test data from client data.** Vercel previews currently use the same hosted database as production.
+
+## Before any site or domain is opened to the public
+
+- [ ] Publishing works, with its pre-publish checks (P11.7, P11.1).
+- [ ] Hosting for published sites works (P11.2).
+- [ ] SEO output and redirects work (P11.4).
+- [ ] Security review done (X.3).
+- [ ] Error monitoring running (X.2).
+- [ ] Custom domains work, including SSL (P11.3).
+
+## Before the first paying client
+
+- [ ] **Upgrade Vercel to a paid plan before taking the first payment.** The free Hobby plan does not allow commercial use.
+- [ ] **Decide on the Supabase paid plan.** It removes pausing and includes backups. Check what it includes and costs at that time: <https://supabase.com/pricing>.
+- [ ] Check current Vercel prices and limits, including domains: <https://vercel.com/pricing>. Set spending alerts or limits on both accounts.
+- [ ] **Design the client plans:** price and what each includes (sites, team seats, export, custom CSS, client text edits). Make sure the income covers Vercel and Supabase.
+- [ ] **Choose how clients pay:** invoices by hand, or billing in the app (X.4).
+- [ ] **Legal pages and terms:** privacy policy, terms of service, cookie notice if needed, and a data processing agreement if we hold personal data for clients. Get these checked for the countries we sell in.
+- [ ] **Agree the exit terms:** what the client gets when they leave (export), and how long we keep their data.
+- [ ] **Email sending** works from a verified domain, and its plan covers the expected volume (see "Transactional email" in `deployment.md`).
+- [ ] **AI costs:** decide who pays for AI usage (us, or the client with their own key).
+
+## For each client site that goes live
+
+- [ ] Client has approved the site.
+- [ ] Client's plan is active and paid.
+- [ ] Legal pages are on the site (X.13 adds pages in the editor).
+- [ ] Forms send to the right address. Submit one as a test.
+- [ ] Fonts, pictures and videos are licensed for the client to use.
+- [ ] Note the client's current DNS records before changing anything.
+- [ ] Add the domain and give the client the DNS records to set. **Do not change their `MX` or email `TXT` records, or their email can stop working.**
+- [ ] Check that the site loads on the domain over HTTPS, with and without `www`.
+- [ ] Redirects from the old site's addresses work.
+- [ ] Cancel the client's old hosting last, after the new site is confirmed working.
+
+## Not needed for launch
+
+- Plans and billing inside the app (X.4). Can come later.
+- Client text edits as a paid feature. They start as opt-in per project (P11.5, P11.6).
+- Multiple agencies (D.1 to D.5).

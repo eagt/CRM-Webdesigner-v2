@@ -142,6 +142,35 @@ export const UI = {
       "The draft could not be kept on this device, so you stay here. Save a version first, then leave.",
   },
   pagesHeading: "Pages",
+  // X.13: a page added by hand.
+  addPage: {
+    open: "Add a Page",
+    legend: "New page",
+    title: "Title",
+    address: "Address",
+    addressHelp: (slug: string) =>
+      slug === ""
+        ? "Lowercase letters, numbers and hyphens, such as privacy-notice."
+        : `The page will be at /${slug}`,
+    text: "Text",
+    textHelp:
+      "Paste the client's text. The words are not changed, and each line becomes a paragraph.",
+    footerLink: "Link it from the footer menu",
+    navbarLink: "Link it from the navbar",
+    submit: "Add Page",
+    cancel: "Cancel",
+    added: (title: string) => `${title} page added and selected.`,
+    refusal: {
+      "no-title": "Give the page a title.",
+      "no-text": "Paste or type the page's text.",
+      "bad-address":
+        "Use lowercase letters, numbers and hyphens for the address, such as privacy-notice.",
+      taken: "This site already has a page at that address. Choose another.",
+      redirected:
+        "That address is an old address that redirects elsewhere. Choose another.",
+      invalid: "This page could not be added.",
+    },
+  },
   pagesNav: "Pages of this site",
   noPages: "This site has no pages.",
   homePath: "Home page",

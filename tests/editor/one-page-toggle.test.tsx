@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { EditorShell } from "@/editor/EditorShell";
 import { OnePageToggle } from "@/editor/NavigationPanel";
+import { readSectionCss } from "@/renderer/section-css";
 import { setLayout } from "@/editor/seo-transforms";
 import { fixtureSpec } from "../renderer/helpers";
 
@@ -37,5 +39,16 @@ describe("the one-page box under the page list", () => {
     expect((box as HTMLInputElement).checked).toBe(true);
     fireEvent.click(box);
     expect(onSpec.mock.calls[0]![0].meta.layout).toBe("pages");
+  });
+});
+
+describe("the one-page box in the editor", () => {
+  it("is the first thing in the left column, above Logo", () => {
+    render(<EditorShell spec={studio} sectionCss={readSectionCss()} />);
+    const box = screen.getByRole("checkbox", { name: /One-page site/ });
+    const logo = screen.getByRole("heading", { level: 2, name: "Logo" });
+    expect(
+      box.compareDocumentPosition(logo) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

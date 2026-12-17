@@ -1,3 +1,4 @@
+export * from "./added-pages";
 export * from "./blog";
 export * from "./brand";
 export * from "./breakpoints";

@@ -187,7 +187,13 @@ Because sites are rendered from the spec, export is a small feature if the princ
 
 ## 9. Open questions
 
-- Should client text edits be on for any plan, or a paid option?
-- Which hosting arrangement for published sites (ours, or the client's own)?
 - Is the CRM sold as a service to the team's clients only, or opened to other agencies later? This affects how organisations and billing are modelled.
-- What are the paid plans, and what does each unlock (number of sites, team seats, export, custom CSS)?
+- What does each paid plan cost and unlock (number of sites, team seats, export, custom CSS)? To be designed later; does not block Phase 11.
+
+### Decided (X.1, owner, 2026-12-17)
+
+- **Hosting:** published sites are hosted by us by default, with the client's own domain pointed at them. A client who wants their own hosting gets the export.
+- **Client text edits:** opt-in per project for now. They can become a plan feature later.
+- **Paid plans:** yes, designed later. Sites are previewed on the free plans; Vercel is upgraded before the first payment is taken, and client payments fund paid Vercel and Supabase.
+
+The checklist for this is in `docs/going_live.md`.
