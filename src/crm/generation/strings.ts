@@ -95,7 +95,15 @@ export const sectionLabel = (type: SectionType): string =>
 export const FAILURE: Record<FailureCode, { title: string; body: string }> = {
   not_signed_in: {
     title: "You are not signed in",
-    body: "Writing a site needs a signed-in person whose organisation has a project. Sign in (in another tab, so your answers stay here) and try again. Your answers are still on this page: nothing was sent and nothing was saved.",
+    body: "Writing a site needs a signed-in member of an organisation. Sign in (in another tab, so your answers stay here) and try again. Your answers are still on this page: nothing was sent and nothing was saved.",
+  },
+  no_company: {
+    title: "Create a company first",
+    body: "A site belongs to a company, and you have none yet. Create one under Your companies (in another tab, so your answers stay here), then try again. Nothing was sent and nothing was saved.",
+  },
+  no_company_client: {
+    title: "There is no company yet",
+    body: "A site belongs to a company, and none has been set up for you. Ask an administrator. Nothing was sent and nothing was saved.",
   },
   not_allowed: {
     title: "You may not write this site",
@@ -243,3 +251,14 @@ export function describeRewrite(summary: RewriteSummary): {
   );
   return { replaced, kept, notKept };
 }
+
+/** Shown in place of the questionnaire and the import form (X.7). */
+export const NO_COMPANY = {
+  create: "Create a Company",
+  body: {
+    no_company:
+      "A site belongs to a company, and you have none yet. Create one, then come back here.",
+    no_company_client:
+      "A site belongs to a company, and none has been set up for you. Ask an administrator.",
+  },
+} as const;

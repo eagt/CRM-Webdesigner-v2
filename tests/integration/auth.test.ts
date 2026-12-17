@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createInvite } from "@/crm/auth/invite";
 import { findDefaultProject, findMembership } from "@/crm/auth/membership";
-import { actorFor } from "@/crm/auth/resolve-actor";
+import { actorFor, noCompanyFor } from "@/crm/auth/resolve-actor";
 import {
   anonClient,
   serviceClient,
@@ -372,5 +372,24 @@ describe("actorFor (real database)", () => {
       ),
     );
     expect(await actorFor(serviceDb(), lonely)).toBeNull();
+  });
+
+  it("says why there is no actor: no company, by role (X.7)", async () => {
+    for (const [role, code] of [
+      ["admin", "no_company"],
+      ["team", "no_company"],
+      ["client", "no_company_client"],
+    ] as const) {
+      const person = await makeUser(`nocompany${role}`);
+      await withPg((db) =>
+        db.query(
+          "insert into public.memberships (organisation_id, user_id, role) values ($1, $2, $3)",
+          [ORG_EMPTY, person.id, role],
+        ),
+      );
+      expect(await noCompanyFor(serviceDb(), person), role).toBe(code);
+    }
+    const stranger = await makeUser("nocompanystranger");
+    expect(await noCompanyFor(serviceDb(), stranger)).toBeNull();
   });
 });

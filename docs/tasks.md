@@ -797,12 +797,14 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Step 2 (only if step 1 finds a problem): make the content width a design token (an additive optional key in the spec, default as today, so old specs stay valid and no export changes), shown in the token panel with a few steps, never a free number. Backgrounds stay full width.
   - Tests if step 2 is built: unit tests for the token (schema, default, old spec unchanged, CSS output), component and axe tests as for the other tokens, and screenshots at the existing widths only. Do not add a width to `SCREENSHOT_WIDTHS` for this: it adds a Playwright project to every screenshot spec. If a wide shot is wanted, add a single wide project for the section specs only, and say why.
   - Done when: step 1 is written down here; and, if a problem was found, the token exists, is covered by the tests above, and the wide look is fine.
-- [ ] **X.7** Create a project from the CRM, and a clear message when there is none. (Added 2026-11-30 after the live questionnaire ended with "You are not signed in".)
+- [x] **X.7** Create a project from the CRM, and a clear message when there is none. (Added 2026-11-30 after the live questionnaire ended with "You are not signed in".)
   - Why: nothing in the app creates a project (`src/crm/README.md`: "no createProject yet"), and `actorFor` returns null when the organisation has no live project, so `FAILURE` shows the "not signed in" text to a signed-in person. The hosted database had no project until one was inserted by query (see `docs/deployment.md`). Local tests pass because their seed inserts one.
   - Create and archive: an administrator can create a project (name, optional client or team assignment) and archive it from a screen under the signed-in routes, with the data access in `src/crm`. No SQL query needed.
   - Messages: "New site" and the questionnaire tell a signed-in admin with no project to create one (a link to the screen). The generation error gets its own failure code and text for "no project yet" in `src/crm/generation/strings.ts` (`FAILURE`) and `actorFor`; the not-signed-in case stays as it is. Team members and clients with no project get a text that says to ask an administrator.
   - Tests: integration (RLS for every role plus cross-organisation: a team member and a client cannot create or archive); unit for the failure-code mapping; component with axe for the screen; e2e for "admin with no project creates one, then the questionnaire writes a site"; and a test for the misleading message that fails before the fix and passes after it.
   - Done when: a fresh organisation with no project can create one and write a first site without a query.
+  - Built (2026-12-17): create and archive came with X.18. `/questionnaire` and `/import` show a notice instead of the form when the signed-in person has no company (`NoCompanyNotice`), and their server actions answer `no_company` or `no_company_client` instead of `not_signed_in` (`noCompanyFor`, asked only after the actor is null). No new RLS: the create and archive policies are X.18's and tested there.
+  - Decisions: a team member gets "Create a Company" like an administrator, because X.18 (later than this task's text) lets them create one. Only a client is told to ask an administrator.
 - [x] **X.12** Questionnaire, Services step (owner change request, 2026-12-07): a red "Remove Service" button on the right; the description limit raised from 300 to 600 characters; a character count under each name and description; typing stops at the limit; pasted text over it is kept and the message gives the numbers; the intro states both limits.
 - [ ] **X.8** **(found in P7.8)** `screenshots/portal.spec.ts` flakes: twice in local runs on `main` (P7.7 at 360px: anti-aliasing on a few letters inside the preview frame; P7.8 at 1024px: "Failed to take two consecutive stable screenshots", 505 pixels changing between captures). Passed when run again both times. Try `settled()` from `screenshots/preview-frame.ts` there (see "Known flakes" in `docs/local-work-log.md`); read the diff images before regenerating any baseline.
 - [ ] **X.9** Local AI service timeout (found testing P8.6, 2026-12-07): a model on this machine was cut off at 60 s and asked again twice. It now gets 10 minutes, is not asked again after a timeout, and the screen says the AI took too long (`src/ai/local-fetch.ts`).
@@ -861,3 +863,49 @@ None of these require changing existing tables or policies, provided the tenancy
 - [ ] **D.3** Organisation switcher for users who belong to more than one agency.
 - [ ] **D.4** White-label branding and custom domain for the CRM and client portal itself.
 - [ ] **D.5** Super-admin console across all organisations (support, usage, suspension).
+
+---
+
+## To be done next
+
+Agreed order of work (2026-12-17). Work top to bottom. When an item is done, tick it here **and** tick the task in its original section above, in the same change.
+
+**First: close what's open**
+
+- [x] 1. **Phase 10 close-out**: "Done when" checked; full suite green on `main` at `8e0bccc` (CI run 49835831141); tagged `phase-10-done` (2026-12-17).
+- [ ] 2. **X.9** Local AI timeout. Merged; needs the owner's check in the app.
+- [ ] 3. **X.10** Gemini import fix. Merged; needs the owner's check in the app.
+- [x] 4. **X.7** "No company yet" message. Create and archive were built in X.18.
+
+**Then: before publishing**
+
+- [ ] 5. **X.13** Add a page in the editor (legal pages). Needed before P11.1.
+- [ ] 6. **X.1** Open decisions: hosting model, client-edit gating, paid plans. Needs the owner; blocks P11.2.
+
+**Phase 11: publishing**
+
+- [ ] 7. **P11.7** Status lifecycle (first, because publish/unpublish writes these states).
+- [ ] 8. **P11.1** Publish/unpublish with the pre-publish checks.
+- [ ] 9. **P11.2** Hosting for published sites.
+- [ ] 10. **P11.4** SEO output and redirects.
+- [ ] 11. **X.3** Security review. Must be done before any site or domain is opened to the public.
+- [ ] 12. **X.2** Error monitoring (free tier only), running before the first live site.
+- [ ] 13. **P11.3** Custom domains.
+- [ ] 14. **P11.5** Client text edits.
+- [ ] 15. **P11.6** Approval queue for client edits. Then check Phase 11's "Done when" and tag `phase-11-done`.
+
+**Cleanup: any quiet moment**
+
+- [ ] 16. **X.20** Delete orphaned font uploads safely.
+- [ ] 17. **X.8** Flaky portal screenshot.
+- [ ] 18. **X.21** Flaky editor toolbar screenshot.
+- [ ] 19. **X.19** macOS 320px editor baseline mismatch (same spec file as X.21).
+- [ ] 20. **X.6** Check sites on wide screens (1920px and 2560px).
+
+**Later or on demand**
+
+- [ ] 21. **X.4** Billing. Only after X.1, and only if paid plans are wanted.
+- [ ] 22. **X.15** Side bar. Parked until a client needs it.
+- [ ] 23. **D.1–D.5** Multi-agency. Deferred until a second agency exists.
+
+**X.5** (keep `CLAUDE.md` up to date) is ongoing and has no slot.

@@ -217,6 +217,14 @@ export const FAILURE: Record<
     title: "You are not signed in",
     body: "Importing a site needs a signed-in member of the team. Sign in (in another tab, so this page stays as it is) and try again. Nothing was read or saved.",
   },
+  no_company: {
+    title: "Create a company first",
+    body: "A site belongs to a company, and you have none yet. Create one under Your companies, then try again. Nothing was read or saved.",
+  },
+  no_company_client: {
+    title: "There is no company yet",
+    body: "A site belongs to a company, and none has been set up for you. Ask an administrator. Nothing was read or saved.",
+  },
   not_allowed: {
     title: "You may not import a site here",
     body: "Importing a site is for administrators and the team on this project. Nothing was read or saved. Ask an administrator.",

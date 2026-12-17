@@ -20,6 +20,7 @@ const spies = vi.hoisted(() => ({
 
 vi.mock("@/crm/generation/actor", () => ({
   resolveGenerationActor: spies.actor,
+  resolveNoCompany: async () => null,
 }));
 vi.mock("@/crm/ai-provider-settings-repository", () => ({
   resolveAiClient: spies.resolveAiClient,

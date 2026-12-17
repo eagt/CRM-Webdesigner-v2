@@ -43,6 +43,8 @@ export const IMPORT_FAILURE_CODES = [
   // P7.10: the import route's own reasons (`ImportStop`).
   "invalid_request",
   "not_signed_in",
+  "no_company",
+  "no_company_client",
   "not_allowed",
   "ai_not_set_up",
   "limit_month",

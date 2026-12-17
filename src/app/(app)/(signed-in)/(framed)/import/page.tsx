@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { resolveNoCompany } from "@/crm/generation/actor";
+import { NoCompanyNotice } from "@/crm/generation/NoCompanyNotice";
 import styles from "@/crm/questionnaire/questionnaire.module.css";
 import { importSiteAction, readSiteAction } from "@/crm/site-import/actions";
 import { ImportScreen } from "@/crm/site-import/ImportScreen";
@@ -23,11 +26,26 @@ export const metadata: Metadata = {
  */
 export const maxDuration = 300;
 
-export default function ImportPage() {
+async function Body() {
+  const code = await resolveNoCompany();
   return (
     <main id="main" className={styles.page}>
-      <h1 className={styles.title}>{UI.pageTitle}</h1>
-      <ImportScreen read={readSiteAction} run={importSiteAction} />
+      {code ? (
+        <NoCompanyNotice code={code} />
+      ) : (
+        <>
+          <h1 className={styles.title}>{UI.pageTitle}</h1>
+          <ImportScreen read={readSiteAction} run={importSiteAction} />
+        </>
+      )}
     </main>
+  );
+}
+
+export default function ImportPage() {
+  return (
+    <Suspense fallback={<p role="status">Loading…</p>}>
+      <Body />
+    </Suspense>
   );
 }

@@ -4,12 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import { resolveAiClient } from "../ai-provider-settings-repository";
 import { createSessionClient } from "../auth/session";
-import { resolveGenerationActor } from "../generation/actor";
+import { resolveGenerationActor, resolveNoCompany } from "../generation/actor";
 import type { GenerationActor } from "../generation/actor";
 import { actorForCompany } from "../generation/company-actor";
 import { importSiteAgain, readSiteAgain } from "./again";
 import { importNetwork } from "./network";
-import { importSite, readSite, type ImportDeps } from "./run";
+import { importSite, readSite, stop, type ImportDeps } from "./run";
 import type {
   ImportAgainOutcome,
   ImportOutcome,
@@ -46,13 +46,23 @@ async function depsFor(actor: GenerationActor | null): Promise<ImportDeps> {
 }
 
 export async function readSiteAction(request: unknown): Promise<ReadOutcome> {
-  return readSite(await depsFor(await resolveGenerationActor()), request);
+  const actor = await resolveGenerationActor();
+  if (!actor) {
+    const code = await resolveNoCompany();
+    if (code) return stop(code);
+  }
+  return readSite(await depsFor(actor), request);
 }
 
 export async function importSiteAction(
   request: unknown,
 ): Promise<ImportOutcome> {
-  return importSite(await depsFor(await resolveGenerationActor()), request);
+  const actor = await resolveGenerationActor();
+  if (!actor) {
+    const code = await resolveNoCompany();
+    if (code) return stop(code);
+  }
+  return importSite(await depsFor(actor), request);
 }
 
 export async function readCompanySiteAction(

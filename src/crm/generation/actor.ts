@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
-import { resolveSessionActor } from "../auth/resolve-actor";
+import {
+  resolveSessionActor,
+  resolveSessionNoCompany,
+  type NoCompany,
+} from "../auth/resolve-actor";
 
 /**
  * Who is asking, and where the site goes (P3.6). Everything a write needs that
@@ -39,4 +43,12 @@ export interface GenerationActor {
  */
 export async function resolveGenerationActor(): Promise<GenerationActor | null> {
   return resolveSessionActor();
+}
+
+/**
+ * When `resolveGenerationActor` returned `null`: is it because the signed-in
+ * person has no company yet (X.7)? Only chooses the message; grants nothing.
+ */
+export async function resolveNoCompany(): Promise<NoCompany | null> {
+  return resolveSessionNoCompany();
 }

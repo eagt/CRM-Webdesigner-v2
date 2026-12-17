@@ -38,6 +38,33 @@ export async function actorFor(
   }
 }
 
+/** Why a signed-in member has no company to write into (X.7). */
+export type NoCompany = "no_company" | "no_company_client";
+
+/**
+ * Asked only after `actorFor` said `null`, to choose the words. `null` when
+ * the reason is anything else (no membership, or the database cannot be read),
+ * so those keep the "not signed in" answer. It grants nothing. An
+ * administrator and a team member can create a company (X.18); a client asks.
+ */
+export async function noCompanyFor(
+  db: SupabaseClient<Database>,
+  user: SignedInUser,
+): Promise<NoCompany | null> {
+  try {
+    const membership = await findMembership(db, user.id);
+    if (!membership) return null;
+    const projectId =
+      membership.role === "team"
+        ? await oldestAssignedProject(db, membership.organisationId, user.id)
+        : await findDefaultProject(db, membership.organisationId);
+    if (projectId) return null;
+    return membership.role === "client" ? "no_company_client" : "no_company";
+  } catch {
+    return null;
+  }
+}
+
 async function oldestAssignedProject(
   db: SupabaseClient<Database>,
   organisationId: string,
@@ -57,4 +84,13 @@ export async function resolveSessionActor(): Promise<GenerationActor | null> {
   const db = createServiceClient();
   if (!db) return null;
   return actorFor(db, user);
+}
+
+/** `noCompanyFor` the session's person; `null` when nobody is signed in. */
+export async function resolveSessionNoCompany(): Promise<NoCompany | null> {
+  const user = await getSignedInUser();
+  if (!user) return null;
+  const db = createServiceClient();
+  if (!db) return null;
+  return noCompanyFor(db, user);
 }
