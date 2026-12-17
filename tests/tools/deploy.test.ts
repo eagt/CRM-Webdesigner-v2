@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, matchesGlob } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   checkEnv,
@@ -181,6 +181,30 @@ describe("the repository around the command", () => {
     expect(playwright).toContain(
       "const reuseExistingServer = !process.env.CI && !process.env.DEPLOY_CHECK;",
     );
+  });
+
+  // The build on Vercel type-checks every TypeScript file tsconfig.json
+  // includes, so a file left out of the upload can fail it after every local
+  // check has passed (playwright.config.ts imports screenshots/widths.ts).
+  it("uploads every TypeScript file to Vercel", () => {
+    const patterns = read(".vercelignore")
+      .split("\n")
+      .filter((line) => line && !line.startsWith("#"));
+    const sources = [
+      "playwright.config.ts",
+      ...["src", "tests", "e2e", "screenshots", "tools"].flatMap((dir) =>
+        (readdirSync(join(process.cwd(), dir), { recursive: true }) as string[])
+          .filter((file) => /\.tsx?$/.test(file))
+          .map((file) => `${dir}/${file}`),
+      ),
+    ];
+    const excluded = sources.filter((file) =>
+      patterns.some(
+        (p) => matchesGlob(file, p) || matchesGlob(file, `${p}/**`),
+      ),
+    );
+    expect(sources).toContain("screenshots/widths.ts");
+    expect(excluded).toEqual([]);
   });
 
   it("has one workflow left, the keep-alive", () => {
