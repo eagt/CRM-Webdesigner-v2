@@ -804,6 +804,8 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 - [ ] **X.3** Security review before any public exposure (auth, RLS, SSRF, uploads, AI prompt injection from scraped content).
 - [x] **X.3a** Questionnaire answers actions: check the signed-in person's role and project in the server functions, as the editor's save and history do.
   - Decisions: reading needs an administrator or an assignment to the site's project (as the history). Saving needs `editorRights(...).siteWide`, because the answers are site-wide content of the spec (as `denialsFor` treats `source`). A refusal is the existing `not-found`, so no new message or screen.
+- [x] **X.3b** Media upload action: check the signed-in person's role and project in the server function before it signs an upload address.
+  - Decisions: allowed for an administrator or a team member assigned to the project the files are for (`loadSaveRights` for a site, `mayStartWriting` for a project), including one limited to some sections, because media is content. A refusal is the existing `failed`, so no new message. The client's questionnaire no longer offers Upload Logo and shows the existing "paste a link" text, as the brief gives clients no media editing.
 - [ ] **X.4** Client billing and plans (after X.1 is decided). Billing records hang off the organisation, so a future agency-billing layer can sit above them.
 - [ ] **X.5** Keep `CLAUDE.md` commands and conventions up to date.
 - [ ] **X.6** Wide screens: look at the sites above 1280 px, then decide on a content width token. (Added during P6.7; not part of it.)

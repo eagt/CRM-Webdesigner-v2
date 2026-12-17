@@ -25,6 +25,13 @@ import { serviceDb } from "../helpers/supabase";
 // `memberships` tables for this file and removed again.
 
 const A = ORG_IDS.A;
+const PROJECT_A = "aaaaaaaa-2222-4222-8222-aaaaaaaaaaaa";
+const uploader = () => ({
+  db: serviceDb(),
+  organisationId: A,
+  projectId: PROJECT_A,
+  authorId: userId("admin"),
+});
 const B = ORG_IDS.B;
 const PNG = new Blob([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], {
   type: "image/png",
@@ -53,6 +60,10 @@ beforeAll(async () => {
         [ORG_IDS[p.org], userId(p.key), p.role],
       );
     }
+    await db.query(
+      "insert into public.projects (id, organisation_id, name) values ($1, $2, $3)",
+      [PROJECT_A, A, "Media test"],
+    );
   });
 }, 60_000);
 
@@ -66,6 +77,10 @@ afterAll(async () => {
     if (paths.length) await admin.storage.from(MEDIA_BUCKET).remove(paths);
   }
   await withPg(async (db) => {
+    await db.query(
+      "delete from public.projects where organisation_id = any($1)",
+      [[A, B]],
+    );
     await db.query(
       "delete from public.memberships where organisation_id = any($1)",
       [[A, B]],
@@ -255,7 +270,8 @@ describe("changing and removing", () => {
 describe("prepareUploads (the server step) against the real bucket", () => {
   it("returns a signed address under the actor's own organisation, and the file arrives", async () => {
     const outcome = await prepareUploads(
-      { db: serviceDb(), organisationId: A },
+      uploader(),
+      null,
       {
         kind: "image",
         files: [
@@ -285,11 +301,12 @@ describe("prepareUploads (the server step) against the real bucket", () => {
   });
 
   it("refuses a type, a size and a malformed request before signing anything", async () => {
-    const actor = { db: serviceDb(), organisationId: A };
+    const actor = uploader();
     const url = supabaseConfig().apiUrl;
     expect(
       await prepareUploads(
         actor,
+        null,
         {
           kind: "image",
           files: [{ name: "a.svg", size: 5, type: "image/svg+xml" }],
@@ -300,6 +317,7 @@ describe("prepareUploads (the server step) against the real bucket", () => {
     expect(
       await prepareUploads(
         actor,
+        null,
         {
           kind: "image",
           files: [{ name: "a.png", size: 51 * 1024 * 1024, type: "image/png" }],
@@ -308,7 +326,7 @@ describe("prepareUploads (the server step) against the real bucket", () => {
       ),
     ).toMatchObject({ ok: false, reason: "too-large" });
     expect(
-      await prepareUploads(actor, { kind: "image", files: [] }, url),
+      await prepareUploads(actor, null, { kind: "image", files: [] }, url),
     ).toMatchObject({
       ok: false,
       reason: "invalid",
@@ -316,6 +334,7 @@ describe("prepareUploads (the server step) against the real bucket", () => {
     expect(
       await prepareUploads(
         actor,
+        null,
         {
           kind: "image",
           organisationId: B,

@@ -74,6 +74,7 @@ The stopgaps of P3.8a and P3.9 (`ENABLE_QUESTIONNAIRE`, `ENABLE_E2E_ACTOR`, a th
 - **`tests/editor/media-picker.test.tsx` (component, with axe):** focus to the heading and back (Escape, Close), the library by slot kind, attach, upload with required alt text (problems tied to fields, first focused), refusals, unavailable uploads, the storage warning, YouTube link, captions rule, details and remove. No `user-event` is installed: it uses `fireEvent`.
 - **e2e (`e2e-editor`):** pick by keyboard, a real upload (a PNG drawn in the browser, alt text required, stored in the local bucket, copies served as WebP, `srcset` in the preview), a YouTube link. The helper `removeTestMedia` in `e2e/support/e2e-stack.ts` removes the files.
 - **Screenshots:** `media-picker`, `media-chosen`, `media-details-problem` on the Services page; the fixture host has no uploads.
+- **Who may upload (X.3b):** `tests/integration/media-upload-permissions.test.ts` has every role against a site, a project and the person's own project; `tests/crm/media-actions.test.ts` the action; `e2e/admin.spec.ts` checks a client's questionnaire offers no upload.
 - If every upload fails with `42P10` locally, the storage container is older than the database: `pnpm db:stop && pnpm db:start`.
 
 ### Design tokens (P4.5)
