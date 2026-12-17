@@ -421,7 +421,7 @@ test("finishing the questionnaire saves the answers with no AI, and the site can
   await page.goto(`/projects/${E2E_PROJECT_ID}?site=${siteId}`);
   const tools = page.getByRole("region", { name: "Site tools" });
   await expect(
-    tools.getByText("Your answers are saved. The site has no text yet."),
+    tools.getByRole("heading", { name: /^Site \d+ has no text yet$/ }),
   ).toBeVisible();
   await expect(
     tools.getByRole("link", { name: "Open the Editor" }),
@@ -452,7 +452,7 @@ test("finishing the questionnaire saves the answers with no AI, and the site can
   await expect(
     page
       .getByRole("region", { name: "Site tools" })
-      .getByText("The site is written."),
+      .getByRole("heading", { name: /^Site \d+ is written$/ }),
   ).toBeVisible();
   await context.close();
 });

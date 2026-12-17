@@ -5,11 +5,6 @@
   font-size: var(--crm-text-large);
 }
 
-.readOnly {
-  margin: 0 0 var(--crm-space-3);
-  color: var(--crm-color-muted);
-}
-
 .oldNotice {
   margin: 0 0 var(--crm-space-3);
   padding: var(--crm-space-2) var(--crm-space-3);
@@ -117,25 +112,125 @@
   outline-offset: 2px;
 }
 
-/* The team's tools for a saved site (P3.15) */
+/* The company page (X.25): header row, site tabs, the selected site's actions */
+.companyHeader {
+  display: grid;
+  gap: var(--crm-space-2) var(--crm-space-3);
+  margin: 0 0 var(--crm-space-3);
+}
+
+@media (min-width: 40rem) {
+  .companyHeader {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
+.companyName {
+  margin: 0;
+  font-size: var(--crm-text-xl);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--crm-space-1);
+  margin: 0 0 var(--crm-space-4);
+  /* Room for the focus ring, which a scrolling box would otherwise cut off. */
+  padding: var(--crm-focus-width);
+  overflow-x: auto;
+  list-style: none;
+  border-bottom: 1px solid var(--crm-color-divider);
+}
+
+.tabs li {
+  flex: none;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--crm-target);
+  padding: 0 var(--crm-space-3);
+  border-bottom: var(--crm-focus-width) solid transparent;
+  color: var(--crm-color-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tab[aria-current="page"] {
+  border-bottom-color: var(--crm-color-primary);
+  color: var(--crm-color-text);
+  font-weight: 700;
+}
+
+.newSiteItem {
+  margin-inline-start: var(--crm-space-2);
+}
+
 .tools {
   display: grid;
-  gap: var(--crm-space-2);
-  margin: 0 0 var(--crm-space-3);
-  padding: var(--crm-space-3);
-  border: 2px solid var(--crm-color-divider);
-  border-radius: var(--crm-radius);
-  background: var(--crm-color-subtle);
+  gap: var(--crm-space-3);
+  margin: 0 0 var(--crm-space-4);
 }
 
-.tools p {
+.siteHeading {
   margin: 0;
+  font-size: var(--crm-text-large);
 }
 
-.toolLinks {
+.actionRow {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--crm-space-3);
+  gap: var(--crm-space-2);
+}
+
+.solidButton,
+.outlineButton,
+.dashedButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--crm-target);
+  min-height: var(--crm-target);
+  padding: var(--crm-space-2) var(--crm-space-4);
+  border: 2px solid var(--crm-color-primary);
+  border-radius: var(--crm-radius);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.solidButton {
+  background: var(--crm-color-primary);
+  color: var(--crm-color-on-primary);
+}
+
+.outlineButton {
+  background: var(--crm-color-surface);
+  color: var(--crm-color-primary);
+}
+
+.dashedButton {
+  border-style: dashed;
+  border-color: var(--crm-color-border);
+  background: var(--crm-color-subtle);
+  color: var(--crm-color-muted);
+}
+
+.dashedButton:hover {
+  color: var(--crm-color-text);
+}
+
+.tab:focus-visible,
+.solidButton:focus-visible,
+.outlineButton:focus-visible,
+.dashedButton:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 1px;
 }
 
 .companyButtons {

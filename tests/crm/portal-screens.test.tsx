@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CompanyActions } from "@/crm/portal/CompanyActions";
 import { ProjectList } from "@/crm/portal/ProjectList";
 import { ProjectScreen } from "@/crm/portal/ProjectScreen";
 import {
@@ -8,10 +7,7 @@ import {
   renderPortalDocument,
 } from "@/crm/portal/preview-document";
 import { projectHref } from "@/crm/portal/links";
-import type {
-  ProjectListOutcome,
-  ProjectViewOutcome,
-} from "@/crm/portal/projects";
+import type { ProjectViewOutcome } from "@/crm/portal/projects";
 import { fixtureSpec } from "../renderer/helpers";
 import { expectNoA11yViolations } from "../helpers/axe";
 
@@ -85,53 +81,17 @@ describe("ProjectList", () => {
   });
 });
 
-describe("company site actions", () => {
-  it("keeps creation off the company list and points each action at the selected company and site", () => {
-    render(
-      <>
-        <ProjectList
-          outcome={{ ok: true, projects: [{ id: PROJECT, name: "Bakery" }] }}
-          canCreate
-        />
-        <CompanyActions projectId={PROJECT} siteId={SITE} role="admin" />
-      </>,
-    );
-    expect(
-      screen.getByRole("link", { name: "New Site" }).getAttribute("href"),
-    ).toBe(`/projects/${PROJECT}/new-site`);
-    expect(
-      screen.getByRole("link", { name: "Import Site" }).getAttribute("href"),
-    ).toBe(`/projects/${PROJECT}/import`);
-    expect(
-      screen.getByRole("link", { name: "Export Site" }).getAttribute("href"),
-    ).toBe(`/projects/${PROJECT}/export?site=${SITE}`);
-  });
-  it("keeps the existing role and no-site restrictions", () => {
-    const { rerender } = render(
-      <CompanyActions projectId={PROJECT} role="admin" />,
-    );
-    expect(screen.queryByRole("link", { name: "Export Site" })).toBeNull();
-    rerender(<CompanyActions projectId={PROJECT} siteId={SITE} role="team" />);
-    expect(screen.getByRole("link", { name: "New Site" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Export Site" })).toBeNull();
-    rerender(
-      <CompanyActions projectId={PROJECT} siteId={SITE} role="client" />,
-    );
-    expect(screen.queryByRole("link", { name: "New Site" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Import Site" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Export Site" })).toBeTruthy();
-  });
-});
-
 describe("ProjectScreen", () => {
-  it("shows the preview frame, the page links and the history, read only", async () => {
+  it("shows the preview frame, the page links and the history, with no read-only notice", async () => {
     const { container } = render(
       <ProjectScreen outcome={view()} page="" sectionCss={[]} />,
     );
     const frame = screen.getByTitle(/Preview of the page/) as HTMLIFrameElement;
     expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
     expect(frame.getAttribute("srcdoc")).toContain("<!DOCTYPE html>");
-    expect(screen.getByText(/Read only/)).toBeTruthy();
+    expect(
+      screen.queryByText(/read only|view only|you can look, (but )?you can/i),
+    ).toBeNull();
     const pages = within(
       screen.getByRole("navigation", { name: "Pages of the site" }),
     );
@@ -312,95 +272,207 @@ describe("preview document", () => {
   });
 });
 
-describe("ProjectScreen: the team's tools for a saved site (P3.15)", () => {
+describe("ProjectScreen: the company page layout (X.25)", () => {
+  const OTHER = "33333333-3333-4333-8333-333333333333";
   const answersOnly = () => ({
     ...studio,
     pages: studio.pages.map((page) => ({ ...page, sections: [] })),
   });
-  const tools = () =>
-    screen.queryByRole("region", { name: "Site tools" }) ?? undefined;
-
-  it("shows no tools to someone who is not on the team (the default)", () => {
-    render(<ProjectScreen outcome={view()} page="" sectionCss={[]} />);
-    expect(tools()).toBeUndefined();
-    expect(screen.queryByRole("link", { name: "Open the Editor" })).toBeNull();
-  });
-
-  it("links a written site to its editor and its answers, and says it is written", () => {
+  type Who = "admin" | "team" | "client";
+  const show = (role: Who, outcome = view()) =>
     render(
-      <ProjectScreen outcome={view()} page="" sectionCss={[]} teamTools />,
+      <ProjectScreen outcome={outcome} page="" sectionCss={[]} role={role} />,
     );
-    const region = within(tools()!);
-    expect(region.getByText("The site is written.")).toBeTruthy();
-    expect(
-      region
-        .getByRole("link", { name: "Open the Editor" })
-        .getAttribute("href"),
-    ).toBe(`/sites/${SITE}/editor`);
-    expect(
-      region.getByRole("link", { name: "Edit Answers" }).getAttribute("href"),
-    ).toBe(`/sites/${SITE}/answers`);
-    expect(region.queryByRole("link", { name: "Write My Site" })).toBeNull();
+  const href = (name: string) =>
+    screen.getByRole("link", { name }).getAttribute("href");
+  const tools = () => screen.queryByRole("region", { name: "Site tools" });
+  const tabs = () =>
+    within(screen.getByRole("navigation", { name: "Sites in this company" }));
+
+  describe.each(["admin", "team"] as const)("for %s", (role) => {
+    it("has the company name and Import Site in the header row", () => {
+      show(role);
+      const header = within(screen.getByTestId("company-header"));
+      expect(
+        header.getByRole("heading", { level: 1, name: "Bakery" }),
+      ).toBeTruthy();
+      expect(
+        header.getByRole("link", { name: "Import Site" }).getAttribute("href"),
+      ).toBe(`/projects/${PROJECT}/import`);
+      expect(header.queryByRole("link", { name: "New Site" })).toBeNull();
+    });
+
+    it("shows the sites as tabs, one site included, with New Site last", () => {
+      show(role);
+      const links = tabs().getAllByRole("link");
+      expect(links.map((l) => l.textContent)).toEqual(["Site 1", "+ New Site"]);
+      expect(links[0].getAttribute("aria-current")).toBe("page");
+      expect(tabs().getByRole("link", { name: "New Site" })).toBe(links[1]);
+      // One child, or the flex button drops the space after the plus.
+      expect(links[1].childNodes).toHaveLength(1);
+      expect(links[1].getAttribute("href")).toBe(
+        `/projects/${PROJECT}/new-site`,
+      );
+    });
+
+    it("names the selected site in the heading", () => {
+      show(role, view({ sites: [{ id: OTHER }, { id: SITE }] }));
+      expect(
+        within(tools()!).getByRole("heading", {
+          level: 2,
+          name: "Site 2 is written",
+        }),
+      ).toBeTruthy();
+      const links = tabs().getAllByRole("link");
+      expect(links).toHaveLength(3);
+      expect(links[0].getAttribute("aria-current")).toBeNull();
+      expect(links[1].getAttribute("aria-current")).toBe("page");
+      expect(links[0].getAttribute("href")).toBe(
+        `/projects/${PROJECT}?site=${OTHER}`,
+      );
+    });
+
+    it("links a written site to its editor and its answers", () => {
+      show(role);
+      expect(href("Open the Editor")).toBe(`/sites/${SITE}/editor`);
+      expect(href("Edit Answers")).toBe(`/sites/${SITE}/answers`);
+      expect(screen.queryByRole("link", { name: "Write My Site" })).toBeNull();
+    });
+
+    it("says a site with no text yet has none, and offers Write My Site", () => {
+      show(role, view({}, { spec: answersOnly() }));
+      expect(
+        within(tools()!).getByRole("heading", {
+          level: 2,
+          name: "Site 1 has no text yet",
+        }),
+      ).toBeTruthy();
+      expect(href("Write My Site")).toBe(`/sites/${SITE}/continue`);
+    });
+
+    it("offers Import Again only for a site imported from an address", () => {
+      const { unmount } = show(role);
+      expect(href("Import Again")).toBe(`/sites/${SITE}/import-again`);
+      unmount();
+      const fromAnswers = {
+        ...studio,
+        source: { origin: "questionnaire" },
+      } as unknown as typeof studio;
+      show(role, view({}, { spec: fromAnswers }));
+      expect(screen.queryByRole("link", { name: "Import Again" })).toBeNull();
+    });
+
+    it("styles Open the Editor solid, and the other actions dashed but clickable", () => {
+      show(role);
+      expect(
+        screen.getByRole("link", { name: "Open the Editor" }).className,
+      ).toContain("solidButton");
+      for (const name of [
+        "Import Site",
+        "New Site",
+        "Edit Answers",
+        "Import Again",
+      ]) {
+        const link = screen.getByRole("link", { name });
+        expect(link.className, name).toContain("dashedButton");
+        expect(link.getAttribute("href"), name).toBeTruthy();
+        expect(link.hasAttribute("aria-disabled"), name).toBe(false);
+      }
+    });
+
+    it("keeps New Site and Import Site for a company with no site yet", () => {
+      show(role, {
+        ...view(),
+        site: null,
+        sites: [],
+      } as ProjectViewOutcome);
+      expect(href("New Site")).toBe(`/projects/${PROJECT}/new-site`);
+      expect(href("Import Site")).toBe(`/projects/${PROJECT}/import`);
+      expect(screen.queryByRole("link", { name: "Export Site" })).toBeNull();
+      expect(tools()).toBeNull();
+    });
+
+    it("has no accessibility violations", async () => {
+      const { container } = show(role, view({}, { spec: answersOnly() }));
+      // The preview is a frame the checker cannot enter (jsdom).
+      await expectNoA11yViolations(container, { iframes: false });
+    });
   });
 
-  it("says a site with only its answers has no text yet, and offers Write My Site", () => {
-    render(
-      <ProjectScreen
-        outcome={view({}, { spec: answersOnly() })}
-        page=""
-        sectionCss={[]}
-        teamTools
-      />,
+  it("gives Export Site, for the selected site, to an administrator", () => {
+    show("admin");
+    const link = within(screen.getByTestId("company-header")).getByRole(
+      "link",
+      { name: "Export Site" },
     );
-    const region = within(tools()!);
-    expect(
-      region.getByText("Your answers are saved. The site has no text yet."),
-    ).toBeTruthy();
-    expect(
-      region.getByRole("link", { name: "Write My Site" }).getAttribute("href"),
-    ).toBe(`/sites/${SITE}/continue`);
-    expect(region.getByRole("link", { name: "Open the Editor" })).toBeTruthy();
-    expect(region.getByRole("link", { name: "Edit Answers" })).toBeTruthy();
+    expect(link.getAttribute("href")).toBe(
+      `/projects/${PROJECT}/export?site=${SITE}`,
+    );
+    expect(link.className).toContain("outlineButton");
   });
 
-  it("offers Import Again to the team for a site imported from an address (P7.11)", () => {
-    render(
-      <ProjectScreen outcome={view()} page="" sectionCss={[]} teamTools />,
-    );
-    const region = within(tools()!);
-    expect(
-      region.getByRole("link", { name: "Import Again" }).getAttribute("href"),
-    ).toBe(`/sites/${SITE}/import-again`);
+  it("does not give Export Site to a team member", () => {
+    show("team");
+    expect(screen.queryByRole("link", { name: "Export Site" })).toBeNull();
   });
 
-  it("does not offer Import Again for a questionnaire site", () => {
-    const fromAnswers = {
-      ...studio,
-      source: { origin: "questionnaire" },
-    } as unknown as typeof studio;
-    render(
-      <ProjectScreen
-        outcome={view({}, { spec: fromAnswers })}
-        page=""
-        sectionCss={[]}
-        teamTools
-      />,
-    );
-    expect(
-      within(tools()!).queryByRole("link", { name: "Import Again" }),
-    ).toBeNull();
+  describe("for a client", () => {
+    it.each([
+      "New Site",
+      "Import Site",
+      "Export Site",
+      "Open the Editor",
+      "Edit Answers",
+      "Import Again",
+      "Write My Site",
+    ])("never shows %s", (name) => {
+      show("client");
+      expect(screen.queryByRole("link", { name })).toBeNull();
+      expect(tools()).toBeNull();
+    });
+
+    it("keeps the name, the site tabs, the preview and the versions", () => {
+      show("client");
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Bakery" }),
+      ).toBeTruthy();
+      expect(tabs().getAllByRole("link")).toHaveLength(1);
+      expect(screen.getByTitle(/Preview of the page/)).toBeTruthy();
+      expect(
+        screen.getByRole("navigation", { name: "Versions of the site" }),
+      ).toBeTruthy();
+    });
+
+    it("shows no empty tab row for a company with no site yet", () => {
+      show("client", {
+        ...view(),
+        site: null,
+        sites: [],
+      } as ProjectViewOutcome);
+      expect(
+        screen.queryByRole("navigation", { name: "Sites in this company" }),
+      ).toBeNull();
+    });
+
+    it("has no accessibility violations", async () => {
+      const { container } = show("client");
+      await expectNoA11yViolations(container, { iframes: false });
+    });
   });
 
-  it("has no accessibility violations", async () => {
-    const { container } = render(
-      <ProjectScreen
-        outcome={view({}, { spec: answersOnly() })}
-        page=""
-        sectionCss={[]}
-        teamTools
-      />,
-    );
-    // The preview is a frame the checker cannot enter (jsdom): its page is checked elsewhere.
-    await expectNoA11yViolations(container, { iframes: false });
+  it("puts the header, the tabs and the site's actions above the preview", () => {
+    show("admin");
+    const order = [
+      screen.getByTestId("company-header"),
+      screen.getByRole("navigation", { name: "Sites in this company" }),
+      tools()!,
+      screen.getByTitle(/Preview of the page/),
+    ];
+    for (let i = 1; i < order.length; i++) {
+      expect(
+        order[i - 1].compareDocumentPosition(order[i]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
   });
 });

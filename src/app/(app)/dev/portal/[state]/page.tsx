@@ -144,10 +144,17 @@ export default async function PortalPreviewPage({
   const outcome = outcomeFor(state);
   return (
     <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
-      <h1 className={authStyles.title}>
-        {outcome.ok ? outcome.project.name : PORTAL.listTitle}
-      </h1>
+      {outcome.ok ? null : (
+        <h1 className={authStyles.title}>{PORTAL.listTitle}</h1>
+      )}
       <ProjectScreen
+        role={
+          state === "project-client"
+            ? "client"
+            : state === "project-team"
+              ? "team"
+              : "admin"
+        }
         outcome={outcome}
         page=""
         sectionCss={readSectionCss()}

@@ -3,6 +3,8 @@ export const PORTAL_PREVIEW_STATES = [
   "list",
   "list-empty",
   "project",
+  "project-team",
+  "project-client",
   "project-old-version",
   "project-no-site",
   "project-refused",
