@@ -7,6 +7,11 @@ import {
   getQuestionnaireAnswers,
   saveQuestionnaireAnswers,
 } from "./questionnaire-repository";
+import {
+  editorRights,
+  loadSaveRights,
+  type SaveRights,
+} from "./save-permission";
 import { getSite } from "./site-repository";
 import { SiteRepositoryError } from "./sites";
 
@@ -21,6 +26,13 @@ import { SiteRepositoryError } from "./sites";
  * refused with `conflict` when the site has moved on. Nothing calls the AI:
  * writing the text again is a separate, explicit request to the generation
  * step. Both functions return an outcome and never throw.
+ *
+ * Both check the person first (X.3a), with the rights a save from the editor
+ * is checked against: reading is for an administrator or anyone assigned to
+ * the site's project; saving is for whoever may change the site's site-wide
+ * content, because the answers are part of it (so never a client, and not a
+ * team member limited to some sections). A refusal is `not-found`, decided
+ * before the version is compared, so it says nothing about the site.
  */
 
 export type AnswersFailure =
@@ -56,6 +68,23 @@ const saveSchema = z.object({
   answers: questionnaireAnswersSchema,
 });
 
+async function allowed(
+  actor: GenerationActor,
+  siteId: string,
+  may: (rights: SaveRights) => boolean,
+): Promise<boolean> {
+  const loaded = await loadSaveRights(actor.db, {
+    organisationId: actor.organisationId,
+    siteId,
+    userId: actor.authorId,
+  });
+  return loaded.kind === "ok" && may(loaded.rights);
+}
+
+const mayRead = (rights: SaveRights) =>
+  rights.role === "admin" || rights.assigned;
+const maySave = (rights: SaveRights) => editorRights(rights).siteWide;
+
 function failure(error: unknown): AnswersFailure {
   if (error instanceof SiteRepositoryError) {
     if (error.code === "conflict") {
@@ -80,6 +109,9 @@ export async function readAnswersFor(
   const parsed = readSchema.safeParse(request);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   try {
+    if (!(await allowed(actor, parsed.data.siteId, mayRead))) {
+      return { ok: false, reason: "not-found" };
+    }
     const { answers, version } = await getQuestionnaireAnswers(actor.db, {
       organisationId: actor.organisationId,
       siteId: parsed.data.siteId,
@@ -98,6 +130,9 @@ export async function saveAnswersFor(
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const { siteId, baseVersion, answers } = parsed.data;
   try {
+    if (!(await allowed(actor, siteId, maySave))) {
+      return { ok: false, reason: "not-found" };
+    }
     const saved = await saveQuestionnaireAnswers(actor.db, {
       organisationId: actor.organisationId,
       siteId,
