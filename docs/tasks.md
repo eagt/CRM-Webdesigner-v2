@@ -790,6 +790,10 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 - [x] **X.1** Resolve open questions (brief section 9): client edits plan gating, hosting model, paid plans. (Single vs multi-agency: decided, see tenancy decision at the top.)
   - Decisions (owner, 2026-12-17): hosted by us by default, export for clients who want their own hosting; client text edits opt-in per project; paid plans yes, designed later, not blocking Phase 11. Recorded in brief section 9; checklist in `docs/going_live.md`. Backups split out as **X.22**.
 - [ ] **X.22** Backup routine for the hosted database, stored outside Supabase, with a tested restore. Must be running before real client data goes in (see `docs/going_live.md`).
+- [ ] **X.26** Move the email outbox timer off GitHub Actions to Supabase Cron (owner, 2026-12-17). At 15 minutes it would not fit a private repo's free Actions minutes.
+  - Decisions: `pg_cron` + `pg_net`, address and secret in Vault; same endpoint, no app code change. The GitHub workflow is removed only after scheduled runs are seen working in production.
+  - Left: set the secrets, verify in production, remove the workflow (with X.27).
+- [ ] **X.27** Replace CI with a local, checked deploy command, `pnpm run deploy` (owner, 2026-12-17). The repo goes back to private afterwards.
 - [ ] **X.23** **(split from X.13)** Edit redirects in the editor.
 - [ ] **X.24** **(found in X.13)** `e2e/editor-shell.spec.ts` "upload a licensed font, preview it and save it as a version" fails on the owner's Mac (status stays empty after Upload Font), with and without the X.13 changes. It passed in CI for P10.5. Find the cause.
 - [ ] **X.25** Company page layout, and review with "Check UI" and "Check Functionality" (owner, 2026-12-17). Two parts, one pull request each, in this order. Page: `/projects/<id>` (`src/crm/portal`, `src/crm/review`).
