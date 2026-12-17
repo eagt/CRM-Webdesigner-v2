@@ -10,6 +10,9 @@ const PORT_PREVIEWS_OFF = 3101;
 // server still starts (sign-in then says it is not set up) and the specs that
 // need the database say why they cannot run.
 const stack = localStack();
+// `pnpm run deploy` (DEPLOY_CHECK) must test its own build of its own commit,
+// never a server that happens to be running from the working folder.
+const reuseExistingServer = !process.env.CI && !process.env.DEPLOY_CHECK;
 
 // The specs that write to the one seeded organisation (fixed ids): each seeds
 // it before it runs and removes it after, so two of them must never run at the
@@ -31,8 +34,8 @@ const ORG_SPECS = [
 
 export default defineConfig({
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  forbidOnly: !!(process.env.CI || process.env.DEPLOY_CHECK),
+  retries: process.env.CI || process.env.DEPLOY_CHECK ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${PORT}`,
@@ -132,13 +135,13 @@ export default defineConfig({
     })),
   ],
   // Production build, not `next dev`: one fixed port, no shared dev server.
-  // CI builds in its own step (so the build is checked and happens once) and
-  // sets PLAYWRIGHT_SKIP_BUILD to serve that build.
+  // `pnpm run deploy` builds in its own step (so the build is checked and happens
+  // once) and sets PLAYWRIGHT_SKIP_BUILD to serve that build.
   //
   // The /dev preview pages (screenshots, fixtures) exist only with
   // ENABLE_DEV_PREVIEWS=true, and it must be set for the build AND the server
-  // (docs/testing.md). Here it is set for both; CI sets it on the build step
-  // and on the Playwright step. The second server serves the same build with
+  // (docs/testing.md). Here it is set for both; `pnpm run deploy` sets it on its build
+  // step and on its Playwright steps. The second server serves the same build with
   // the flag off.
   //
   // The first server talks to the local Supabase stack (sign-in, the seeded
@@ -151,7 +154,7 @@ export default defineConfig({
         ? `pnpm exec next start --port ${PORT}`
         : `pnpm build && pnpm exec next start --port ${PORT}`,
       url: `http://localhost:${PORT}`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer,
       timeout: 180_000,
       env: {
         ENABLE_DEV_PREVIEWS: "true",
@@ -178,7 +181,7 @@ export default defineConfig({
     {
       command: `pnpm exec next start --port ${PORT_PREVIEWS_OFF}`,
       url: `http://localhost:${PORT_PREVIEWS_OFF}`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer,
       timeout: 60_000,
       env: {
         ENABLE_DEV_PREVIEWS: "",

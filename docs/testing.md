@@ -22,10 +22,10 @@ Run only one Playwright invocation at a time on this machine.
 `/dev/generation/<state>`, `/dev/site-import/<state>` (P7.5) and `/dev/site/<fixture>/<page>` are fixed-data views for the screenshot and e2e tests, not part of the product. They are served only when `ENABLE_DEV_PREVIEWS=true`; without it every `/dev/*` address is a 404 (a Vercel preview, production, a plain `pnpm build && pnpm start`).
 
 - **It must hold at build time and at serve time.** The pages are generated at `pnpm build` (`generateStaticParams`). Built without the flag, nothing is prerendered (the build lists only `/dev/generation/off` and `/dev/site/off`, placeholders that render as a 404, because Cache Components needs at least one param). Built with the flag and served without it, `src/proxy.ts` still answers 404, because it reads the flag on every request.
-- `playwright.config.ts` sets it for the build and the server; `.github/workflows/ci.yml` and `linux-screenshot-baselines.yml` set it for the build step and the Playwright step. `.env.example` has it commented out. Never set it on Vercel.
+- `playwright.config.ts` sets it for the build and the server; `pnpm run deploy` sets it for its build step and its Playwright steps. `.env.example` has it commented out. Never set it on Vercel.
 - To run the app with the previews by hand: `ENABLE_DEV_PREVIEWS=true pnpm build && ENABLE_DEV_PREVIEWS=true pnpm start`.
 - Tests: `tests/app/dev-previews.test.ts` (the flag, `isPreviewState`, the guards, the proxy) and `e2e/dev-previews.spec.ts`. The e2e uses one build and two servers: the default one on port 3100 with the flag on, and a second one on port 3101 serving the same build with the flag off, so it covers "built with, served without" without a second build.
-- **Checked by hand** (needs a second build, so it is not in CI): `pnpm build` with no flag, then `.next/server/app/dev` holds only the `off` pages and the dynamic shells, and `next start` answers 404 for `/dev/generation/done`, `/dev/generation/constructor` and `/dev/site/valid-studio`.
+- **Checked by hand** (needs a second build, so the suite does not do it): `pnpm build` with no flag, then `.next/server/app/dev` holds only the `off` pages and the dynamic shells, and `next start` answers 404 for `/dev/generation/done`, `/dev/generation/constructor` and `/dev/site/valid-studio`.
 
 ### Sign-in, and the specs that write sites (P5.1)
 
@@ -37,7 +37,7 @@ The stopgaps of P3.8a and P3.9 (`ENABLE_QUESTIONNAIRE`, `ENABLE_E2E_ACTOR`, a th
 - **One organisation, so one spec at a time.** The specs that seed it (`questionnaire-to-site`, `editor-shell`, `edit-answers`, `keep-team-work`, `auth`, `admin`, `review`) are one Playwright project each, chained with `dependencies` (`e2e-questionnaire` → `e2e-editor` → `e2e-answers` → `e2e-keep-work` → `e2e-auth` → `e2e-admin` → `e2e-review`). A new spec that seeds it goes at the end of the chain and into `ORG_SPECS`.
 - **What the specs prove about sign-in:** `e2e/auth.spec.ts` (wrong password and unknown email give one message; sign in, the account, a reload, sign out; `next` only follows a path on this site; an administrator invites a client, the client opens the link, chooses a password, signs in, is not an administrator; a repeated invite replaces the link; a spent or bad link says so with a fixed notice; axe on every screen) and, in the other specs, that a visitor is sent to `/sign-in?next=…` from the questionnaire, the editor and the answers screen and sees nothing of a site, and that the `/dev/questionnaire` form cannot write ("You are not signed in").
 - **`/questionnaire` and `/dev/questionnaire`.** The real page (`/questionnaire`) needs a session. The form's own tests (screenshots, `e2e/questionnaire.spec.ts`) use `/dev/questionnaire`, the same screen without the signed-in frame, served only with `ENABLE_DEV_PREVIEWS=true`; its server action refuses anyone who is not signed in, which `e2e/questionnaire.spec.ts` and `questionnaire-to-site.spec.ts` assert.
-- **A build with no Supabase settings must not bake in a redirect.** CI builds without them. `createSessionClient` therefore awaits `connection()` before it looks at the environment; checked by building with `NEXT_PUBLIC_SUPABASE_URL` unset and running the specs (before the fix, Next prerendered the sign-in redirect into the static shell of every signed-in screen).
+- **A build with no Supabase settings must not bake in a redirect.** `pnpm run deploy` builds without them. `createSessionClient` therefore awaits `connection()` before it looks at the environment; checked by building with `NEXT_PUBLIC_SUPABASE_URL` unset and running the specs (before the fix, Next prerendered the sign-in redirect into the static shell of every signed-in screen).
 - **Unit and component:** `tests/crm/auth/` (`safe-next` open-redirect cases, `createInvite` with a fake Auth admin API, `actorFor`, the four actions, and the three screens with axe), `tests/app/proxy-auth.test.ts` (visitors redirected with `next`, a signed-in person gets the response that carries the renewed session, the matcher, `/dev` never asks about a session), `tests/app/sites-load.test.ts` (the loaders read only the signed-in person's own organisation), `tests/crm/generation-no-anonymous.test.ts` (nobody signed in: nothing read, called or written).
 - **Integration (`tests/integration/auth.test.ts`, real Auth server and database):** sign-up is closed (`signup_disabled`), password sign-in, a password under the minimum is refused, an invitation makes an account, a membership and a link that works once, an address with an account is refused, an invitation still waiting gets a new link (the old one stops working) and its role stays, a team member cannot invite, an invitation lands in the inviter's own organisation, `actorFor` gives the person's own organisation and its oldest project and never another organisation's.
 - **By hand:** `pnpm db:start`, then `pnpm exec playwright test --project=e2e-auth`. Run one Playwright invocation at a time. `supabase/config.toml` has `[auth] enable_signup = false` (keep `[auth.email] enable_signup = true`: false switches the whole email provider off), a 10-character minimum password and a 24-hour invitation expiry; restart this project's stack (`pnpm db:stop && pnpm db:start`) after changing it.
@@ -185,7 +185,7 @@ When P5.2 lands:
 
 ## No hard-coded design values (P2.6)
 
-`tests/lint/design-values.test.ts` tests the check that keeps section components on design tokens. It has three layers, all in `pnpm test` (the same checks run in `pnpm lint`, so CI enforces them twice):
+`tests/lint/design-values.test.ts` tests the check that keeps section components on design tokens. It has three layers, all in `pnpm test` (the same checks run in `pnpm lint`, so they run twice):
 
 - **The policy, `checkDeclaration`** (`tools/design-lint/design-values.mjs`): tables of declarations that must be reported (hex, `rgb`/`hsl`/`oklch`, named colours, font names and stacks, `px`/`rem`/`em` in margin, padding, gap, width, height, inset and font-size, custom properties outside the contract, `!important`, CSS escapes) and of declarations that must pass (every contract token, the documented allow-list in `src/sections/README.md`).
 - **CSS files, `checkCss` and the command `node tools/design-lint/check-css.mjs`**: a stylesheet snippet with lines, nesting, comments and strings; media queries on the exact breakpoints (a number that is not one is reported); `.module.css` files at any depth in a temporary folder; Sass and Less files refused; the command's exit code and `file:line` output; and the real `src/sections` folder, which must be clean.
@@ -249,7 +249,7 @@ How the pages are made stable (no network, so nothing depends on another host): 
 Look at the images when you change them: jsdom cannot judge layout. `e2e/layout.spec.ts` holds the layout bugs this found (each failed before its CSS fix): services grid cards touching (an unscoped `gap: 0`), the services list laid out as three columns (an unscoped `grid-template-columns`), and a large gap between the contact intro and details at 768px and wider (a form spanning two grid rows).
 
 - Update baselines after an intended visual change: `pnpm test:screenshots:update`, then review the image diff in the pull request.
-- Baselines are platform-specific: `-darwin` (your Mac, updated with the command above) and `-linux` (CI). Both are committed. Never generate `-linux` baselines locally or in a local Docker container; font rendering differs and CI would fail. Use the workflow in "Linux screenshot baselines" below.
+- Baselines are macOS only (`-darwin`), updated with the command above. There is no CI, so there are no Linux baselines.
 
 ### Questionnaire tests (P3.1)
 
@@ -257,7 +257,7 @@ Look at the images when you change them: jsdom cannot judge layout. `e2e/layout.
 - `tests/crm/questionnaire-draft.test.ts` (unit): the draft and the answers (round trip, absent not empty, trimming, no mutation), each kind of message per field (required, too long, invalid, a service's position), that every key of the message table is a real field, the field labels, and the colour and font feedback.
 - `tests/crm/questionnaire.test.tsx` (component): navigation and progress, validation (summary, `aria-invalid`, `aria-describedby`, focus), services (add, remove, limit, focus), pages, brand feedback, review and finish, the page around it, and **axe on every step** (filled, empty with errors, with warnings, as a whole page). It uses `fireEvent`; there is no `user-event` dependency.
 - `e2e/questionnaire.spec.ts` (Chromium, network to other hosts blocked and asserted unused): the whole flow, Back and Edit, a keyboard-only run, validation, the colour and font messages, and at 320, 390 and 1280px: no horizontal scroll, every control at least 44px, and **axe-core run in the page with colour contrast** on every step and the review (`axe-core` is already a dev dependency; the test injects it). A test proves the check can fail (it reports pale text it is given). Helpers that fill the steps are in `e2e/support/questionnaire.ts`.
-- `screenshots/questionnaire.spec.ts`: one test per width takes the first step empty and with its errors, every step filled in, the brand step with a colour and a font warning, the review and the completion page (11 images x 7 widths). Same stable-page approach as the section screenshots (no other host, system font stack, reduced motion); the native colour picker is masked. The `-linux` baselines come from the workflow in "Linux screenshot baselines", never from a local run.
+- `screenshots/questionnaire.spec.ts`: one test per width takes the first step empty and with its errors, every step filled in, the brand step with a colour and a font warning, the review and the completion page (11 images x 7 widths). Same stable-page approach as the section screenshots (no other host, system font stack, reduced motion); the native colour picker is masked.
 
 ### Stored answers (P3.2)
 
@@ -284,7 +284,7 @@ All in `tests/ai/`, unit project, no network (the real client is tested with an 
 - `tests/ai/template.test.ts` (unit, mock only, no AI call): the plan follows the template's order (default and a test-only template with a different order and every variant changed), the spec uses the template's variants and order with the footer last, stores the template id and tokens, stays valid with unique ids, keeps the hero button anchor, `generateSpecFromAnswers` passes the template to both starter and plan, and the rendered site (order in the HTML, every page, the stylesheet with the brand colour, other variants drawn).
 - `tests/renderer/questionnaire-site-a11y.test.tsx` (component): axe on every page of questionnaire sites built with the template (bakery as one page and with its own pages, minimal answers), as full documents.
 - `tests/renderer/css-contrast.test.ts`: also measures every template's own palette on the surfaces the stylesheets paint.
-- `screenshots/sections.spec.ts`, test `template essential`: the home page of the `template-essential` dev site at seven widths (`template-essential-screenshot-<width>-<platform>.png`). The `-darwin` files are committed; the `-linux` files come from the workflow in "Linux screenshot baselines".
+- `screenshots/sections.spec.ts`, test `template essential`: the home page of the `template-essential` dev site at seven widths (`template-essential-screenshot-<width>-darwin.png`).
 
 ### Generation flow (P3.6)
 
@@ -300,13 +300,13 @@ No test makes an AI call: the unit and integration tests use `createMockClaude` 
 - `tests/crm/generation-run.test.ts` and `generation-state.test.ts` (P3.7): a limit before a first write touches nothing but the settings and the totals, the organisation's own limits are used, 0 turns the AI off, an unreadable setting fails closed, and "Try again" is offered for `busy` but not for a limit. `tests/crm/generation-flow.test.tsx`: a limit before the first write offers Edit answers and no retry; a limit on a rewrite offers the way back; axe covers every new code.
 - `tests/crm/generation-flow.test.tsx` (component): ready, working (focus, no buttons, a double click cannot send twice, the slow-wait message with fake timers), done (version, warnings in the plan's words, sections, the confirmation and Cancel), every failure (plain words, focus, retry sends the same request or "again" on the saved site, a conflict offers the newer version and then rewrites from it, a request that throws says no answer came back and shows none of its text), the questionnaire screen handing the answers over, and **axe on every state and on every failure code**.
 - `e2e/questionnaire.spec.ts`: the real server action in the production build answers "You are not signed in" with nobody signed in, keeps the answers and contacts no other host; every preview state at 320, 390 and 1280px has no horizontal scroll, buttons of at least 44px and no axe violations with colour contrast (this found a real one: a button's accessible name must contain its visible text).
-- `screenshots/generation.spec.ts`: working, failed three ways, done, done with a warning and the confirmation, at seven widths (`generation-<state>-screenshot-<width>-<platform>.png`). The questionnaire's completion page (`questionnaire-done`) changed too. The `-darwin` files are committed; the `-linux` files come from the workflow in "Linux screenshot baselines".
+- `screenshots/generation.spec.ts`: working, failed three ways, done, done with a warning and the confirmation, at seven widths (`generation-<state>-screenshot-<width>-<platform>.png`). The questionnaire's completion page (`questionnaire-done`) changed too.
 
 ### Site import confirm step (P7.5)
 
 - `tests/spec/scraped-style.test.ts` (unit): brand colour candidates (none, theme colour only, neutrals skipped, uses added up, ties, limit, bad codes), font category and matching (none, listed, unlisted sans and serif, wrong role, heading over body, determinism), the choice schema, and the tokens (template fallback, generated palette, a too-light brand colour adjusted and passing `checkContrast`).
 - `tests/crm/style-confirm.test.tsx` (component, axe): the suggestion, changing the colour (another candidate, the template's, a typed code and a bad one), the fonts offered per role, accept, reset, a site that gave nothing, and the button labels.
-- `screenshots/site-import.spec.ts`: `/dev/site-import/<state>` (`suggested`, `adjusted`, `nothing-found`) at every width (3 images x 7 widths), no other host. `-linux` baselines from the workflow only.
+- `screenshots/site-import.spec.ts`: `/dev/site-import/<state>` (`suggested`, `adjusted`, `nothing-found`) at every width (3 images x 7 widths), no other host.
 
 ### Site import route (P7.10)
 
@@ -330,59 +330,18 @@ No test makes an AI call: the unit and integration tests use `createMockClaude` 
 - **Integration:** `tests/integration/site-import.test.ts` (the directory saved with every page in the header) and `tests/integration/site-import-again.test.ts` (version 3 of the directory keeps every page and the team's hidden section; versions 1 and 2 unchanged).
 - **End to end:** the fourth test of `e2e/site-import.spec.ts` reads `https://northside.example/` from the fake site (`e2e/support/fake-site.ts` serves the directory too); the fake AI switches to the directory's answer with `fakeAi.use(fixture)`. Every page saved, the page with no text reported, redirects, and the editor's preview header links every page.
 
-## Continuous integration (P0.5)
+## The full run: `pnpm run deploy`
 
-`.github/workflows/ci.yml` runs on pull requests, on pushes to `main`, and by hand. Two jobs run on `ubuntu-24.04`, one after the other:
+There is no CI (decided 2026-12-17). The full suite runs on the owner's Mac, inside `pnpm run deploy` before every production deploy, and on demand with `pnpm run deploy -- --check` (current commit, deploys nothing).
 
-| Job | Runs |
-| --- | --- |
-| Static checks and unit tests | typecheck, lint, format check, unit and component tests (axe included). Always runs (except on draft pull requests). |
-| Integration, e2e and screenshots (`stack`) | Starts only if the static job is green. One checkout, one install and one `supabase start` (Supabase CLI pinned to the version used locally), then in order: `pnpm test:integration` (RLS included), `pnpm build` once, e2e (`--project="e2e*"`) and the seven screenshot widths (`--project="screenshot-*"`) against that build (`PLAYWRIGHT_SKIP_BUILD`). Not run on pushes to `main`. |
+It exports one commit with `git archive` into a temp folder and runs there, stopping at the first failure: frozen install, typecheck, lint, format check, unit and component tests, build, integration tests, e2e, screenshots at the seven widths.
 
-Each part of the `stack` job runs only when the pull request's files can affect it (step "Decide what to run", which diffs `HEAD^1..HEAD` of the merge commit). Anything not on a skip list runs it, and a manual run does everything:
-
-| Part | Skipped when every changed file is in |
-| --- | --- |
-| Integration | docs and `*.md`, `.githooks/`, `tools/`, `e2e/`, `screenshots/`, `src/sections/`, `src/renderer/` |
-| e2e | docs and `*.md`, `.githooks/`, `tools/`, `tests/`, `screenshots/` |
-| Screenshots | docs and `*.md`, `.githooks/`, `tools/`, `tests/`, `e2e/`, `supabase/`, `src/ai/`, `src/export/`, `src/scrape/` |
-
-A change to a workflow, `package.json`, the lockfile or any config file is on no skip list, so it runs everything. If you add a folder whose change should not trigger a part, add it to the matching skip list in `ci.yml` and to this table.
-
-**Draft pull requests run nothing.** Push work as a draft; mark it "ready for review" for the real run. A push to `main` (the squash-merge) runs only the static job, because the same tree already passed in full on the pull request.
-
-**Full run on demand** (phase end, or any doubt): `gh workflow run ci.yml --ref <branch>`.
-
-**A red run does not block the merge button.** GitHub branch protection needs a paid plan on a private repo, so it is not used. The rule in `CLAUDE.md` applies: check that every job that ran is green before every squash-merge (`gh pr checks <number>`). A part that was skipped counts as green.
-
-### Staying inside the free plan
-
-For a private repo on the GitHub Free plan the included Actions usage is $12 a month, which is about 2,000 minutes on a standard Linux 2-core runner at $0.006 a minute (the page gives the dollar figure and the rate; the minute count is that division). Artifact storage is 500 MB, shared with Packages. Cache storage is 10 GB per repository, and entries unused for 7 days are removed.
-
-- Ubuntu runners only (macOS and Windows runners cost more per minute and are not used).
-- Newer pushes cancel older runs of the same branch (`concurrency`), but a cancelled run still bills the minutes it used: push once when the local checks pass.
-- Drafts run nothing; pushes to `main` run only the static job; the browser and database parts run only when the change can affect them (see above). A full run is about 20 billed minutes, a docs-only run about 3.
-- Integration and e2e share one job, one install and one Supabase start (the start alone is about 100 seconds).
-- pnpm store and Playwright browsers are cached. Only Chromium is installed.
-- Artifacts (failure reports, baseline uploads) are kept for 2 days, so they free their share of the 500 MB quickly. Download baselines the same day you generate them.
-- The integration job leaves out Supabase containers no test uses (`supabase start -x ...`). If a task needs one (for example realtime), remove it from the list in `ci.yml`.
-- Check usage now and then under GitHub, Settings, Billing and licensing, Usage.
-
-What the docs do not say: whether jobs stop or are charged once the included amount runs out with a $0 budget. Keep the spending limit at $0 and watch the usage page. Sources:
-
-- Billing and included amounts: <https://docs.github.com/en/billing/concepts/product-billing/github-actions>
-- Cache limit and eviction: <https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching>
-- Runner limits: <https://docs.github.com/en/actions/reference/limits>
-- Actions used (all MIT-licensed): `actions/checkout`, `actions/setup-node`, `actions/cache`, `actions/upload-artifact`, `pnpm/action-setup`, `supabase/setup-cli`; the Supabase CLI is also MIT (<https://github.com/supabase/setup-cli>, <https://github.com/supabase/cli>)
-
-### Linux screenshot baselines
-
-CI compares screenshots against `-linux` baselines that must be produced on the CI runner image. The workflow `.github/workflows/linux-screenshot-baselines.yml` builds the app, runs the screenshot projects with `--update-snapshots` (all of them, about 8 billed minutes, or one spec with `-f spec=screenshots/<file>.spec.ts`), and uploads the `*-linux.png` files as an artifact. It commits nothing.
-
-1. Run it: `gh workflow run linux-screenshot-baselines.yml --ref <branch>` (add `-f spec=screenshots/<file>.spec.ts` to regenerate one spec only; or the Actions tab, Run workflow). A workflow can only be started this way once it exists on `main`.
-2. Download the artifact: `gh run download <run-id> -n linux-screenshot-baselines -D <empty-dir>`.
-3. Copy the files into `screenshots/*-snapshots/`, look at every image, and commit them in the pull request that needs them.
-4. Repeat after every intended visual change (new section variant, new template). The `-darwin` baselines are updated locally with `pnpm test:screenshots:update`.
+- **Database:** a throwaway Supabase with a random project id on ports 55820 to 55829, destroyed afterwards. The command checks that `supabase status` answers with those ports before any test can reset anything. The dev stack (54620 to 54629) is not used.
+- **Servers:** `DEPLOY_CHECK` switches `reuseExistingServer` off, and the command refuses to start while 3100, 3101, 3190 or 3191 is taken. Port 3000 is not used. One retry per Playwright test, `test.only` is refused.
+- **Environment:** only `PATH`, `HOME` and `TMPDIR` are passed on. No keys, no `.env.local`.
+- **On failure** the Playwright output (diffs, traces) is copied to `test-results/deploy-failure/`.
+- `pnpm test:all` still exists, but it uses the working folder and **resets the dev database**. Prefer `--check`.
+- Memory matters: with several other Supabase stacks running in Docker, the database container has been killed mid-run. Stop stacks you do not need.
 
 ## Mocks and recorded fixtures
 
@@ -488,7 +447,7 @@ The Claude mock imports the `ClaudeClient` types from `src/ai/client.ts` (P3.3),
 - **`e2e/export.spec.ts` (project `e2e-export`, last of the seeded-organisation chain):** the real routes with real sign-ins. A tiny server on `127.0.0.1:3191` answers every media request; the test server has `EXPORT_TEST_MEDIA_ORIGIN` pointing at it (`playwright.config.ts`, `src/crm/export/origin.ts`; ignored unless plain http on this machine, and always at Vercel; never set it on a hosted server). The fixture's pictures are moved from the `.example` host to `/media/` paths so nothing leaves this machine. `removeTestOrganisation` clears `export_events` through the same test-only door as `review_events`.
 - **`e2e/export-static.spec.ts` (project `e2e`, needs no database):** P9.9. Builds an export package from a fixture, zips and unzips it, serves `site/` with `e2e/support/static-server.ts` (Node `http`, reads Netlify's `_redirects`) and records every request Chromium makes on every page. Fails on any host that is not the static server, a form endpoint, a redirect target or an online video (Google's font hosts are not allowed since P9.10); also checks that the fonts are requested from the site's `fonts/` folder, every `@font-face` file resolves with `font/woff2` and the browser loads it (a real woff2 fixture, `tests/fixtures/fonts/test-font.woff2`, comes back from `mockFontFetcher`), each family has its OFL text, pictures, 301 redirects and one form post. Run: `pnpm exec playwright test e2e/export-static.spec.ts --project=e2e`.
 - **Fonts in the export (P9.10):** no test calls Google or GitHub (the network guard would stop it). `tests/helpers/font-fetcher.ts` is the `FontFetcher` mock: Google-style CSS (a `latin` and a `latin-ext` face per weight on `fonts.gstatic.com`), `wOF2` bytes, an OFL text with a copyright line, a call log, and switches to fail one step (`failOn`) or to share one file between weights. Unit: `tests/export/fonts.test.ts` (families chosen, the CSS grammar and hostile replies, files, naming, licences, determinism, every failure), `tests/export/fonts-fetch.test.ts` (the adapter with a fake `fetch`: fixed addresses, redirects refused, the pinned licence address), `tests/export/fonts-package.test.ts` (package, `site.css`, size, zip). Any test that builds a package passes `fontFetcher: mockFontFetcher()`. Integration: `export-build` and `export-download` check the `fonts` outcome.
-- **`screenshots/export.spec.ts`:** `/dev/export/<state>` (nine states) at the seven widths, no horizontal page scroll. The `-linux` baselines come from the workflow, never a local run.
+- **`screenshots/export.spec.ts`:** `/dev/export/<state>` (nine states) at the seven widths, no horizontal page scroll.
 
 ## DESIGN.md import (P10.4)
 

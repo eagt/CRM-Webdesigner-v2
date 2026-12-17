@@ -6,9 +6,8 @@ How the app is hosted (P0.6). Everything here runs on free plans (see "Cost rule
 
 - **Plan:** Hobby (free), on the owner's personal team. Hobby can only connect to Git repositories owned by a user account, not a GitHub organisation, so the repo must stay under the personal account. Hobby is for non-commercial use; the owner has accepted this for now.
 - **Project:** imported from the GitHub repo, production branch `main`, framework preset Next.js, root directory `./`. Build, install and output commands are the defaults, with no overrides.
-- **Deployments:** a push to `main` deploys to production. A pull request gets a preview deployment, and Vercel adds its status to the PR. This is separate from GitHub Actions: Vercel builds use no Actions minutes.
-- **Preview protection:** Vercel Authentication is on for previews, so only people logged in to the Vercel account can open a preview. Production domains stay public. Check the setting under Settings, Deployment Protection if previews ever open without a login.
-- **Environment variables (P1.5b):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` are set in Vercel, entered by the owner. The secret key is not a `NEXT_PUBLIC_` name and is marked Sensitive. The app reads none of them yet. `DATABASE_URL` is deliberately **not** set: nothing reads it, and on Vercel it would probably need the Supabase pooler connection string rather than the direct one (the direct host is IPv6-only on Free; not yet confirmed in the docs). Add it, with that check, when the first task needs a direct connection. Previews use the same variables, so they share the one hosted database.
+- **Deployments:** only with `pnpm run deploy` (see "Deploying to production" below). `vercel.json` turns Git deployments off, so a push, a merge or a pull request deploys nothing, and there are no automatic previews.
+- **Environment variables (P1.5b):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` are set in Vercel, entered by the owner. The secret key is not a `NEXT_PUBLIC_` name and is marked Sensitive. The app reads none of them yet. `DATABASE_URL` is deliberately **not** set: nothing reads it, and on Vercel it would probably need the Supabase pooler connection string rather than the direct one (the direct host is IPv6-only on Free; not yet confirmed in the docs). Add it, with that check, when the first task needs a direct connection. Some are also set for the Preview scope, so a preview made by hand would use the one hosted database.
 - **Vercel's Supabase integration is not used.** Through the Marketplace, Vercel bills Supabase usage, which cannot be confirmed as free. Create and manage Supabase projects on supabase.com instead.
 
 Free-plan limits that matter (Hobby): 100 deployments a day, 1 concurrent build, 45-minute builds, 100 GB of fast data transfer a month. Past a limit you wait until the 30 days pass; the docs do not mention automatic charges. Sources:
@@ -17,6 +16,30 @@ Free-plan limits that matter (Hobby): 100 deployments a day, 1 concurrent build,
 - <https://vercel.com/docs/limits>
 - <https://vercel.com/docs/package-managers> (pnpm 11 is listed as supported)
 - <https://vercel.com/docs/deployment-protection>
+
+## Deploying to production
+
+1. If the change has a migration, apply it first: `supabase migration list --linked`, then `supabase db push`. The command never touches the production database.
+2. On `main`, clean and pulled: `pnpm run deploy`.
+
+It refuses unless the branch is `main`, there are no uncommitted or untracked files, `HEAD` equals `origin/main`, Node matches `.nvmrc`, the folder is linked to Vercel (`.vercel/project.json`, from `vercel link`) and Docker is running. It then runs every check on a fresh export of that commit (`docs/testing.md`, "The full run"), repeats the Git checks, and uploads a second fresh export of the same commit with `vercel deploy --prod --meta gitCommitSha=<sha>`. Vercel builds it with the Production variables. Each deploy is logged in `.vercel/deployments.log` (local, not committed).
+
+If a check fails, nothing is deployed. If the upload or the Vercel build fails, **it may or may not be live**: look at the Vercel dashboard.
+
+`pnpm run deploy -- --check` runs the checks on the current commit and deploys nothing.
+
+A changed environment variable also goes live with the next `pnpm run deploy`.
+
+### Decision and accepted risks (owner, 2026-12-17)
+
+CI, preview deployments and branch protection were replaced by this command so the repo can be private and stay free. Accepted:
+
+- Anyone with write access can push to `main` unchecked. Today that is only the owner.
+- The checks run on the owner's laptop, on macOS only. Nothing independent re-runs them.
+- A manual `vercel deploy --prod`, or a Redeploy in the dashboard, bypasses the checks.
+- GitHub secret scanning and push protection are not available on a private Free repo.
+
+Revisit all of this if someone else gets write access.
 
 ## Hosted Supabase
 
