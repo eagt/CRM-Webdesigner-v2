@@ -127,17 +127,20 @@ async function removeTestMedia(stack: LocalStack) {
   const bucket = createClient(stack.apiUrl, stack.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   }).storage.from("media");
-  const prefix = `org/${E2E_ORGANISATION_ID}`;
-  const { data: folders } = await bucket.list(prefix, { limit: 1000 });
-  for (const folder of folders ?? []) {
-    const { data: files } = await bucket.list(`${prefix}/${folder.name}`, {
-      limit: 1000,
-    });
-    const paths = (files ?? []).map(
-      (file) => `${prefix}/${folder.name}/${file.name}`,
+  // Folders have no id. Files lie under `project/<project id>/<unique>/`.
+  async function filesUnder(folder: string): Promise<string[]> {
+    const { data } = await bucket.list(folder, { limit: 1000 });
+    const nested = await Promise.all(
+      (data ?? []).map((entry) =>
+        entry.id
+          ? [`${folder}/${entry.name}`]
+          : filesUnder(`${folder}/${entry.name}`),
+      ),
     );
-    if (paths.length > 0) await bucket.remove(paths);
+    return nested.flat();
   }
+  const paths = await filesUnder(`org/${E2E_ORGANISATION_ID}`);
+  if (paths.length > 0) await bucket.remove(paths);
 }
 
 export async function removeTestOrganisation(stack: LocalStack) {

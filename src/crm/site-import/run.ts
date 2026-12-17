@@ -251,7 +251,13 @@ export async function importSite(
     url = importAddress(parsed.data.address);
     if (deps.store) store = deps.store;
     else if (deps.apiUrl) {
-      store = supabaseMediaStore(personDb, actor.organisationId, deps.apiUrl);
+      store = supabaseMediaStore(
+        personDb,
+        actor.organisationId,
+        actor.projectId,
+        deps.apiUrl,
+        actor.db,
+      );
     } else throw new Error("No storage address");
     const { limits } = await getOrganisationSettings(
       actor.db,
@@ -300,6 +306,7 @@ export async function importSite(
 
     const media = await importScrapedMedia({
       organisationId: actor.organisationId,
+      projectId: actor.projectId,
       store,
       limitBytes,
       ...(deps.network ?? {}),

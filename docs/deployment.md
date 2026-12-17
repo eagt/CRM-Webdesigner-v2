@@ -43,6 +43,8 @@ Revisit all of this if someone else gets write access.
 
 ## Hosted Supabase
 
+- **Media files from before X.3c:** which project may list a file named `org/<organisation>/<unique>/...` is recorded by `private.claim_legacy_media()`. The migration runs it, and it can be run again (`supabase db query --linked "select private.claim_legacy_media();"`) for files the previous app version stored between the migration and the deploy. It never changes a file that already has a project.
+
 - **Plan:** Free, on the owner's organisation, created directly on supabase.com (not through Vercel). Project `crm-webdesigner`, ref `<project-ref>`, region eu-west-1.
 - **Linked and migrated (P1.5b, 2026-11-26):** `supabase link --project-ref <project-ref>` was run by the owner (the database password never leaves their terminal), then `supabase db push` applied `20261125233647_rls_baseline`, `20261126133826_core_tables` and `20261126140400_organisation_settings`. (P1.5c later pushed `20261126145312_keepalive` and P1.6 pushed `20261126154500_create_site_function` the same way, each after a `--dry-run` that listed only that migration.) The link is stored in `supabase/.temp/` (git-ignored), so every clone must run `supabase link` itself. **Never run `supabase db reset --linked`**, and `pnpm test:integration` only resets the local stack.
 - **Seed rows:** `supabase db push` does not run `supabase/seed.sql`. Its two rows (organisation #1 `Agency`, id `00000000-0000-4000-8000-000000000001`, then its `organisation_settings` row) were inserted with `supabase db query --linked -f supabase/seed.sql`. The file is idempotent (`on conflict do nothing`), so it can be re-run. A later migration that needs more seed data on the hosted project must say so in the task.

@@ -865,11 +865,13 @@ export type Database = {
           unfinished: number
         }[]
       }
+      can_read_media: { Args: { name: string }; Returns: boolean }
       can_view_project: {
         Args: { org: string; project: string }
         Returns: boolean
       }
       can_view_site: { Args: { site: string }; Returns: boolean }
+      can_write_media: { Args: { name: string }; Returns: boolean }
       claim_email_outbox: {
         Args: {
           batch_size: number
@@ -921,6 +923,7 @@ export type Database = {
       is_org_member: { Args: { org: string }; Returns: boolean }
       keepalive: { Args: never; Returns: string }
       media_object_org: { Args: { name: string }; Returns: string }
+      media_object_project: { Args: { name: string }; Returns: string }
       member_role: { Args: { org: string; person: string }; Returns: string }
       spec_content_keys: { Args: { spec: Json }; Returns: string[] }
       spec_nav_count: { Args: { list: string; spec: Json }; Returns: number }

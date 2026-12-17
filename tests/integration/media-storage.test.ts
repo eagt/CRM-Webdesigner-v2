@@ -19,7 +19,9 @@ import { prepareUploads, orgStorageUsage } from "@/crm/media/uploads";
 import { putToSignedUrl } from "@/crm/media/send";
 import { serviceDb } from "../helpers/supabase";
 
-// P4.4: storage RLS for the `media` bucket. Every role of organisation A, a
+// P4.4: storage RLS for the `media` bucket, on the files of one project that
+// the team member and the client are on (X.3c; the per-project rules are in
+// `media-project-scope.test.ts`). Every role of organisation A, a
 // user of organisation B, and escape attempts through the object name. The
 // fixture's two organisations are inserted into the real `organisations` and
 // `memberships` tables for this file and removed again.
@@ -36,7 +38,10 @@ const B = ORG_IDS.B;
 const PNG = new Blob([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], {
   type: "image/png",
 });
-const name = (org: string, file: string) => `org/${org}/t/${file}`;
+const PROJECT_B = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
+const folder = (org: string) =>
+  `org/${org}/project/${org === A ? PROJECT_A : PROJECT_B}/t`;
+const name = (org: string, file: string) => `${folder(org)}/${file}`;
 
 async function upload(persona: PersonaKey, path: string) {
   const db = await signInAs(persona);
@@ -64,19 +69,30 @@ beforeAll(async () => {
       "insert into public.projects (id, organisation_id, name) values ($1, $2, $3)",
       [PROJECT_A, A, "Media test"],
     );
+    await db.query(
+      "insert into public.projects (id, organisation_id, name) values ($1, $2, $3)",
+      [PROJECT_B, B, "Media test"],
+    );
+    await db.query(
+      `insert into public.project_assignments (organisation_id, project_id, user_id)
+       values ($1, $2, $3), ($1, $2, $4)`,
+      [A, PROJECT_A, userId("team"), userId("client")],
+    );
   });
 }, 60_000);
 
 afterAll(async () => {
   const admin = serviceClient();
   for (const org of [A, B]) {
-    const { data } = await admin.storage
-      .from(MEDIA_BUCKET)
-      .list(`org/${org}/t`);
-    const paths = (data ?? []).map((o) => `org/${org}/t/${o.name}`);
+    const { data } = await admin.storage.from(MEDIA_BUCKET).list(folder(org));
+    const paths = (data ?? []).map((o) => name(org, o.name));
     if (paths.length) await admin.storage.from(MEDIA_BUCKET).remove(paths);
   }
   await withPg(async (db) => {
+    await db.query(
+      "delete from public.project_assignments where organisation_id = any($1)",
+      [[A, B]],
+    );
     await db.query(
       "delete from public.projects where organisation_id = any($1)",
       [[A, B]],
@@ -132,7 +148,7 @@ describe("uploads", () => {
     expect(error).not.toBeNull();
     const { data } = await serviceClient()
       .storage.from(MEDIA_BUCKET)
-      .list(`org/${A}/t`);
+      .list(folder(A));
     expect(data?.map((o) => o.name)).not.toContain("client.png");
   });
 
@@ -172,12 +188,12 @@ describe("uploads", () => {
   });
 
   it("a dot segment is normalised by the API into the same prefix, never out of it", async () => {
-    const { data, error } = await upload("admin", `org/${A}/t/./dot.png`);
+    const { data, error } = await upload("admin", `${folder(A)}/./dot.png`);
     expect(error).toBeNull();
     expect(data?.path.startsWith(`org/${A}/`)).toBe(true);
     await serviceClient()
       .storage.from(MEDIA_BUCKET)
-      .remove([`org/${A}/t/dot.png`]);
+      .remove([name(A, "dot.png")]);
   });
 
   it("the bucket refuses SVG and a file over its type list", async () => {
@@ -194,12 +210,12 @@ describe("uploads", () => {
 
 describe("listing and reading through the API", () => {
   it.each(["admin", "team", "client"] as const)(
-    "%s lists their organisation's files",
+    "%s lists their project's files",
     async (who) => {
       const db = await signInAs(who);
       const { data, error } = await db.storage
         .from(MEDIA_BUCKET)
-        .list(`org/${A}/t`);
+        .list(folder(A));
       expect(error).toBeNull();
       expect(data?.map((o) => o.name)).toContain("admin.png");
     },
@@ -207,16 +223,16 @@ describe("listing and reading through the API", () => {
 
   it("another organisation's admin sees nothing of A", async () => {
     const db = await signInAs("outsider");
-    const { data } = await db.storage.from(MEDIA_BUCKET).list(`org/${A}/t`);
+    const { data } = await db.storage.from(MEDIA_BUCKET).list(folder(A));
     expect(data ?? []).toHaveLength(0);
-    const own = await db.storage.from(MEDIA_BUCKET).list(`org/${B}/t`);
+    const own = await db.storage.from(MEDIA_BUCKET).list(folder(B));
     expect(own.data?.map((o) => o.name)).toContain("b.png");
   });
 
   it("nobody signed in lists nothing", async () => {
     const { data } = await anonClient()
       .storage.from(MEDIA_BUCKET)
-      .list(`org/${A}/t`);
+      .list(folder(A));
     expect(data ?? []).toHaveLength(0);
   });
 
@@ -238,7 +254,7 @@ describe("changing and removing", () => {
     expect(data ?? []).toHaveLength(0);
     const { data: still } = await serviceClient()
       .storage.from(MEDIA_BUCKET)
-      .list(`org/${A}/t`);
+      .list(folder(A));
     expect(still?.map((o) => o.name)).toContain("admin.png");
   });
 
@@ -289,7 +305,7 @@ describe("prepareUploads (the server step) against the real bucket", () => {
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     for (const item of outcome.uploads) {
-      expect(item.path.startsWith(`org/${A}/`)).toBe(true);
+      expect(item.path.startsWith(`org/${A}/project/${PROJECT_A}/`)).toBe(true);
       const sent = await putToSignedUrl(item.signedUrl, PNG);
       expect(sent.ok).toBe(true);
       expect((await fetch(item.publicUrl)).status).toBe(200);
@@ -352,6 +368,7 @@ describe("prepareUploads (the server step) against the real bucket", () => {
     const before = await orgStorageUsage(serviceDb(), A);
     const path = buildMediaPath({
       organisationId: A,
+      projectId: PROJECT_A,
       fileName: "u.png",
       contentType: "image/png",
       unique: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",

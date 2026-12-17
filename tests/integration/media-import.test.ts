@@ -35,14 +35,22 @@ import { publicResolver } from "../scrape/net";
 
 const A = ORG_IDS.A;
 const B = ORG_IDS.B;
+const PROJECT_A = "aaaaaaaa-7444-4444-8444-aaaaaaaaaaaa";
+const PROJECT_B = "bbbbbbbb-7444-4444-8444-bbbbbbbbbbbb";
 const written: string[] = [];
 let n = 0;
 const unique = () => `0000aaaa-0000-4000-8000-${String(++n).padStart(12, "0")}`;
 const asDb = (client: SupabaseClient) =>
   client as unknown as SupabaseClient<Database>;
 
-function store(client: SupabaseClient, org = A) {
-  const inner = supabaseMediaStore(asDb(client), org, supabaseConfig().apiUrl);
+function store(client: SupabaseClient, org = A, project = PROJECT_A) {
+  const inner = supabaseMediaStore(
+    asDb(client),
+    org,
+    project,
+    supabaseConfig().apiUrl,
+    asDb(serviceClient()),
+  );
   return {
     ...inner,
     async put(path: string, bytes: Uint8Array<ArrayBuffer>, type: string) {
@@ -68,6 +76,16 @@ beforeAll(async () => {
         [ORG_IDS[p.org], userId(p.key), p.role],
       );
     }
+    await db.query(
+      `insert into public.projects (id, organisation_id, name)
+       values ($1, $2, 'Media import test'), ($3, $4, 'Media import test')`,
+      [PROJECT_A, A, PROJECT_B, B],
+    );
+    await db.query(
+      `insert into public.project_assignments (organisation_id, project_id, user_id)
+       values ($1, $2, $3), ($1, $2, $4)`,
+      [A, PROJECT_A, userId("team"), userId("client")],
+    );
   });
 }, 60_000);
 
@@ -76,6 +94,14 @@ afterAll(async () => {
     await serviceClient().storage.from(MEDIA_BUCKET).remove(written);
   }
   await withPg(async (db) => {
+    await db.query(
+      "delete from public.project_assignments where organisation_id = any($1)",
+      [[A, B]],
+    );
+    await db.query(
+      "delete from public.projects where organisation_id = any($1)",
+      [[A, B]],
+    );
     await db.query(
       "delete from public.memberships where organisation_id = any($1)",
       [[A, B]],
@@ -87,7 +113,8 @@ afterAll(async () => {
   await teardownRlsFixture();
 }, 60_000);
 
-const path = (org: string, file: string) => `org/${org}/${unique()}/${file}`;
+const path = (org: string, file: string) =>
+  `org/${org}/project/${PROJECT_A}/${unique()}/${file}`;
 
 describe("supabaseMediaStore against the real bucket", () => {
   it.each(["admin", "team"] as const)(
@@ -187,7 +214,7 @@ describe("supabaseMediaStore.remove against the real bucket", () => {
 
   it("an admin of another organisation's store refuses the path before asking", async () => {
     const at = await stored("keep-other-org.png");
-    const s = store(await signInAs("outsider"), B);
+    const s = store(await signInAs("outsider"), B, PROJECT_B);
     expect(await s.remove([at])).toEqual([]);
     expect(await served(at)).toBe(200);
   });
@@ -203,6 +230,7 @@ describe("supabaseMediaStore.remove against the real bucket", () => {
     const s = store(await signInAs("admin"));
     const result = await importScrapedMedia({
       organisationId: A,
+      projectId: PROJECT_A,
       store: s,
       limitBytes: 50 * 1024 * 1024,
       fetch: picturesFetch,
@@ -227,6 +255,7 @@ describe("importScrapedMedia with the real bucket", () => {
     const mapped = bakeryMapped();
     const result = await importScrapedMedia({
       organisationId: A,
+      projectId: PROJECT_A,
       store: store(await signInAs("admin")),
       limitBytes: 50 * 1024 * 1024,
       fetch: fakeFetch,
@@ -243,7 +272,7 @@ describe("importScrapedMedia with the real bucket", () => {
     for (const item of result.spec.mediaLibrary) {
       expect(item.licenceNote).toMatch(/^Imported from source: https:\/\//);
       const url = item.kind === "image" ? item.url : "";
-      expect(url).toContain(`/media/org/${A}/`);
+      expect(url).toContain(`/media/org/${A}/project/${PROJECT_A}/`);
       expect((await fetch(url)).status).toBe(200);
     }
   });
@@ -252,6 +281,7 @@ describe("importScrapedMedia with the real bucket", () => {
     const mapped = bakeryMapped();
     const result = await importScrapedMedia({
       organisationId: A,
+      projectId: PROJECT_A,
       store: store(await signInAs("client")),
       limitBytes: 50 * 1024 * 1024,
       fetch: fakeFetch,

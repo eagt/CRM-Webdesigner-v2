@@ -292,7 +292,7 @@ export function canRestore(rights: SaveRights): boolean {
 
 /** What `loadSaveRights` found. */
 export type LoadedRights =
-  | { kind: "ok"; rights: SaveRights }
+  | { kind: "ok"; projectId: string; rights: SaveRights }
   /** The site is not in this organisation (or not at all). */
   | { kind: "no-site" }
   /** The person is not a member of the organisation. */
@@ -325,6 +325,7 @@ export async function loadSaveRights(
   if (!access) return { kind: "no-member" };
   return {
     kind: "ok",
+    projectId: site.data.project_id,
     rights: {
       role: access.role,
       assigned: access.assigned,

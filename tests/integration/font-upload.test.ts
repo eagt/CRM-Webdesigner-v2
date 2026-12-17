@@ -99,6 +99,9 @@ it("enforces role, project and design permission at upload", async () => {
   );
   expect(result.ok).toBe(true);
   if (!result.ok) return;
+  expect(result.file.path).toMatch(
+    new RegExp(`^org/${org}/project/${project}/[0-9a-f-]{36}/font\\.woff2$`),
+  );
   const current = await getSite(db, { organisationId: org, siteId });
   const spec = structuredClone(current.current.spec);
   spec.design.tokens.fonts.heading = {

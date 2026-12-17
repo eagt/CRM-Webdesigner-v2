@@ -26,7 +26,12 @@ import {
 import type { SiteSpec } from "@/spec";
 import type { Database } from "@/types/database.types";
 import { checkUpload, FREE_STORAGE_BYTES } from "./limits";
-import { buildMediaPath, isOrgPath, MEDIA_BUCKET, publicUrl } from "./paths";
+import {
+  buildMediaPath,
+  isProjectPath,
+  MEDIA_BUCKET,
+  publicUrl,
+} from "./paths";
 import { orgStorageUsage } from "./uploads";
 
 /**
@@ -36,7 +41,7 @@ import { orgStorageUsage } from "./uploads";
  * source's pictures are tried in order, at most `maxTriesPerSlot`: fetched
  * with the scraper's limits (`fetchPicture`), checked as an upload is
  * (`checkUpload`, the organisation's file limit, the free 1 GB), stored under
- * the organisation's prefix as uploads are (`buildMediaPath`), added to the
+ * the project's prefix as uploads are (`buildMediaPath`), added to the
  * library with the licence note "Imported from source: <address>", and set in
  * the slot. A picture that fails is skipped and reported; the import goes on.
  *
@@ -76,16 +81,23 @@ export interface MediaStore {
   publicUrl(path: string): string;
 }
 
-/** The media bucket, written with `db`'s rights (a signed-in person's client: the storage policies decide). */
+/**
+ * The media bucket, for one project's files, written with `db`'s rights (a
+ * signed-in person's client: the storage policies decide). `usageDb` counts
+ * what the organisation stores: the server's client, because a person's own
+ * client does not see the files of projects they are not on.
+ */
 export function supabaseMediaStore(
   db: SupabaseClient<Database>,
   organisationId: string,
+  projectId: string,
   apiUrl: string,
+  usageDb: SupabaseClient<Database>,
 ): MediaStore {
   return {
-    used: () => orgStorageUsage(db, organisationId),
+    used: () => orgStorageUsage(usageDb, organisationId),
     async put(path, bytes, contentType) {
-      if (!isOrgPath(organisationId, path)) return false;
+      if (!isProjectPath(organisationId, projectId, path)) return false;
       try {
         const body = new Blob([bytes], {
           type: contentType,
@@ -99,7 +111,9 @@ export function supabaseMediaStore(
       }
     },
     async remove(paths) {
-      const own = paths.filter((path) => isOrgPath(organisationId, path));
+      const own = paths.filter((path) =>
+        isProjectPath(organisationId, projectId, path),
+      );
       if (own.length === 0) return [];
       const { data, error } = await db.storage.from(MEDIA_BUCKET).remove(own);
       if (error) throw error;
@@ -116,6 +130,8 @@ export const DEFAULT_IMPORT_TIME_BUDGET_MS = 45_000;
 
 export interface ImportMediaOptions {
   organisationId: string;
+  /** The project the site will belong to: the files go under it. */
+  projectId: string;
   store: MediaStore;
   /** Per file, in bytes: `uploadLimitBytes` of the organisation's setting. */
   limitBytes: number;
@@ -275,6 +291,7 @@ async function importInto(
     }
     const path = buildMediaPath({
       organisationId: options.organisationId,
+      projectId: options.projectId,
       fileName: fileWords(src) || "picture",
       contentType: picture.type,
       unique: unique(),
