@@ -58,17 +58,25 @@ Email is off until `EMAIL_PROVIDER` is set. Set these in Vercel (Production, and
 
 - **There is no `EMAIL_FROM`.** The sender comes from `organisation_settings`: `email_sender_name` (else `agency_name`) and `email_sender_address`. With no sender address nothing is sent. The address must be on a domain the provider has verified.
 - **Live check:** sign in as an administrator, open People and access (`/admin`), press "Send test email". It sends to your own address and then sends any queued emails that were waiting (retries). The page says in one sentence what happened and how many queued emails were sent, are waiting for a retry, or failed. No secret or raw provider error is shown.
-- Failed notification emails are retried on a timer (P6.5c, below), when the next notification is sent, or when the test button is pressed.
+- Failed notification emails are retried on a timer (below), when the next notification is sent, or when the test button is pressed.
 
-### Outbox timer (P6.5c)
+### Outbox timer (P6.5c, moved to Supabase Cron in X.26)
 
-A GitHub Actions workflow (`.github/workflows/email-outbox-drain.yml`) calls `POST /api/email/drain` every 15 minutes (at minutes 7, 22, 37 and 52). The route sends the queued emails that are due and returns only counts, for example `{"sent":0,"retry":0,"failed":0}`, or `{"status":"off"}` when `EMAIL_PROVIDER` is empty.
+A `pg_cron` job in the hosted database (`email-outbox-drain`, migration `20261217163000_email_outbox_cron`) calls `POST /api/email/drain` every 15 minutes (at minutes 7, 22, 37 and 52) through `pg_net`. The route sends the queued emails that are due and returns only counts, for example `{"sent":0,"retry":0,"failed":0}`, or `{"status":"off"}` when `EMAIL_PROVIDER` is empty.
 
-1. Make a long random value (for example `openssl rand -base64 32`). Do not paste it in chat or a file.
-2. Vercel, Settings, Environment Variables: add `OUTBOX_DRAIN_SECRET` for Production, mark it Sensitive, then redeploy.
-3. GitHub, Settings, Secrets and variables, Actions, New repository secret: `OUTBOX_DRAIN_SECRET` (the same value) and `APP_URL` (the app's address, `https://...`, no path).
-4. Run it by hand: `gh workflow run email-outbox-drain.yml`, then `gh run list --workflow=email-outbox-drain.yml` and `gh run view <id> --log`. A good run prints `HTTP status: 200` and the counts.
-5. A wrong or missing secret gives HTTP 401 and a red run. A server without `OUTBOX_DRAIN_SECRET` refuses every call, so it is never open.
+It needs three values. Never paste the secret in chat or a committed file.
 
-Limits: GitHub may delay or drop scheduled runs at busy times, and in a public repository it disables scheduled workflows after 60 days with no repository activity (re-enable them on the Actions tab). A red run is the signal; check your Actions notification settings.
+1. Vercel, Production: `OUTBOX_DRAIN_SECRET`, a long random value (`openssl rand -base64 32`), marked Sensitive. A new value applies only after a redeploy.
+2. Supabase Vault: `outbox_drain_secret`, the same value.
+3. Supabase Vault: `outbox_drain_url`, the app's address (`https://...`, no path).
+
+Without both Vault secrets the job does nothing, which is how a local database behaves.
+
+To check it, run these on the hosted project (`supabase db query --linked "..."`):
+
+- Did the job run: `select start_time, status from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'email-outbox-drain') order by start_time desc limit 5;`
+- What the app answered (kept for 6 hours): `select created, status_code, content, error_msg from net._http_response order by created desc limit 5;` A good call is `200` with the counts. `401` means the two copies of the secret differ.
+- Call it now: `select private.drain_email_outbox();`
+
+Limits: nobody is told when it fails (X.2 covers alerts). While a request waits in the `pg_net` queue, a role that can log in to the database can read the secret; the secret can only trigger a drain. Sources: <https://supabase.com/docs/guides/cron>, <https://supabase.com/docs/guides/database/extensions/pg_net>, <https://supabase.com/docs/guides/functions/schedule-functions>.
 - Provider used for the live test: Mailtrap Live Sending, free plan, domain verified, transactional stream. Check its limits on the Mailtrap pricing page before relying on it.
