@@ -41,16 +41,17 @@ export function EditorWithUploads({
   site,
   ...shell
 }: EditorWithUploadsProps) {
+  const siteId = site?.siteId;
   const mediaHost = useMemo(
     () =>
       browserMediaHost({
         maxUploadBytes,
         usedBytes,
-        prepare: prepareMediaUploadAction,
+        prepare: (request) =>
+          prepareMediaUploadAction(siteId ? { siteId } : null, request),
       }),
-    [maxUploadBytes, usedBytes],
+    [maxUploadBytes, usedBytes, siteId],
   );
-  const siteId = site?.siteId;
   const version = site?.version;
   const fontUpload = useMemo(
     () =>

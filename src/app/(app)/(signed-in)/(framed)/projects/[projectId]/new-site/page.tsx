@@ -15,7 +15,7 @@ async function Body({ params }: { params: Promise<{ projectId: string }> }) {
   return (
     <QuestionnaireScreen
       generate={generateCompanySiteAction.bind(null, projectId)}
-      prepareUpload={prepareMediaUploadAction}
+      prepareUpload={prepareMediaUploadAction.bind(null, { projectId })}
       autoSave
     />
   );

@@ -23,7 +23,7 @@ async function Body() {
   return (
     <QuestionnaireScreen
       generate={generateSiteAction}
-      prepareUpload={prepareMediaUploadAction}
+      prepareUpload={prepareMediaUploadAction.bind(null, null)}
       autoSave
     />
   );

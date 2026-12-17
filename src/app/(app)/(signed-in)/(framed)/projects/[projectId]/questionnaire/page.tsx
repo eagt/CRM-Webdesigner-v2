@@ -67,7 +67,12 @@ async function Body({
     <ClientQuestionnaire
       projectId={projectId}
       send={submitClientAnswersAction}
-      prepareUpload={prepareMediaUploadAction}
+      // Clients do not add files: they paste a link to their logo instead.
+      prepareUpload={
+        access.role === "client"
+          ? undefined
+          : prepareMediaUploadAction.bind(null, { projectId })
+      }
     />
   );
 }

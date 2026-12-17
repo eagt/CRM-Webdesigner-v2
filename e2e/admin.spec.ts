@@ -535,6 +535,15 @@ test("an administrator invites a client to a project; the client answers and the
     await expect(client.getByRole("heading", { level: 2 })).toHaveText(
       step.heading,
     );
+    if (step.id === "brand") {
+      // X.3b: a client does not add files; the logo is a link for them.
+      await expect(
+        client.getByText(/Uploading is not available here/),
+      ).toBeVisible();
+      await expect(
+        client.getByRole("button", { name: "Upload Logo" }),
+      ).toHaveCount(0);
+    }
     await step.fill(client);
     await next(client);
   }

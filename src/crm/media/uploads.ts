@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/types/database.types";
+import type { GenerationActor } from "../generation/actor";
+import { mayStartWriting } from "../generation/permission";
+import { loadSaveRights } from "../save-permission";
 import { getOrganisationSettings } from "../organisation-settings-repository";
 import {
   FREE_STORAGE_BYTES,
@@ -16,6 +19,11 @@ import { MEDIA_BUCKET, buildMediaPath, orgPrefix } from "./paths";
  * goes: it says what it wants to send, and this returns a one-use signed
  * address for a path built here from the actor's own organisation. The
  * limits are checked here too, not only in the form.
+ *
+ * The person is checked first (X.3b): a signed address is made with the
+ * server's key, which the storage policies do not apply to, so only an
+ * administrator or a team member assigned to the project the files are for
+ * is given one. Never a client.
  *
  * Until sign-in exists (P5.1) the browser has no session of its own, so it
  * cannot upload under the storage policies. A signed address made by the
@@ -56,9 +64,42 @@ export type PrepareOutcome =
   | { ok: true; uploads: PreparedUpload[]; limitBytes: number }
   | { ok: false; reason: PrepareRefusal; limitBytes?: number; file?: number };
 
-export interface MediaActor {
-  db: SupabaseClient<Database>;
-  organisationId: string;
+/** What the files are for: a site, a project, or (`null`) the actor's own project. */
+const uploadTargetSchema = z.union([
+  z.strictObject({ siteId: z.uuid() }),
+  z.strictObject({ projectId: z.uuid() }),
+  z.null(),
+]);
+
+export type UploadTarget = z.infer<typeof uploadTargetSchema>;
+
+async function mayUpload(
+  actor: GenerationActor,
+  target: unknown,
+): Promise<boolean> {
+  const parsed = uploadTargetSchema.safeParse(target);
+  if (!parsed.success) return false;
+  const person = {
+    organisationId: actor.organisationId,
+    userId: actor.authorId,
+  };
+  try {
+    if (parsed.data && "siteId" in parsed.data) {
+      const loaded = await loadSaveRights(actor.db, {
+        ...person,
+        siteId: parsed.data.siteId,
+      });
+      if (loaded.kind !== "ok") return false;
+      const { role, assigned } = loaded.rights;
+      return role === "admin" || (role === "team" && assigned);
+    }
+    return await mayStartWriting(actor.db, {
+      ...person,
+      projectId: parsed.data?.projectId ?? actor.projectId,
+    });
+  } catch {
+    return false;
+  }
 }
 
 /** Bytes stored under the organisation's prefix (one level of folders deep, as `buildMediaPath` makes them). */
@@ -91,13 +132,16 @@ export async function orgStorageUsage(
 }
 
 export async function prepareUploads(
-  actor: MediaActor,
+  actor: GenerationActor,
+  target: unknown,
   request: unknown,
   apiUrl: string,
 ): Promise<PrepareOutcome> {
   const parsed = prepareRequestSchema.safeParse(request);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const { kind, files } = parsed.data;
+
+  if (!(await mayUpload(actor, target))) return { ok: false, reason: "failed" };
 
   let limitBytes: number;
   try {

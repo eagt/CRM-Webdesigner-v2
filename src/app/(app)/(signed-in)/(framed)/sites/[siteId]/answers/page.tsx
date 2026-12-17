@@ -38,7 +38,7 @@ async function StoredAnswers({
       answers={answers}
       host={{ read: readAnswersAction, save: saveAnswersAction }}
       generate={generateSiteAction}
-      prepareUpload={prepareMediaUploadAction}
+      prepareUpload={prepareMediaUploadAction.bind(null, { siteId })}
     />
   );
 }
