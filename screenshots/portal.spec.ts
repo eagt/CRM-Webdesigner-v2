@@ -71,6 +71,17 @@ test("a project: the preview, the pages and the versions", async ({ page }) => {
   ).toEqual([]);
 });
 
+test("the same project for a team member and for a client", async ({
+  page,
+}) => {
+  for (const state of ["project-team", "project-client"]) {
+    await open(page, state);
+    await expect(page.frameLocator("iframe").locator("main")).toBeVisible();
+    await settled(page);
+    await shotPanel(page, state);
+  }
+});
+
 test("an older version, a project with no site, and a refusal", async ({
   page,
 }) => {

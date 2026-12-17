@@ -36,6 +36,12 @@ describe("SignedInShell header", () => {
     },
   );
 
+  it("shows the email on its own, with no 'Signed in as' before it", async () => {
+    await header("admin");
+    expect(screen.getByText("a@local.test").textContent).toBe("a@local.test");
+    expect(document.body.textContent).not.toMatch(/signed in as/i);
+  });
+
   it("links an administrator to the AI service settings", async () => {
     const nav = await header("admin");
     const link = Array.from(nav.querySelectorAll("a")).find(

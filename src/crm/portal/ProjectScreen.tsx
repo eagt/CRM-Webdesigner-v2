@@ -17,7 +17,10 @@ import { NotesPanel } from "../review/NotesPanel";
 import type { AddNoteOutcome, ProjectNote } from "../review/notes";
 import { FeedPanel } from "../review/FeedPanel";
 import type { FeedItem } from "../review/feed";
+import type { Role } from "@/crm/auth/membership";
+import { CompanyHeader } from "./CompanyHeader";
 import { SitePreview } from "./SitePreview";
+import { SiteTabs } from "./SiteTabs";
 import { PORTAL } from "./strings";
 
 export interface ProjectScreenProps {
@@ -28,10 +31,10 @@ export interface ProjectScreenProps {
   /** Whether the viewer can open the questionnaire (a project with no site yet). */
   questionnaireHref?: string;
   /**
-   * For the team, never a client (P3.15): links to the site's editor and
-   * answers, and, while it has only its saved answers, to write it.
+   * Who is looking. The team and the administrator get the company's and the
+   * site's buttons (P3.15, X.25); a client, the default, gets none of them.
    */
-  teamTools?: boolean;
+  role?: Role;
   /** With this, the preview takes comments (P6.2); without, it only shows. */
   review?: {
     threads: CommentThread[];
@@ -68,13 +71,13 @@ function when(iso: string): string {
   return Number.isNaN(date.getTime()) ? "" : `${dateFormat.format(date)} UTC`;
 }
 
-/** One project: the site's preview and its version history, read only (P6.1). */
+/** One project: its sites, the selected site's preview and its version history (P6.1, X.25). */
 export function ProjectScreen({
   outcome,
   page,
   sectionCss,
   questionnaireHref,
-  teamTools = false,
+  role = "client",
   review,
   reviewState,
   notes,
@@ -103,6 +106,8 @@ export function ProjectScreen({
   if (!site) {
     return (
       <>
+        <CompanyHeader project={project} role={role} />
+        <SiteTabs projectId={project.id} sites={sites} role={role} />
         <p className={authStyles.intro}>{PORTAL.noSite}</p>
         {questionnaireHref ? (
           <Link href={questionnaireHref} className={authStyles.link}>
@@ -130,37 +135,48 @@ export function ProjectScreen({
     href: projectHref(project.id, choice({ page: p.slug || undefined })),
   }));
   const isOld = site.shownVersion !== site.latestVersion;
+  const siteNumber = sites.findIndex((s) => s.id === site.id) + 1;
   return (
     <>
-      {teamTools ? (
+      <CompanyHeader project={project} siteId={site.id} role={role} />
+      <SiteTabs
+        projectId={project.id}
+        sites={sites}
+        selectedId={site.id}
+        role={role}
+      />
+      {role !== "client" ? (
         <section aria-label={PORTAL.tools.title} className={styles.tools}>
-          <p>
+          <h2 className={styles.siteHeading}>
             {siteIsWritten(site.spec)
-              ? PORTAL.tools.written
-              : PORTAL.tools.answersOnly}
-          </p>
-          <div className={styles.toolLinks}>
+              ? PORTAL.tools.written(siteNumber)
+              : PORTAL.tools.noText(siteNumber)}
+          </h2>
+          <div className={styles.actionRow}>
             {siteIsWritten(site.spec) ? null : (
               <Link
                 href={`/sites/${site.id}/continue`}
-                className={authStyles.link}
+                className={styles.solidButton}
               >
                 {PORTAL.tools.writeSite}
               </Link>
             )}
-            <Link href={`/sites/${site.id}/editor`} className={authStyles.link}>
+            <Link
+              href={`/sites/${site.id}/editor`}
+              className={styles.solidButton}
+            >
               {PORTAL.tools.openEditor}
             </Link>
             <Link
               href={`/sites/${site.id}/answers`}
-              className={authStyles.link}
+              className={styles.dashedButton}
             >
               {PORTAL.tools.editAnswers}
             </Link>
             {readSourceUrl(site.spec.source) ? (
               <Link
                 href={`/sites/${site.id}/import-again`}
-                className={authStyles.link}
+                className={styles.dashedButton}
               >
                 {PORTAL.tools.importAgain}
               </Link>
@@ -168,28 +184,10 @@ export function ProjectScreen({
           </div>
         </section>
       ) : null}
-      <p className={styles.readOnly}>{PORTAL.readOnly}</p>
       {outcome.versionMissing ? (
         <p role="status" className={authStyles.hint}>
           {PORTAL.versionMissing}
         </p>
-      ) : null}
-      {sites.length > 1 ? (
-        <nav aria-label={PORTAL.siteChoice}>
-          <ul className={styles.pageLinks}>
-            {sites.map((s, index) => (
-              <li key={s.id}>
-                <Link
-                  href={projectHref(project.id, { site: s.id })}
-                  className={authStyles.link}
-                  aria-current={s.id === site.id ? "page" : undefined}
-                >
-                  {PORTAL.siteLabel(index + 1)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
       ) : null}
       {isOld ? (
         <p role="status" className={styles.oldNotice}>

@@ -2,8 +2,8 @@
 export const PORTAL = {
   tools: {
     title: "Site tools",
-    written: "The site is written.",
-    answersOnly: "Your answers are saved. The site has no text yet.",
+    written: (n: number) => `Site ${n} is written`,
+    noText: (n: number) => `Site ${n} has no text yet`,
     openEditor: "Open the Editor",
     editAnswers: "Edit Answers",
     writeSite: "Write My Site",
@@ -72,5 +72,4 @@ export const PORTAL = {
     "That version does not exist, so the latest version is shown instead.",
   historyTruncated: (n: number) => `Only the newest ${n} versions are listed.`,
   noSummary: "No description",
-  readOnly: "Read only: you can look, you cannot change anything here.",
 } as const;

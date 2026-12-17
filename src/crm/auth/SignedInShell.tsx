@@ -50,9 +50,7 @@ export async function SignedInShell({ children }: { children: ReactNode }) {
           ) : null}
         </nav>
         <div className={styles.who}>
-          <span>
-            Signed in as {user.email ?? "an account without an email"}
-          </span>
+          <span>{user.email ?? "an account without an email"}</span>
           <form action={signOutAction} className={styles.signOut}>
             <button type="submit" className={styles.secondaryButton}>
               Sign Out

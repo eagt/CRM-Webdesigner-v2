@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import authStyles from "@/crm/auth/auth.module.css";
 import { ProjectScreen } from "@/crm/portal/ProjectScreen";
-import { CompanyActions } from "@/crm/portal/CompanyActions";
 import { loadProjectView } from "@/crm/portal/projects";
 import { PORTAL } from "@/crm/portal/strings";
 import {
@@ -23,7 +22,7 @@ import { readSectionCss } from "@/renderer/section-css";
 /**
  * One project, for a person who may look at it (P6.1): `/projects/<id>`, with
  * `?page=<slug>`, `?version=<n>` and `?site=<id>` to choose what is shown.
- * Read only. A project the person may not see answers exactly like one that
+ * A project the person may not see answers exactly like one that
  * does not exist. Kept out of search engines.
  */
 export const metadata: Metadata = {
@@ -84,19 +83,11 @@ async function Body({
   const feed = outcome.ok ? await listFeed(viewer, { projectId }) : null;
   return (
     <>
-      <h1 className={authStyles.title}>
-        {outcome.ok ? outcome.project.name : PORTAL.listTitle}
-      </h1>
-      {outcome.ok ? (
-        <CompanyActions
-          projectId={projectId}
-          siteId={outcome.site?.id}
-          role={viewer.role}
-        />
-      ) : null}
+      {outcome.ok ? null : (
+        <h1 className={authStyles.title}>{PORTAL.listTitle}</h1>
+      )}
       <ProjectScreen
-        // The team's links to the site's editor and answers; never a client's.
-        teamTools={viewer.role !== "client"}
+        role={viewer.role}
         reviewState={
           reviewStatus?.ok
             ? {
