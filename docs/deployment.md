@@ -30,6 +30,10 @@ If a check fails, nothing is deployed. If the upload or the Vercel build fails, 
 
 A changed environment variable also goes live with the next `pnpm run deploy`.
 
+### Security headers (X.3d)
+
+Set in `src/app/security-headers.ts` and fixed at build time. After a change to them, check production with `curl -sI https://<app address>/sign-in`. `Strict-Transport-Security` is sent only by a Production build.
+
 ### Decision and accepted risks (owner, 2026-12-17)
 
 CI, preview deployments and branch protection were replaced by this command so the repo can be private and stay free. Accepted:
