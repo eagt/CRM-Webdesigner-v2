@@ -23,7 +23,7 @@ import { MEDIA_BUCKET, buildMediaPath, orgPrefix } from "./paths";
  * The person is checked first (X.3b): a signed address is made with the
  * server's key, which the storage policies do not apply to, so only an
  * administrator or a team member assigned to the project the files are for
- * is given one. Never a client.
+ * is given one. Never a client. The path is under that project (X.3c).
  *
  * Until sign-in exists (P5.1) the browser has no session of its own, so it
  * cannot upload under the storage policies. A signed address made by the
@@ -73,12 +73,13 @@ const uploadTargetSchema = z.union([
 
 export type UploadTarget = z.infer<typeof uploadTargetSchema>;
 
-async function mayUpload(
+/** The project the files go under, or `null` when the person may not upload for `target`. */
+async function uploadProject(
   actor: GenerationActor,
   target: unknown,
-): Promise<boolean> {
+): Promise<string | null> {
   const parsed = uploadTargetSchema.safeParse(target);
-  if (!parsed.success) return false;
+  if (!parsed.success) return null;
   const person = {
     organisationId: actor.organisationId,
     userId: actor.authorId,
@@ -89,20 +90,32 @@ async function mayUpload(
         ...person,
         siteId: parsed.data.siteId,
       });
-      if (loaded.kind !== "ok") return false;
+      if (loaded.kind !== "ok") return null;
       const { role, assigned } = loaded.rights;
-      return role === "admin" || (role === "team" && assigned);
+      return role === "admin" || (role === "team" && assigned)
+        ? loaded.projectId
+        : null;
     }
-    return await mayStartWriting(actor.db, {
-      ...person,
-      projectId: parsed.data?.projectId ?? actor.projectId,
-    });
+    const projectId = parsed.data?.projectId ?? actor.projectId;
+    return (await mayStartWriting(actor.db, { ...person, projectId }))
+      ? projectId
+      : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** Bytes stored under the organisation's prefix (one level of folders deep, as `buildMediaPath` makes them). */
+/**
+ * How deep a file can lie under `org/<organisation_id>`:
+ * `project/<project_id>/<unique>/<file>`. Files from before X.3c are two deep.
+ */
+const MAX_FOLDER_DEPTH = 3;
+
+/**
+ * Bytes stored under the organisation's prefix, over all its projects. `db`
+ * must be able to list all of them: the server's client, because a team
+ * member's own client only sees the projects they are on.
+ */
 export async function orgStorageUsage(
   db: SupabaseClient<Database>,
   organisationId: string,
@@ -110,25 +123,22 @@ export async function orgStorageUsage(
   const prefix = orgPrefix(organisationId);
   if (!prefix) return 0;
   const bucket = db.storage.from(MEDIA_BUCKET);
-  let total = 0;
-  const folders: string[] = [];
-  for (let offset = 0; offset < 5000; offset += 100) {
-    const { data } = await bucket.list(prefix.slice(0, -1), {
-      limit: 100,
-      offset,
-    });
-    if (!data || data.length === 0) break;
-    for (const entry of data) {
-      if (entry.id) total += Number(entry.metadata?.size ?? 0);
-      else folders.push(`${prefix}${entry.name}`);
+  async function under(folder: string, depth: number): Promise<number> {
+    let total = 0;
+    for (let offset = 0; offset < 5000; offset += 100) {
+      const { data } = await bucket.list(folder, { limit: 100, offset });
+      if (!data || data.length === 0) break;
+      for (const entry of data) {
+        if (entry.id) total += Number(entry.metadata?.size ?? 0);
+        else if (depth < MAX_FOLDER_DEPTH) {
+          total += await under(`${folder}/${entry.name}`, depth + 1);
+        }
+      }
+      if (data.length < 100) break;
     }
-    if (data.length < 100) break;
+    return total;
   }
-  for (const folder of folders) {
-    const { data } = await bucket.list(folder, { limit: 100 });
-    for (const entry of data ?? []) total += Number(entry.metadata?.size ?? 0);
-  }
-  return total;
+  return under(prefix.slice(0, -1), 0);
 }
 
 export async function prepareUploads(
@@ -141,7 +151,8 @@ export async function prepareUploads(
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const { kind, files } = parsed.data;
 
-  if (!(await mayUpload(actor, target))) return { ok: false, reason: "failed" };
+  const projectId = await uploadProject(actor, target);
+  if (!projectId) return { ok: false, reason: "failed" };
 
   let limitBytes: number;
   try {
@@ -181,6 +192,7 @@ export async function prepareUploads(
   for (const file of files) {
     const path = buildMediaPath({
       organisationId: actor.organisationId,
+      projectId,
       fileName: file.name,
       contentType: file.type,
       unique,

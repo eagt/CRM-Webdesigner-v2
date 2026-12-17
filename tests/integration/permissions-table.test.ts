@@ -678,7 +678,15 @@ describe("Another organisation: no user reads or writes its rows or files (POSTG
   it("files: media storage refuses another organisation's reads of the list, uploads, overwrites and removals (see media-storage.test.ts)", async () => {
     // The storage policies are exercised file by file in `media-storage.test.ts`
     // for every role. Here: the one cross-organisation case through this suite's users.
-    const name = `org/${orgA}/p58/${randomUUID()}.png`;
+    const projectId = randomUUID();
+    await withPg((pg) =>
+      pg.query(
+        "insert into public.projects (id, organisation_id, name) values ($1, $2, 'P5.8 files')",
+        [projectId, orgA],
+      ),
+    );
+    const folder = `org/${orgA}/project/${projectId}/p58`;
+    const name = `${folder}/${randomUUID()}.png`;
     const png = new Blob([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], {
       type: "image/png",
     });
@@ -691,7 +699,7 @@ describe("Another organisation: no user reads or writes its rows or files (POSTG
       const theirs = sessions.outsider.storage.from("media");
       expect(
         (
-          await theirs.upload(`org/${orgA}/p58/other.png`, png, {
+          await theirs.upload(`${folder}/other.png`, png, {
             contentType: "image/png",
           })
         ).error,
@@ -704,9 +712,9 @@ describe("Another organisation: no user reads or writes its rows or files (POSTG
           })
         ).error,
       ).not.toBeNull();
-      expect((await theirs.list(`org/${orgA}/p58`)).data ?? []).toEqual([]);
+      expect((await theirs.list(folder)).data ?? []).toEqual([]);
       await theirs.remove([name]);
-      const still = await admin.storage.from("media").list(`org/${orgA}/p58`);
+      const still = await admin.storage.from("media").list(folder);
       expect((still.data ?? []).map((o) => o.name)).toContain(
         name.split("/").pop(),
       );
@@ -715,13 +723,16 @@ describe("Another organisation: no user reads or writes its rows or files (POSTG
         (
           await sessions.client.storage
             .from("media")
-            .upload(`org/${orgA}/p58/client.png`, png, {
+            .upload(`${folder}/client.png`, png, {
               contentType: "image/png",
             })
         ).error,
       ).not.toBeNull();
     } finally {
       await admin.storage.from("media").remove([name]);
+      await withPg((pg) =>
+        pg.query("delete from public.projects where id = $1", [projectId]),
+      );
     }
   });
 });

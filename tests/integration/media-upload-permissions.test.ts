@@ -154,6 +154,25 @@ describe.each(Object.keys(targets) as (keyof typeof targets)[])(
 );
 
 describe("prepareUploads targets", () => {
+  it.each(Object.keys(targets) as (keyof typeof targets)[])(
+    "puts the files of %s under that project",
+    async (kind) => {
+      const { outcome } = await prepare("admin", targets[kind]());
+      if (!outcome.ok) throw new Error("refused");
+      expect(outcome.uploads[0]!.path).toMatch(
+        new RegExp(`^org/${org}/project/${project}/`),
+      );
+    },
+  );
+
+  it("takes the project from the site, not from the actor", async () => {
+    const { outcome } = await prepare("admin", { siteId: otherSite }, project);
+    if (!outcome.ok) throw new Error("refused");
+    expect(outcome.uploads[0]!.path).toMatch(
+      new RegExp(`^org/${org}/project/${otherProject}/`),
+    );
+  });
+
   it("refuses a team member a site of a project they are not on", async () => {
     expect(await prepare("team", { siteId: otherSite })).toEqual(refused);
   });

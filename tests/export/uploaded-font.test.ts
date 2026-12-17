@@ -53,6 +53,33 @@ describe("exporting an uploaded font", () => {
       ),
     ).toBe(true);
   });
+  it.each([
+    ["a file stored before X.3c", path, "22222222-2222-4222-8222-222222222222"],
+    [
+      "a file stored under its project",
+      "org/11111111-1111-4111-8111-111111111111/project/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444/font.woff2",
+      "44444444-4444-4444-8444-444444444444",
+    ],
+  ])("names the folder of %s by the file's own id", async (_l, at, id) => {
+    const raw = structuredClone(fixtureSpec("valid-small"));
+    raw.design.tokens.fonts.heading = {
+      family: "My Face",
+      source: "upload",
+      file: {
+        path: at,
+        url: `https://storage.example.invalid/storage/v1/object/public/media/${at}`,
+        licenceNote: "Licensed",
+      },
+    };
+    const pkg = await buildExportPackage(siteSpecSchema.parse(raw), {
+      sectionCss: [],
+      fontFetcher: mockFontFetcher(),
+      fetcher: { fetch: async () => bytes },
+    });
+    expect(pkg.fonts.map((f) => f.path)).toContain(
+      `fonts/uploads/my-face-${id}/font.woff2`,
+    );
+  });
   it("fails rather than shipping a corrupt uploaded font", async () => {
     await expect(
       buildExportPackage(spec(), {
