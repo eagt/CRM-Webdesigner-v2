@@ -807,10 +807,10 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Decisions: a team member gets "Create a Company" like an administrator, because X.18 (later than this task's text) lets them create one. Only a client is told to ask an administrator.
 - [x] **X.12** Questionnaire, Services step (owner change request, 2026-12-07): a red "Remove Service" button on the right; the description limit raised from 300 to 600 characters; a character count under each name and description; typing stops at the limit; pasted text over it is kept and the message gives the numbers; the intro states both limits.
 - [ ] **X.8** **(found in P7.8)** `screenshots/portal.spec.ts` flakes: twice in local runs on `main` (P7.7 at 360px: anti-aliasing on a few letters inside the preview frame; P7.8 at 1024px: "Failed to take two consecutive stable screenshots", 505 pixels changing between captures). Passed when run again both times. Try `settled()` from `screenshots/preview-frame.ts` there (see "Known flakes" in `docs/local-work-log.md`); read the diff images before regenerating any baseline.
-- [ ] **X.9** Local AI service timeout (found testing P8.6, 2026-12-07): a model on this machine was cut off at 60 s and asked again twice. It now gets 10 minutes, is not asked again after a timeout, and the screen says the AI took too long (`src/ai/local-fetch.ts`).
-  - Merged in #95. Left: the owner's check in the app. URL import and Import Again give a local model 10 minutes for the text, 15 in all (`aiBudgets`). A request over 10 minutes no longer blocks a second one for the same site (`IN_FLIGHT_MS`).
-- [ ] **X.10** Gemini through the OpenAI-compatible setting (found testing P8.7, 2026-12-07): an import was cut off by the token limit and a repair would have been refused. Fixed in `src/ai/openai-compatible.ts`.
-  - Merged in #95. Left: the owner's check in the app.
+- [x] **X.9** Local AI service timeout (found testing P8.6, 2026-12-07): a model on this machine was cut off at 60 s and asked again twice. It now gets 10 minutes, is not asked again after a timeout, and the screen says the AI took too long (`src/ai/local-fetch.ts`).
+  - Merged in #95. Owner's check 2026-12-17: passed (a local model answered after 2 minutes and was not cut off at 60 s; that import then failed for another reason, no usable answer after 3 calls). URL import and Import Again give a local model 10 minutes for the text, 15 in all (`aiBudgets`). A request over 10 minutes no longer blocks a second one for the same site (`IN_FLIGHT_MS`).
+- [x] **X.10** Gemini through the OpenAI-compatible setting (found testing P8.7, 2026-12-07): an import was cut off by the token limit and a repair would have been refused. Fixed in `src/ai/openai-compatible.ts`.
+  - Merged in #95. Owner's check 2026-12-17: passed (URL import of quotes.toscrape.com with Gemini on the free tier, saved as version 1).
 - [x] **X.11** URL import leaves legal pages to the client (owner decision, 2026-12-07).
   - Why: the import sends privacy, terms and similar pages to the AI as any other page, so they come out cut (source caps in `SCRAPE_LIMITS`) and reworded. That text is the client's own and sensitive; it must come from the client.
   - Build: do not fetch legal pages (privacy, terms, cookies, data processing and the like, recognised by address or link text; English first). Say so on the import screen before reading, and list what was skipped afterwards. Import Again does the same and keeps legal pages already added by hand. Decide where an old legal address redirects.
@@ -873,8 +873,8 @@ Agreed order of work (2026-12-17). Work top to bottom. When an item is done, tic
 **First: close what's open**
 
 - [x] 1. **Phase 10 close-out**: "Done when" checked; full suite green on `main` at `8e0bccc` (CI run 49835831141); tagged `phase-10-done` (2026-12-17).
-- [ ] 2. **X.9** Local AI timeout. Merged; needs the owner's check in the app.
-- [ ] 3. **X.10** Gemini import fix. Merged; needs the owner's check in the app.
+- [x] 2. **X.9** Local AI timeout. Checked by the owner in the app, 2026-12-17.
+- [x] 3. **X.10** Gemini import fix. Checked by the owner in the app, 2026-12-17.
 - [x] 4. **X.7** "No company yet" message. Create and archive were built in X.18.
 
 **Then: before publishing**
