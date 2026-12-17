@@ -786,7 +786,9 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 
 ## Cross-cutting (run alongside all phases)
 
-- [ ] **X.1** Resolve open questions (brief section 9): client edits plan gating, hosting model, paid plans. (Single vs multi-agency: decided, see tenancy decision at the top.)
+- [x] **X.1** Resolve open questions (brief section 9): client edits plan gating, hosting model, paid plans. (Single vs multi-agency: decided, see tenancy decision at the top.)
+  - Decisions (owner, 2026-12-17): hosted by us by default, export for clients who want their own hosting; client text edits opt-in per project; paid plans yes, designed later, not blocking Phase 11. Recorded in brief section 9; checklist in `docs/going_live.md`. Backups split out as **X.22**.
+- [ ] **X.22** Backup routine for the hosted database, stored outside Supabase, with a tested restore. Must be running before real client data goes in (see `docs/going_live.md`).
 - [ ] **X.2** Error monitoring and logging (e.g. Sentry).
 - [ ] **X.3** Security review before any public exposure (auth, RLS, SSRF, uploads, AI prompt injection from scraped content).
 - [ ] **X.4** Client billing and plans (after X.1 is decided). Billing records hang off the organisation, so a future agency-billing layer can sit above them.
@@ -880,7 +882,7 @@ Agreed order of work (2026-12-17). Work top to bottom. When an item is done, tic
 **Then: before publishing**
 
 - [ ] 5. **X.13** Add a page in the editor (legal pages). Needed before P11.1.
-- [ ] 6. **X.1** Open decisions: hosting model, client-edit gating, paid plans. Needs the owner; blocks P11.2.
+- [x] 6. **X.1** Open decisions: hosting model, client-edit gating, paid plans. Decided by the owner, 2026-12-17.
 
 **Phase 11: publishing**
 
@@ -889,7 +891,7 @@ Agreed order of work (2026-12-17). Work top to bottom. When an item is done, tic
 - [ ] 9. **P11.2** Hosting for published sites.
 - [ ] 10. **P11.4** SEO output and redirects.
 - [ ] 11. **X.3** Security review. Must be done before any site or domain is opened to the public.
-- [ ] 12. **X.2** Error monitoring (free tier only), running before the first live site.
+- [ ] 12. **X.2** Error monitoring (free tier only) and **X.22** backups, both running before the first live site.
 - [ ] 13. **P11.3** Custom domains.
 - [ ] 14. **P11.5** Client text edits.
 - [ ] 15. **P11.6** Approval queue for client edits. Then check Phase 11's "Done when" and tag `phase-11-done`.
