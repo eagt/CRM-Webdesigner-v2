@@ -17,6 +17,7 @@
     "test:screenshots:update": "playwright test --project=\"screenshot-*\" --update-snapshots",
     "test:integration": "vitest run --project integration",
     "test:all": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm test:integration && pnpm exec playwright test",
+    "deploy": "node tools/deploy/deploy.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:status": "supabase status",
