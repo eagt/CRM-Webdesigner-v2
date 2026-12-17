@@ -1,7 +1,7 @@
 "use server";
 
 import { resolveAiClient } from "../ai-provider-settings-repository";
-import { resolveGenerationActor } from "./actor";
+import { resolveGenerationActor, resolveNoCompany } from "./actor";
 import { actorForCompany } from "./company-actor";
 import { runGeneration } from "./run";
 import type { GenerationOutcome } from "./types";
@@ -18,6 +18,10 @@ export async function generateSiteAction(
   request: unknown,
 ): Promise<GenerationOutcome> {
   const actor = await resolveGenerationActor();
+  if (!actor) {
+    const code = await resolveNoCompany();
+    if (code) return { ok: false, code };
+  }
   return runGeneration(
     {
       actor,

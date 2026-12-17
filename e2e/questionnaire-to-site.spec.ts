@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import {
   blockOtherHosts,
@@ -13,6 +14,7 @@ import {
   seedTestOrganisation,
   startFakeAi,
   E2E_AUTHOR_ID,
+  E2E_ORGANISATION_ID,
   E2E_PROJECT_ID,
   type FakeAi,
   type LocalStack,
@@ -452,6 +454,55 @@ test("finishing the questionnaire saves the answers with no AI, and the site can
       .getByRole("region", { name: "Site tools" })
       .getByText("The site is written."),
   ).toBeVisible();
+  await context.close();
+});
+
+// X.7, last: it deletes (archives) the seeded company, which the tests above use.
+test("an administrator with no company is told to create one, creates it, and the questionnaire writes a site", async ({
+  browser,
+}) => {
+  const service = createClient(stack.apiUrl, stack.secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const archived = await service
+    .from("projects")
+    .update({ archived_at: new Date().toISOString() })
+    .eq("organisation_id", E2E_ORGANISATION_ID);
+  expect(archived.error).toBeNull();
+
+  const context = await browser.newContext({
+    baseURL: SERVER,
+    storageState: STATE,
+  });
+  const page = await context.newPage();
+  for (const path of ["/import", "/questionnaire"]) {
+    await page.goto(path);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Create a company first" }),
+      path,
+    ).toBeVisible();
+    await expect(page.getByText("You are not signed in"), path).toHaveCount(0);
+    expect(await axeViolations(page), `axe on ${path}`).toEqual([]);
+  }
+
+  await page.getByRole("link", { name: "Create a Company" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await page.getByRole("button", { name: "Create Company" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create company" });
+  await dialog.getByLabel("Company name").fill("E2E first company");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  await openQuestionnaire(page, "/questionnaire");
+  for (const step of STEP_FILLERS) {
+    await step.fill(page);
+    await next(page);
+  }
+  await page.getByRole("button", { name: "Finish Questionnaire" }).click();
+  await page.getByRole("button", { name: "Write My Site" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+    "Your site is written and saved",
+  );
   await context.close();
 });
 
