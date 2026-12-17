@@ -457,7 +457,7 @@ The Claude mock imports the `ClaudeClient` types from `src/ai/client.ts` (P3.3),
 ## Edit answers (P4.11)
 
 - Component (`tests/crm/edit-answers-screen.test.tsx`): the form opens with the stored answers; a site with none gets words and no form; validation errors tied to fields; save sends `baseVersion` and the answers; announcements and focus by effect; a rewrite is offered but never called until pressed, whole-site behind the confirmation; conflict keeps what was typed and loads the newest only on request; each failure in words; a throwing host; a double press; no host says "unavailable"; axe on each state. `generate` and the host are fakes: no AI.
-- Integration (`tests/integration/edit-answers.test.ts`): read, save as the next version with only `source` changed, stale save refused with nothing written, invalid answers, URL/legacy sites, another organisation `not-found`.
+- Integration (`tests/integration/edit-answers.test.ts`): read, save as the next version with only `source` changed, stale save refused with nothing written, invalid answers, URL/legacy sites, another organisation `not-found`. `tests/integration/edit-answers-permissions.test.ts` (X.3a) has who may read and who may save, for every role.
 - e2e (`e2e-answers`, runs after `e2e-editor`): URL site has no form; edit, save, version 2 in the database with pages unchanged; a stale save from a second tab is refused; a visitor is sent to sign-in. Screenshots: `edit-answers-form|none|unavailable` at seven widths.
 
 ## Keeping the team's work across a rewrite (P4.12)

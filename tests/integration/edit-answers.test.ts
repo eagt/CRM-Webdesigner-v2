@@ -20,6 +20,8 @@ let otherOrg: string;
 beforeAll(async () => {
   project = await fixtures.project();
   author = await fixtures.author();
+  // Reading and saving need a role (X.3a): the actor is an administrator.
+  await fixtures.member(AGENCY_ID, author, "admin");
   otherOrg = await fixtures.organisation();
 });
 afterAll(() => fixtures.cleanup());

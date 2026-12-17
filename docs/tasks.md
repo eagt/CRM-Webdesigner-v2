@@ -802,6 +802,8 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
     - Notes: comments, replies, resolving and pins exist (`SiteReview`, `CommentsPanel`, `PortalPreview`). The frame is `sandbox="allow-same-origin"`; do not add `allow-scripts`. Saving the underlined words needs an additive migration with RLS tests for every role, pushed to the hosted project before the merge.
 - [ ] **X.2** Error monitoring and logging (e.g. Sentry).
 - [ ] **X.3** Security review before any public exposure (auth, RLS, SSRF, uploads, AI prompt injection from scraped content).
+- [x] **X.3a** Questionnaire answers actions: check the signed-in person's role and project in the server functions, as the editor's save and history do.
+  - Decisions: reading needs an administrator or an assignment to the site's project (as the history). Saving needs `editorRights(...).siteWide`, because the answers are site-wide content of the spec (as `denialsFor` treats `source`). A refusal is the existing `not-found`, so no new message or screen.
 - [ ] **X.4** Client billing and plans (after X.1 is decided). Billing records hang off the organisation, so a future agency-billing layer can sit above them.
 - [ ] **X.5** Keep `CLAUDE.md` commands and conventions up to date.
 - [ ] **X.6** Wide screens: look at the sites above 1280 px, then decide on a content width token. (Added during P6.7; not part of it.)

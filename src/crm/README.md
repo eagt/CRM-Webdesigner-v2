@@ -168,7 +168,7 @@ Which AI service an organisation uses: Claude, or any OpenAI-compatible service 
 
 ## Edit the answers of a stored site (P4.11)
 
-`edit-answers.ts` reads and saves a stored site's questionnaire answers (plain functions over the actor; outcomes, never throws) and `edit-answers-action.ts` are the server actions. `edit-answers/EditAnswersScreen.tsx` reuses `Questionnaire`, saves through an `AnswersHost`, then shows the generation flow so the team can write a section or the whole site again. Saving never calls the AI; the rewrite is the generation flow's own request.
+`edit-answers.ts` reads and saves a stored site's questionnaire answers (plain functions over the actor; outcomes, never throws) and `edit-answers-action.ts` are the server actions. `edit-answers/EditAnswersScreen.tsx` reuses `Questionnaire`, saves through an `AnswersHost`, then shows the generation flow so the team can write a section or the whole site again. Saving never calls the AI; the rewrite is the generation flow's own request. Both functions check the person with `loadSaveRights` (X.3a): reading is for an administrator or anyone assigned to the project, saving for whoever may change the site's site-wide content; anything else is `not-found`.
 
 ## Sign-in and invitations (P5.1)
 
