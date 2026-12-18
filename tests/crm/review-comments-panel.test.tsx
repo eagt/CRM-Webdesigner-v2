@@ -34,6 +34,7 @@ const thread = (over: Partial<CommentThread> = {}): CommentThread => ({
   sectionId: "sec_hero",
   pageSlug: "",
   point: null,
+  quote: null,
   resolvedAt: null,
   resolvedByRole: null,
   replies: [],
@@ -212,6 +213,7 @@ describe("the threads", () => {
         thread(),
         thread({
           id: "c9",
+          quote: null,
           resolvedAt: "2026-11-29T12:00:00Z",
           resolvedByRole: "admin",
         }),

@@ -5,9 +5,13 @@ import { useMemo, useState } from "react";
 import { sectionEntries } from "@/editor/outline";
 import type { SiteSpec } from "@/spec";
 import { renderPortalDocument } from "../portal/preview-document";
+import type { ReviewMode } from "../portal/review-modes";
 import type { Pin } from "../portal/preview-dom";
 import { SitePreview, type PreviewPage } from "../portal/SitePreview";
 import type { CommentThread } from "./comments";
+import { MAX_QUOTE_LENGTH } from "./comments-limits";
+import { REVIEW } from "./strings";
+import styles from "./review.module.css";
 import {
   CommentsPanel,
   type ReviewActions,
@@ -27,6 +31,15 @@ export interface SiteReviewProps {
   actions: ReviewActions;
 }
 
+/** Where a comment goes: a section (and a point on it, or words), or nothing (the whole site). */
+interface Target {
+  sectionId: string | null;
+  point: { x: number; y: number } | null;
+  quote: string | null;
+  /** What was clicked, for the box's heading. */
+  what: string | null;
+}
+
 /** Every section of the site, named so a person can tell two of a kind apart. */
 function sectionChoices(spec: SiteSpec): SectionChoice[] {
   return spec.pages.flatMap((page) =>
@@ -43,20 +56,26 @@ function sectionChoices(spec: SiteSpec): SectionChoice[] {
 }
 
 /**
- * The preview and the comments, sharing one choice of section: clicking the
- * page chooses a section (and a point on it), choosing a section in the form
- * outlines it on the page.
+ * The preview and the comments, sharing one choice of place (X.25 Part B).
+ * Check UI (the default): a click is a comment, Mark Up underlines words;
+ * Check Functionality: the preview works like the site, and no comment box
+ * shows. A phone shows the comment box as a sheet at the bottom, after a tap.
  */
 export function SiteReview(props: SiteReviewProps) {
   const router = useRouter();
-  const [selected, setSelected] = useState<string | null>(null);
-  const [point, setPoint] = useState<{ x: number; y: number } | null>(null);
+  const [mode, setMode] = useState<ReviewMode>("ui");
+  const [markUp, setMarkUp] = useState(false);
+  const [target, setTarget] = useState<Target | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const sections = useMemo(() => sectionChoices(props.spec), [props.spec]);
   const shownSlug = renderPortalDocument(
     props.spec,
     props.slug,
     props.sectionCss,
   ).slug;
+  const selected = target?.sectionId ?? null;
+  const point = target?.point ?? null;
 
   // Numbers run through the open threads that have a point, in order.
   const numbered = props.threads.filter(
@@ -72,20 +91,95 @@ export function SiteReview(props: SiteReviewProps) {
       y: t.point!.y,
     }));
 
+  function chooseMode(next: ReviewMode) {
+    setMode(next);
+    setNotice(null);
+    setTarget(null);
+    setSheetOpen(false);
+    if (next === "function") setMarkUp(false);
+  }
+
   return (
-    <>
-      <SitePreview
-        spec={props.spec}
-        slug={props.slug}
-        pages={props.pages}
-        sectionCss={props.sectionCss}
-        selectedSectionId={selected}
-        onSelectSection={(sectionId, where) => {
-          setSelected(sectionId);
-          setPoint(where);
-        }}
-        pins={pins}
-      />
+    <div className={styles.reviewLayout}>
+      <div className={styles.previewColumn}>
+        <div className={styles.previewTools}>
+          <fieldset className={styles.modes}>
+            <legend className={styles.modesLegend}>
+              {REVIEW.modes.legend}
+            </legend>
+            <label className={styles.mode}>
+              <input
+                type="radio"
+                name={`${props.siteId}-mode`}
+                value="ui"
+                checked={mode === "ui"}
+                onChange={() => chooseMode("ui")}
+              />
+              <span>
+                <strong>{REVIEW.modes.ui}</strong>
+                <span className={styles.modeHint}>{REVIEW.modes.uiHint}</span>
+              </span>
+            </label>
+            <label className={styles.mode}>
+              <input
+                type="radio"
+                name={`${props.siteId}-mode`}
+                value="function"
+                checked={mode === "function"}
+                onChange={() => chooseMode("function")}
+              />
+              <span>
+                <strong>{REVIEW.modes.functionality}</strong>
+                <span className={styles.modeHint}>
+                  {REVIEW.modes.functionalityHint}
+                </span>
+              </span>
+            </label>
+          </fieldset>
+          {mode === "ui" ? (
+            <button
+              type="button"
+              className={styles.markUp}
+              aria-pressed={markUp}
+              onClick={() => setMarkUp((on) => !on)}
+            >
+              {REVIEW.markUp}
+            </button>
+          ) : null}
+        </div>
+        {notice ? (
+          <p role="status" className={styles.notice}>
+            {notice}
+          </p>
+        ) : null}
+        <SitePreview
+          spec={props.spec}
+          slug={props.slug}
+          pages={props.pages}
+          sectionCss={props.sectionCss}
+          mode={mode}
+          markup={markUp}
+          selectedSectionId={selected}
+          onSelectSection={(sectionId, where, what) => {
+            setTarget({
+              sectionId,
+              point: where,
+              quote: null,
+              what: what ?? null,
+            });
+            setSheetOpen(true);
+          }}
+          onQuote={(sectionId, where, quote) => {
+            setTarget({ sectionId, point: where, quote, what: null });
+            setSheetOpen(true);
+          }}
+          onFormSent={() => setNotice(REVIEW.modes.notSent)}
+          onQuoteRefused={() =>
+            setNotice(REVIEW.modes.quoteTooLong(MAX_QUOTE_LENGTH))
+          }
+          pins={pins}
+        />
+      </div>
       <CommentsPanel
         projectId={props.projectId}
         siteId={props.siteId}
@@ -96,21 +190,48 @@ export function SiteReview(props: SiteReviewProps) {
         actions={props.actions}
         selectedSectionId={selected}
         point={point}
+        quote={target?.quote ?? null}
+        what={target?.what ?? null}
+        mode={mode}
+        sheetOpen={sheetOpen}
         pinNumbers={pinNumbers}
         onSelectSection={(id) => {
-          setSelected(id);
-          setPoint(null);
+          setTarget(
+            id ? { sectionId: id, point: null, quote: null, what: null } : null,
+          );
         }}
-        onClearPoint={() => setPoint(null)}
+        onClearPoint={() =>
+          setTarget((t) =>
+            t
+              ? { sectionId: t.sectionId, point: null, quote: null, what: null }
+              : null,
+          )
+        }
+        onWholeSite={() => {
+          setTarget(null);
+          setSheetOpen(true);
+        }}
+        onCancel={() => {
+          setTarget(null);
+          setSheetOpen(false);
+        }}
+        onSent={() => {
+          setTarget(null);
+          setSheetOpen(false);
+        }}
         onShow={(thread) => {
           const page = props.pages.find((p) => p.slug === thread.pageSlug);
           if (page && page.slug !== shownSlug) {
             router.replace(page.href, { scroll: false });
           }
-          setSelected(thread.sectionId);
-          setPoint(null);
+          setTarget({
+            sectionId: thread.sectionId,
+            point: null,
+            quote: null,
+            what: null,
+          });
         }}
       />
-    </>
+    </div>
   );
 }

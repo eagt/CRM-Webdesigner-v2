@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, useCallback } from "react";
 import authStyles from "../auth/auth.module.css";
 import type { AddOutcome, CommentThread, ResolveOutcome } from "./comments";
+import type { ReviewMode } from "../portal/review-modes";
 import { MAX_COMMENT_LENGTH } from "./comments-limits";
 import { REVIEW, ROLE_LABEL } from "./strings";
 import { FormMessage, type FormMessageState } from "./FormMessage";
@@ -33,8 +34,22 @@ export interface CommentsPanelProps {
   actions: ReviewActions;
   selectedSectionId: string | null;
   point: { x: number; y: number } | null;
+  /** The words underlined with Mark Up, quoted in the box (X.25 Part B). */
+  quote?: string | null;
+  /** What was clicked, named in the box: `Link “Get Started”` (X.25 Part B). */
+  what?: string | null;
+  /** Check UI shows the comment box; Check Functionality does not (X.25 Part B). */
+  mode?: ReviewMode;
+  /** On a phone the box is a sheet at the bottom, open only after a tap. */
+  sheetOpen?: boolean;
   onSelectSection: (sectionId: string | null) => void;
   onClearPoint: () => void;
+  /** Comment on the whole site: no place chosen. */
+  onWholeSite?: () => void;
+  /** Cancel: nothing is chosen and the sheet closes. */
+  onCancel?: () => void;
+  /** A comment was sent. */
+  onSent?: () => void;
   /** Open the thread's place on the page. */
   onShow: (thread: CommentThread) => void;
   /** Pin numbers of the open threads that have a point, by thread id. */
@@ -57,7 +72,7 @@ function who(
   return authorId === viewerId ? `${label} (${REVIEW.you})` : label;
 }
 
-/** The comment form and the threads (P6.2). */
+/** The comment form and the threads (P6.2, X.25 Part B). */
 export function CommentsPanel(props: CommentsPanelProps) {
   const {
     projectId,
@@ -69,6 +84,10 @@ export function CommentsPanel(props: CommentsPanelProps) {
     actions,
     selectedSectionId,
     point,
+    quote = null,
+    what = null,
+    mode = "ui",
+    sheetOpen = true,
   } = props;
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -94,11 +113,13 @@ export function CommentsPanel(props: CommentsPanelProps) {
         version: shownVersion,
         sectionId: selectedSectionId,
         point: selectedSectionId ? point : null,
+        ...(selectedSectionId && quote ? { quote } : {}),
         body,
       });
       if (out.ok) {
         setBody("");
-        props.onClearPoint();
+        if (props.onSent) props.onSent();
+        else props.onClearPoint();
         setMessage({ kind: "status", text: REVIEW.sent, id: Date.now() });
         router.refresh();
       } else {
@@ -116,67 +137,111 @@ export function CommentsPanel(props: CommentsPanelProps) {
 
   return (
     <section aria-labelledby={`${ids}-h`} className={styles.panel}>
-      <h2 id={`${ids}-h`} className={styles.heading}>
-        {REVIEW.heading}
-      </h2>
-      <p className={authStyles.hint}>{REVIEW.intro}</p>
-      <form onSubmit={send} className={authStyles.form}>
-        <div className={authStyles.field}>
-          <label htmlFor={`${ids}-about`} className={authStyles.label}>
-            {REVIEW.aboutLabel}
-          </label>
-          <select
-            id={`${ids}-about`}
-            className={authStyles.control}
-            value={selectedSectionId ?? ""}
-            onChange={(e) => props.onSelectSection(e.target.value || null)}
+      <div className={styles.panelHead}>
+        <h2 id={`${ids}-h`} className={styles.heading}>
+          {REVIEW.heading}
+        </h2>
+        {mode === "ui" && props.onWholeSite ? (
+          <button
+            type="button"
+            className={authStyles.secondaryButton}
+            onClick={props.onWholeSite}
           >
-            <option value="">{REVIEW.wholeSite}</option>
-            {sections.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        {point && selectedSectionId ? (
-          <p className={styles.pinNote}>
-            {REVIEW.pinned}{" "}
-            <button
-              type="button"
-              className={styles.textButton}
-              onClick={props.onClearPoint}
-            >
-              {REVIEW.removePin}
-            </button>
-          </p>
+            {REVIEW.wholeSiteButton}
+          </button>
         ) : null}
-        <div className={authStyles.field}>
-          <label htmlFor={`${ids}-body`} className={authStyles.label}>
-            {REVIEW.bodyLabel}
-          </label>
-          <textarea
-            id={`${ids}-body`}
-            className={authStyles.control}
-            rows={4}
-            maxLength={MAX_COMMENT_LENGTH}
-            required
-            value={body}
-            aria-describedby={`${ids}-hint`}
-            onChange={(e) => setBody(e.target.value)}
-          />
-          <p id={`${ids}-hint`} className={authStyles.hint}>
-            {REVIEW.bodyHint(MAX_COMMENT_LENGTH)}
-          </p>
-        </div>
-        <button
-          type="submit"
-          className={authStyles.primaryButton}
-          disabled={pending || body.trim() === ""}
+      </div>
+      <p className={authStyles.hint}>{REVIEW.intro}</p>
+      {mode === "ui" ? (
+        <div
+          className={styles.compose}
+          data-open={sheetOpen ? "true" : "false"}
         >
-          {pending ? REVIEW.sending : REVIEW.send}
-        </button>
-      </form>
+          {what ? (
+            <p className={styles.target}>{REVIEW.commentOn(what)}</p>
+          ) : null}
+          {quote ? (
+            <div className={styles.quoted}>
+              <blockquote className={styles.quote}>“{quote}”</blockquote>
+              <button
+                type="button"
+                className={styles.textButton}
+                onClick={props.onClearPoint}
+              >
+                {REVIEW.removeWords}
+              </button>
+            </div>
+          ) : null}
+          <form onSubmit={send} className={authStyles.form}>
+            <div className={authStyles.field}>
+              <label htmlFor={`${ids}-about`} className={authStyles.label}>
+                {REVIEW.aboutLabel}
+              </label>
+              <select
+                id={`${ids}-about`}
+                className={authStyles.control}
+                value={selectedSectionId ?? ""}
+                onChange={(e) => props.onSelectSection(e.target.value || null)}
+              >
+                <option value="">{REVIEW.wholeSite}</option>
+                {sections.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {point && selectedSectionId && !quote ? (
+              <p className={styles.pinNote}>
+                {REVIEW.pinned}{" "}
+                <button
+                  type="button"
+                  className={styles.textButton}
+                  onClick={props.onClearPoint}
+                >
+                  {REVIEW.removePin}
+                </button>
+              </p>
+            ) : null}
+            <div className={authStyles.field}>
+              <label htmlFor={`${ids}-body`} className={authStyles.label}>
+                {REVIEW.bodyLabel}
+              </label>
+              <textarea
+                id={`${ids}-body`}
+                className={authStyles.control}
+                rows={4}
+                maxLength={MAX_COMMENT_LENGTH}
+                required
+                value={body}
+                aria-describedby={`${ids}-hint`}
+                onChange={(e) => setBody(e.target.value)}
+              />
+              <p id={`${ids}-hint`} className={authStyles.hint}>
+                {REVIEW.bodyHint(MAX_COMMENT_LENGTH)}
+              </p>
+            </div>
+            <div className={styles.composeActions}>
+              <button
+                type="submit"
+                className={authStyles.primaryButton}
+                disabled={pending || body.trim() === ""}
+              >
+                {pending ? REVIEW.sending : REVIEW.send}
+              </button>
+              {props.onCancel ? (
+                <button
+                  type="button"
+                  className={authStyles.secondaryButton}
+                  onClick={props.onCancel}
+                >
+                  {REVIEW.cancel}
+                </button>
+              ) : null}
+            </div>
+          </form>
+        </div>
+      ) : null}
       <FormMessage message={message} onClose={closeMessage} />
 
       {threads.length === 0 ? (

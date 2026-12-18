@@ -117,3 +117,73 @@ export function drawPins(
     element.appendChild(marker);
   }
 }
+
+/**
+ * What a click is named after in the comment box (X.25 Part B): a link or a
+ * button by its words (or its label when it has none), a picture by its alt
+ * text. `null` for anything else, so the section's own name is used instead.
+ */
+export function namedTarget(element: Element): string | null {
+  const control = element.closest(
+    "a, button, input[type='submit'], input[type='button']",
+  );
+  if (control) {
+    const isLink = control.tagName === "A";
+    const words =
+      control instanceof HTMLInputElement
+        ? control.value
+        : (control.textContent ?? "");
+    const label =
+      (words.replace(/\s+/g, " ").trim() ||
+        control.getAttribute("aria-label")?.trim()) ??
+      "";
+    const kind = isLink ? "Link" : "Button";
+    return label ? `${kind} “${label}”` : kind;
+  }
+  const picture = element.closest("img");
+  if (picture) {
+    const alt = picture.getAttribute("alt")?.replace(/\s+/g, " ").trim();
+    return alt ? `Picture “${alt}”` : "Picture";
+  }
+  return null;
+}
+
+export const UNDERLINE_ATTRIBUTE = "data-portal-underline";
+
+/**
+ * Draws a line under each box of the quoted words (the boxes of the selection,
+ * or the whole selection's box when the browser gives none). Lines are
+ * decoration: hidden from assistive technology, and they take no clicks.
+ */
+export function drawUnderlines(
+  doc: Document,
+  boxes: readonly Pick<DOMRect, "left" | "top" | "width" | "height">[],
+  color: string,
+): void {
+  clearUnderlines(doc);
+  const win = doc.defaultView;
+  if (!win) return;
+  const line = /^#[0-9a-f]{3,8}$/i.test(color) ? color : "#000000";
+  for (const box of boxes) {
+    const mark = doc.createElement("span");
+    mark.setAttribute(UNDERLINE_ATTRIBUTE, "");
+    mark.setAttribute("aria-hidden", "true");
+    mark.style.cssText = [
+      "position:absolute",
+      `left:${box.left + win.scrollX}px`,
+      `top:${box.top + box.height + win.scrollY - 3}px`,
+      `width:${box.width}px`,
+      "height:3px",
+      `background:${line}`,
+      "pointer-events:none",
+    ].join(";");
+    doc.body.appendChild(mark);
+  }
+}
+
+/** Removes the lines drawn by `drawUnderlines`. */
+export function clearUnderlines(doc: Document): void {
+  for (const old of doc.querySelectorAll(`[${UNDERLINE_ATTRIBUTE}]`)) {
+    old.remove();
+  }
+}

@@ -152,3 +152,43 @@ test("review states: none, none for a client, requested, approved, changes, and 
   await expect(page.locator("main p[role='alert']")).toBeVisible();
   await shot(page, "state-requested-failed");
 });
+
+/**
+ * X.25 Part B: the two review modes, Mark Up (tablet and up; a phone has no
+ * underlining) and the comment box, which is beside the preview from tablet
+ * up and a sheet at the bottom on a phone (opened by a tap).
+ */
+test("review modes: Check Functionality, Mark Up, and the comment box", async ({
+  page,
+}) => {
+  await open(page, "review");
+  const frame = page.frameLocator("iframe");
+  await expect(frame.locator("main")).toBeVisible();
+  await settled(page);
+
+  await page.getByRole("radio", { name: /Check Functionality/ }).check();
+  await expect(page.getByRole("button", { name: "Send Comment" })).toHaveCount(
+    0,
+  );
+  await shotPanel(page, "review-functionality");
+
+  await page.getByRole("radio", { name: /Check UI/ }).check();
+  const width = page.viewportSize()?.width ?? 0;
+  if (width >= 768) {
+    await page.getByRole("button", { name: "Mark Up" }).click();
+    await expect(page.getByRole("button", { name: "Mark Up" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await shotPanel(page, "review-markup");
+  } else {
+    await expect(page.getByRole("button", { name: "Mark Up" })).toBeHidden();
+  }
+
+  await page.getByRole("button", { name: "Comment on the Whole Site" }).click();
+  await expect(
+    page.getByRole("button", { name: "Send Comment" }),
+  ).toBeVisible();
+  await settled(page);
+  await shotPanel(page, "review-box");
+});

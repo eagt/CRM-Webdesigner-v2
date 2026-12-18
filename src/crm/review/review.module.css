@@ -148,3 +148,170 @@
   line-height: 1;
   cursor: pointer;
 }
+
+/* X.25 Part B: the review modes, Mark Up and the comment box. Tablet and up
+   (48rem, 768px) the comment box sits beside the preview; a phone shows it as
+   a sheet at the bottom, after a tap. Tokens only. */
+
+.reviewLayout {
+  display: grid;
+  gap: var(--crm-space-3);
+}
+
+.previewColumn {
+  display: grid;
+  gap: var(--crm-space-2);
+  min-width: 0;
+}
+
+.previewTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--crm-space-2) var(--crm-space-3);
+}
+
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2) var(--crm-space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.modesLegend {
+  margin-bottom: var(--crm-space-1);
+  padding: 0;
+  font-weight: 700;
+}
+
+.mode {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--crm-space-2);
+  min-height: var(--crm-target);
+  cursor: pointer;
+}
+
+.mode input {
+  margin-top: var(--crm-space-1);
+  accent-color: var(--crm-color-primary);
+}
+
+.mode input:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+.modeHint {
+  display: block;
+  color: var(--crm-color-muted);
+  font-size: var(--crm-text-small);
+}
+
+.markUp {
+  display: none;
+  align-items: center;
+  min-height: var(--crm-target);
+  padding: 0 var(--crm-space-3);
+  border: 2px solid var(--crm-color-primary);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+  color: var(--crm-color-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.markUp[aria-pressed="true"] {
+  background: var(--crm-color-primary);
+  color: var(--crm-color-on-primary);
+}
+
+.markUp:focus-visible {
+  outline: var(--crm-focus-width) solid var(--crm-color-primary);
+  outline-offset: 2px;
+}
+
+.notice {
+  margin: 0;
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 2px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-subtle);
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--crm-space-2) var(--crm-space-3);
+}
+
+.target {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.quoted {
+  display: grid;
+  justify-items: start;
+  gap: var(--crm-space-1);
+}
+
+.quote {
+  margin: 0;
+  padding: 0 var(--crm-space-3);
+  border-inline-start: 3px solid var(--crm-color-primary);
+  overflow-wrap: anywhere;
+}
+
+.composeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2);
+}
+
+.compose[data-open="false"] {
+  display: none;
+}
+
+.compose[data-open="true"] {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 20;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--crm-space-3);
+  border-top: 2px solid var(--crm-color-primary);
+  background: var(--crm-color-surface);
+}
+
+@media (min-width: 48rem) {
+  .reviewLayout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+    align-items: start;
+    gap: var(--crm-space-4);
+  }
+
+  .markUp {
+    display: inline-flex;
+  }
+
+  .compose[data-open="false"],
+  .compose[data-open="true"] {
+    position: static;
+    display: block;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}
