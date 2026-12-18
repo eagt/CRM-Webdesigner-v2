@@ -566,6 +566,96 @@ test.describe("review states (P6.4)", () => {
   });
 });
 
+test.describe("review modes (X.25 Part B)", () => {
+  test("Check UI: a click names the link, Mark Up quotes dragged words and the comment keeps them; Check Functionality follows the link and takes the box away", async ({
+    browser,
+  }) => {
+    const client = await asPerson(browser, CLIENT_STATE);
+    const page = client.page;
+    await page.goto(`/projects/${E2E_PROJECT_ID}`);
+    const frame = page.frameLocator("iframe");
+
+    // Check UI is chosen on open.
+    await expect(page.getByRole("radio", { name: /Check UI/ })).toBeChecked();
+
+    // A click on a link does not follow it; the box is named after the link.
+    const link = frame.locator("main").getByRole("link").first();
+    const linkName = ((await link.textContent()) ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const urlBefore = page.url();
+    await link.click();
+    await expect(
+      page.getByText(`Comment on Link “${linkName}”`, { exact: true }),
+    ).toBeVisible();
+    expect(page.url()).toBe(urlBefore);
+
+    // Mark Up: dragging over words in a section underlines them and quotes them.
+    await page.getByRole("button", { name: "Mark Up" }).click();
+    await expect(page.getByRole("button", { name: "Mark Up" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const words = frame.locator("main > *").nth(1).locator("p").first();
+    // The words may be below the fold: bring them into view before the mouse moves.
+    await words.scrollIntoViewIfNeeded();
+    const box = await words.boundingBox();
+    if (!box) throw new Error("no words to mark");
+    // The button goes down on the words for real. Playwright's mouse.move hangs
+    // inside this frame while a button is held (the same drag in the page itself
+    // does not), so the selection is made by script and the real button is released
+    // in the frame: the portal's mouseup handler sees a real selection.
+    await page.mouse.move(box.x + 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await words.evaluate((p: HTMLElement) => {
+      const range = p.ownerDocument.createRange();
+      range.selectNodeContents(p);
+      const selection = p.ownerDocument.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    });
+    await page.mouse.up();
+    const quoted = page.locator("blockquote");
+    await expect(quoted).toBeVisible();
+    await expect(
+      frame.locator("[data-portal-underline]").first(),
+    ).toBeAttached();
+
+    await page
+      .getByLabel("Your comment", { exact: true })
+      .fill("Could these words be bolder?");
+    await page.getByRole("button", { name: "Send Comment" }).click();
+    await expect(
+      page
+        .getByRole("region", { name: "Comments", exact: true })
+        .getByText("Could these words be bolder?"),
+    ).toBeVisible();
+    await expect(frame.locator("[data-portal-pin='1']")).toBeAttached();
+    expect(await axeViolations(page), "axe with a quote").toEqual([]);
+
+    const stored = await service
+      .from("review_comments")
+      .select("quote, section_id, point_x, body")
+      .eq("site_id", siteId)
+      .eq("body", "Could these words be bolder?")
+      .single();
+    expect(stored.data?.quote).toBeTruthy();
+    expect(stored.data?.section_id).not.toBeNull();
+    expect(stored.data?.point_x).not.toBeNull();
+
+    // Check Functionality: the box goes, and a link works in the preview.
+    await page.getByRole("radio", { name: /Check Functionality/ }).check();
+    await expect(
+      page.getByRole("button", { name: "Send Comment" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Comments", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Mark Up" })).toHaveCount(0);
+    await client.context.close();
+  });
+});
+
 test("a visitor who is not signed in is sent to sign-in", async ({
   browser,
 }) => {

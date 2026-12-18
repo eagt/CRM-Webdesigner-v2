@@ -547,6 +547,7 @@ export type Database = {
           point_x: number | null
           point_y: number | null
           project_id: string
+          quote: string | null
           resolved_at: string | null
           resolved_by: string | null
           section_id: string | null
@@ -564,6 +565,7 @@ export type Database = {
           point_x?: number | null
           point_y?: number | null
           project_id: string
+          quote?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           section_id?: string | null
@@ -581,6 +583,7 @@ export type Database = {
           point_x?: number | null
           point_y?: number | null
           project_id?: string
+          quote?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           section_id?: string | null

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { SiteSpec } from "@/spec";
 import { PortalPreview } from "./PortalPreview";
+import type { ReviewMode } from "./review-modes";
 import { renderPortalDocument } from "./preview-document";
 import type { Pin } from "./preview-dom";
 import { PORTAL } from "./strings";
@@ -22,20 +23,36 @@ export function SitePreview({
   slug,
   pages,
   sectionCss,
+  mode = "function",
+  markup = false,
   selectedSectionId,
   onSelectSection,
+  onQuote,
+  onFormSent,
+  onQuoteRefused,
   pins,
 }: {
   spec: SiteSpec;
   slug: string;
   pages: PreviewPage[];
   sectionCss: readonly string[];
+  /** Review only (X.25 Part B): Check UI or Check Functionality. Without review, links work. */
+  mode?: ReviewMode;
+  markup?: boolean;
   /** Review only (P6.2): choosing a section by clicking it, and the markers. */
   selectedSectionId?: string | null;
   onSelectSection?: (
     sectionId: string,
     point: { x: number; y: number },
+    what?: string,
   ) => void;
+  onQuote?: (
+    sectionId: string,
+    point: { x: number; y: number },
+    quote: string,
+  ) => void;
+  onFormSent?: () => void;
+  onQuoteRefused?: (reason: "long") => void;
   pins?: readonly Pin[];
 }) {
   const router = useRouter();
@@ -65,8 +82,13 @@ export function SitePreview({
         slug={shown}
         pageTitle={current?.title || PORTAL.homePage}
         sectionCss={sectionCss}
+        mode={mode}
+        markup={markup}
         selectedSectionId={selectedSectionId}
         onSelectSection={onSelectSection}
+        onQuote={onQuote}
+        onFormSent={onFormSent}
+        onQuoteRefused={onQuoteRefused}
         pins={pins}
         onOpenPage={(target) => {
           const page = pages.find((p) => p.slug === target);

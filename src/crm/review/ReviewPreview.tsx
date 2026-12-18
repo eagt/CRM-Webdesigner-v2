@@ -36,6 +36,7 @@ export function ReviewPreview({
       sectionId: hero,
       pageSlug: "",
       point: { x: 0.3, y: 0.5 },
+      quote: null,
       resolvedAt: null,
       resolvedByRole: null,
       replies: [
@@ -58,6 +59,7 @@ export function ReviewPreview({
       sectionId: second,
       pageSlug: "",
       point: null,
+      quote: null,
       resolvedAt: null,
       resolvedByRole: null,
       replies: [],
@@ -72,6 +74,7 @@ export function ReviewPreview({
       sectionId: null,
       pageSlug: null,
       point: null,
+      quote: null,
       resolvedAt: "2026-11-28T10:00:00Z",
       resolvedByRole: "admin",
       replies: [],

@@ -428,3 +428,105 @@ describe("the policies and triggers, with real sign-ins", () => {
     ).toHaveLength(1);
   });
 });
+
+// X.25 Part B: a comment can quote the words the reviewer underlined. The quote
+// belongs to a root comment about a section; it is stored, read back and kept
+// immutable like the rest of the comment.
+describe("quoted words (X.25 Part B)", () => {
+  it("stores the quoted words with the section, and reads them back", async () => {
+    const out = await addComment(f.viewers.client, {
+      ...base(),
+      sectionId: f.sectionId,
+      point: { x: 0.2, y: 0.3 },
+      quote: "  make   this\nheading bigger  ",
+    });
+    expect(out.ok).toBe(true);
+    const list = await listCommentThreads(f.viewers.admin, {
+      projectId: f.project,
+      siteId: f.site,
+    });
+    if (!list.ok) throw new Error("list failed");
+    const thread = list.threads.find((t) => t.quote !== null)!;
+    expect(thread).toMatchObject({
+      sectionId: f.sectionId,
+      quote: "make this heading bigger",
+    });
+  });
+
+  it("refuses a quote with no section, a quote on a reply, an empty or too long quote", async () => {
+    const before = await countRows();
+    const bad = [
+      { ...base(), quote: "no section here" },
+      { ...base(), sectionId: f.sectionId, quote: "   " },
+      { ...base(), sectionId: f.sectionId, quote: "x".repeat(301) },
+    ];
+    for (const request of bad) {
+      const out = await addComment(f.viewers.client, request);
+      expect(out.ok, JSON.stringify(request.quote)).toBe(false);
+    }
+    expect(await countRows()).toBe(before);
+    const root = await addComment(f.viewers.client, base());
+    if (!root.ok) throw new Error("no root");
+    const reply = await f.sessions.client.from("review_comments").insert({
+      organisation_id: f.org,
+      project_id: f.project,
+      site_id: f.site,
+      version: 2,
+      parent_id: root.id,
+      author_id: f.ids.client,
+      body: "a reply",
+      quote: "not on a reply",
+    });
+    expect(reply.error?.code).toBe("23514");
+  });
+
+  it("any role that may see the project may quote; nobody else may, and nobody changes a quote", async () => {
+    for (const who of ["admin", "team", "client"] as const) {
+      const { error } = await f.sessions[who].from("review_comments").insert({
+        organisation_id: f.org,
+        project_id: f.project,
+        site_id: f.site,
+        version: 2,
+        section_id: f.sectionId,
+        page_slug: f.pageSlug,
+        author_id: f.ids[who],
+        body: `quote from ${who}`,
+        quote: "words",
+      });
+      expect(error, who).toBeNull();
+    }
+    for (const who of ["teamOff", "clientOff", "outsider"] as const) {
+      const { error } = await f.sessions[who].from("review_comments").insert({
+        organisation_id: f.org,
+        project_id: f.project,
+        site_id: f.site,
+        version: 2,
+        section_id: f.sectionId,
+        author_id: f.ids[who],
+        body: "not mine",
+        quote: "words",
+      });
+      expect(error?.code, who).toBe("42501");
+    }
+    const id = (
+      await f.sessions.client
+        .from("review_comments")
+        .select("id")
+        .eq("body", "quote from client")
+        .single()
+    ).data!.id;
+    const changed = await f.sessions.client
+      .from("review_comments")
+      .update({ quote: "rewritten" } as never)
+      .eq("id", id);
+    expect(changed.error?.code).toBe("42501");
+    await expect(
+      withPg((pg) =>
+        pg.query(
+          "update public.review_comments set quote = 'x' where id = $1",
+          [id],
+        ),
+      ),
+    ).rejects.toThrow(/cannot be changed/);
+  });
+});

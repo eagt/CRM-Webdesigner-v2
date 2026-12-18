@@ -3,7 +3,7 @@ import type { Role } from "../auth/membership";
 import { mayViewProject } from "../portal/projects";
 import type { Viewer } from "../portal/viewer";
 import { getVersion } from "../site-repository";
-import { MAX_COMMENT_LENGTH } from "./comments-limits";
+import { MAX_COMMENT_LENGTH, MAX_QUOTE_LENGTH } from "./comments-limits";
 
 /**
  * Review comments (P6.2): the server half, as plain functions over a `Viewer`
@@ -39,6 +39,18 @@ const bodySchema = z
   .transform((text) => text.trim())
   .pipe(z.string().min(1).max(MAX_COMMENT_LENGTH));
 
+/**
+ * The words a reviewer underlined (X.25 Part B): whitespace collapsed, at most
+ * 300 characters, never empty. The section they are read from is checked by
+ * `addComment` (a quote needs one; the database says the same).
+ */
+const quoteSchema = z
+  .string()
+  .transform((text) => text.replace(/\s+/g, " ").trim())
+  .pipe(z.string().min(1).max(MAX_QUOTE_LENGTH))
+  .nullable()
+  .optional();
+
 const addSchema = z.strictObject({
   projectId: uuid,
   siteId: uuid,
@@ -54,6 +66,7 @@ const addSchema = z.strictObject({
     .nullable()
     .optional(),
   body: bodySchema,
+  quote: quoteSchema,
 });
 
 const replySchema = z.strictObject({
@@ -83,7 +96,9 @@ export async function addComment(
   const { projectId, siteId, version, body } = parsed.data;
   const sectionId = parsed.data.sectionId ?? null;
   const point = parsed.data.point ?? null;
+  const quote = parsed.data.quote ?? null;
   if (point && !sectionId) return { ok: false, code: "invalid" };
+  if (quote && !sectionId) return { ok: false, code: "invalid" };
   try {
     if (!(await mayViewProject(viewer, projectId))) {
       return { ok: false, code: "not_found" };
@@ -125,6 +140,7 @@ export async function addComment(
         page_slug: pageSlug,
         point_x: point ? fourPlaces(point.x) : null,
         point_y: point ? fourPlaces(point.y) : null,
+        quote,
         author_id: viewer.userId,
         body,
       })
@@ -235,6 +251,8 @@ export interface CommentThread extends CommentView {
   sectionId: string | null;
   pageSlug: string | null;
   point: { x: number; y: number } | null;
+  /** The words the reviewer underlined, or `null` (X.25 Part B). */
+  quote: string | null;
   resolvedAt: string | null;
   resolvedByRole: Role | null;
   replies: CommentView[];
@@ -264,7 +282,7 @@ export async function listCommentThreads(
     const rows = await viewer.db
       .from("review_comments")
       .select(
-        "id, parent_id, version, section_id, page_slug, point_x, point_y, author_id, body, created_at, resolved_at, resolved_by",
+        "id, parent_id, version, section_id, page_slug, point_x, point_y, quote, author_id, body, created_at, resolved_at, resolved_by",
       )
       .eq("site_id", input.siteId)
       .eq("project_id", input.projectId)
@@ -306,6 +324,7 @@ export async function listCommentThreads(
           row.point_x !== null && row.point_y !== null
             ? { x: Number(row.point_x), y: Number(row.point_y) }
             : null,
+        quote: row.quote,
         resolvedAt: row.resolved_at,
         resolvedByRole: row.resolved_by
           ? (roles.get(row.resolved_by) ?? null)

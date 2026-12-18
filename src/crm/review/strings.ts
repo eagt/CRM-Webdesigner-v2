@@ -15,6 +15,22 @@ export const REVIEW = {
   send: "Send Comment",
   sending: "Sending…",
   pinned: "Pinned to a point on the section you clicked.",
+  /** The review modes and Mark Up (X.25 Part B). */
+  modes: {
+    legend: "Review mode",
+    ui: "Check UI",
+    uiHint: "Click anything to leave a comment.",
+    functionality: "Check Functionality",
+    functionalityHint: "Buttons and links work, so you can look around.",
+    notSent: "This is a preview, so nothing was sent",
+    quoteTooLong: (max: number) =>
+      `Select fewer words. A comment can quote up to ${max} characters.`,
+  },
+  markUp: "Mark Up",
+  wholeSiteButton: "Comment on the Whole Site",
+  commentOn: (what: string) => `Comment on ${what}`,
+  removeWords: "Remove the Words",
+  cancel: "Cancel",
   removePin: "Remove the Pin",
   sent: "Your comment is sent.",
   replyLabel: "Your reply",
