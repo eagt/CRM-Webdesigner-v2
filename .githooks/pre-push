@@ -9,4 +9,14 @@ while read -r _local_ref _local_sha remote_ref _remote_sha; do
     exit 1
   fi
 done
+
+# Keep the graphify knowledge graph current. Never blocks the push.
+# Code is rebuilt for free (no AI). Docs need an AI pass, so only remind.
+if command -v graphify >/dev/null 2>&1 && [ -f graphify-out/graph.json ] && [ "${GRAPHIFY_SKIP_HOOK:-0}" != "1" ]; then
+  graphify update . >/dev/null 2>&1 || echo "graphify: code graph update failed (push continues)." >&2
+  base=$(git rev-parse --abbrev-ref '@{upstream}' 2>/dev/null || echo origin/main)
+  if git diff --name-only "$base"...HEAD 2>/dev/null | grep -qE '\.(md|ya?ml)$'; then
+    echo "graphify: docs changed. Run /graphify --update in Claude Code to refresh the doc side of the graph." >&2
+  fi
+fi
 exit 0

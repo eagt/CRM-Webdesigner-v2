@@ -1,0 +1,22 @@
+# Keep the graph about code and docs. Images cost tokens and add no structure.
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.svg
+*-snapshots/
+test-results/
+playwright-report/
+pnpm-lock.yaml
+tsconfig.tsbuildinfo
+supabase/.temp/
+
+# Scope: architecture lives in src/ and docs/. Tests and tooling add noise.
+tests/
+e2e/
+tools/
+screenshots/
+supabase/
+public/
+.github/

@@ -192,3 +192,17 @@ Local Supabase uses ports 54620 to 54629, so it can run beside other Supabase pr
 How the test kinds work, RLS helpers, mocks and fixtures: `docs/testing.md`.
 
 Requires Node `^22.12 || ^24 || >=26` and pnpm 11.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+
+- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- **Docs (owner-approved plan, 2026-12-18):** git hooks refresh only code, because reading docs needs an AI pass. When the owner approves a commit and `docs/`, a README or `CLAUDE.md` changed, run `/graphify . --update` before committing. The scope (`src/` and `docs/` only, no tests) comes from `.graphifyignore`; do not scan a sub-folder by hand.
+- `graphify-out/` is local and ignored by git. A fresh clone builds its own graph with `/graphify .`.
+- The hooks (`.githooks/post-commit`, `post-checkout`, `pre-push`) run only after `git config core.hooksPath .githooks`. They never block a commit or push.
