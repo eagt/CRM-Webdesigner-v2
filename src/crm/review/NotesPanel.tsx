@@ -5,15 +5,10 @@ import { useId, useState, useTransition, useCallback } from "react";
 import authStyles from "../auth/auth.module.css";
 import { MAX_COMMENT_LENGTH } from "./comments-limits";
 import type { AddNoteOutcome, ProjectNote } from "./notes";
-import { REVIEW, ROLE_LABEL } from "./strings";
+import { CardHead } from "./CardHead";
+import { NOTES_BOX_ID, REVIEW, ROLE_LABEL } from "./strings";
 import { FormMessage, type FormMessageState } from "./FormMessage";
 import styles from "./review.module.css";
-
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
 
 /** The project's notes and the form to add one (P6.3). */
 export function NotesPanel({
@@ -62,11 +57,11 @@ export function NotesPanel({
         }}
       >
         <div className={authStyles.field}>
-          <label htmlFor={`${id}-b`} className={authStyles.label}>
+          <label htmlFor={NOTES_BOX_ID} className={authStyles.label}>
             {T.label}
           </label>
           <textarea
-            id={`${id}-b`}
+            id={NOTES_BOX_ID}
             className={authStyles.control}
             rows={3}
             maxLength={MAX_COMMENT_LENGTH}
@@ -94,17 +89,15 @@ export function NotesPanel({
               : "Someone";
             return (
               <li key={note.id} className={styles.thread}>
-                <p className={styles.meta}>
-                  <strong>
-                    {note.authorId === viewerId
+                <CardHead
+                  createdAt={note.createdAt}
+                  label={REVIEW.cardLabel.note}
+                  who={
+                    note.authorId === viewerId
                       ? `${role} (${REVIEW.you})`
-                      : role}
-                  </strong>
-                  {" · "}
-                  <time dateTime={note.createdAt}>
-                    {dateFormat.format(new Date(note.createdAt))} UTC
-                  </time>
-                </p>
+                      : role
+                  }
+                />
                 <p className={styles.body}>{note.body}</p>
               </li>
             );

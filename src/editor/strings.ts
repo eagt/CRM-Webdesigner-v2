@@ -111,6 +111,22 @@ const NOT_ALLOWED_PART: Record<string, string> = {
 
 export const UI = {
   title: (siteName: string) => `Editing ${siteName}`,
+  // The comments strip: the open comments of the review, handled in the editor.
+  comments: {
+    heading: "Comments to Handle",
+    open: (n: number) => `${n} open`,
+    resolve: "Resolve",
+    reply: "Reply",
+    cancel: "Cancel",
+    cardLabel: (n: number) => `Comment ${n}`,
+    replyLabel: "Your Reply",
+    sendReply: "Send Reply",
+    goneSection: "This part of the site is no longer on the site.",
+    wholeSite: "About the whole site",
+    replies: (n: number) => (n === 1 ? "1 reply" : `${n} replies`),
+    failure: "That did not work. Try again.",
+    resolved: "Comment resolved.",
+  },
   editPanels: "Edit panels",
   skipToPreview: "Skip to the preview",
   // P5.7: what a person may not do, said in words next to what is closed.

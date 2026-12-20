@@ -6,6 +6,7 @@ import {
   test,
   type Browser,
   type BrowserContext,
+  type Locator,
   type Page,
 } from "@playwright/test";
 import { createSite, saveSite } from "../src/crm/site-repository";
@@ -159,7 +160,9 @@ test.describe("client portal (P6.1)", () => {
   }) => {
     await blockOtherHosts(page);
     await page.goto("/account");
-    await page.getByRole("link", { name: "Companies" }).click();
+    // A client has no Companies link in the header.
+    await expect(page.getByRole("link", { name: "Companies" })).toHaveCount(0);
+    await page.goto("/projects");
     await expect(page).toHaveURL(`${SERVER}/projects`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Your companies" }),
@@ -260,6 +263,24 @@ async function asPerson(
   return { context, page };
 }
 
+/** Highlight the first words of a section: the real button goes down on them and is released in the frame, with the selection made by script (see the review modes test). */
+async function highlightWords(page: Page, section: Locator) {
+  const words = section.locator("p").first();
+  await words.scrollIntoViewIfNeeded();
+  const where = await words.boundingBox();
+  if (!where) throw new Error("no words to pick");
+  await page.mouse.move(where.x + 2, where.y + where.height / 2);
+  await page.mouse.down();
+  await words.evaluate((p: HTMLElement) => {
+    const range = p.ownerDocument.createRange();
+    range.selectNodeContents(p);
+    const selection = p.ownerDocument.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  });
+  await page.mouse.up();
+}
+
 test.describe("comments (P6.2)", () => {
   test("a client comments on a section and on the whole site, pins a point, and the team answers", async ({
     browser,
@@ -268,55 +289,56 @@ test.describe("comments (P6.2)", () => {
     const page = client.page;
     await page.goto(`/projects/${E2E_PROJECT_ID}`);
 
-    // 1. A section chosen in the form.
-    const about = page.getByLabel("What is your comment about?");
-    const hero = about.locator("option", { hasText: "Top banner" }).first();
-    await about.selectOption({ label: (await hero.textContent()) ?? "" });
-    await page
-      .getByLabel("Your comment", { exact: true })
-      .fill("The banner heading is too small");
-    await page.getByRole("button", { name: "Send Comment" }).click();
-    await expect(
-      page.getByRole("status").filter({ hasText: "Your comment is sent." }),
-    ).toBeVisible();
-    const openList = page.getByRole("heading", { name: "Open comments" });
-    await expect(openList).toBeVisible();
-    await expect(
-      page
-        .getByRole("region", { name: "Comments", exact: true })
-        .getByText("The banner heading is too small"),
-    ).toBeVisible();
+    const box = page.getByRole("dialog");
+    const regionOfComments = page.getByRole("region", {
+      name: "Comments",
+      exact: true,
+    });
 
-    // 2. A click on the page chooses a section and a point; the pin shows in the frame.
+    // 1. A click on a section opens nothing; the button on the right asks
+    // which section, from a drop-down.
     const frame = page.frameLocator("iframe");
     await frame
       .locator("main > *")
-      .nth(1)
+      .first()
       .click({ position: { x: 3, y: 3 } });
-    await expect(page.getByText(/Pinned to a point/)).toBeVisible();
-    await page
+    await expect(box).toHaveCount(0);
+    await page.getByRole("button", { name: "Comment on a Section" }).click();
+    await box.getByLabel("Section", { exact: true }).selectOption({ index: 2 });
+    await box
+      .getByLabel("Your comment", { exact: true })
+      .fill("The banner heading is too small");
+    await box.getByRole("button", { name: "Send Comment" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Your comment is sent." }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Open comments" }),
+    ).toBeVisible();
+    await expect(
+      regionOfComments.getByText("The banner heading is too small"),
+    ).toBeVisible();
+
+    // 2. Highlighted words in another section: the pin shows in the frame.
+    await highlightWords(page, frame.locator("main > *").nth(1));
+    await page.getByRole("button", { name: "Make a Comment" }).click();
+    await box
       .getByLabel("Your comment", { exact: true })
       .fill("This part needs a photo");
-    await page.getByRole("button", { name: "Send Comment" }).click();
+    await box.getByRole("button", { name: "Send Comment" }).click();
     await expect(
-      page
-        .getByRole("region", { name: "Comments", exact: true })
-        .getByText("This part needs a photo"),
+      regionOfComments.getByText("This part needs a photo"),
     ).toBeVisible();
     await expect(frame.locator("[data-portal-pin='1']")).toBeAttached();
     await expect(page.getByText(/Pin 1:/)).toBeVisible();
 
-    // 3. The whole site.
-    await about.selectOption("");
-    await page
+    // 3. The whole site: the drop-down starts on it.
+    await page.getByRole("button", { name: "Comment on a Section" }).click();
+    await box
       .getByLabel("Your comment", { exact: true })
       .fill("Overall: lovely");
-    await page.getByRole("button", { name: "Send Comment" }).click();
-    await expect(
-      page
-        .getByRole("region", { name: "Comments", exact: true })
-        .getByText("Overall: lovely"),
-    ).toBeVisible();
+    await box.getByRole("button", { name: "Send Comment" }).click();
+    await expect(regionOfComments.getByText("Overall: lovely")).toBeVisible();
     expect(await axeViolations(page), "axe with comments").toEqual([]);
 
     // Stored as the client, on the version looked at, with the point to four places.
@@ -330,6 +352,7 @@ test.describe("comments (P6.2)", () => {
     expect(rows.data).toHaveLength(3);
     expect(rows.data?.map((r) => r.version)).toEqual([2, 2, 2]);
     expect(rows.data?.[0].section_id).not.toBeNull();
+    expect(rows.data?.[0].point_x).toBeNull();
     expect(rows.data?.[1].point_x).not.toBeNull();
     expect(rows.data?.[2].section_id).toBeNull();
     expect(new Set(rows.data?.map((r) => r.author_id)).size).toBe(1);
@@ -342,14 +365,16 @@ test.describe("comments (P6.2)", () => {
       .getByRole("region", { name: "Comments", exact: true })
       .getByRole("listitem")
       .filter({ hasText: "The banner heading is too small" });
-    await expect(first.getByText("Client", { exact: true })).toBeVisible();
+    await expect(
+      first.getByText("Comment: Client", { exact: true }),
+    ).toBeVisible();
     await first.getByText("Reply", { exact: true }).click();
     await first
       .getByLabel("Your reply", { exact: true })
       .fill("Made it bigger");
     await first.getByRole("button", { name: "Send Reply" }).click();
     await expect(first.getByText("Made it bigger")).toBeVisible();
-    await expect(first.getByText("Team member (you)")).toBeVisible();
+    await expect(first.getByText("Reply: Team member (you)")).toBeVisible();
     await first.getByRole("button", { name: "Resolve" }).click();
     await expect(team.page.getByText("Resolved comments (1)")).toBeVisible();
     await team.context.close();
@@ -409,7 +434,10 @@ test.describe("project notes (P6.3)", () => {
         .filter({ hasText: "We close on Mondays" }),
     ).toBeVisible();
     expect(await axeViolations(client.page), "axe with notes").toEqual([]);
-    // The note is also in the activity feed (P6.6).
+    // The note is also in the activity feed (P6.6), behind its button.
+    await client.page
+      .getByRole("button", { name: "See Activity History" })
+      .click();
     await expect(
       client.page
         .getByRole("region", { name: "Activity" })
@@ -425,7 +453,7 @@ test.describe("project notes (P6.3)", () => {
       .getByRole("region", { name: "Project notes" })
       .getByRole("listitem")
       .filter({ hasText: "We close on Mondays" });
-    await expect(mine.getByText("Client", { exact: true })).toBeVisible();
+    await expect(mine.getByText("Note: Client", { exact: true })).toBeVisible();
     await team.page
       .getByLabel("Your note")
       .fill("Thanks, added to the contact page");
@@ -466,10 +494,13 @@ test.describe("review states (P6.4)", () => {
   test("the team asks, the client asks for changes, the team asks again, the client approves; each step is recorded", async ({
     browser,
   }) => {
-    // The client cannot ask, and is told the team will.
+    // The client cannot ask, and sees no message about a review nobody asked for.
     const first = await asPerson(browser, CLIENT_STATE);
     await first.page.goto(`/projects/${E2E_PROJECT_ID}`);
-    await expect(first.page.getByText(/team will ask you/)).toBeVisible();
+    await expect(first.page.getByText(/team will ask you/)).toHaveCount(0);
+    await expect(first.page.getByText(/No review has been asked/)).toHaveCount(
+      0,
+    );
     await expect(
       first.page.getByRole("button", { name: "Ask for a Review" }),
     ).toHaveCount(0);
@@ -482,20 +513,17 @@ test.describe("review states (P6.4)", () => {
       .fill("Please check the opening hours");
     await team.page.getByRole("button", { name: "Ask for a Review" }).click();
     await expect(
-      team.page.getByText("Version 2 is waiting for your review."),
+      team.page.getByText("Version 2 - Awaiting review"),
     ).toBeVisible();
     await team.context.close();
 
     const client = await asPerson(browser, CLIENT_STATE);
     await client.page.goto(`/projects/${E2E_PROJECT_ID}`);
     await expect(
-      client.page.getByText("Version 2 is waiting for your review."),
+      client.page.getByText("Version 2 - Awaiting review"),
     ).toBeVisible();
     expect(await axeViolations(client.page), "axe: review asked").toEqual([]);
-    await client.page
-      .getByLabel("What needs to change?")
-      .fill("The phone number is wrong");
-    await client.page.getByRole("button", { name: "Ask for Changes" }).click();
+    await client.page.getByRole("button", { name: "Send for Changes" }).click();
     await expect(
       client.page.getByText(/Changes were asked for on version 2/),
     ).toBeVisible();
@@ -506,22 +534,22 @@ test.describe("review states (P6.4)", () => {
     await expect(
       again.page
         .getByRole("region", { name: "Review", exact: true })
-        .getByText("The phone number is wrong"),
+        .getByText(/Changes asked for\. See the comments/),
     ).toBeVisible();
     await again.page.getByRole("button", { name: "Ask for a Review" }).click();
     await expect(
-      again.page.getByText("Version 2 is waiting for your review."),
+      again.page.getByText("Version 2 - Awaiting review"),
     ).toBeVisible();
     await again.context.close();
 
     const done = await asPerson(browser, CLIENT_STATE);
     await done.page.goto(`/projects/${E2E_PROJECT_ID}`);
     await done.page
-      .getByRole("button", { name: "Approve This Version" })
+      .getByRole("button", { name: "Approve this Version" })
       .click();
     await expect(done.page.getByText("Version 2 is approved.")).toBeVisible();
     await expect(
-      done.page.getByRole("button", { name: "Approve This Version" }),
+      done.page.getByRole("button", { name: "Approve this Version" }),
     ).toHaveCount(0);
     expect(await axeViolations(done.page), "axe: approved").toEqual([]);
     await done.context.close();
@@ -538,7 +566,9 @@ test.describe("review states (P6.4)", () => {
       "approved",
     ]);
     expect(new Set(rows.data?.map((r) => r.version))).toEqual(new Set([2]));
-    expect(rows.data?.[1].note).toBe("The phone number is wrong");
+    expect(rows.data?.[1].note).toBe(
+      "Changes asked for. See the comments on the page and the project notes.",
+    );
   });
 
   test("the server refuses a second answer and a review of an old version", async () => {
@@ -567,7 +597,7 @@ test.describe("review states (P6.4)", () => {
 });
 
 test.describe("review modes (X.25 Part B)", () => {
-  test("Check UI: a click names the link, Mark Up quotes dragged words and the comment keeps them; Check Functionality follows the link and takes the box away", async ({
+  test("Check UI: a click on a link follows nothing and opens nothing, highlighted words offer Comment and Delete This and the comment keeps them; Check Functionality follows the link and takes the box away", async ({
     browser,
   }) => {
     const client = await asPerson(browser, CLIENT_STATE);
@@ -578,24 +608,14 @@ test.describe("review modes (X.25 Part B)", () => {
     // Check UI is chosen on open.
     await expect(page.getByRole("radio", { name: /Check UI/ })).toBeChecked();
 
-    // A click on a link does not follow it; the box is named after the link.
+    // A click on a link does not follow it, and opens no box.
     const link = frame.locator("main").getByRole("link").first();
-    const linkName = ((await link.textContent()) ?? "")
-      .replace(/\s+/g, " ")
-      .trim();
     const urlBefore = page.url();
     await link.click();
-    await expect(
-      page.getByText(`Comment on Link “${linkName}”`, { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(page.url()).toBe(urlBefore);
 
-    // Mark Up: dragging over words in a section underlines them and quotes them.
-    await page.getByRole("button", { name: "Mark Up" }).click();
-    await expect(page.getByRole("button", { name: "Mark Up" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    // Highlighting words in a section underlines them and offers two buttons.
     const words = frame.locator("main > *").nth(1).locator("p").first();
     // The words may be below the fold: bring them into view before the mouse moves.
     await words.scrollIntoViewIfNeeded();
@@ -615,16 +635,21 @@ test.describe("review modes (X.25 Part B)", () => {
       selection?.addRange(range);
     });
     await page.mouse.up();
-    const quoted = page.locator("blockquote");
-    await expect(quoted).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Delete This" }),
+    ).toBeVisible();
     await expect(
       frame.locator("[data-portal-underline]").first(),
     ).toBeAttached();
-
     await page
+      .getByRole("button", { name: "Make a Comment", exact: true })
+      .click();
+    const commentBox = page.getByRole("dialog");
+    await expect(commentBox.locator("blockquote")).toBeVisible();
+    await commentBox
       .getByLabel("Your comment", { exact: true })
       .fill("Could these words be bolder?");
-    await page.getByRole("button", { name: "Send Comment" }).click();
+    await commentBox.getByRole("button", { name: "Send Comment" }).click();
     await expect(
       page
         .getByRole("region", { name: "Comments", exact: true })
@@ -651,7 +676,7 @@ test.describe("review modes (X.25 Part B)", () => {
     await expect(
       page.getByRole("region", { name: "Comments", exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Mark Up" })).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await client.context.close();
   });
 });

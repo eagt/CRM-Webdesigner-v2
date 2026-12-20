@@ -88,19 +88,29 @@ describe("the two modes", () => {
     const fn = screen.getByRole("radio", { name: /Check Functionality/ });
     expect((ui as HTMLInputElement).checked).toBe(true);
     expect((fn as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByText("Click anything to leave a comment.")).toBeTruthy();
+    expect(
+      screen.getByText("Highlight words to leave a comment."),
+    ).toBeTruthy();
   });
 
-  it("Check Functionality takes the comment box away, and the choice can be switched back", async () => {
+  it("Check Functionality takes the comment box and its button away, and the choice can be switched back", async () => {
     await screenWith();
-    expect(screen.getByRole("button", { name: "Send Comment" })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Comment on a Section" }),
+    );
+    expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /Check Functionality/ }));
-    expect(screen.queryByRole("button", { name: "Send Comment" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Comment on a Section" }),
+    ).toBeNull();
     expect(
       screen.getByText("Buttons and links work, so you can look around."),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /Check UI/ }));
-    expect(screen.getByRole("button", { name: "Send Comment" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Comment on a Section" }),
+    ).toBeTruthy();
   });
 
   it("a link in Check Functionality is not a comment; the form's Send says nothing was sent", async () => {
@@ -127,7 +137,7 @@ describe("the two modes", () => {
 });
 
 describe("Check UI comments", () => {
-  it("a click on a link opens the comment box named after the link, and does not follow it", async () => {
+  it("a click on a link opens no comment box, and does not follow it", async () => {
     await screenWith();
     const { doc } = {
       doc: (screen.getByTitle(/Preview of the page/) as HTMLIFrameElement)
@@ -140,74 +150,13 @@ describe("Check UI comments", () => {
     });
     link.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
-    expect(
-      await screen.findByText("Comment on Link “Get Started”"),
-    ).toBeTruthy();
-  });
-
-  it("Comment on the Whole Site clears the chosen place", async () => {
-    await screenWith();
-    const { doc } = {
-      doc: (screen.getByTitle(/Preview of the page/) as HTMLIFrameElement)
-        .contentDocument!,
-    };
-    click(doc, doc.querySelectorAll("main > *")[1]);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Comment on the Whole Site" }),
-    );
-    expect(
-      (screen.getByLabelText(/What is your comment about/) as HTMLSelectElement)
-        .value,
-    ).toBe("");
-  });
-
-  it("Mark Up is a toggle, offered in Check UI only", async () => {
-    await screenWith();
-    const markUp = screen.getByRole("button", { name: "Mark Up" });
-    expect(markUp.getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(markUp);
-    expect(markUp.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: /Check Functionality/ }));
-    expect(screen.queryByRole("button", { name: "Mark Up" })).toBeNull();
-  });
-
-  it("words marked with Mark Up are quoted in the comment box, sent with the comment, and cleared after", async () => {
-    const { p, doc } = await screenWith();
-    fireEvent.click(screen.getByRole("button", { name: "Mark Up" }));
-    const holder = doc.querySelectorAll("main > *")[1];
-    const text = doc.createElement("p");
-    text.textContent = "Make this heading bigger";
-    holder.appendChild(text);
-    const range = doc.createRange();
-    range.selectNodeContents(text);
-    const box = { left: 1, top: 2, width: 50, height: 10 } as DOMRect;
-    range.getClientRects = () => [box] as unknown as DOMRectList;
-    range.getBoundingClientRect = () => box;
-    doc.getSelection()!.removeAllRanges();
-    doc.getSelection()!.addRange(range);
-    fireEvent.mouseUp(text);
-
-    expect(await screen.findByText("“Make this heading bigger”")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Your comment"), {
-      target: { value: "Bigger, please" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Send Comment" }));
-    await act(async () => {});
-    expect(p.actions.add).toHaveBeenCalledWith(
-      expect.objectContaining({
-        sectionId: expect.any(String),
-        quote: "Make this heading bigger",
-        body: "Bigger, please",
-      }),
-    );
-    expect(screen.queryByText("“Make this heading bigger”")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
-describe("Mark Up: too many words", () => {
+describe("highlighting: too many words", () => {
   it("a drag over more than the limit says so in the status line, and opens no comment box", async () => {
     const { doc } = await screenWith();
-    fireEvent.click(screen.getByRole("button", { name: "Mark Up" }));
     const holder = doc.querySelectorAll("main > *")[1];
     const text = doc.createElement("p");
     text.textContent = "w".repeat(MAX_QUOTE_LENGTH + 1);
@@ -227,13 +176,9 @@ describe("Mark Up: too many words", () => {
         `Select fewer words. A comment can quote up to ${MAX_QUOTE_LENGTH} characters.`,
       ),
     ).toBeTruthy();
-    // No quote and no box opened: the comment area stays closed.
-    expect(
-      screen
-        .getByLabelText("Your comment")
-        .closest("[data-open]")
-        ?.getAttribute("data-open"),
-    ).toBe("false");
+    // No quote and no box opened, and no buttons offered.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete This" })).toBeNull();
     expect(screen.queryByText(/^“w+”$/)).toBeNull();
   });
 });
@@ -246,6 +191,16 @@ describe("accessibility", () => {
     container.querySelector("iframe")?.remove();
     await expectNoA11yViolations(container);
     fireEvent.click(screen.getByRole("radio", { name: /Check Functionality/ }));
+    await expectNoA11yViolations(container);
+  });
+
+  it("has no violations with the comment box open", async () => {
+    const { container } = render(<SiteReview {...props()} />);
+    container.querySelector("iframe")?.remove();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Comment on a Section" }),
+    );
+    expect(screen.getByRole("dialog")).toBeTruthy();
     await expectNoA11yViolations(container);
   });
 

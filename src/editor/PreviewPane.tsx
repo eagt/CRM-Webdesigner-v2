@@ -22,6 +22,8 @@ import {
   sectionIdOf,
   showSelection,
 } from "./preview-dom";
+import { findQuoteRange, showQuote } from "./comment-highlight";
+import { CommentAnchor } from "./CommentAnchor";
 import {
   findEditableText,
   findTextElement,
@@ -74,6 +76,23 @@ export interface PreviewPaneProps {
   onBoxText?:
     | ((sectionId: string, path: string, patch: TextBoxPatch) => void)
     | undefined;
+  /**
+   * The words of the chosen comment, marked in their section (or the header,
+   * `HEADER_SELECTION`) without changing the page. `null`: nothing marked.
+   */
+  quote?: { sectionId: string; text: string } | null | undefined;
+  /**
+   * The chosen comment's box, held on the preview under its words (or under
+   * its section; `sectionId: null` is the whole site, at the top). `null`: no box.
+   */
+  commentBox?:
+    | {
+        sectionId: string | null;
+        text: string | null;
+        content: React.ReactNode;
+      }
+    | null
+    | undefined;
   /** A link to another page of the site was followed inside the preview. */
   onOpenPage: (slug: string) => void;
   /** The device size (P4.6): the frame's width. Default: as wide as the pane. */
@@ -121,6 +140,8 @@ export function PreviewPane({
   pageTitle,
   sectionCss,
   selectedSectionId,
+  quote = null,
+  commentBox = null,
   onOpenPage,
   onSelectSection,
   onSelectHeader,
@@ -170,6 +191,7 @@ export function PreviewPane({
     slug,
     postId,
     selectedSectionId,
+    quote,
     spec,
     onOpenPage,
     onSelectSection,
@@ -184,6 +206,7 @@ export function PreviewPane({
       slug,
       postId,
       selectedSectionId,
+      quote,
       spec,
       onOpenPage,
       onSelectSection,
@@ -195,8 +218,21 @@ export function PreviewPane({
   });
 
   const select = useCallback((doc: Document, scroll: boolean) => {
-    const { preview: current, selectedSectionId: id } = latest.current;
+    const {
+      preview: current,
+      selectedSectionId: id,
+      quote: words,
+    } = latest.current;
     showSelection(doc, current.plan, id, { color: highlightColor(), scroll });
+    // The chosen comment's words, in the section they were read from.
+    const where = words
+      ? findSectionElement(doc, current.plan, words.sectionId)
+      : null;
+    showQuote(
+      doc,
+      where && words ? findQuoteRange(where, words.text) : null,
+      highlightColor(),
+    );
   }, []);
 
   /** Makes the clicked text typeable; the new text goes to the spec as it is typed. */
@@ -482,6 +518,14 @@ export function PreviewPane({
     if (!moved && id !== null) revealSection(doc, preview.plan, id);
   }, [preview, slug, postId, typing, select]);
 
+  // Other words chosen (or none): mark them, and leave the page where it is.
+  const quoteKey = quote ? `${quote.sectionId}\u0000${quote.text}` : "";
+  useEffect(() => {
+    const doc = frameRef.current?.contentDocument;
+    if (!doc || attachedTo.current !== doc.documentElement) return;
+    select(doc, false);
+  }, [quoteKey, select]);
+
   // A new selection: outline it and bring it into view.
   useEffect(() => {
     const doc = frameRef.current?.contentDocument;
@@ -524,6 +568,16 @@ export function PreviewPane({
           spec={spec}
           onBox={onBoxText}
         />
+      ) : null}
+      {commentBox ? (
+        <CommentAnchor
+          frame={frameRef}
+          plan={preview.plan}
+          sectionId={commentBox.sectionId}
+          text={commentBox.text}
+        >
+          {commentBox.content}
+        </CommentAnchor>
       ) : null}
     </div>
   );

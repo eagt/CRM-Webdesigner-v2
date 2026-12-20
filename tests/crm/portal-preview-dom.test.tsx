@@ -35,7 +35,10 @@ describe("sectionAt", () => {
       expect(sectionAt(doc, plan, footer)?.id).toBe(plan.footers[0].id);
     }
     expect(sectionAt(doc, plan, doc.body)).toBeNull();
-    expect(sectionAt(doc, plan, doc.querySelector("header")!)).toBeNull();
+    // The header is a place of its own (2026-12-19), not "outside every section".
+    expect(sectionAt(doc, plan, doc.querySelector("header")!)?.id).toBe(
+      "site-header",
+    );
   });
 
   it("finds nothing when what is on the page is not what the plan drew", () => {
@@ -87,10 +90,34 @@ describe("drawPins", () => {
     expect(mark.getAttribute("aria-hidden")).toBe("true");
     expect(mark.style.left).toBe("25%");
     expect(mark.style.top).toBe("50%");
-    expect(mark.style.pointerEvents).toBe("none");
+    // A marker takes a click: it opens its comment (the owner, 2026-12-18).
+    expect(mark.style.pointerEvents).not.toBe("none");
+    expect(mark.style.cursor).toBe("pointer");
     expect(doc.querySelectorAll("main > *")[1].contains(mark)).toBe(true);
     drawPins(doc, plan, [], colors);
     expect(doc.querySelectorAll("[data-portal-pin]")).toHaveLength(0);
+  });
+
+  it("draws the chosen comment's marker and underline differently from the others", () => {
+    const { doc, plan } = drawn();
+    const id = plan.main[0].id;
+    drawPins(
+      doc,
+      plan,
+      [
+        { number: 1, sectionId: id, x: 0.1, y: 0.1 },
+        { number: 2, sectionId: id, x: 0.5, y: 0.5, active: true },
+      ],
+      colors,
+    );
+    const [one, two] = ["1", "2"].map(
+      (n) => doc.querySelector(`[data-portal-pin='${n}']`) as HTMLElement,
+    );
+    expect(one.hasAttribute("data-portal-active")).toBe(false);
+    expect(two.getAttribute("data-portal-active")).toBe("true");
+    expect(two.style.width).not.toBe(one.style.width);
+    expect(two.style.boxShadow).not.toBe("");
+    expect(one.style.boxShadow).toBe("");
   });
 
   it("skips a section that is not on the page, and writes only hex colours into a style", () => {

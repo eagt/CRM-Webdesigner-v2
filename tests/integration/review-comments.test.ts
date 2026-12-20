@@ -453,6 +453,28 @@ describe("quoted words (X.25 Part B)", () => {
     });
   });
 
+  it("accepts a comment on the site header, which is on every page and so has no page", async () => {
+    const out = await addComment(f.viewers.client, {
+      ...base(),
+      sectionId: "site-header",
+      point: { x: 0.2, y: 0.5 },
+      quote: "the site name",
+      body: "About the header",
+    });
+    expect(out.ok).toBe(true);
+    const list = await listCommentThreads(f.viewers.admin, {
+      projectId: f.project,
+      siteId: f.site,
+    });
+    if (!list.ok) throw new Error("list failed");
+    const thread = list.threads.find((t) => t.body === "About the header")!;
+    expect(thread).toMatchObject({
+      sectionId: "site-header",
+      pageSlug: null,
+      quote: "the site name",
+    });
+  });
+
   it("refuses a quote with no section, a quote on a reply, an empty or too long quote", async () => {
     const before = await countRows();
     const bad = [

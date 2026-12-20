@@ -33,6 +33,18 @@
   border-radius: var(--crm-radius);
 }
 
+/* The company page: reading width on a phone and tablet, the editor's width
+   from 64rem so the preview has room beside the comment box (X.25 Part B). */
+.projectPage {
+  max-width: var(--crm-content-width);
+}
+
+@media (min-width: 64rem) {
+  .projectPage {
+    max-width: var(--crm-editor-max-width);
+  }
+}
+
 .previewBlock {
   display: grid;
   gap: var(--crm-space-2);

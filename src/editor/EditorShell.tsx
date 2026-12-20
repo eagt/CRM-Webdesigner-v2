@@ -11,6 +11,11 @@ import {
   type KeyboardEvent,
 } from "react";
 import { diffSpecs, type MediaItem, type SiteSpec } from "@/spec";
+import type { CommentThread } from "@/crm/review/comments";
+import { SITE_HEADER_ID } from "@/crm/review/comments-limits";
+import { numberThreads } from "@/crm/review/numbering";
+import { CommentsStrip } from "./CommentsStrip";
+import { CommentCard, type CommentActions } from "./CommentCard";
 import { describeDiff } from "./diff-words";
 import { mergeSpecs } from "./merge";
 import { NewerVersionNotice, type NewerView } from "./NewerVersionNotice";
@@ -141,6 +146,17 @@ export interface EditorShellProps {
    * same changes whatever is sent.
    */
   rights?: EditorRights;
+  /**
+   * The open comments of the review, to handle here (agency only), or
+   * `null`/absent: no strip. The host reads them for the person who is
+   * signed in; a client never gets them.
+   */
+  comments?: {
+    threads: CommentThread[];
+    projectId: string;
+    shownVersion: number;
+    actions: CommentActions;
+  } | null;
 }
 
 /** How long the draft waits after the last change before it is kept (ms). */
@@ -181,6 +197,7 @@ export function EditorShell({
   fontUpload = null,
   siteLinks = null,
   rights = FULL_RIGHTS,
+  comments = null,
 }: EditorShellProps) {
   // The draft is the history's present: the spec with the team's edits, in
   // memory (P4.2). Undo and redo move along the history (P4.7); a draft is
@@ -265,6 +282,18 @@ export function EditorShell({
       headerPanel.current?.scrollIntoView?.({ block: "nearest" });
     }
   }, [headerPick]);
+  // The comments strip: the comment chosen, and the ones resolved here. View
+  // state, never in the spec.
+  const [activeComment, setActiveComment] = useState<string | null>(null);
+  // Replies sent from the comment box, shown at once (the page is not read again).
+  const [sentReplies, setSentReplies] = useState<Record<string, string[]>>({});
+  const [resolvedHere, setResolvedHere] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const commentNumbers = useMemo(
+    () => numberThreads(comments?.threads ?? []),
+    [comments],
+  );
   // P3.20a: which theme the preview shows, for a site with a dark theme.
   const [previewDark, setPreviewDark] = useState(false);
   const hasDarkTheme = spec.design.tokens.darkColors !== undefined;
@@ -313,6 +342,20 @@ export function EditorShell({
     if (!entry) return;
     const say = entry.drawn ? UI.sectionSelected : UI.sectionSelectedNotShown;
     setAnnouncement(say(entry.label, index + 1, sections.length));
+  };
+
+  const sectionExists = (sectionId: string) =>
+    spec.pages.some((p) => p.sections.some((x) => x.id === sectionId));
+
+  /** A number in the comments strip: select what the comment is about. */
+  const pickComment = (thread: CommentThread) => {
+    setActiveComment(thread.id);
+    if (thread.sectionId === SITE_HEADER_ID) {
+      setHeaderPick((count) => count + 1);
+      setAnnouncement(UI.headerStyle.selected);
+    } else if (thread.sectionId && sectionExists(thread.sectionId)) {
+      openSection(thread.sectionId);
+    }
   };
 
   const labelOf = (sectionId: string) =>
@@ -893,6 +936,18 @@ export function EditorShell({
     </Gate>
   );
 
+  // The comments strip: the open ones, in the order of their numbers. A client
+  // never sees it.
+  const openComments =
+    comments && rights.readOnly !== "client"
+      ? comments.threads
+          .filter((t) => t.resolvedAt === null && !resolvedHere.has(t.id))
+          .sort(
+            (a, b) =>
+              (commentNumbers.get(a.id) ?? 0) - (commentNumbers.get(b.id) ?? 0),
+          )
+      : [];
+  const activeThread = openComments.find((t) => t.id === activeComment) ?? null;
   const sectionOpen =
     selectedSection === null || mayEditSection(rights, selectedSection.id);
   const sectionReason = rights.readOnly ? undefined : UI.rights.section;
@@ -997,6 +1052,15 @@ export function EditorShell({
             />
           ) : null}
         </div>
+      ) : null}
+
+      {openComments.length > 0 && comments ? (
+        <CommentsStrip
+          threads={openComments}
+          numbers={commentNumbers}
+          activeId={activeComment}
+          onPick={pickComment}
+        />
       ) : null}
 
       <div className={styles.sidebar}>
@@ -1119,6 +1183,61 @@ export function EditorShell({
           sectionCss={sectionCss}
           selectedSectionId={
             headerPick > 0 ? HEADER_SELECTION : selection.sectionId
+          }
+          quote={
+            activeThread?.quote && activeThread.sectionId
+              ? {
+                  sectionId:
+                    activeThread.sectionId === SITE_HEADER_ID
+                      ? HEADER_SELECTION
+                      : activeThread.sectionId,
+                  text: activeThread.quote,
+                }
+              : null
+          }
+          commentBox={
+            activeThread && comments
+              ? {
+                  sectionId:
+                    activeThread.sectionId === SITE_HEADER_ID
+                      ? HEADER_SELECTION
+                      : activeThread.sectionId &&
+                          sectionExists(activeThread.sectionId)
+                        ? activeThread.sectionId
+                        : null,
+                  text: activeThread.quote,
+                  content: (
+                    <CommentCard
+                      key={activeThread.id}
+                      thread={activeThread}
+                      number={commentNumbers.get(activeThread.id) ?? 0}
+                      projectId={comments.projectId}
+                      actions={comments.actions}
+                      sectionGone={
+                        activeThread.sectionId !== null &&
+                        activeThread.sectionId !== SITE_HEADER_ID &&
+                        !sectionExists(activeThread.sectionId)
+                      }
+                      sentReplies={sentReplies[activeThread.id] ?? []}
+                      onReplied={(body) =>
+                        setSentReplies((all) => ({
+                          ...all,
+                          [activeThread.id]: [
+                            ...(all[activeThread.id] ?? []),
+                            body,
+                          ],
+                        }))
+                      }
+                      onResolved={(id) => {
+                        setResolvedHere((all) => new Set(all).add(id));
+                        setActiveComment(null);
+                        setAnnouncement(UI.comments.resolved);
+                      }}
+                      onClose={() => setActiveComment(null)}
+                    />
+                  ),
+                }
+              : null
           }
           onSelectHeader={() => {
             setHeaderPick((count) => count + 1);

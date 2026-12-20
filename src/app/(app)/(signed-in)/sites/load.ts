@@ -12,6 +12,7 @@ import { getQuestionnaireAnswers } from "@/crm/questionnaire-repository";
 import { getSite } from "@/crm/site-repository";
 import { resolveViewer } from "@/crm/portal/viewer";
 import { mayViewProject } from "@/crm/portal/projects";
+import { listCommentThreads } from "@/crm/review/comments";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -60,6 +61,21 @@ export async function loadStoredSite(siteId: string) {
   } catch {
     notFound();
   }
+}
+
+/**
+ * The open comments of a site's review, for the comments strip in the editor.
+ * Only the agency (an administrator or a team member) gets them: a client is
+ * never given the strip, so nothing is read for one. `null` where there are
+ * none to handle or they cannot be read (the editor then has no strip).
+ */
+export async function loadEditorComments(siteId: string, projectId: string) {
+  const viewer = await resolveViewer();
+  if (!viewer || viewer.role === "client") return null;
+  const outcome = await listCommentThreads(viewer, { projectId, siteId });
+  if (!outcome.ok) return null;
+  const threads = outcome.threads.filter((t) => t.resolvedAt === null);
+  return threads.length === 0 ? null : threads;
 }
 
 /**

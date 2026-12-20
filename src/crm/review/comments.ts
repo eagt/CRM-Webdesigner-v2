@@ -3,7 +3,11 @@ import type { Role } from "../auth/membership";
 import { mayViewProject } from "../portal/projects";
 import type { Viewer } from "../portal/viewer";
 import { getVersion } from "../site-repository";
-import { MAX_COMMENT_LENGTH, MAX_QUOTE_LENGTH } from "./comments-limits";
+import {
+  MAX_COMMENT_LENGTH,
+  MAX_QUOTE_LENGTH,
+  SITE_HEADER_ID,
+} from "./comments-limits";
 
 /**
  * Review comments (P6.2): the server half, as plain functions over a `Viewer`
@@ -115,7 +119,8 @@ export async function addComment(
     if (!site.data) return { ok: false, code: "not_found" };
 
     let pageSlug: string | null = null;
-    if (sectionId) {
+    // The header is on every page, so it is about no page in particular.
+    if (sectionId && sectionId !== SITE_HEADER_ID) {
       const stored = await getVersion(viewer.db, {
         organisationId: viewer.organisationId,
         siteId,

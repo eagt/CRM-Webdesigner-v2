@@ -15,29 +15,10 @@
   font-size: var(--crm-text-base);
 }
 
-.pinNote {
-  margin: 0;
-  color: var(--crm-color-muted);
-}
-
-.textButton {
-  min-height: var(--crm-target);
-  padding: 0 var(--crm-space-2);
-  border: 0;
-  background: none;
-  color: var(--crm-color-primary);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.textButton:focus-visible {
-  outline: var(--crm-focus-width) solid var(--crm-color-primary);
-  outline-offset: 2px;
-}
-
 .threads {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 22rem));
+  align-items: start;
   gap: var(--crm-space-3);
   margin: 0;
   padding: 0;
@@ -51,6 +32,15 @@
   border: 1px solid var(--crm-color-border);
   border-radius: var(--crm-radius);
   overflow-wrap: anywhere;
+}
+
+.thread[aria-current="true"] {
+  border: 2px solid var(--crm-color-primary);
+  background: color-mix(
+    in srgb,
+    var(--crm-color-primary) 8%,
+    var(--crm-color-surface)
+  );
 }
 
 .thread[data-resolved] {
@@ -116,15 +106,62 @@
   color: var(--crm-color-success);
 }
 
+/* Only the client sees this one (the client asked for the changes): green. */
 .stateLine[data-state="changes_requested"] {
-  border-color: var(--crm-color-warning);
-  background: var(--crm-color-warning-bg);
-  color: var(--crm-color-warning);
+  border-color: var(--crm-color-success);
+  background: var(--crm-color-success-bg);
+  color: var(--crm-color-success);
 }
 
-.decide {
-  display: grid;
-  gap: var(--crm-space-3);
+.headWithPill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--crm-space-2) var(--crm-space-3);
+}
+
+.headWithPill .heading {
+  margin: 0;
+}
+
+/* "Version 4 - Awaiting review": a rounded label with a dot, in the warning colours. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--crm-space-2);
+  padding: var(--crm-space-1) var(--crm-space-3);
+  border: 1px solid var(--crm-color-warning);
+  border-radius: 999px;
+  background: var(--crm-color-warning-bg);
+  color: var(--crm-color-warning);
+  font-size: var(--crm-text-small);
+  font-weight: 700;
+}
+
+.pill[data-state="changes_requested"] {
+  border-color: var(--crm-color-error);
+  background: var(--crm-color-error-bg);
+  color: var(--crm-color-error);
+}
+
+.pill[data-state="approved"] {
+  border-color: var(--crm-color-success);
+  background: var(--crm-color-success-bg);
+  color: var(--crm-color-success);
+}
+
+.pill::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.decideRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2);
 }
 
 .formMessage {
@@ -164,18 +201,11 @@
   min-width: 0;
 }
 
-.previewTools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--crm-space-2) var(--crm-space-3);
-}
-
 .modes {
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
-  gap: var(--crm-space-2) var(--crm-space-4);
+  gap: var(--crm-space-1) var(--crm-space-5);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -212,30 +242,6 @@
   font-size: var(--crm-text-small);
 }
 
-.markUp {
-  display: none;
-  align-items: center;
-  min-height: var(--crm-target);
-  padding: 0 var(--crm-space-3);
-  border: 2px solid var(--crm-color-primary);
-  border-radius: var(--crm-radius);
-  background: var(--crm-color-surface);
-  color: var(--crm-color-primary);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.markUp[aria-pressed="true"] {
-  background: var(--crm-color-primary);
-  color: var(--crm-color-on-primary);
-}
-
-.markUp:focus-visible {
-  outline: var(--crm-focus-width) solid var(--crm-color-primary);
-  outline-offset: 2px;
-}
-
 .notice {
   margin: 0;
   padding: var(--crm-space-2) var(--crm-space-3);
@@ -252,16 +258,14 @@
   gap: var(--crm-space-2) var(--crm-space-3);
 }
 
+.panelHead .heading {
+  margin: 0;
+}
+
 .target {
   margin: 0;
   font-weight: 700;
   overflow-wrap: anywhere;
-}
-
-.quoted {
-  display: grid;
-  justify-items: start;
-  gap: var(--crm-space-1);
 }
 
 .quote {
@@ -277,15 +281,20 @@
   gap: var(--crm-space-2);
 }
 
-.compose[data-open="false"] {
-  display: none;
+.previewArea {
+  position: relative;
 }
 
-.compose[data-open="true"] {
+/* The comment box and the two buttons: a sheet fixed to the bottom on a phone,
+   beside what was picked from tablet up (--box-left and --box-top are set
+   from where the click or the words were). */
+.floating {
   position: fixed;
   inset-inline: 0;
   bottom: 0;
   z-index: 20;
+  display: grid;
+  gap: var(--crm-space-3);
   max-height: 70vh;
   overflow-y: auto;
   padding: var(--crm-space-3);
@@ -294,24 +303,29 @@
 }
 
 @media (min-width: 48rem) {
-  .reviewLayout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
-    align-items: start;
-    gap: var(--crm-space-4);
-  }
-
-  .markUp {
-    display: inline-flex;
-  }
-
-  .compose[data-open="false"],
-  .compose[data-open="true"] {
-    position: static;
-    display: block;
+  .floating {
+    position: absolute;
+    inset-inline: auto;
+    bottom: auto;
+    left: var(--box-left, var(--crm-space-3));
+    top: var(--box-top, var(--crm-space-3));
+    width: min(20rem, 100%);
     max-height: none;
     overflow: visible;
-    padding: 0;
-    border: 0;
-    background: none;
+    border: 2px solid var(--crm-color-primary);
+    border-radius: var(--crm-radius);
   }
+}
+
+/* The two buttons beside highlighted words: one row, as wide as the buttons
+   (after the .floating rules above, so this width wins). */
+.choose {
+  width: max-content;
+  max-width: 100%;
+}
+
+.chooseActions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--crm-space-2);
 }

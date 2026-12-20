@@ -199,6 +199,25 @@ describe("Check Functionality", () => {
     expect(event.defaultPrevented).toBe(true);
     expect(handlers.onFormSent).toHaveBeenCalledTimes(1);
   });
+
+  // In a real browser the sandbox (no allow-forms) stops a form before it
+  // fires "submit", so the click on the button is what the portal answers.
+  it("a click on a form's Send button says nothing was sent, even with a required field empty", async () => {
+    const { doc, handlers } = await open({ mode: "function" });
+    const form = inSection(
+      doc,
+      '<form action="https://example.com/send"><input name="e" required><button type="submit"><span>Send</span></button><input type="submit" value="Go"></form>',
+    ) as HTMLFormElement;
+    const submitted = vi.fn();
+    form.addEventListener("submit", submitted);
+    const event = click(doc, form.querySelector("button span")!);
+    expect(event.defaultPrevented).toBe(true);
+    expect(handlers.onFormSent).toHaveBeenCalledTimes(1);
+    click(doc, form.querySelector("input[type=submit]")!);
+    expect(handlers.onFormSent).toHaveBeenCalledTimes(2);
+    expect(submitted).not.toHaveBeenCalled();
+    expect(handlers.onSelectSection).not.toHaveBeenCalled();
+  });
 });
 
 describe("Mark Up (Check UI)", () => {

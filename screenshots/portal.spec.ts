@@ -48,6 +48,18 @@ const shotPanel = (page: Page, name: string) =>
     mask: [page.locator("iframe")],
   });
 
+/**
+ * Like shotPanel, for shots where the comment box floats over the frame: a
+ * mask would paint over the box, so the frame is made invisible instead (it
+ * keeps its space).
+ */
+async function shotBox(page: Page, name: string) {
+  await page.addStyleTag({ content: "iframe { visibility: hidden; }" });
+  await expect(page).toHaveScreenshot(`portal-${name}.png`, {
+    fullPage: true,
+  });
+}
+
 test("the list of projects, and an empty one", async ({ page }) => {
   const attempts = await open(page, "list");
   await shot(page, "list");
@@ -104,19 +116,20 @@ test("comments: the threads, a pinned comment being written, and a refusal", asy
   await expect(frame.locator("[data-portal-pin='1']")).toBeAttached();
   await settled(page);
   await shotPanel(page, "review");
-  // A click on the page chooses a section and a point, as a person would.
-  await frame
-    .locator("main > *")
-    .nth(1)
-    .click({ position: { x: 4, y: 4 } });
-  await page
+  // The button on the right asks which section, from a drop-down.
+  await page.getByRole("button", { name: "Comment on a Section" }).click();
+  await page.getByLabel("Section", { exact: true }).selectOption({ index: 2 });
+  const written = page.getByRole("dialog");
+  await expect(written).toBeVisible();
+  await written
     .getByLabel("Your comment", { exact: true })
     .fill("Could this part have a photo?");
-  await expect(page.getByText(/Pinned to a point/)).toBeVisible();
   await settled(page);
-  await shotPanel(page, "review-writing");
+  await shotBox(page, "review-writing");
   await open(page, "review-failed");
+  await page.getByRole("button", { name: "Comment on a Section" }).click();
   await page
+    .getByRole("dialog")
     .getByLabel("Your comment", { exact: true })
     .fill("This will not go through.");
   await page.getByRole("button", { name: "Send Comment" }).click();
@@ -148,17 +161,18 @@ test("review states: none, none for a client, requested, approved, changes, and 
     await shot(page, state);
   }
   await open(page, "state-requested-failed");
-  await page.getByRole("button", { name: "Approve This Version" }).click();
-  await expect(page.locator("main p[role='alert']")).toBeVisible();
+  await page.getByRole("button", { name: "Approve this Version" }).click();
+  await expect(page.locator("main [role='alert']")).toBeVisible();
   await shot(page, "state-requested-failed");
 });
 
 /**
- * X.25 Part B: the two review modes, Mark Up (tablet and up; a phone has no
- * underlining) and the comment box, which is beside the preview from tablet
- * up and a sheet at the bottom on a phone (opened by a tap).
+ * X.25 Part B: the two review modes. In Check UI, highlighting words (tablet
+ * and up; a phone has no highlighting) offers Make a Comment and Delete This
+ * beside the words. The comment box is beside what was picked from tablet up
+ * and a sheet at the bottom on a phone.
  */
-test("review modes: Check Functionality, Mark Up, and the comment box", async ({
+test("review modes: Check Functionality, the two buttons, and the comment box", async ({
   page,
 }) => {
   await open(page, "review");
@@ -175,20 +189,33 @@ test("review modes: Check Functionality, Mark Up, and the comment box", async ({
   await page.getByRole("radio", { name: /Check UI/ }).check();
   const width = page.viewportSize()?.width ?? 0;
   if (width >= 768) {
-    await page.getByRole("button", { name: "Mark Up" }).click();
-    await expect(page.getByRole("button", { name: "Mark Up" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await shotPanel(page, "review-markup");
-  } else {
-    await expect(page.getByRole("button", { name: "Mark Up" })).toBeHidden();
+    // The words are picked by script, as e2e/review.spec.ts does, and the
+    // real mouse button is released in the frame.
+    const words = frame.locator("main > *").nth(1).locator("p").first();
+    await words.scrollIntoViewIfNeeded();
+    const where = await words.boundingBox();
+    if (!where) throw new Error("no words to pick");
+    await page.mouse.move(where.x + 2, where.y + where.height / 2);
+    await page.mouse.down();
+    await words.evaluate((p: HTMLElement) => {
+      const range = p.ownerDocument.createRange();
+      range.selectNodeContents(p);
+      const selection = p.ownerDocument.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    });
+    await page.mouse.up();
+    await expect(
+      page.getByRole("button", { name: "Delete This" }),
+    ).toBeVisible();
+    await settled(page);
+    await shotBox(page, "review-markup");
   }
 
-  await page.getByRole("button", { name: "Comment on the Whole Site" }).click();
+  await page.getByRole("button", { name: "Comment on a Section" }).click();
   await expect(
     page.getByRole("button", { name: "Send Comment" }),
   ).toBeVisible();
   await settled(page);
-  await shotPanel(page, "review-box");
+  await shotBox(page, "review-box");
 });

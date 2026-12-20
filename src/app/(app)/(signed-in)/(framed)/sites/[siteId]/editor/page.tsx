@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { EditorWithUploads } from "@/editor/EditorWithUploads";
 import { readSectionCss } from "@/renderer/section-css";
 import {
+  loadEditorComments,
   loadEditorRights,
   loadMediaLimits,
   loadStoredSite,
@@ -30,15 +31,17 @@ async function StoredEditor({
   params: PageProps<"/sites/[siteId]/editor">["params"];
 }) {
   const { siteId } = await params;
-  const { spec, version } = await loadStoredSite(siteId);
+  const { spec, version, projectId } = await loadStoredSite(siteId);
   const limits = await loadMediaLimits();
   const rights = await loadEditorRights(siteId);
+  const threads = await loadEditorComments(siteId, projectId);
   return (
     <EditorWithUploads
       spec={spec}
       sectionCss={readSectionCss()}
       site={{ siteId, version }}
       rights={rights}
+      comments={threads ? { threads, projectId, shownVersion: version } : null}
       siteLinks={{
         answersHref: `/sites/${encodeURIComponent(siteId)}/answers`,
       }}

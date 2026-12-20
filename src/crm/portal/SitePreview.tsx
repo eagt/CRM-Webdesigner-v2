@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { SiteSpec } from "@/spec";
-import { PortalPreview } from "./PortalPreview";
+import { PortalPreview, type Anchor, type Reveal } from "./PortalPreview";
 import type { ReviewMode } from "./review-modes";
 import { renderPortalDocument } from "./preview-document";
 import type { Pin } from "./preview-dom";
@@ -28,9 +28,13 @@ export function SitePreview({
   selectedSectionId,
   onSelectSection,
   onQuote,
+  onPress,
   onFormSent,
   onQuoteRefused,
+  onOpenPin,
+  quoting,
   pins,
+  reveal,
 }: {
   spec: SiteSpec;
   slug: string;
@@ -45,14 +49,21 @@ export function SitePreview({
     sectionId: string,
     point: { x: number; y: number },
     what?: string,
+    anchor?: Anchor,
   ) => void;
   onQuote?: (
     sectionId: string,
     point: { x: number; y: number },
     quote: string,
+    anchor?: Anchor,
   ) => void;
+  onPress?: () => void;
   onFormSent?: () => void;
   onQuoteRefused?: (reason: "long") => void;
+  onOpenPin?: (number: number) => void;
+  quoting?: boolean;
+  /** Review only: bring a comment's place into view. */
+  reveal?: Reveal | null;
   pins?: readonly Pin[];
 }) {
   const router = useRouter();
@@ -87,9 +98,13 @@ export function SitePreview({
         selectedSectionId={selectedSectionId}
         onSelectSection={onSelectSection}
         onQuote={onQuote}
+        onPress={onPress}
         onFormSent={onFormSent}
         onQuoteRefused={onQuoteRefused}
+        onOpenPin={onOpenPin}
+        quoting={quoting}
         pins={pins}
+        reveal={reveal}
         onOpenPage={(target) => {
           const page = pages.find((p) => p.slug === target);
           if (page) router.replace(page.href, { scroll: false });

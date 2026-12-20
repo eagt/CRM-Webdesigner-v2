@@ -36,8 +36,8 @@ describe("NotesPanel", () => {
       />,
     );
     const items = screen.getAllByRole("listitem");
-    expect(within(items[0]).getByText("Client")).toBeTruthy();
-    expect(within(items[1]).getByText("Team member (you)")).toBeTruthy();
+    expect(items[0].textContent).toContain("Note: Client");
+    expect(items[1].textContent).toContain("Note: Team member (you)");
     expect(screen.getByText("We close on Mondays")).toBeTruthy();
     await expectNoA11yViolations(container);
   });

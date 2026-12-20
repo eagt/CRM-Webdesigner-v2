@@ -8,15 +8,26 @@ import { renderPortalDocument } from "./preview-document";
 import {
   clearUnderlines,
   drawPins,
+  drawSavedQuotes,
+  PIN_ATTRIBUTE,
+  SAVED_ATTRIBUTE,
   drawUnderlines,
   namedTarget,
   pointWithin,
+  revealPoint,
+  revealTarget,
   sectionAt,
   showSelection,
   type Pin,
 } from "./preview-dom";
 import { PORTAL } from "./strings";
 import styles from "./portal.module.css";
+
+/** Where something happened, in the frame's own window: for placing a box beside it. */
+export interface Anchor {
+  x: number;
+  y: number;
+}
 
 export interface PortalPreviewProps {
   spec: SiteSpec;
@@ -47,21 +58,43 @@ export interface PortalPreviewProps {
     sectionId: string,
     point: { x: number; y: number },
     what?: string,
+    anchor?: Anchor,
   ) => void;
   /** Words underlined with Mark Up: the section they are in, a point on it, the words. */
   onQuote?: (
     sectionId: string,
     point: { x: number; y: number },
     quote: string,
+    anchor?: Anchor,
   ) => void;
+  /** A press inside the preview (a new click or drag begins): put away what was offered. */
+  onPress?: () => void;
   /** A form's Send was pressed in Check Functionality: nothing is sent. */
   onFormSent?: () => void;
   /** Mark Up: the words dragged over were too long to quote (more than the limit). */
   onQuoteRefused?: (reason: "long") => void;
+  /** A numbered marker, or the words of a sent comment, was clicked: open that comment. */
+  onOpenPin?: (number: number) => void;
+  /**
+   * Words are being quoted (Mark Up): their line stays until this turns false,
+   * which is when the quote is removed, cancelled or sent.
+   */
+  quoting?: boolean;
   /** The chosen section, drawn with an outline. */
   selectedSectionId?: string | null;
   /** Numbered markers for the comments that point at a place on this page. */
   pins?: readonly Pin[];
+  /**
+   * "Show on the Page": bring this place into view (the quoted words, else the
+   * marker, else the section). A new `key` asks again, even for the same place.
+   */
+  reveal?: Reveal | null;
+}
+
+export interface Reveal {
+  key: number;
+  number: number | null;
+  sectionId: string | null;
 }
 
 /** The CRM's own colours, read from its tokens (the frame's page has none of them). */
@@ -75,6 +108,37 @@ function crmColors() {
 
 /** Tablet and up (X.25 Part B): the same width as the CSS breakpoint. */
 const TABLET_UP = "(min-width: 48rem)";
+
+const NO_DRAG = "data-portal-nodrag";
+
+/**
+ * Mark Up on: links and pictures are not dragged away, so a drag that starts
+ * on the words of a link (the site name, the menu) selects them like any
+ * other words. Only elements without their own `draggable` are touched, and
+ * they are put back when Mark Up goes off.
+ */
+function applyMarkupStyle(doc: Document, on: boolean): void {
+  doc.getElementById("portal-markup-style")?.remove();
+  for (const el of doc.querySelectorAll(`[${NO_DRAG}]`)) {
+    el.removeAttribute("draggable");
+    el.removeAttribute(NO_DRAG);
+  }
+  if (!on) return;
+  // The browser also needs the words of a link to be selectable by name.
+  if (doc.head) {
+    const style = doc.createElement("style");
+    style.id = "portal-markup-style";
+    style.textContent =
+      "a, img { user-select: text; -webkit-user-select: text; }";
+    doc.head.appendChild(style);
+  }
+  for (const el of doc.querySelectorAll(
+    "a:not([draggable]), img:not([draggable])",
+  )) {
+    el.setAttribute("draggable", "false");
+    el.setAttribute(NO_DRAG, "");
+  }
+}
 
 const elementOf = (node: Node): Element | null =>
   node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element);
@@ -95,13 +159,19 @@ export function PortalPreview({
   markup = false,
   onSelectSection,
   onQuote,
+  onPress,
   onFormSent,
   onQuoteRefused,
+  onOpenPin,
+  quoting = false,
   selectedSectionId = null,
   pins = [],
+  reveal = null,
 }: PortalPreviewProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const attachedTo = useRef<HTMLElement | null>(null);
+  /** A reveal asked for before the frame had drawn the page (a page change). */
+  const pendingReveal = useRef<Reveal | null>(null);
   /** Set by a Mark Up selection, so the click the browser sends after it is ignored. */
   const quoteJustMade = useRef(false);
   const preview = useMemo(
@@ -116,8 +186,10 @@ export function PortalPreview({
     onOpenPage,
     onSelectSection,
     onQuote,
+    onPress,
     onFormSent,
     onQuoteRefused,
+    onOpenPin,
     selectedSectionId,
     pins,
   });
@@ -130,8 +202,10 @@ export function PortalPreview({
       onOpenPage,
       onSelectSection,
       onQuote,
+      onPress,
       onFormSent,
       onQuoteRefused,
+      onOpenPin,
       selectedSectionId,
       pins,
     };
@@ -142,7 +216,21 @@ export function PortalPreview({
     const { plan, selectedSectionId: id, pins: marks } = latest.current;
     const colors = crmColors();
     showSelection(doc, plan, id, { color: colors.color, scroll });
+    drawSavedQuotes(doc, plan, marks, colors.color);
     drawPins(doc, plan, marks, colors);
+  }, []);
+
+  const runReveal = useCallback((ask: Reveal, last = false) => {
+    const frame = frameRef.current;
+    const doc = frame?.contentDocument;
+    if (!frame || !doc || attachedTo.current !== doc.documentElement) {
+      pendingReveal.current = ask;
+      return;
+    }
+    const element = revealTarget(doc, latest.current.plan, ask);
+    // Not on this page (yet): the frame is about to show the page it is on.
+    pendingReveal.current = element || last ? null : ask;
+    if (element) revealPoint(frame, element);
   }, []);
 
   const attach = useCallback(() => {
@@ -155,7 +243,7 @@ export function PortalPreview({
 
     root.addEventListener("mousedown", () => {
       quoteJustMade.current = false;
-      clearUnderlines(doc);
+      latest.current.onPress?.();
     });
 
     root.addEventListener("mouseup", (event) => {
@@ -190,7 +278,11 @@ export function PortalPreview({
       const point = pointWithin(first.element, shown[0].left, shown[0].top);
       drawUnderlines(doc, shown, crmColors().color);
       selection.removeAllRanges();
-      quote(first.id, point, words.text);
+      const lastBox = shown[shown.length - 1];
+      quote(first.id, point, words.text, {
+        x: lastBox.left + lastBox.width,
+        y: lastBox.top + lastBox.height,
+      });
       event.stopPropagation();
     });
 
@@ -213,9 +305,32 @@ export function PortalPreview({
         onSelectSection: choose,
       } = latest.current;
       const clicked = event.target as Element | null;
+      // A marker, or the underlined words of a sent comment: open that comment.
+      const marked = clicked?.closest?.(
+        `[${PIN_ATTRIBUTE}], [${SAVED_ATTRIBUTE}]`,
+      );
+      if (marked) {
+        event.preventDefault();
+        const number = Number(
+          marked.getAttribute(PIN_ATTRIBUTE) ??
+            marked.getAttribute(SAVED_ATTRIBUTE),
+        );
+        if (Number.isInteger(number)) latest.current.onOpenPin?.(number);
+        return;
+      }
       const link = clicked?.closest?.("a");
 
       if (current === "function") {
+        // The sandbox has no allow-forms, so the browser stops a form before
+        // it fires "submit": the click on its Send button is answered here.
+        const send = clicked?.closest?.(
+          "button:not([type]), button[type=submit], input[type=submit], input[type=image]",
+        );
+        if (send?.closest("form")) {
+          event.preventDefault();
+          latest.current.onFormSent?.();
+          return;
+        }
         if (!link) return;
         const action = linkAction(link.getAttribute("href"));
         // A link on the same page is left to the browser (it moves there).
@@ -243,11 +358,17 @@ export function PortalPreview({
         hit.id,
         pointWithin(hit.element, mouse.clientX, mouse.clientY),
         namedTarget(clicked) ?? undefined,
+        { x: mouse.clientX, y: mouse.clientY },
       );
     });
 
+    applyMarkupStyle(
+      doc,
+      latest.current.mode === "ui" && latest.current.markup,
+    );
     decorate(doc, false);
-  }, [decorate]);
+    if (pendingReveal.current) runReveal(pendingReveal.current, true);
+  }, [decorate, runReveal]);
 
   // The frame may have loaded before React attached `onLoad`.
   useEffect(() => {
@@ -262,6 +383,30 @@ export function PortalPreview({
       decorate(doc, selectedSectionId !== null);
     }
   }, [selectedSectionId, pinKey, decorate]);
+
+  // "Show on the Page": after the outline and markers are drawn, go to the place.
+  useEffect(() => {
+    if (reveal) runReveal(reveal);
+    // Only a new ask counts, not a new object with the same key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reveal?.key, runReveal]);
+
+  // Mark Up on: a link or picture is not dragged away, so a drag over the
+  // words of a link (the site name, the menu) selects them like any other.
+  useEffect(() => {
+    const doc = frameRef.current?.contentDocument;
+    if (doc && attachedTo.current === doc.documentElement) {
+      applyMarkupStyle(doc, mode === "ui" && markup);
+    }
+  }, [markup, mode]);
+
+  // The quote was removed, cancelled or sent: its line goes too.
+  useEffect(() => {
+    const doc = frameRef.current?.contentDocument;
+    if (!quoting && doc && attachedTo.current === doc.documentElement) {
+      clearUnderlines(doc);
+    }
+  }, [quoting]);
 
   // Switching mode takes away what Mark Up drew.
   useEffect(() => {

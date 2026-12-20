@@ -32,9 +32,18 @@ describe("SignedInShell header", () => {
     async (r) => {
       const nav = await header(r);
       expect(nav.textContent).not.toMatch(/New site/);
-      expect(screen.getByRole("link", { name: "Companies" })).toBeTruthy();
     },
   );
+
+  it.each(["admin", "editor"] as const)("links %s to Companies", async (r) => {
+    await header(r);
+    expect(screen.getByRole("link", { name: "Companies" })).toBeTruthy();
+  });
+
+  it("shows a client no Companies link", async () => {
+    const nav = await header("client");
+    expect(nav.textContent).not.toMatch(/Companies/);
+  });
 
   it("shows the email on its own, with no 'Signed in as' before it", async () => {
     await header("admin");
