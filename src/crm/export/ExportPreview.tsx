@@ -9,7 +9,7 @@ import type {
 } from "./export-access";
 import type { ExportPreviewState } from "./preview-states";
 
-const PROJECT = "11111111-1111-4111-8111-111111111111";
+const COMPANY = "11111111-1111-4111-8111-111111111111";
 const SITE = "22222222-2222-4222-8222-222222222222";
 const SITE_2 = "55555555-5555-4555-8555-555555555555";
 const ADMIN = "33333333-3333-4333-8333-333333333333";
@@ -145,7 +145,7 @@ const checkFor =
 export function ExportPreview({ state }: { state: ExportPreviewState }) {
   return (
     <ExportPanel
-      projectId={PROJECT}
+      companyId={COMPANY}
       role={
         state.startsWith("admin")
           ? "admin"

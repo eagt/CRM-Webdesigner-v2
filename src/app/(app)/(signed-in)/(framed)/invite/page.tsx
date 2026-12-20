@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import styles from "@/crm/auth/auth.module.css";
 import { AuthPage, INVITE_INTRO } from "@/crm/auth/AuthPage";
 import { InviteForm } from "@/crm/auth/InviteForm";
-import { listProjects } from "@/crm/archive";
+import { listCompanies } from "@/crm/archive";
 import { findMembership } from "@/crm/auth/membership";
 import { createServiceClient } from "@/crm/auth/service-client";
 import { getSignedInUser } from "@/crm/auth/session";
@@ -25,11 +25,11 @@ async function InviteScreen() {
       </p>
     );
   }
-  const projects = await listProjects(db!, {
+  const companies = await listCompanies(db!, {
     organisationId: membership.organisationId,
   }).catch(() => []);
   return (
-    <InviteForm projects={projects.map(({ id, name }) => ({ id, name }))} />
+    <InviteForm companies={companies.map(({ id, name }) => ({ id, name }))} />
   );
 }
 

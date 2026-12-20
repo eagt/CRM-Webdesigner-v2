@@ -17,15 +17,15 @@ const mocks = vi.hoisted(() => ({
   getOrganisationSettings: vi.fn(),
   orgStorageUsage: vi.fn(),
   resolveViewer: vi.fn(),
-  mayViewProject: vi.fn(),
+  mayViewCompany: vi.fn(),
 }));
 
 vi.mock("@/crm/generation/actor", () => ({
   resolveGenerationActor: mocks.resolveGenerationActor,
 }));
 vi.mock("@/crm/portal/viewer", () => ({ resolveViewer: mocks.resolveViewer }));
-vi.mock("@/crm/portal/projects", () => ({
-  mayViewProject: mocks.mayViewProject,
+vi.mock("@/crm/portal/companies", () => ({
+  mayViewCompany: mocks.mayViewCompany,
 }));
 vi.mock("@/crm/site-repository", () => ({ getSite: mocks.getSite }));
 vi.mock("@/crm/questionnaire-repository", () => ({
@@ -55,13 +55,13 @@ beforeEach(() => {
   mocks.resolveGenerationActor.mockResolvedValue({
     db,
     organisationId: ORG,
-    projectId: "p",
+    companyId: "p",
     authorId: "u",
   });
   mocks.resolveViewer.mockResolvedValue({ organisationId: ORG });
-  mocks.mayViewProject.mockResolvedValue(true);
+  mocks.mayViewCompany.mockResolvedValue(true);
   mocks.getSite.mockResolvedValue({
-    projectId: "p",
+    companyId: "p",
     current: { spec, version: 4 },
   });
   mocks.getQuestionnaireAnswers.mockResolvedValue({
@@ -77,7 +77,7 @@ describe("the signed-in site screens' loaders", () => {
     expect(await loadStoredSite(SITE)).toEqual({
       spec,
       version: 4,
-      projectId: "p",
+      companyId: "p",
     });
     expect(mocks.getSite).toHaveBeenCalledExactlyOnceWith(db, {
       organisationId: ORG,

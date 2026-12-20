@@ -76,7 +76,7 @@ describe("site import actions: signed in", () => {
     const actor = {
       db: {},
       organisationId: "org",
-      projectId: "p",
+      companyId: "p",
       authorId: "a",
     };
     const ai = { client: {}, model: "m" };

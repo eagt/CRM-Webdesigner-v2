@@ -76,7 +76,7 @@ describe("the comment actions", () => {
     mocks.addNote.mockResolvedValue({ ok: true, id: "c" });
     mocks.requestReview.mockResolvedValue({ ok: true, id: "d" });
     mocks.decideReview.mockResolvedValue({ ok: true, id: "e" });
-    const request = { projectId: "p", organisationId: "FORGED" };
+    const request = { companyId: "p", organisationId: "FORGED" };
     expect(await addCommentAction(request)).toEqual({ ok: true, id: "a" });
     expect(await replyToCommentAction(request)).toEqual({ ok: true, id: "b" });
     expect(await setCommentResolvedAction(request)).toEqual({ ok: true });

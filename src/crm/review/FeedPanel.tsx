@@ -9,7 +9,7 @@ import styles from "./review.module.css";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** What happened on the project, newest first (P6.6). Read only. */
+/** What happened on the company, newest first (P6.6). Read only. */
 export function FeedPanel({
   items,
   viewerId,

@@ -117,8 +117,8 @@ describe("editing a custom section's blocks", () => {
     );
     expect(document.activeElement).toBe(label);
     expect(status()).toContain("Block 3: Button added.");
-    fireEvent.change(label, { target: { value: "Start a Project" } });
-    expect(shown()).toContain("Start a Project");
+    fireEvent.change(label, { target: { value: "Start a Company" } });
+    expect(shown()).toContain("Start a Company");
   });
 
   it("moves a block up and down; focus stays on the moved block's button", () => {

@@ -22,8 +22,8 @@ import { MEDIA_BUCKET, buildMediaPath, orgPrefix } from "./paths";
  *
  * The person is checked first (X.3b): a signed address is made with the
  * server's key, which the storage policies do not apply to, so only an
- * administrator or a team member assigned to the project the files are for
- * is given one. Never a client. The path is under that project (X.3c).
+ * administrator or a team member assigned to the company the files are for
+ * is given one. Never a client. The path is under that company (X.3c).
  *
  * Until sign-in exists (P5.1) the browser has no session of its own, so it
  * cannot upload under the storage policies. A signed address made by the
@@ -64,17 +64,17 @@ export type PrepareOutcome =
   | { ok: true; uploads: PreparedUpload[]; limitBytes: number }
   | { ok: false; reason: PrepareRefusal; limitBytes?: number; file?: number };
 
-/** What the files are for: a site, a project, or (`null`) the actor's own project. */
+/** What the files are for: a site, a company, or (`null`) the actor's own company. */
 const uploadTargetSchema = z.union([
   z.strictObject({ siteId: z.uuid() }),
-  z.strictObject({ projectId: z.uuid() }),
+  z.strictObject({ companyId: z.uuid() }),
   z.null(),
 ]);
 
 export type UploadTarget = z.infer<typeof uploadTargetSchema>;
 
-/** The project the files go under, or `null` when the person may not upload for `target`. */
-async function uploadProject(
+/** The company the files go under, or `null` when the person may not upload for `target`. */
+async function uploadCompany(
   actor: GenerationActor,
   target: unknown,
 ): Promise<string | null> {
@@ -93,12 +93,12 @@ async function uploadProject(
       if (loaded.kind !== "ok") return null;
       const { role, assigned } = loaded.rights;
       return role === "admin" || (role === "team" && assigned)
-        ? loaded.projectId
+        ? loaded.companyId
         : null;
     }
-    const projectId = parsed.data?.projectId ?? actor.projectId;
-    return (await mayStartWriting(actor.db, { ...person, projectId }))
-      ? projectId
+    const companyId = parsed.data?.companyId ?? actor.companyId;
+    return (await mayStartWriting(actor.db, { ...person, companyId }))
+      ? companyId
       : null;
   } catch {
     return null;
@@ -107,14 +107,14 @@ async function uploadProject(
 
 /**
  * How deep a file can lie under `org/<organisation_id>`:
- * `project/<project_id>/<unique>/<file>`. Files from before X.3c are two deep.
+ * `company/<company_id>/<unique>/<file>`. A file under an older name is two deep.
  */
 const MAX_FOLDER_DEPTH = 3;
 
 /**
- * Bytes stored under the organisation's prefix, over all its projects. `db`
+ * Bytes stored under the organisation's prefix, over all its companies. `db`
  * must be able to list all of them: the server's client, because a team
- * member's own client only sees the projects they are on.
+ * member's own client only sees the companies they are on.
  */
 export async function orgStorageUsage(
   db: SupabaseClient<Database>,
@@ -151,8 +151,8 @@ export async function prepareUploads(
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const { kind, files } = parsed.data;
 
-  const projectId = await uploadProject(actor, target);
-  if (!projectId) return { ok: false, reason: "failed" };
+  const companyId = await uploadCompany(actor, target);
+  if (!companyId) return { ok: false, reason: "failed" };
 
   let limitBytes: number;
   try {
@@ -192,7 +192,7 @@ export async function prepareUploads(
   for (const file of files) {
     const path = buildMediaPath({
       organisationId: actor.organisationId,
-      projectId,
+      companyId,
       fileName: file.name,
       contentType: file.type,
       unique,

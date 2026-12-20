@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { assignToProject } from "@/crm/access";
-import { archiveProject, archiveSite } from "@/crm/archive";
+import { assignToCompany } from "@/crm/access";
+import { archiveCompany, archiveSite } from "@/crm/archive";
 import {
-  listViewableProjects,
-  loadProjectView,
-  mayViewProject,
-} from "@/crm/portal/projects";
+  listViewableCompanies,
+  loadCompanyView,
+  mayViewCompany,
+} from "@/crm/portal/companies";
 import type { Viewer } from "@/crm/portal/viewer";
 import { createSiteFromAnswers } from "@/crm/questionnaire-repository";
 import { saveSite } from "@/crm/site-repository";
@@ -28,10 +28,10 @@ const answers: unknown = JSON.parse(
 
 let org: string;
 let otherOrg: string;
-let projectA: string; // team and client assigned, a site with 3 versions
-let projectB: string; // nobody but the admin, a site
-let projectEmpty: string; // client assigned, no site yet
-let projectOther: string; // the other organisation
+let companyA: string; // team and client assigned, a site with 3 versions
+let companyB: string; // nobody but the admin, a site
+let companyEmpty: string; // client assigned, no site yet
+let companyOther: string; // the other organisation
 let siteA: string;
 let siteB: string;
 let who: Record<"admin" | "team" | "teamOff" | "client" | "outsider", Viewer>;
@@ -50,30 +50,30 @@ beforeAll(async () => {
   await fixtures.member(org, teamOff, "team");
   await fixtures.member(org, client, "client");
   await fixtures.member(otherOrg, outsider, "admin");
-  projectA = await fixtures.project(org);
-  projectB = await fixtures.project(org);
-  projectEmpty = await fixtures.project(org);
-  projectOther = await fixtures.project(otherOrg);
+  companyA = await fixtures.company(org);
+  companyB = await fixtures.company(org);
+  companyEmpty = await fixtures.company(org);
+  companyOther = await fixtures.company(otherOrg);
   for (const userId of [team, client]) {
-    await assignToProject(db, {
+    await assignToCompany(db, {
       organisationId: org,
-      projectId: projectA,
+      companyId: companyA,
       userId,
     });
   }
-  await assignToProject(db, {
+  await assignToCompany(db, {
     organisationId: org,
-    projectId: projectEmpty,
+    companyId: companyEmpty,
     userId: client,
   });
-  const make = async (projectId: string) =>
+  const make = async (companyId: string) =>
     createSiteFromAnswers(db, {
       organisationId: org,
-      projectId,
+      companyId,
       authorId: admin,
       answers,
     });
-  const a = await make(projectA);
+  const a = await make(companyA);
   siteA = a.id;
   const v2 = await saveSite(db, {
     organisationId: org,
@@ -91,7 +91,7 @@ beforeAll(async () => {
     authorId: team,
     changeSummary: "Third",
   });
-  siteB = (await make(projectB)).id;
+  siteB = (await make(companyB)).id;
   who = {
     admin: viewer(admin, "admin"),
     team: viewer(team, "team"),
@@ -102,33 +102,33 @@ beforeAll(async () => {
 });
 afterAll(() => fixtures.cleanup());
 
-describe("listViewableProjects", () => {
+describe("listViewableCompanies", () => {
   const names = async (v: Viewer) => {
-    const out = await listViewableProjects(v);
+    const out = await listViewableCompanies(v);
     if (!out.ok) throw new Error("listing failed");
-    return out.projects.map((p) => p.id).sort();
+    return out.companies.map((p) => p.id).sort();
   };
 
-  it("an administrator sees every live project of their organisation", async () => {
+  it("an administrator sees every live company of their organisation", async () => {
     expect(await names(who.admin)).toEqual(
-      [projectA, projectB, projectEmpty].sort(),
+      [companyA, companyB, companyEmpty].sort(),
     );
   });
-  it("a team member and a client see only the projects they are on", async () => {
-    expect(await names(who.team)).toEqual([projectA]);
-    expect(await names(who.client)).toEqual([projectA, projectEmpty].sort());
+  it("a team member and a client see only the companies they are on", async () => {
+    expect(await names(who.team)).toEqual([companyA]);
+    expect(await names(who.client)).toEqual([companyA, companyEmpty].sort());
     expect(await names(who.teamOff)).toEqual([]);
   });
   it("another organisation's administrator sees only their own", async () => {
-    expect(await names(who.outsider)).toEqual([projectOther]);
+    expect(await names(who.outsider)).toEqual([companyOther]);
   });
 });
 
-describe("loadProjectView", () => {
+describe("loadCompanyView", () => {
   it("shows the latest version and the history, newest first, to a client", async () => {
-    const out = await loadProjectView(who.client, { projectId: projectA });
+    const out = await loadCompanyView(who.client, { companyId: companyA });
     if (!out.ok || !out.site) throw new Error("expected a site");
-    expect(out.project.id).toBe(projectA);
+    expect(out.company.id).toBe(companyA);
     expect(out.site.id).toBe(siteA);
     expect(out.site.latestVersion).toBe(3);
     expect(out.site.shownVersion).toBe(3);
@@ -139,8 +139,8 @@ describe("loadProjectView", () => {
   });
 
   it("shows an older version when asked, and says so when it does not exist", async () => {
-    const old = await loadProjectView(who.client, {
-      projectId: projectA,
+    const old = await loadCompanyView(who.client, {
+      companyId: companyA,
       version: 1,
     });
     if (!old.ok || !old.site) throw new Error("expected a site");
@@ -148,8 +148,8 @@ describe("loadProjectView", () => {
     expect(old.site.latestVersion).toBe(3);
     expect(old.site.spec.meta.version).toBe(1);
 
-    const missing = await loadProjectView(who.client, {
-      projectId: projectA,
+    const missing = await loadCompanyView(who.client, {
+      companyId: companyA,
       version: 99,
     });
     if (!missing.ok || !missing.site) throw new Error("expected a site");
@@ -157,63 +157,63 @@ describe("loadProjectView", () => {
     expect(missing.versionMissing).toBe(true);
   });
 
-  it("a project with no site yet is shown with site null", async () => {
-    const out = await loadProjectView(who.client, { projectId: projectEmpty });
+  it("a company with no site yet is shown with site null", async () => {
+    const out = await loadCompanyView(who.client, { companyId: companyEmpty });
     expect(out).toMatchObject({ ok: true, site: null, sites: [] });
   });
 
   it("an administrator and an assigned team member may look", async () => {
     for (const v of [who.admin, who.team]) {
-      expect((await loadProjectView(v, { projectId: projectA })).ok).toBe(true);
+      expect((await loadCompanyView(v, { companyId: companyA })).ok).toBe(true);
     }
-    expect((await loadProjectView(who.admin, { projectId: projectB })).ok).toBe(
+    expect((await loadCompanyView(who.admin, { companyId: companyB })).ok).toBe(
       true,
     );
   });
 
-  it("refuses with 'not found' a project the person is not on, one of another organisation and one that is not a project", async () => {
+  it("refuses with 'not found' a company the person is not on, one of another organisation and one that is not a company", async () => {
     const refused = [
-      await loadProjectView(who.client, { projectId: projectB }),
-      await loadProjectView(who.team, { projectId: projectB }),
-      await loadProjectView(who.teamOff, { projectId: projectA }),
-      await loadProjectView(who.outsider, { projectId: projectA }),
-      await loadProjectView(who.admin, { projectId: projectOther }),
-      await loadProjectView(who.admin, {
-        projectId: "00000000-0000-4000-8000-0000000000ff",
+      await loadCompanyView(who.client, { companyId: companyB }),
+      await loadCompanyView(who.team, { companyId: companyB }),
+      await loadCompanyView(who.teamOff, { companyId: companyA }),
+      await loadCompanyView(who.outsider, { companyId: companyA }),
+      await loadCompanyView(who.admin, { companyId: companyOther }),
+      await loadCompanyView(who.admin, {
+        companyId: "00000000-0000-4000-8000-0000000000ff",
       }),
-      await loadProjectView(who.admin, { projectId: "not-a-uuid" }),
+      await loadCompanyView(who.admin, { companyId: "not-a-uuid" }),
     ];
     for (const out of refused) {
       expect(out).toEqual({ ok: false, code: "not_found" });
     }
   });
 
-  it("a site id of another project is ignored, so it cannot be used to read it", async () => {
-    const out = await loadProjectView(who.client, {
-      projectId: projectA,
+  it("a site id of another company is ignored, so it cannot be used to read it", async () => {
+    const out = await loadCompanyView(who.client, {
+      companyId: companyA,
       siteId: siteB,
     });
     if (!out.ok || !out.site) throw new Error("expected a site");
     expect(out.site.id).toBe(siteA);
   });
 
-  it("hides an archived site and an archived project", async () => {
+  it("hides an archived site and an archived company", async () => {
     await archiveSite(db, { organisationId: org, siteId: siteB });
-    const noSite = await loadProjectView(who.admin, { projectId: projectB });
+    const noSite = await loadCompanyView(who.admin, { companyId: companyB });
     expect(noSite).toMatchObject({ ok: true, site: null });
-    await archiveProject(db, { organisationId: org, projectId: projectB });
-    expect(await loadProjectView(who.admin, { projectId: projectB })).toEqual({
+    await archiveCompany(db, { organisationId: org, companyId: companyB });
+    expect(await loadCompanyView(who.admin, { companyId: companyB })).toEqual({
       ok: false,
       code: "not_found",
     });
   });
 });
 
-describe("mayViewProject", () => {
+describe("mayViewCompany", () => {
   it("follows the access rows", async () => {
-    expect(await mayViewProject(who.client, projectA)).toBe(true);
-    expect(await mayViewProject(who.client, projectEmpty)).toBe(true);
-    expect(await mayViewProject(who.teamOff, projectA)).toBe(false);
-    expect(await mayViewProject(who.admin, projectOther)).toBe(false);
+    expect(await mayViewCompany(who.client, companyA)).toBe(true);
+    expect(await mayViewCompany(who.client, companyEmpty)).toBe(true);
+    expect(await mayViewCompany(who.teamOff, companyA)).toBe(false);
+    expect(await mayViewCompany(who.admin, companyOther)).toBe(false);
   });
 });

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  assignToProject,
+  assignToCompany,
   setCapabilities,
   setSectionGrants,
 } from "@/crm/access";
@@ -35,7 +35,7 @@ const studio: unknown = JSON.parse(
 
 let org: string;
 let otherOrg: string;
-let project: string;
+let company: string;
 let siteId: string;
 const people = {} as Record<
   "admin" | "team" | "limited" | "stranger" | "client" | "outsider",
@@ -45,7 +45,7 @@ const people = {} as Record<
 const actor = (who: keyof typeof people): GenerationActor => ({
   db,
   organisationId: who === "outsider" ? otherOrg : org,
-  projectId: project,
+  companyId: company,
   authorId: people[who],
 });
 
@@ -68,10 +68,10 @@ beforeAll(async () => {
   await fixtures.member(org, people.stranger, "team");
   await fixtures.member(org, people.client, "client");
   await fixtures.member(otherOrg, people.outsider, "admin");
-  project = await fixtures.project(org);
-  const base = { organisationId: org, projectId: project };
+  company = await fixtures.company(org);
+  const base = { organisationId: org, companyId: company };
   for (const who of ["team", "limited", "client"] as const) {
-    await assignToProject(db, { ...base, userId: people[who] });
+    await assignToCompany(db, { ...base, userId: people[who] });
   }
   const created = await createSite(db, {
     ...base,
@@ -168,7 +168,7 @@ describe("saving", () => {
     const mine = now.spec.pages[1].sections[0].id;
     await setSectionGrants(db, {
       organisationId: org,
-      projectId: project,
+      companyId: company,
       siteId,
       userId: people.limited,
       sectionIds: [mine],
@@ -193,7 +193,7 @@ describe("saving", () => {
     });
   });
 
-  it("refuses a client, a team member who is not on the project, and a person of another organisation", async () => {
+  it("refuses a client, a team member who is not on the company, and a person of another organisation", async () => {
     const client = await send(
       "client",
       (s) => void (s.pages[0].title = "By a client"),
@@ -326,7 +326,7 @@ describe("history and restore", () => {
     expect(admin).toMatchObject({ ok: true });
   });
 
-  it("only people on the project see its history", async () => {
+  it("only people on the company see its history", async () => {
     for (const who of ["admin", "team", "limited", "client"] as const) {
       expect(await listHistoryFor(actor(who), { siteId }), who).toMatchObject({
         ok: true,

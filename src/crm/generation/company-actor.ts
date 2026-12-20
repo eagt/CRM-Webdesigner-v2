@@ -5,14 +5,14 @@ import { mayStartWriting } from "./permission";
 /** Resolve a company selected in a route, rechecking its existence and access on every action. */
 export async function actorForCompany(
   actor: GenerationActor | null,
-  projectId: string,
+  companyId: string,
 ): Promise<GenerationActor | null> {
-  if (!actor || !z.uuid().safeParse(projectId).success) return null;
+  if (!actor || !z.uuid().safeParse(companyId).success) return null;
   try {
     const { data, error } = await actor.db
-      .from("projects")
+      .from("companies")
       .select("id")
-      .eq("id", projectId)
+      .eq("id", companyId)
       .eq("organisation_id", actor.organisationId)
       .is("archived_at", null)
       .maybeSingle();
@@ -21,12 +21,12 @@ export async function actorForCompany(
       !data ||
       !(await mayStartWriting(actor.db, {
         organisationId: actor.organisationId,
-        projectId,
+        companyId,
         userId: actor.authorId,
       }))
     )
       return null;
-    return { ...actor, projectId };
+    return { ...actor, companyId };
   } catch {
     return null;
   }

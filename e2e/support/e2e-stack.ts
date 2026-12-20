@@ -13,7 +13,7 @@ import { Client } from "pg";
  *   stack, from `supabase status -o env` (nothing is stored). Refuses anything
  *   that is not a loopback address.
  * - `seedTestOrganisation` / `removeTestOrganisation`: an organisation, its
- *   project, an administrator who can sign in (a real Auth account made through
+ *   company, an administrator who can sign in (a real Auth account made through
  *   the Auth admin API, with a membership), and the organisation's AI settings
  *   pointing at the fake service below. The specs sign in as that person
  *   (`./sign-in.ts`); there is no test-only way past sign-in.
@@ -30,7 +30,7 @@ import { createClient } from "@supabase/supabase-js";
 
 /** Fixed ids and credentials of what the seeding creates. Valid v4 UUIDs. */
 export const E2E_ORGANISATION_ID = "00000000-0000-4000-8000-0000000e2e01";
-export const E2E_PROJECT_ID = "00000000-0000-4000-8000-0000000e2e02";
+export const E2E_COMPANY_ID = "00000000-0000-4000-8000-0000000e2e02";
 /** The administrator's `auth.users` id: the author of every version the specs write. */
 export const E2E_AUTHOR_ID = "00000000-0000-4000-8000-0000000e2e03";
 /** `.invalid` never resolves, so no mail could ever reach it. */
@@ -127,7 +127,7 @@ async function removeTestMedia(stack: LocalStack) {
   const bucket = createClient(stack.apiUrl, stack.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   }).storage.from("media");
-  // Folders have no id. Files lie under `project/<project id>/<unique>/`.
+  // Folders have no id. Files lie under `company/<company id>/<unique>/`.
   async function filesUnder(folder: string): Promise<string[]> {
     const { data } = await bucket.list(folder, { limit: 1000 });
     const nested = await Promise.all(
@@ -184,14 +184,14 @@ export async function removeTestOrganisation(stack: LocalStack) {
         "alter table public.export_events enable trigger export_events_immutable_row",
       );
       await db.query(
-        "alter table public.project_notes disable trigger project_notes_immutable_row",
+        "alter table public.company_notes disable trigger company_notes_immutable_row",
       );
       await db.query(
-        "delete from public.project_notes where organisation_id = $1",
+        "delete from public.company_notes where organisation_id = $1",
         [E2E_ORGANISATION_ID],
       );
       await db.query(
-        "alter table public.project_notes enable trigger project_notes_immutable_row",
+        "alter table public.company_notes enable trigger company_notes_immutable_row",
       );
       await db.query("delete from public.ai_usage where organisation_id = $1", [
         E2E_ORGANISATION_ID,
@@ -208,11 +208,11 @@ export async function removeTestOrganisation(stack: LocalStack) {
         "delete from public.site_versions where organisation_id = $1",
         [E2E_ORGANISATION_ID],
       );
-      // Access rows (P5.2) hang on sites, projects and memberships.
+      // Access rows (P5.2) hang on sites, companies and memberships.
       for (const table of [
         "section_grants",
         "capability_grants",
-        "project_assignments",
+        "company_assignments",
       ]) {
         await db.query(
           `delete from public.${table} where organisation_id = $1`,
@@ -232,10 +232,10 @@ export async function removeTestOrganisation(stack: LocalStack) {
         "delete from public.memberships where organisation_id = $1",
         [E2E_ORGANISATION_ID],
       );
-      // The seeded project, and any a spec made (P5.9).
+      // The seeded company, and any a spec made (P5.9).
       await db.query(
-        "delete from public.projects where id = $1 or organisation_id = $2",
-        [E2E_PROJECT_ID, E2E_ORGANISATION_ID],
+        "delete from public.companies where id = $1 or organisation_id = $2",
+        [E2E_COMPANY_ID, E2E_ORGANISATION_ID],
       );
       await db.query("delete from public.organisations where id = $1", [
         E2E_ORGANISATION_ID,
@@ -256,7 +256,7 @@ export async function removeTestOrganisation(stack: LocalStack) {
 }
 
 /**
- * A clean organisation and project, an administrator who can sign in, and AI
+ * A clean organisation and company, an administrator who can sign in, and AI
  * settings that use the fake service.
  */
 export async function seedTestOrganisation(
@@ -283,8 +283,8 @@ export async function seedTestOrganisation(
       [E2E_ORGANISATION_ID],
     );
     await db.query(
-      "insert into public.projects (id, organisation_id, name) values ($1, $2, 'E2E project')",
-      [E2E_PROJECT_ID, E2E_ORGANISATION_ID],
+      "insert into public.companies (id, organisation_id, name) values ($1, $2, 'E2E company')",
+      [E2E_COMPANY_ID, E2E_ORGANISATION_ID],
     );
     await db.query(
       "insert into public.memberships (organisation_id, user_id, role) values ($1, $2, 'admin')",

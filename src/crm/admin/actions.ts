@@ -37,9 +37,9 @@ const ADMIN_PROBLEM: Record<AdminError["code"], string> = {
   last_admin:
     "The organisation needs at least one administrator. Make someone else an administrator first.",
   admin_has_everything:
-    "Administrators have every project, so there is nothing to set.",
+    "Administrators have every company, so there is nothing to set.",
   has_delete_right:
-    "This person may delete on a project. Take that right away first, then make them a client.",
+    "This person may delete on a company. Take that right away first, then make them a client.",
   failed: "That could not be saved. Try again.",
 };
 
@@ -72,7 +72,7 @@ export async function changeRoleAction(
 }
 
 /**
- * One project's access for one person. The form sends `assigned`, one
+ * One company's access for one person. The form sends `assigned`, one
  * `capability` per ticked right, and for each site a `limit:<site id>` per
  * ticked section (none ticked: no limit).
  */
@@ -91,7 +91,7 @@ export async function savePersonAccessAction(
   try {
     await savePersonAccess(ctx, {
       userId: text(data, "userId"),
-      projectId: text(data, "projectId"),
+      companyId: text(data, "companyId"),
       assigned: data.get("assigned") === "on",
       capabilities: data
         .getAll("capability")

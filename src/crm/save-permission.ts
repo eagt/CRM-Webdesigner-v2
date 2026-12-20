@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SiteSpec } from "@/spec";
 import type { Database } from "@/types/database.types";
-import { getProjectAccess, type Capability } from "./access";
+import { getCompanyAccess, type Capability } from "./access";
 import type { Role } from "./auth/membership";
 
 /**
@@ -19,7 +19,7 @@ import type { Role } from "./auth/membership";
  * | ------------------------------------------------- | ---------------------------------- |
  * | anything, by an administrator                     | nothing                            |
  * | anything, by a client                             | not possible (see below)           |
- * | anything, by a team member not on the project     | not possible                       |
+ * | anything, by a team member not on the company     | not possible                       |
  * | the content of a section                          | that section, if limited           |
  * | add a section or page, reorder sections or pages  | `add_reorder`                      |
  * | remove a section, page, media item, gallery, post, form, navigation link or block of a custom section | `delete` (and the section, if limited) |
@@ -41,7 +41,7 @@ import type { Role } from "./auth/membership";
 
 export interface SaveRights {
   role: Role;
-  /** Assigned to the site's project (admins need none). */
+  /** Assigned to the site's company (admins need none). */
   assigned: boolean;
   capabilities: readonly Capability[];
   /** The sections this person is limited to on this site, or `null` for no limit. */
@@ -280,7 +280,7 @@ export function denialsFor(
   return [...denied];
 }
 
-/** May this person restore an old version? An administrator, or a team member on the project with the right. */
+/** May this person restore an old version? An administrator, or a team member on the company with the right. */
 export function canRestore(rights: SaveRights): boolean {
   if (rights.role === "admin") return true;
   return (
@@ -292,14 +292,14 @@ export function canRestore(rights: SaveRights): boolean {
 
 /** What `loadSaveRights` found. */
 export type LoadedRights =
-  | { kind: "ok"; projectId: string; rights: SaveRights }
+  | { kind: "ok"; companyId: string; rights: SaveRights }
   /** The site is not in this organisation (or not at all). */
   | { kind: "no-site" }
   /** The person is not a member of the organisation. */
   | { kind: "no-member" };
 
 /**
- * The person's rights on a site: their role, whether they are on its project,
+ * The person's rights on a site: their role, whether they are on its company,
  * their capabilities there and their section limit on this site. Server code
  * with a `service_role` client; the organisation comes from the actor.
  */
@@ -309,23 +309,23 @@ export async function loadSaveRights(
 ): Promise<LoadedRights> {
   const site = await db
     .from("sites")
-    .select("project_id, projects!inner(archived_at)")
+    .select("company_id, companies!inner(archived_at)")
     .is("archived_at", null)
-    .is("projects.archived_at", null)
+    .is("companies.archived_at", null)
     .eq("id", input.siteId)
     .eq("organisation_id", input.organisationId)
     .maybeSingle();
   if (site.error) throw new Error(`site read failed: ${site.error.code}`);
   if (!site.data) return { kind: "no-site" };
-  const access = await getProjectAccess(db, {
+  const access = await getCompanyAccess(db, {
     organisationId: input.organisationId,
-    projectId: site.data.project_id,
+    companyId: site.data.company_id,
     userId: input.userId,
   });
   if (!access) return { kind: "no-member" };
   return {
     kind: "ok",
-    projectId: site.data.project_id,
+    companyId: site.data.company_id,
     rights: {
       role: access.role,
       assigned: access.assigned,

@@ -299,7 +299,7 @@ export async function fetchExportFonts(
         `/storage/v1/object/public/media/${font.file.path}`,
       );
       if (!isUsableWoff2(bytes)) throw new Error("Invalid WOFF2 file");
-      // The file's own folder, with or without a project before it.
+      // The file's own folder, with or without a company before it.
       const id = font.file.path.split("/").at(-2);
       const folder = `fonts/uploads/${slugOf(font.family)}-${id}/`;
       const path = `${folder}font.woff2`;

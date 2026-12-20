@@ -1,14 +1,14 @@
 import { z } from "zod";
 import type { Role } from "../auth/membership";
-import { mayViewProject } from "../portal/projects";
+import { mayViewCompany } from "../portal/companies";
 import type { Viewer } from "../portal/viewer";
 
 /**
- * The project's activity feed (P6.6): what happened on a project, newest
+ * The company's activity feed (P6.6): what happened on a company, newest
  * first, for everyone who may see it. Nothing is stored for the feed: it is
  * read from the rows the other screens already write (comments, notes, review
  * steps, saved versions), so it can never disagree with them and needs no
- * migration. Same rules as the other review reads: `mayViewProject` first,
+ * migration. Same rules as the other review reads: `mayViewCompany` first,
  * the organisation comes from the session, outcomes never throw.
  */
 
@@ -45,26 +45,26 @@ export const FEED_LIMIT = 50;
 const isRole = (r: string): r is Role =>
   r === "admin" || r === "team" || r === "client";
 
-/** The newest activity on a project, newest first. */
+/** The newest activity on a company, newest first. */
 export async function listFeed(
   viewer: Viewer,
-  input: { projectId: string },
+  input: { companyId: string },
 ): Promise<FeedOutcome> {
-  if (!z.uuid().safeParse(input.projectId).success) {
+  if (!z.uuid().safeParse(input.companyId).success) {
     return { ok: false, code: "invalid" };
   }
   try {
-    if (!(await mayViewProject(viewer, input.projectId))) {
+    if (!(await mayViewCompany(viewer, input.companyId))) {
       return { ok: false, code: "not_found" };
     }
     const scope = {
-      project: input.projectId,
+      company: input.companyId,
       organisation: viewer.organisationId,
     };
     const sites = await viewer.db
       .from("sites")
       .select("id")
-      .eq("project_id", scope.project)
+      .eq("company_id", scope.company)
       .eq("organisation_id", scope.organisation);
     if (sites.error) return { ok: false, code: "failed" };
     const siteIds = sites.data.map((s) => s.id);
@@ -75,21 +75,21 @@ export async function listFeed(
         .select(
           "id, author_id, body, parent_id, version, created_at, resolved_at, resolved_by",
         )
-        .eq("project_id", scope.project)
+        .eq("company_id", scope.company)
         .eq("organisation_id", scope.organisation)
         .order("created_at", { ascending: false })
         .limit(FEED_LIMIT),
       viewer.db
-        .from("project_notes")
+        .from("company_notes")
         .select("id, author_id, body, created_at")
-        .eq("project_id", scope.project)
+        .eq("company_id", scope.company)
         .eq("organisation_id", scope.organisation)
         .order("created_at", { ascending: false })
         .limit(FEED_LIMIT),
       viewer.db
         .from("review_events")
         .select("id, actor_id, kind, note, version, created_at")
-        .eq("project_id", scope.project)
+        .eq("company_id", scope.company)
         .eq("organisation_id", scope.organisation)
         .order("seq", { ascending: false })
         .limit(FEED_LIMIT),

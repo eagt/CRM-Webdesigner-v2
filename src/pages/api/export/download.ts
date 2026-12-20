@@ -5,7 +5,7 @@ import { sameOrigin } from "@/crm/export/same-origin";
 
 /**
  * `POST /api/export/download` (P9.8b): the form on the export screen
- * (`projectId`, `siteId`). Builds the package again (the check is only a
+ * (`companyId`, `siteId`). Builds the package again (the check is only a
  * preview), writes the audit row BEFORE sending a byte, then streams the zip.
  * Any failure is a 303 back to the export screen with `?failed=<code>`.
  * A POST, not a link, because it writes. A Pages Router route because the

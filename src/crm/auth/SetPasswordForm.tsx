@@ -15,7 +15,7 @@ export function SetPasswordForm({
   minLength = MIN_PASSWORD_LENGTH,
   maxLength = MAX_PASSWORD_LENGTH,
 }: {
-  /** Where an invited client goes next (their project's questionnaire), if anywhere. */
+  /** Where an invited client goes next (their company's questionnaire), if anywhere. */
   next?: string;
   action?: (previous: FormState, data: FormData) => Promise<FormState>;
   minLength?: number;

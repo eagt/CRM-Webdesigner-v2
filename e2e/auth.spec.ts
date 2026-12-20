@@ -123,9 +123,9 @@ test("the account header stays at the top while the page scrolls", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 500 });
-  await page.goto("/sign-in?next=%2Fprojects");
+  await page.goto("/sign-in?next=%2Fcompanies");
   await signIn(page, E2E_EMAIL, E2E_PASSWORD);
-  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page).toHaveURL(/\/companies$/);
   // Make the page taller than the screen whatever the list holds.
   await page.evaluate(() => {
     const filler = document.createElement("div");

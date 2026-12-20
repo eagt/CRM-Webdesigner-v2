@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Role } from "@/crm/auth/membership";
-import { projectHref } from "./links";
+import { companyHref } from "./links";
 import styles from "./portal.module.css";
 import { PORTAL } from "./strings";
 
@@ -10,12 +10,12 @@ import { PORTAL } from "./strings";
  * ends the row for the team and the administrator.
  */
 export function SiteTabs({
-  projectId,
+  companyId,
   sites,
   selectedId,
   role,
 }: {
-  projectId: string;
+  companyId: string;
   sites: readonly { id: string }[];
   selectedId?: string;
   role: Role;
@@ -28,7 +28,7 @@ export function SiteTabs({
         {sites.map((site, index) => (
           <li key={site.id}>
             <Link
-              href={projectHref(projectId, { site: site.id })}
+              href={companyHref(companyId, { site: site.id })}
               className={styles.tab}
               aria-current={site.id === selectedId ? "page" : undefined}
             >
@@ -39,7 +39,7 @@ export function SiteTabs({
         {canCreate ? (
           <li className={styles.newSiteItem}>
             <Link
-              href={`/projects/${encodeURIComponent(projectId)}/new-site`}
+              href={`/companies/${encodeURIComponent(companyId)}/new-site`}
               className={styles.dashedButton}
             >
               <span>

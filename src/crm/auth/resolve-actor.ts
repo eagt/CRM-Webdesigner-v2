@@ -1,16 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import type { GenerationActor } from "../generation/actor";
-import { listAssignedProjects } from "../access";
-import { listProjects } from "../archive";
-import { findDefaultProject, findMembership } from "./membership";
+import { listAssignedCompanies } from "../access";
+import { listCompanies } from "../archive";
+import { findDefaultCompany, findMembership } from "./membership";
 import { createServiceClient } from "./service-client";
 import { getSignedInUser, type SignedInUser } from "./session";
 
 /**
  * The actor for a signed-in person: their organisation (from `memberships`)
- * and its project, with the server's database client. `null` when they belong
- * to no organisation or it has no project, or the database cannot be read:
+ * and its company, with the server's database client. `null` when they belong
+ * to no organisation or it has no company, or the database cannot be read:
  * the caller then answers "not signed in", and nothing is written.
  */
 export async function actorFor(
@@ -20,17 +20,17 @@ export async function actorFor(
   try {
     const membership = await findMembership(db, user.id);
     if (!membership) return null;
-    // A team member writes into the oldest live project they are on (P5.10);
-    // an administrator or a client into the organisation's oldest live project.
-    const projectId =
+    // A team member writes into the oldest live company they are on (P5.10);
+    // an administrator or a client into the organisation's oldest live company.
+    const companyId =
       membership.role === "team"
-        ? await oldestAssignedProject(db, membership.organisationId, user.id)
-        : await findDefaultProject(db, membership.organisationId);
-    if (!projectId) return null;
+        ? await oldestAssignedCompany(db, membership.organisationId, user.id)
+        : await findDefaultCompany(db, membership.organisationId);
+    if (!companyId) return null;
     return {
       db,
       organisationId: membership.organisationId,
-      projectId,
+      companyId,
       authorId: user.id,
     };
   } catch {
@@ -54,27 +54,27 @@ export async function noCompanyFor(
   try {
     const membership = await findMembership(db, user.id);
     if (!membership) return null;
-    const projectId =
+    const companyId =
       membership.role === "team"
-        ? await oldestAssignedProject(db, membership.organisationId, user.id)
-        : await findDefaultProject(db, membership.organisationId);
-    if (projectId) return null;
+        ? await oldestAssignedCompany(db, membership.organisationId, user.id)
+        : await findDefaultCompany(db, membership.organisationId);
+    if (companyId) return null;
     return membership.role === "client" ? "no_company_client" : "no_company";
   } catch {
     return null;
   }
 }
 
-async function oldestAssignedProject(
+async function oldestAssignedCompany(
   db: SupabaseClient<Database>,
   organisationId: string,
   userId: string,
 ): Promise<string | null> {
   const assigned = new Set(
-    await listAssignedProjects(db, { organisationId, userId }),
+    await listAssignedCompanies(db, { organisationId, userId }),
   );
-  const live = await listProjects(db, { organisationId });
-  return live.find((project) => assigned.has(project.id))?.id ?? null;
+  const live = await listCompanies(db, { organisationId });
+  return live.find((company) => assigned.has(company.id))?.id ?? null;
 }
 
 /** Who is asking right now: the session's person, or `null`. */

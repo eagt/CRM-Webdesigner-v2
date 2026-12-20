@@ -31,7 +31,7 @@ export type SiteVersionSummary = Omit<SiteVersion, "spec">;
 export interface Site {
   id: string;
   organisationId: string;
-  projectId: string;
+  companyId: string;
   createdAt: string;
   current: SiteVersion;
 }
@@ -42,9 +42,9 @@ export type SiteErrorCode =
    * that removes content (P5.4). Nothing was written.
    */
   | "not_allowed"
-  /** The site or its project is archived (P5.4a): read only until un-archived. */
+  /** The site or its company is archived (P5.4a): read only until un-archived. */
   | "archived"
-  /** The site, version, project or author does not exist in this organisation. */
+  /** The site, version, company or author does not exist in this organisation. */
   | "not_found"
   /**
    * Someone else saved first (or the version the caller edited from is no
@@ -292,7 +292,7 @@ export interface DbError {
  *
  * - `23505` (unique violation): `(site_id, version)` or the site id is taken,
  *   so someone else got there first: `conflict`.
- * - `23503` (foreign key): the project, site or author does not exist in this
+ * - `23503` (foreign key): the company, site or author does not exist in this
  *   organisation: `not_found`.
  * - `23514` (check): the database refused the spec or the summary (for
  *   example over 2 MiB): `invalid`.
@@ -314,7 +314,7 @@ export function fromDbError(
       const author = error.message.includes("author");
       return new SiteRepositoryError(
         "not_found",
-        `${what} failed: the ${author ? "author" : "project or site"} does not exist in this organisation.`,
+        `${what} failed: the ${author ? "author" : "company or site"} does not exist in this organisation.`,
         { cause: error },
       );
     }

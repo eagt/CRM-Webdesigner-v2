@@ -93,10 +93,10 @@ describe("FeedPanel", () => {
     ]);
   });
 
-  it("says the list is the changes made to the project, newest first", () => {
+  it("says the list is the changes made to the company, newest first", () => {
     render(<FeedPanel viewerId={ME} items={[item()]} />);
     expect(
-      screen.getByText("Changes made to this project, newest first."),
+      screen.getByText("Changes made to this company, newest first."),
     ).toBeTruthy();
   });
 

@@ -29,7 +29,7 @@ import { fakeResolver, publicResolver } from "../scrape/net";
 // The pictures are synthetic (tests/scrape/image-bytes.ts).
 
 const ORG = "11111111-2222-4333-8444-555555555555";
-const PROJECT = "99999999-2222-4333-8444-555555555555";
+const COMPANY = "99999999-2222-4333-8444-555555555555";
 const API = "https://db.example";
 
 type Route = { type: string; body: Uint8Array<ArrayBuffer> } | number | Error;
@@ -95,7 +95,7 @@ function options(
   const memory = memoryStore();
   const opts: ImportMediaOptions = {
     organisationId: ORG,
-    projectId: PROJECT,
+    companyId: COMPANY,
     store: memory.store,
     limitBytes: 50 * 1024 * 1024,
     fetch: fetched.fetch,
@@ -145,7 +145,7 @@ describe("importScrapedMedia", () => {
     for (const [path, file] of files) {
       expect(path).toMatch(
         new RegExp(
-          `^org/${ORG}/project/${PROJECT}/[0-9a-f-]+/[a-z0-9-]+\\.(png|jpg)$`,
+          `^org/${ORG}/company/${COMPANY}/[0-9a-f-]+/[a-z0-9-]+\\.(png|jpg)$`,
         ),
       );
       expect(file.type).toMatch(/^image\/(png|jpeg)$/);
@@ -160,7 +160,7 @@ describe("importScrapedMedia", () => {
       kind: "image",
       url: expect.stringMatching(
         new RegExp(
-          `^${API}/storage/v1/object/public/media/org/${ORG}/project/${PROJECT}/.+\\.jpg$`,
+          `^${API}/storage/v1/object/public/media/org/${ORG}/company/${COMPANY}/.+\\.jpg$`,
         ),
       ),
       alt: "A sourdough loaf",
@@ -601,17 +601,17 @@ describe("supabaseMediaStore", () => {
 
   it("writes inside the organisation only, never over an existing file", async () => {
     const { db, uploads } = fakeDb();
-    const store = supabaseMediaStore(db, ORG, PROJECT, `${API}/`, db);
+    const store = supabaseMediaStore(db, ORG, COMPANY, `${API}/`, db);
     expect(
       await store.put(
-        `org/${ORG}/project/${PROJECT}/u/a.png`,
+        `org/${ORG}/company/${COMPANY}/u/a.png`,
         png(1, 1),
         "image/png",
       ),
     ).toBe(true);
     expect(uploads).toEqual([
       {
-        path: `org/${ORG}/project/${PROJECT}/u/a.png`,
+        path: `org/${ORG}/company/${COMPANY}/u/a.png`,
         type: "image/png",
         upsert: false,
       },
@@ -619,37 +619,37 @@ describe("supabaseMediaStore", () => {
     const other = "99999999-2222-4333-8444-555555555555";
     expect(
       await store.put(
-        `org/${other}/project/${PROJECT}/u/a.png`,
+        `org/${other}/company/${COMPANY}/u/a.png`,
         png(1, 1),
         "image/png",
       ),
     ).toBe(false);
     expect(await store.put("loose.png", png(1, 1), "image/png")).toBe(false);
     expect(uploads).toHaveLength(1);
-    expect(store.publicUrl(`org/${ORG}/project/${PROJECT}/u/a.png`)).toBe(
-      `${API}/storage/v1/object/public/media/org/${ORG}/project/${PROJECT}/u/a.png`,
+    expect(store.publicUrl(`org/${ORG}/company/${COMPANY}/u/a.png`)).toBe(
+      `${API}/storage/v1/object/public/media/org/${ORG}/company/${COMPANY}/u/a.png`,
     );
   });
 
   it("removes inside the organisation only, and says which files went", async () => {
     const { db, removals } = fakeDb();
-    const store = supabaseMediaStore(db, ORG, PROJECT, `${API}/`, db);
+    const store = supabaseMediaStore(db, ORG, COMPANY, `${API}/`, db);
     const other = "99999999-2222-4333-8444-555555555555";
     const removed = await store.remove([
-      `org/${ORG}/project/${PROJECT}/u/a.png`,
-      `org/${other}/project/${PROJECT}/u/a.png`,
+      `org/${ORG}/company/${COMPANY}/u/a.png`,
+      `org/${other}/company/${COMPANY}/u/a.png`,
       "loose.png",
     ]);
-    expect(removals).toEqual([[`org/${ORG}/project/${PROJECT}/u/a.png`]]);
-    expect(removed).toEqual([`org/${ORG}/project/${PROJECT}/u/a.png`]);
+    expect(removals).toEqual([[`org/${ORG}/company/${COMPANY}/u/a.png`]]);
+    expect(removed).toEqual([`org/${ORG}/company/${COMPANY}/u/a.png`]);
     expect(
-      await store.remove([`org/${other}/project/${PROJECT}/u/a.png`]),
+      await store.remove([`org/${other}/company/${COMPANY}/u/a.png`]),
     ).toEqual([]);
     expect(removals).toHaveLength(1);
   });
 });
 
-describe("supabaseMediaStore and projects (X.3c)", () => {
+describe("supabaseMediaStore and companies (X.3c)", () => {
   const calls: string[] = [];
   const db = {
     storage: {
@@ -665,9 +665,9 @@ describe("supabaseMediaStore and projects (X.3c)", () => {
       }),
     },
   } as unknown as Parameters<typeof supabaseMediaStore>[0];
-  const store = supabaseMediaStore(db, ORG, PROJECT, API, db);
+  const store = supabaseMediaStore(db, ORG, COMPANY, API, db);
   const elsewhere = [
-    `org/${ORG}/project/88888888-2222-4333-8444-555555555555/u/a.png`,
+    `org/${ORG}/company/88888888-2222-4333-8444-555555555555/u/a.png`,
     `org/${ORG}/u/a.png`,
   ];
 
@@ -676,7 +676,7 @@ describe("supabaseMediaStore and projects (X.3c)", () => {
     expect(calls).toEqual([]);
   });
 
-  it("does not remove another project's file or a file from before X.3c", async () => {
+  it("does not remove another company's file or a file from before X.3c", async () => {
     expect(await store.remove(elsewhere)).toEqual([]);
     expect(calls).toEqual([]);
   });

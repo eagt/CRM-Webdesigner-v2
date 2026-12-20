@@ -46,7 +46,7 @@ import type { ImportAgainOutcome, ReadAgainOutcome } from "./types";
  * first import (P7.10), with no confirm step between them: the design is kept.
  *
  * 1. `readSiteAgain`: the site (in the actor's organisation), who may write it
- *    (`mayStartWriting` for the SITE's project: admin or team on it, never a
+ *    (`mayStartWriting` for the SITE's company: admin or team on it, never a
  *    client), the AI set up, then the stored address
  *    (`readSourceUrl(spec.source)`) read exactly as the first import reads one
  *    (`readAt`). No AI, nothing stored.
@@ -95,7 +95,7 @@ async function writableSite(
   });
   const may = await mayStartWriting(actor.db, {
     organisationId: actor.organisationId,
-    projectId: site.projectId,
+    companyId: site.companyId,
     siteId,
     userId: actor.authorId,
   });
@@ -211,7 +211,7 @@ export async function importSiteAgain(
     );
     const reserved = await reserveAiCall(actor.db, {
       organisationId: actor.organisationId,
-      projectId: site.projectId,
+      companyId: site.companyId,
       siteId,
       authorId: actor.authorId,
       kind: "all",

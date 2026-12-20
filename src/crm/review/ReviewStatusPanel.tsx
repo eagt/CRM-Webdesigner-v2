@@ -22,7 +22,7 @@ const LIVE_REFRESH_MS = 5000;
 
 /** Where the review of the latest version stands, what the person may do about it, and the steps so far (P6.4). */
 export function ReviewStatusPanel({
-  projectId,
+  companyId,
   siteId,
   status,
   shownVersion,
@@ -30,7 +30,7 @@ export function ReviewStatusPanel({
   viewerId,
   actions,
 }: {
-  projectId: string;
+  companyId: string;
   siteId: string;
   status: ReviewStatus;
   shownVersion: number;
@@ -75,7 +75,7 @@ export function ReviewStatusPanel({
       }
     });
   }
-  const base = { projectId, siteId, version: latest };
+  const base = { companyId, siteId, version: latest };
 
   return (
     <section aria-labelledby={`${id}-h`} className={styles.panel}>

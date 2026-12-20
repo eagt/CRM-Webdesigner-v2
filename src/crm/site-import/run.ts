@@ -51,7 +51,7 @@ import type { ImportOutcome, ReadOutcome } from "./types";
  * The server steps of the site import (P7.10). Two requests, because the
  * person confirms the colours and fonts in between (P7.5):
  *
- * 1. `readSite`: who may (admin, or team on the project; never a client),
+ * 1. `readSite`: who may (admin, or team on the company; never a client),
  *    then `importAddress` → `crawlSite` → `fetchStylesheets` → `extractSite`
  *    → `checkSiteText` + `requireReadableText`. No AI and nothing stored. The
  *    extract goes to the browser, cut to fit one request (`clipExtract`, then
@@ -141,7 +141,7 @@ export const stop = (code: ImportFailureCode) => failed(new ImportStop(code));
 function mayImport(actor: GenerationActor): Promise<boolean> {
   return mayStartWriting(actor.db, {
     organisationId: actor.organisationId,
-    projectId: actor.projectId,
+    companyId: actor.companyId,
     userId: actor.authorId,
   });
 }
@@ -254,7 +254,7 @@ export async function importSite(
       store = supabaseMediaStore(
         personDb,
         actor.organisationId,
-        actor.projectId,
+        actor.companyId,
         deps.apiUrl,
         actor.db,
       );
@@ -266,7 +266,7 @@ export async function importSite(
     limitBytes = uploadLimitBytes(limits.maxUploadMb);
     const reserved = await reserveAiCall(actor.db, {
       organisationId: actor.organisationId,
-      projectId: actor.projectId,
+      companyId: actor.companyId,
       authorId: actor.authorId,
       kind: "create",
       limits,
@@ -306,7 +306,7 @@ export async function importSite(
 
     const media = await importScrapedMedia({
       organisationId: actor.organisationId,
-      projectId: actor.projectId,
+      companyId: actor.companyId,
       store,
       limitBytes,
       ...(deps.network ?? {}),
@@ -326,7 +326,7 @@ export async function importSite(
     try {
       saved = await createSite(actor.db, {
         organisationId: actor.organisationId,
-        projectId: actor.projectId,
+        companyId: actor.companyId,
         spec: media.spec,
         authorId: actor.authorId,
         changeSummary: SUMMARY.imported(url.hostname),

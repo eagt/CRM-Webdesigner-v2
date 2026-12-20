@@ -11,17 +11,17 @@ import styles from "@/crm/questionnaire/questionnaire.module.css";
 
 export const maxDuration = 300;
 
-async function Body({ params }: { params: Promise<{ projectId: string }> }) {
-  const { projectId } = await params;
+async function Body({ params }: { params: Promise<{ companyId: string }> }) {
+  const { companyId } = await params;
   const actor = await actorForCompany(
     await resolveGenerationActor(),
-    projectId,
+    companyId,
   );
   if (!actor) return <p role="alert">This company is not available to you.</p>;
   return (
     <ImportScreen
-      read={readCompanySiteAction.bind(null, projectId)}
-      run={importCompanySiteAction.bind(null, projectId)}
+      read={readCompanySiteAction.bind(null, companyId)}
+      run={importCompanySiteAction.bind(null, companyId)}
     />
   );
 }
@@ -29,7 +29,7 @@ async function Body({ params }: { params: Promise<{ projectId: string }> }) {
 export default function ImportCompanySitePage({
   params,
 }: {
-  params: Promise<{ projectId: string }>;
+  params: Promise<{ companyId: string }>;
 }) {
   return (
     <main id="main" className={styles.page}>

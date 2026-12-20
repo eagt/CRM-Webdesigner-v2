@@ -58,7 +58,7 @@ function panel(
   };
   return render(
     <ExportPanel
-      projectId={P}
+      companyId={P}
       role={role}
       sites={over.sites ?? sites}
       status={st}
@@ -71,7 +71,7 @@ const button = (name: string) => screen.getByRole("button", { name });
 
 beforeEach(() => refresh.mockClear());
 
-/** Title Case by the project's rule (CLAUDE.md): short connecting words stay lower case. */
+/** Title Case by the company's rule (CLAUDE.md): short connecting words stay lower case. */
 const SMALL = new Set([
   "in",
   "on",
@@ -152,7 +152,7 @@ describe("what each person sees", () => {
       actions: { close },
     });
     await act(async () => fireEvent.click(button("Stop Client Export")));
-    expect(close).toHaveBeenCalledWith({ projectId: P });
+    expect(close).toHaveBeenCalledWith({ companyId: P });
     expect(refresh).toHaveBeenCalled();
   });
 
@@ -173,11 +173,11 @@ describe("what each person sees", () => {
     });
     await act(async () => fireEvent.click(button("Decline Request")));
     expect(decline).toHaveBeenCalledWith({
-      projectId: P,
+      companyId: P,
       note: "The plan is still active",
     });
     await act(async () => fireEvent.click(button("Mark Done")));
-    expect(fulfil).toHaveBeenCalledWith({ projectId: P });
+    expect(fulfil).toHaveBeenCalledWith({ companyId: P });
   });
 
   it("a client with access closed can only ask, with an optional note", async () => {
@@ -190,7 +190,7 @@ describe("what each person sees", () => {
     });
     await act(async () => fireEvent.click(button("Request Export")));
     expect(request).toHaveBeenCalledWith({
-      projectId: P,
+      companyId: P,
       note: "We are leaving the plan",
     });
   });
@@ -233,7 +233,7 @@ describe("checking an export", () => {
     const check = vi.fn(async () => checked());
     panel("admin", adminStatus, { actions: { check } });
     await act(async () => fireEvent.click(button("Check Export")));
-    expect(check).toHaveBeenCalledWith({ projectId: P, siteId: S1 });
+    expect(check).toHaveBeenCalledWith({ companyId: P, siteId: S1 });
     const region = screen.getByRole("region", { name: EXPORT.summary.heading });
     expect(within(region).getByText(/12 files/)).toBeTruthy();
     expect(within(region).getByText(/5 pictures and videos/)).toBeTruthy();
@@ -243,7 +243,7 @@ describe("checking an export", () => {
     expect(form.getAttribute("method")).toBe("post");
     expect(form.getAttribute("action")).toBe("/api/export/download");
     expect(
-      (form.querySelector('input[name="projectId"]') as HTMLInputElement).value,
+      (form.querySelector('input[name="companyId"]') as HTMLInputElement).value,
     ).toBe(P);
     expect(
       (form.querySelector('input[name="siteId"]') as HTMLInputElement).value,
@@ -331,7 +331,7 @@ describe("checking an export", () => {
       target: { value: S2 },
     });
     await act(async () => fireEvent.click(button("Check Export")));
-    expect(check).toHaveBeenCalledWith({ projectId: P, siteId: S2 });
+    expect(check).toHaveBeenCalledWith({ companyId: P, siteId: S2 });
     fireEvent.change(screen.getByLabelText(EXPORT.fields.site), {
       target: { value: S1 },
     });

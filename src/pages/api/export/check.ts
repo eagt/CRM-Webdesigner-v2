@@ -5,7 +5,7 @@ import { sameOrigin } from "@/crm/export/same-origin";
 
 /**
  * `POST /api/export/check` (P9.8b): the export screen's "Check Export". JSON
- * `{ projectId, siteId }`. A Pages Router route because the export imports
+ * `{ companyId, siteId }`. A Pages Router route because the export imports
  * `react-dom/server` (see `src/pages/README.md`).
  */
 export const config = { maxDuration: 300 };

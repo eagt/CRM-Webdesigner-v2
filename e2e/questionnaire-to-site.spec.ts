@@ -15,7 +15,7 @@ import {
   startFakeAi,
   E2E_AUTHOR_ID,
   E2E_ORGANISATION_ID,
-  E2E_PROJECT_ID,
+  E2E_COMPANY_ID,
   type FakeAi,
   type LocalStack,
 } from "./support/e2e-stack";
@@ -34,7 +34,7 @@ import { signInOnce } from "./support/sign-in";
  *   through the real sign-in page as a seeded administrator
  *   (`./support/e2e-stack.ts`). There is no test-only way past sign-in.
  * - The database is this project's local Supabase stack. The spec creates an
- *   organisation, project and administrator with fixed ids and removes them
+ *   organisation, company and administrator with fixed ids and removes them
  *   after.
  * - No real AI is called: the organisation's AI settings point at a fake
  *   OpenAI-compatible service on 127.0.0.1 (started here) that answers with
@@ -385,7 +385,7 @@ test("a person picks Light and Dark and uploads a logo, and the saved site has b
 
 // P3.15: the answers are saved the moment the questionnaire is finished, with
 // no AI; writing the site is a second step; and the person can come back.
-test("finishing the questionnaire saves the answers with no AI, and the site can be written later from the project page", async ({
+test("finishing the questionnaire saves the answers with no AI, and the site can be written later from the company page", async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -417,8 +417,8 @@ test("finishing the questionnaire saves the answers with no AI, and the site can
   expect(fakeAi.requests).toHaveLength(aiCallsBefore);
   expect(expectedNoSections(versions[0].spec)).toBe(true);
 
-  // Coming back later: the project page says so and links to what can be done.
-  await page.goto(`/projects/${E2E_PROJECT_ID}?site=${siteId}`);
+  // Coming back later: the company page says so and links to what can be done.
+  await page.goto(`/companies/${E2E_COMPANY_ID}?site=${siteId}`);
   const tools = page.getByRole("region", { name: "Site tools" });
   await expect(
     tools.getByRole("heading", { name: /^Site \d+ has no text yet$/ }),
@@ -429,7 +429,7 @@ test("finishing the questionnaire saves the answers with no AI, and the site can
   await expect(
     tools.getByRole("link", { name: "Edit Answers" }),
   ).toHaveAttribute("href", `/sites/${siteId}/answers`);
-  expect(await axeViolations(page), "axe on the project page").toEqual([]);
+  expect(await axeViolations(page), "axe on the company page").toEqual([]);
 
   // Write My Site is the same panel as right after saving, on the saved site.
   await tools.getByRole("link", { name: "Write My Site" }).click();
@@ -447,8 +447,8 @@ test("finishing the questionnaire saves the answers with no AI, and the site can
   expect(await readSites(stack)).toHaveLength(sitesBefore + 1);
   expect(fakeAi.requests).toHaveLength(aiCallsBefore + 1);
 
-  // Once written, the project page says so.
-  await page.goto(`/projects/${E2E_PROJECT_ID}?site=${siteId}`);
+  // Once written, the company page says so.
+  await page.goto(`/companies/${E2E_COMPANY_ID}?site=${siteId}`);
   await expect(
     page
       .getByRole("region", { name: "Site tools" })
@@ -465,7 +465,7 @@ test("an administrator with no company is told to create one, creates it, and th
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const archived = await service
-    .from("projects")
+    .from("companies")
     .update({ archived_at: new Date().toISOString() })
     .eq("organisation_id", E2E_ORGANISATION_ID);
   expect(archived.error).toBeNull();
@@ -486,7 +486,7 @@ test("an administrator with no company is told to create one, creates it, and th
   }
 
   await page.getByRole("link", { name: "Create a Company" }).click();
-  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page).toHaveURL(/\/companies$/);
   await page.getByRole("button", { name: "Create Company" }).click();
   const dialog = page.getByRole("dialog", { name: "Create company" });
   await dialog.getByLabel("Company name").fill("E2E first company");

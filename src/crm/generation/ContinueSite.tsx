@@ -6,7 +6,7 @@ import { GenerationFlow, type GenerationFlowProps } from "./GenerationFlow";
 import type { SiteView } from "./types";
 
 /**
- * Coming back to a saved site (P3.15), from the project page. A site that has
+ * Coming back to a saved site (P3.15), from the company page. A site that has
  * only its saved answers shows the same panel as right after saving: Write My
  * Site, Edit Answers and the editor. A written site shows the latest version,
  * with its sections to write again. "Edit Answers" goes to the saved answers

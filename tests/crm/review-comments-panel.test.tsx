@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh, replace }),
 }));
 
-const PROJECT = "11111111-1111-4111-8111-111111111111";
+const COMPANY = "11111111-1111-4111-8111-111111111111";
 const SITE = "22222222-2222-4222-8222-222222222222";
 const ME = "33333333-3333-4333-8333-333333333333";
 const OTHER = "44444444-4444-4444-8444-444444444444";
@@ -55,7 +55,7 @@ const actions = (): ReviewActions & {
 function panel(over: Partial<CommentsPanelProps> = {}) {
   const a = actions();
   const props: CommentsPanelProps = {
-    projectId: PROJECT,
+    companyId: COMPANY,
     siteId: SITE,
     shownVersion: 2,
     threads: [],
@@ -132,7 +132,7 @@ describe("the threads", () => {
       fireEvent.click(screen.getByRole("button", { name: "Resolve" }));
     });
     expect(a.resolve).toHaveBeenCalledWith({
-      projectId: PROJECT,
+      companyId: COMPANY,
       commentId: "c1",
       resolved: true,
     });
@@ -147,7 +147,7 @@ describe("the threads", () => {
       fireEvent.click(within(block).getByRole("button", { name: "Reopen" }));
     });
     expect(a.resolve).toHaveBeenLastCalledWith({
-      projectId: PROJECT,
+      companyId: COMPANY,
       commentId: "c9",
       resolved: false,
     });
@@ -162,7 +162,7 @@ describe("the threads", () => {
       fireEvent.click(screen.getByRole("button", { name: "Send Reply" }));
     });
     expect(a.reply).toHaveBeenCalledWith({
-      projectId: PROJECT,
+      companyId: COMPANY,
       parentId: "c1",
       body: "On it",
     });
@@ -209,14 +209,14 @@ describe("SiteReview", () => {
     const sectionId = studio.pages[0].sections[0].id;
     render(
       <SiteReview
-        projectId={PROJECT}
+        companyId={COMPANY}
         siteId={SITE}
         spec={studio}
         slug=""
         pages={studio.pages.map((p) => ({
           slug: p.slug,
           title: p.title,
-          href: `/projects/${PROJECT}?page=${p.slug}`,
+          href: `/companies/${COMPANY}?page=${p.slug}`,
         }))}
         sectionCss={[]}
         shownVersion={1}
@@ -236,14 +236,14 @@ describe("SiteReview", () => {
     const sectionId = onPage.sections[0].id;
     render(
       <SiteReview
-        projectId={PROJECT}
+        companyId={COMPANY}
         siteId={SITE}
         spec={studio}
         slug=""
         pages={studio.pages.map((p) => ({
           slug: p.slug,
           title: p.title,
-          href: `/projects/${PROJECT}?page=${p.slug}`,
+          href: `/companies/${COMPANY}?page=${p.slug}`,
         }))}
         sectionCss={[]}
         shownVersion={1}
@@ -282,13 +282,13 @@ describe("SiteReview", () => {
     const pages = studio.pages.map((p) => ({
       slug: p.slug,
       title: p.title,
-      href: `/projects/${PROJECT}?page=${p.slug}`,
+      href: `/companies/${COMPANY}?page=${p.slug}`,
     }));
     const onPage = studio.pages[1];
     const sectionId = onPage.sections[0].id;
     render(
       <SiteReview
-        projectId={PROJECT}
+        companyId={COMPANY}
         siteId={SITE}
         spec={studio}
         slug=""
@@ -302,7 +302,7 @@ describe("SiteReview", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Show on the Page" }));
     expect(replace).toHaveBeenCalledWith(
-      `/projects/${PROJECT}?page=${onPage.slug}`,
+      `/companies/${COMPANY}?page=${onPage.slug}`,
       {
         scroll: false,
       },

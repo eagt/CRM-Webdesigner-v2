@@ -34,18 +34,18 @@ import { validSpec } from "../spec/helpers";
 
 const fixtures = new SiteFixtures();
 const db = serviceDb();
-let project: string;
+let company: string;
 let author: string;
 let otherOrg: string;
-let otherProject: string;
+let otherCompany: string;
 
 beforeAll(async () => {
-  project = await fixtures.project();
+  company = await fixtures.company();
   author = await fixtures.author();
   // Only an administrator or an assigned team member may start writing (P5.10).
   await fixtures.member(AGENCY_ID, author, "admin");
   otherOrg = await fixtures.organisation();
-  otherProject = await fixtures.project(otherOrg);
+  otherCompany = await fixtures.company(otherOrg);
 });
 afterAll(() => fixtures.cleanup());
 
@@ -59,7 +59,7 @@ function deps(claude: MockClaude | null, over: Partial<GenerationDeps> = {}) {
     actor: {
       db,
       organisationId: AGENCY_ID,
-      projectId: project,
+      companyId: company,
       authorId: author,
     },
     ai: claude ? { client: claude } : null,
@@ -94,7 +94,7 @@ const siteCount = async () => {
   const { count } = await db
     .from("sites")
     .select("id", { count: "exact", head: true })
-    .eq("project_id", project);
+    .eq("company_id", company);
   return count;
 };
 
@@ -246,7 +246,7 @@ describe("create: the answers are saved first, then the site is written", () => 
     expect(await siteCount()).toBe(before);
   });
 
-  it("a project that is not in the person's organisation writes nothing and costs nothing", async () => {
+  it("a company that is not in the person's organisation writes nothing and costs nothing", async () => {
     const claude = createMockClaude([]);
     const outcome = await failed(
       runGeneration(
@@ -254,14 +254,14 @@ describe("create: the answers are saved first, then the site is written", () => 
           actor: {
             db,
             organisationId: AGENCY_ID,
-            projectId: otherProject,
+            companyId: otherCompany,
             authorId: author,
           },
         }),
         { kind: "create", answers: bakery() },
       ),
     );
-    // Checked before anything else, so a foreign project is simply refused.
+    // Checked before anything else, so a foreign company is simply refused.
     expect(outcome.code).toBe("not_allowed");
     expect(outcome.site).toBeUndefined();
     expect(claude.calls).toHaveLength(0);
@@ -478,7 +478,7 @@ describe("regenerate the whole site", () => {
 
   it("says there are no answers for a site that has none, without calling the AI", async () => {
     const siteId = await fixtures.rawSite({
-      projectId: project,
+      companyId: company,
       authorId: author,
       versions: [
         {
@@ -505,7 +505,7 @@ describe("regenerate the whole site", () => {
     const claude = createMockClaude([]);
     const elsewhere = await fixtures.rawSite({
       organisationId: otherOrg,
-      projectId: otherProject,
+      companyId: otherCompany,
       authorId: author,
       versions: [{ version: 1, spec: validSpec() }],
     });
@@ -521,7 +521,7 @@ describe("regenerate the whole site", () => {
 
   it("says a version it cannot read cannot be opened", async () => {
     const siteId = await fixtures.rawSite({
-      projectId: project,
+      companyId: company,
       authorId: author,
       versions: [{ version: 1, spec: { ...validSpec(), schemaVersion: 9999 } }],
     });
@@ -723,12 +723,12 @@ describe("regenerate one section", () => {
 async function limitedOrg(limits: Record<string, number> = {}) {
   const org = await fixtures.organisation();
   await fixtures.limits(org, limits);
-  const projectId = await fixtures.project(org);
+  const companyId = await fixtures.company(org);
   await fixtures.member(org, author, "admin");
   return {
     org,
-    projectId,
-    actor: { db, organisationId: org, projectId, authorId: author },
+    companyId,
+    actor: { db, organisationId: org, companyId, authorId: author },
   };
 }
 type Org = Awaited<ReturnType<typeof limitedOrg>>;
@@ -747,11 +747,11 @@ const usageRows = async (organisationId: string) =>
     )
   ).rows;
 
-const sitesOf = async (projectId: string) => {
+const sitesOf = async (companyId: string) => {
   const { count } = await db
     .from("sites")
     .select("id", { count: "exact", head: true })
-    .eq("project_id", projectId);
+    .eq("company_id", companyId);
   return count;
 };
 
@@ -817,14 +817,14 @@ function breaking(
 describe("the usage log (P3.7)", () => {
   const NOW1 = at("2032-01-10T10:00:00.000Z");
 
-  it("logs a first write against its project and its site, with the tokens it used", async () => {
+  it("logs a first write against its company and its site, with the tokens it used", async () => {
     const o = await limitedOrg();
     const outcome = await ok(createFor(o, NOW1));
     const rows = await usageRows(o.org);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       organisation_id: o.org,
-      project_id: o.projectId,
+      company_id: o.companyId,
       site_id: outcome.site.siteId,
       author_id: author,
       kind: "create",
@@ -837,7 +837,7 @@ describe("the usage log (P3.7)", () => {
     expect(rows[0].finished_at).not.toBeNull();
   });
 
-  it("logs a rewrite against the project the site belongs to, which is not in the request", async () => {
+  it("logs a rewrite against the company the site belongs to, which is not in the request", async () => {
     const o = await limitedOrg();
     const site = (await ok(createFor(o, NOW1))).site;
     await ok(
@@ -880,7 +880,7 @@ describe("the usage log (P3.7)", () => {
       ["section", 374, 4_000],
     ]);
     for (const row of rows) {
-      expect(row.project_id).toBe(o.projectId);
+      expect(row.company_id).toBe(o.companyId);
       expect(row.site_id).toBe(site.siteId);
     }
   });
@@ -1018,7 +1018,7 @@ describe("the usage log (P3.7)", () => {
     spy.mockRestore();
   });
 
-  it("logs nothing for what is refused before the AI is reached: no key, a stale version, no answers, a section that is not there, another organisation's project", async () => {
+  it("logs nothing for what is refused before the AI is reached: no key, a stale version, no answers, a section that is not there, another organisation's company", async () => {
     const o = await limitedOrg();
     const site = (await ok(createFor(o, NOW1))).site;
     const before = (await usageRows(o.org)).length;
@@ -1055,7 +1055,7 @@ describe("the usage log (P3.7)", () => {
     ).toBe("section_not_found");
     const noAnswers = await fixtures.rawSite({
       organisationId: o.org,
-      projectId: o.projectId,
+      companyId: o.companyId,
       authorId: author,
       versions: [
         {
@@ -1086,7 +1086,7 @@ describe("the usage log (P3.7)", () => {
         await failed(
           runGeneration(
             asOrg(o, claude, at5, {
-              actor: { ...o.actor, projectId: otherProject },
+              actor: { ...o.actor, companyId: otherCompany },
             }),
             { kind: "create", answers: bakery() },
           ),
@@ -1095,10 +1095,10 @@ describe("the usage log (P3.7)", () => {
     ).toBe("not_allowed");
     expect(claude.calls).toHaveLength(0);
     expect(await usageRows(o.org)).toHaveLength(before);
-    // Nothing was reserved against the other organisation's project either.
+    // Nothing was reserved against the other organisation's company either.
     const { rows } = await withPg((pg) =>
-      pg.query("select id from public.ai_usage where project_id = $1", [
-        otherProject,
+      pg.query("select id from public.ai_usage where company_id = $1", [
+        otherCompany,
       ]),
     );
     expect(rows).toEqual([]);
@@ -1119,7 +1119,7 @@ describe("the limits (P3.7)", () => {
     // No site in the outcome: the answers were not saved, so they stay on the page.
     expect(outcome).toEqual({ ok: false, code: "limit_day" });
     expect(claude.calls).toHaveLength(0);
-    expect(await sitesOf(o.projectId)).toBe(1);
+    expect(await sitesOf(o.companyId)).toBe(1);
     expect(await usageRows(o.org)).toHaveLength(1);
   });
 
@@ -1131,7 +1131,7 @@ describe("the limits (P3.7)", () => {
       code: "limit_day",
     });
     expect(claude.calls).toHaveLength(0);
-    expect(await sitesOf(o.projectId)).toBe(0);
+    expect(await sitesOf(o.companyId)).toBe(0);
   });
 
   it("the monthly token limit refuses a rewrite at the limit and allows one just under it; a limit refusal leaves the site as it was", async () => {
@@ -1300,7 +1300,7 @@ describe("the limits (P3.7)", () => {
     // The log counts what ran, and nothing else.
     const counted = (await usageRows(o.org)).filter((r) => r.calls > 0);
     expect(counted.length).toBe(outcomes.filter((x) => x.ok).length);
-    expect(await sitesOf(o.projectId)).toBe(counted.length);
+    expect(await sitesOf(o.companyId)).toBe(counted.length);
   });
 });
 
@@ -1412,7 +1412,7 @@ describe("save, then write", () => {
           actor: {
             db,
             organisationId: otherOrg,
-            projectId: otherProject,
+            companyId: otherCompany,
             authorId: author,
           },
         }),

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import styles from "@/crm/auth/auth.module.css";
-import { listAssignedProjects } from "@/crm/access";
-import { listProjects, listSites } from "@/crm/archive";
+import { listAssignedCompanies } from "@/crm/access";
+import { listCompanies, listSites } from "@/crm/archive";
 import { findMembership } from "@/crm/auth/membership";
 import { createServiceClient } from "@/crm/auth/service-client";
 import { getSignedInUser } from "@/crm/auth/session";
@@ -28,20 +28,20 @@ async function Details({
   const membership =
     user && db ? await findMembership(db, user.id).catch(() => null) : null;
   // A client opens their questionnaire from here (P5.9).
-  let projects: {
+  let companies: {
     id: string;
     name: string;
     sites: { id: string; label: string }[];
   }[] = [];
   if (user && db && membership?.role === "client") {
-    const assigned: string[] = await listAssignedProjects(db, {
+    const assigned: string[] = await listAssignedCompanies(db, {
       organisationId: membership.organisationId,
       userId: user.id,
     }).catch(() => []);
-    const live = await listProjects(db, {
+    const live = await listCompanies(db, {
       organisationId: membership.organisationId,
     }).catch(() => []);
-    projects = await Promise.all(
+    companies = await Promise.all(
       live
         .filter((p) => assigned.includes(p.id))
         .map(async (p) => ({
@@ -51,14 +51,14 @@ async function Details({
           sites: (
             await listSites(db, {
               organisationId: membership.organisationId,
-              projectId: p.id,
+              companyId: p.id,
             }).catch(() => [])
           ).map((s, i) => ({ id: s.id, label: `Site ${i + 1}` })),
         })),
     );
   }
   // A client sees their company's name as the heading (P5.9).
-  const title = projects.length === 1 ? projects[0].name : "Your account";
+  const title = companies.length === 1 ? companies[0].name : "Your account";
   return (
     <>
       <h1 className={styles.title}>{title}</h1>
@@ -77,17 +77,17 @@ async function Details({
             : "No organisation yet. Ask an administrator to invite you."}
         </dd>
       </dl>
-      {projects.length > 0 ? (
-        <section aria-labelledby="your-projects">
-          <h2 id="your-projects">Your projects</h2>
+      {companies.length > 0 ? (
+        <section aria-labelledby="your-companies">
+          <h2 id="your-companies">Your companies</h2>
           <ul>
-            {projects.map((project) => (
-              <li key={project.id}>
-                {projects.length > 1 ? `${project.name}: ` : null}
-                {project.sites.map((site) => (
+            {companies.map((company) => (
+              <li key={company.id}>
+                {companies.length > 1 ? `${company.name}: ` : null}
+                {company.sites.map((site) => (
                   <span key={site.id}>
                     <Link
-                      href={`/projects/${project.id}?site=${site.id}`}
+                      href={`/companies/${company.id}?site=${site.id}`}
                       className={styles.link}
                     >
                       {site.label}
@@ -96,7 +96,7 @@ async function Details({
                   </span>
                 ))}
                 <Link
-                  href={`/projects/${project.id}/questionnaire`}
+                  href={`/companies/${company.id}/questionnaire`}
                   className={styles.link}
                 >
                   Open the questionnaire

@@ -1,19 +1,19 @@
 import { z } from "zod";
 import type { SiteSpec } from "@/spec";
-import { getProjectAccess, listAssignedProjects } from "../access";
-import { listProjects, listSites } from "../archive";
+import { getCompanyAccess, listAssignedCompanies } from "../access";
+import { listCompanies, listSites } from "../archive";
 import { getSite, getVersion, listVersions } from "../site-repository";
 import type { Viewer } from "./viewer";
 
 /**
- * What the client portal reads (P6.1): the projects a person may see, one
- * project with its site, and the site's history, all READ ONLY. Nothing here
- * writes. The rule is the brief's "view project and preview" and "view version
- * history" rows: an administrator sees every live project of their
- * organisation, a team member or client only the projects they are assigned to.
+ * What the client portal reads (P6.1): the companies a person may see, one
+ * company with its site, and the site's history, all READ ONLY. Nothing here
+ * writes. The rule is the brief's "view company and preview" and "view version
+ * history" rows: an administrator sees every live company of their
+ * organisation, a team member or client only the companies they are assigned to.
  *
- * A project the person may not see is "not found", the same answer as one that
- * does not exist, so the page never reveals that another project exists.
+ * A company the person may not see is "not found", the same answer as one that
+ * does not exist, so the page never reveals that another company exists.
  * Every function takes the `Viewer` (organisation and person from the session,
  * never from the request) and returns an outcome; none throws.
  */
@@ -21,33 +21,33 @@ import type { Viewer } from "./viewer";
 /** Versions listed on the portal page. Older ones can be asked for by number. */
 export const PORTAL_HISTORY_LIMIT = 50;
 
-export interface PortalProject {
+export interface PortalCompany {
   id: string;
   name: string;
 }
 
-export type ProjectListOutcome =
-  { ok: true; projects: PortalProject[] } | { ok: false; code: "failed" };
+export type CompanyListOutcome =
+  { ok: true; companies: PortalCompany[] } | { ok: false; code: "failed" };
 
-/** The projects the viewer may see, oldest first. */
-export async function listViewableProjects(
+/** The companies the viewer may see, oldest first. */
+export async function listViewableCompanies(
   viewer: Viewer,
-): Promise<ProjectListOutcome> {
+): Promise<CompanyListOutcome> {
   try {
-    const live = await listProjects(viewer.db, {
+    const live = await listCompanies(viewer.db, {
       organisationId: viewer.organisationId,
     });
-    if (viewer.role === "admin") return { ok: true, projects: live };
+    if (viewer.role === "admin") return { ok: true, companies: live };
     const assigned = new Set(
-      await listAssignedProjects(viewer.db, {
+      await listAssignedCompanies(viewer.db, {
         organisationId: viewer.organisationId,
         userId: viewer.userId,
       }),
     );
     return {
       ok: true,
-      projects: live
-        .filter((project) => assigned.has(project.id))
+      companies: live
+        .filter((company) => assigned.has(company.id))
         .map(({ id, name }) => ({ id, name })),
     };
   } catch {
@@ -56,27 +56,27 @@ export async function listViewableProjects(
 }
 
 /**
- * May the viewer see this project? It must be a live project of the viewer's
+ * May the viewer see this company? It must be a live company of the viewer's
  * own organisation, and the viewer an administrator or assigned to it. The
  * organisation is checked here, not left to the caller: an administrator's
- * role says nothing about another organisation's projects.
+ * role says nothing about another organisation's companies.
  */
-export async function mayViewProject(
+export async function mayViewCompany(
   viewer: Viewer,
-  projectId: string,
+  companyId: string,
 ): Promise<boolean> {
-  if (!z.uuid().safeParse(projectId).success) return false;
-  const project = await viewer.db
-    .from("projects")
+  if (!z.uuid().safeParse(companyId).success) return false;
+  const company = await viewer.db
+    .from("companies")
     .select("id")
-    .eq("id", projectId)
+    .eq("id", companyId)
     .eq("organisation_id", viewer.organisationId)
     .is("archived_at", null)
     .maybeSingle();
-  if (project.error || !project.data) return false;
-  const access = await getProjectAccess(viewer.db, {
+  if (company.error || !company.data) return false;
+  const access = await getCompanyAccess(viewer.db, {
     organisationId: viewer.organisationId,
-    projectId,
+    companyId,
     userId: viewer.userId,
   });
   return access !== null && (access.role === "admin" || access.assigned);
@@ -101,50 +101,50 @@ export interface PortalSite {
   historyTruncated: boolean;
 }
 
-export type ProjectViewOutcome =
+export type CompanyViewOutcome =
   | {
       ok: true;
-      project: PortalProject;
-      /** Live sites of the project, oldest first (usually one). */
+      company: PortalCompany;
+      /** Live sites of the company, oldest first (usually one). */
       sites: { id: string }[];
-      /** `null` when the project has no site yet. */
+      /** `null` when the company has no site yet. */
       site: PortalSite | null;
       /** The asked-for version does not exist: the latest is shown instead. */
       versionMissing: boolean;
     }
   | { ok: false; code: "not_found" | "failed" };
 
-export interface ProjectViewRequest {
-  projectId: string;
-  /** Which of the project's sites; the first when absent or not the project's. */
+export interface CompanyViewRequest {
+  companyId: string;
+  /** Which of the company's sites; the first when absent or not the company's. */
   siteId?: string;
   /** Which version to show; the latest when absent. */
   version?: number;
 }
 
-export async function loadProjectView(
+export async function loadCompanyView(
   viewer: Viewer,
-  request: ProjectViewRequest,
-): Promise<ProjectViewOutcome> {
+  request: CompanyViewRequest,
+): Promise<CompanyViewOutcome> {
   try {
-    if (!(await mayViewProject(viewer, request.projectId))) {
+    if (!(await mayViewCompany(viewer, request.companyId))) {
       return { ok: false, code: "not_found" };
     }
-    const live = await listProjects(viewer.db, {
+    const live = await listCompanies(viewer.db, {
       organisationId: viewer.organisationId,
     });
-    const project = live.find((p) => p.id === request.projectId);
-    if (!project) return { ok: false, code: "not_found" };
+    const company = live.find((p) => p.id === request.companyId);
+    if (!company) return { ok: false, code: "not_found" };
 
     const sites = await listSites(viewer.db, {
       organisationId: viewer.organisationId,
-      projectId: project.id,
+      companyId: company.id,
     });
     const chosen =
       sites.find((s) => s.id === request.siteId) ?? sites[0] ?? null;
     const base = {
       ok: true as const,
-      project: { id: project.id, name: project.name },
+      company: { id: company.id, name: company.name },
       sites: sites.map((s) => ({ id: s.id })),
     };
     if (!chosen) return { ...base, site: null, versionMissing: false };

@@ -28,7 +28,7 @@ async function boundaryMessages(
 
 const forbidden: [string, string][] = [
   ["src/spec/a.ts", `import { x } from "@/sections/hero";`],
-  ["src/spec/a.ts", `import { x } from "../crm/projects";`],
+  ["src/spec/a.ts", `import { x } from "../crm/companies";`],
   ["src/spec/nested/a.ts", `import type { X } from "../../ai/client";`],
   ["src/sections/hero/Hero.tsx", `import { x } from "@/crm/db";`],
   ["src/sections/hero/Hero.tsx", `import { x } from "../../ai";`],
@@ -36,7 +36,7 @@ const forbidden: [string, string][] = [
   ["src/renderer/page.tsx", `import { x } from "@/crm/db";`],
   ["src/renderer/page.tsx", `import { x } from "../editor/panel";`],
   ["src/ai/map.ts", `import { x } from "@/sections/hero";`],
-  ["src/ai/map.ts", `import { x } from "../crm/projects";`],
+  ["src/ai/map.ts", `import { x } from "../crm/companies";`],
   ["src/export/build.ts", `import { x } from "@/crm/audit";`],
   ["src/export/build.ts", `import { x } from "../ai/client";`],
   // P7.1: the scraper runs on our servers only; what an export needs never uses it.

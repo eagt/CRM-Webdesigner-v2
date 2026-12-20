@@ -82,13 +82,13 @@ export type Database = {
         Row: {
           author_id: string
           calls: number
+          company_id: string
           finished_at: string | null
           id: string
           input_tokens: number
           kind: string
           organisation_id: string
           output_tokens: number
-          project_id: string
           reserved_tokens: number
           site_id: string | null
           started_at: string
@@ -96,13 +96,13 @@ export type Database = {
         Insert: {
           author_id: string
           calls?: number
+          company_id: string
           finished_at?: string | null
           id?: string
           input_tokens?: number
           kind: string
           organisation_id: string
           output_tokens?: number
-          project_id: string
           reserved_tokens: number
           site_id?: string | null
           started_at?: string
@@ -110,18 +110,25 @@ export type Database = {
         Update: {
           author_id?: string
           calls?: number
+          company_id?: string
           finished_at?: string | null
           id?: string
           input_tokens?: number
           kind?: string
           organisation_id?: string
           output_tokens?: number
-          project_id?: string
           reserved_tokens?: number
           site_id?: string | null
           started_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "ai_usage_company_same_organisation_fkey"
+            columns: ["company_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id", "organisation_id"]
+          },
           {
             foreignKeyName: "ai_usage_organisation_id_fkey"
             columns: ["organisation_id"]
@@ -130,11 +137,11 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "ai_usage_project_same_organisation_fkey"
-            columns: ["project_id", "organisation_id"]
+            foreignKeyName: "ai_usage_site_same_company_fkey"
+            columns: ["site_id", "company_id"]
             isOneToOne: false
-            referencedRelation: "projects"
-            referencedColumns: ["id", "organisation_id"]
+            referencedRelation: "sites"
+            referencedColumns: ["id", "company_id"]
           },
           {
             foreignKeyName: "ai_usage_site_same_organisation_fkey"
@@ -143,53 +150,159 @@ export type Database = {
             referencedRelation: "sites"
             referencedColumns: ["id", "organisation_id"]
           },
-          {
-            foreignKeyName: "ai_usage_site_same_project_fkey"
-            columns: ["site_id", "project_id"]
-            isOneToOne: false
-            referencedRelation: "sites"
-            referencedColumns: ["id", "project_id"]
-          },
         ]
       }
       capability_grants: {
         Row: {
           capability: string
+          company_id: string
           created_at: string
           granted_by: string | null
           organisation_id: string
-          project_id: string
           user_id: string
         }
         Insert: {
           capability: string
+          company_id: string
           created_at?: string
           granted_by?: string | null
           organisation_id: string
-          project_id: string
           user_id: string
         }
         Update: {
           capability?: string
+          company_id?: string
           created_at?: string
           granted_by?: string | null
           organisation_id?: string
-          project_id?: string
           user_id?: string
         }
         Relationships: [
           {
             foreignKeyName: "capability_grants_assignment_fkey"
-            columns: ["project_id", "user_id"]
+            columns: ["company_id", "user_id"]
             isOneToOne: false
-            referencedRelation: "project_assignments"
-            referencedColumns: ["project_id", "user_id"]
+            referencedRelation: "company_assignments"
+            referencedColumns: ["company_id", "user_id"]
           },
           {
             foreignKeyName: "capability_grants_organisation_fkey"
-            columns: ["project_id", "organisation_id"]
+            columns: ["company_id", "organisation_id"]
             isOneToOne: false
-            referencedRelation: "projects"
+            referencedRelation: "companies"
+            referencedColumns: ["id", "organisation_id"]
+          },
+        ]
+      }
+      companies: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          name: string
+          organisation_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          organisation_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          organisation_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "companies_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_assignments: {
+        Row: {
+          assigned_by: string | null
+          company_id: string
+          created_at: string
+          organisation_id: string
+          user_id: string
+        }
+        Insert: {
+          assigned_by?: string | null
+          company_id: string
+          created_at?: string
+          organisation_id: string
+          user_id: string
+        }
+        Update: {
+          assigned_by?: string | null
+          company_id?: string
+          created_at?: string
+          organisation_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_assignments_company_same_organisation_fkey"
+            columns: ["company_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id", "organisation_id"]
+          },
+          {
+            foreignKeyName: "company_assignments_member_fkey"
+            columns: ["organisation_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["organisation_id", "user_id"]
+          },
+        ]
+      }
+      company_notes: {
+        Row: {
+          author_id: string
+          body: string
+          company_id: string
+          created_at: string
+          id: string
+          organisation_id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          company_id: string
+          created_at?: string
+          id?: string
+          organisation_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          company_id?: string
+          created_at?: string
+          id?: string
+          organisation_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_notes_author_member_fkey"
+            columns: ["organisation_id", "author_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["organisation_id", "user_id"]
+          },
+          {
+            foreignKeyName: "company_notes_company_same_organisation_fkey"
+            columns: ["company_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
             referencedColumns: ["id", "organisation_id"]
           },
         ]
@@ -197,6 +310,7 @@ export type Database = {
       email_outbox: {
         Row: {
           attempts: number
+          company_id: string
           created_at: string
           from_address: string
           from_name: string
@@ -206,7 +320,6 @@ export type Database = {
           last_error: string | null
           next_attempt_at: string
           organisation_id: string
-          project_id: string
           provider_message_id: string | null
           recipient_user_id: string
           sent_at: string | null
@@ -217,6 +330,7 @@ export type Database = {
         }
         Insert: {
           attempts?: number
+          company_id: string
           created_at?: string
           from_address: string
           from_name: string
@@ -226,7 +340,6 @@ export type Database = {
           last_error?: string | null
           next_attempt_at?: string
           organisation_id: string
-          project_id: string
           provider_message_id?: string | null
           recipient_user_id: string
           sent_at?: string | null
@@ -237,6 +350,7 @@ export type Database = {
         }
         Update: {
           attempts?: number
+          company_id?: string
           created_at?: string
           from_address?: string
           from_name?: string
@@ -246,7 +360,6 @@ export type Database = {
           last_error?: string | null
           next_attempt_at?: string
           organisation_id?: string
-          project_id?: string
           provider_message_id?: string | null
           recipient_user_id?: string
           sent_at?: string | null
@@ -260,6 +373,7 @@ export type Database = {
       export_events: {
         Row: {
           actor_id: string
+          company_id: string
           created_at: string
           file_count: number | null
           id: string
@@ -267,7 +381,6 @@ export type Database = {
           large: boolean | null
           note: string | null
           organisation_id: string
-          project_id: string
           seq: number
           site_id: string | null
           total_bytes: number | null
@@ -275,6 +388,7 @@ export type Database = {
         }
         Insert: {
           actor_id: string
+          company_id: string
           created_at?: string
           file_count?: number | null
           id?: string
@@ -282,7 +396,6 @@ export type Database = {
           large?: boolean | null
           note?: string | null
           organisation_id: string
-          project_id: string
           seq?: never
           site_id?: string | null
           total_bytes?: number | null
@@ -290,6 +403,7 @@ export type Database = {
         }
         Update: {
           actor_id?: string
+          company_id?: string
           created_at?: string
           file_count?: number | null
           id?: string
@@ -297,7 +411,6 @@ export type Database = {
           large?: boolean | null
           note?: string | null
           organisation_id?: string
-          project_id?: string
           seq?: never
           site_id?: string | null
           total_bytes?: number | null
@@ -312,18 +425,18 @@ export type Database = {
             referencedColumns: ["organisation_id", "user_id"]
           },
           {
-            foreignKeyName: "export_events_project_same_organisation_fkey"
-            columns: ["project_id", "organisation_id"]
+            foreignKeyName: "export_events_company_same_organisation_fkey"
+            columns: ["company_id", "organisation_id"]
             isOneToOne: false
-            referencedRelation: "projects"
+            referencedRelation: "companies"
             referencedColumns: ["id", "organisation_id"]
           },
           {
-            foreignKeyName: "export_events_site_same_project_fkey"
-            columns: ["site_id", "project_id"]
+            foreignKeyName: "export_events_site_same_company_fkey"
+            columns: ["site_id", "company_id"]
             isOneToOne: false
             referencedRelation: "sites"
-            referencedColumns: ["id", "project_id"]
+            referencedColumns: ["id", "company_id"]
           },
           {
             foreignKeyName: "export_events_version_fkey"
@@ -422,123 +535,11 @@ export type Database = {
         }
         Relationships: []
       }
-      project_assignments: {
-        Row: {
-          assigned_by: string | null
-          created_at: string
-          organisation_id: string
-          project_id: string
-          user_id: string
-        }
-        Insert: {
-          assigned_by?: string | null
-          created_at?: string
-          organisation_id: string
-          project_id: string
-          user_id: string
-        }
-        Update: {
-          assigned_by?: string | null
-          created_at?: string
-          organisation_id?: string
-          project_id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "project_assignments_member_fkey"
-            columns: ["organisation_id", "user_id"]
-            isOneToOne: false
-            referencedRelation: "memberships"
-            referencedColumns: ["organisation_id", "user_id"]
-          },
-          {
-            foreignKeyName: "project_assignments_project_same_organisation_fkey"
-            columns: ["project_id", "organisation_id"]
-            isOneToOne: false
-            referencedRelation: "projects"
-            referencedColumns: ["id", "organisation_id"]
-          },
-        ]
-      }
-      project_notes: {
-        Row: {
-          author_id: string
-          body: string
-          created_at: string
-          id: string
-          organisation_id: string
-          project_id: string
-        }
-        Insert: {
-          author_id: string
-          body: string
-          created_at?: string
-          id?: string
-          organisation_id: string
-          project_id: string
-        }
-        Update: {
-          author_id?: string
-          body?: string
-          created_at?: string
-          id?: string
-          organisation_id?: string
-          project_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "project_notes_author_member_fkey"
-            columns: ["organisation_id", "author_id"]
-            isOneToOne: false
-            referencedRelation: "memberships"
-            referencedColumns: ["organisation_id", "user_id"]
-          },
-          {
-            foreignKeyName: "project_notes_project_same_organisation_fkey"
-            columns: ["project_id", "organisation_id"]
-            isOneToOne: false
-            referencedRelation: "projects"
-            referencedColumns: ["id", "organisation_id"]
-          },
-        ]
-      }
-      projects: {
-        Row: {
-          archived_at: string | null
-          created_at: string
-          id: string
-          name: string
-          organisation_id: string
-        }
-        Insert: {
-          archived_at?: string | null
-          created_at?: string
-          id?: string
-          name: string
-          organisation_id: string
-        }
-        Update: {
-          archived_at?: string | null
-          created_at?: string
-          id?: string
-          name?: string
-          organisation_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "projects_organisation_id_fkey"
-            columns: ["organisation_id"]
-            isOneToOne: false
-            referencedRelation: "organisations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       review_comments: {
         Row: {
           author_id: string
           body: string
+          company_id: string
           created_at: string
           id: string
           organisation_id: string
@@ -546,7 +547,6 @@ export type Database = {
           parent_id: string | null
           point_x: number | null
           point_y: number | null
-          project_id: string
           quote: string | null
           resolved_at: string | null
           resolved_by: string | null
@@ -557,6 +557,7 @@ export type Database = {
         Insert: {
           author_id: string
           body: string
+          company_id: string
           created_at?: string
           id?: string
           organisation_id: string
@@ -564,7 +565,6 @@ export type Database = {
           parent_id?: string | null
           point_x?: number | null
           point_y?: number | null
-          project_id: string
           quote?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
@@ -575,6 +575,7 @@ export type Database = {
         Update: {
           author_id?: string
           body?: string
+          company_id?: string
           created_at?: string
           id?: string
           organisation_id?: string
@@ -582,7 +583,6 @@ export type Database = {
           parent_id?: string | null
           point_x?: number | null
           point_y?: number | null
-          project_id?: string
           quote?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
@@ -599,6 +599,13 @@ export type Database = {
             referencedColumns: ["organisation_id", "user_id"]
           },
           {
+            foreignKeyName: "review_comments_company_same_organisation_fkey"
+            columns: ["company_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id", "organisation_id"]
+          },
+          {
             foreignKeyName: "review_comments_parent_same_site_fkey"
             columns: ["parent_id", "site_id"]
             isOneToOne: false
@@ -606,18 +613,11 @@ export type Database = {
             referencedColumns: ["id", "site_id"]
           },
           {
-            foreignKeyName: "review_comments_project_same_organisation_fkey"
-            columns: ["project_id", "organisation_id"]
-            isOneToOne: false
-            referencedRelation: "projects"
-            referencedColumns: ["id", "organisation_id"]
-          },
-          {
-            foreignKeyName: "review_comments_site_same_project_fkey"
-            columns: ["site_id", "project_id"]
+            foreignKeyName: "review_comments_site_same_company_fkey"
+            columns: ["site_id", "company_id"]
             isOneToOne: false
             referencedRelation: "sites"
-            referencedColumns: ["id", "project_id"]
+            referencedColumns: ["id", "company_id"]
           },
           {
             foreignKeyName: "review_comments_version_fkey"
@@ -631,36 +631,36 @@ export type Database = {
       review_events: {
         Row: {
           actor_id: string
+          company_id: string
           created_at: string
           id: string
           kind: string
           note: string | null
           organisation_id: string
-          project_id: string
           seq: number
           site_id: string
           version: number
         }
         Insert: {
           actor_id: string
+          company_id: string
           created_at?: string
           id?: string
           kind: string
           note?: string | null
           organisation_id: string
-          project_id: string
           seq?: never
           site_id: string
           version: number
         }
         Update: {
           actor_id?: string
+          company_id?: string
           created_at?: string
           id?: string
           kind?: string
           note?: string | null
           organisation_id?: string
-          project_id?: string
           seq?: never
           site_id?: string
           version?: number
@@ -674,18 +674,18 @@ export type Database = {
             referencedColumns: ["organisation_id", "user_id"]
           },
           {
-            foreignKeyName: "review_events_project_same_organisation_fkey"
-            columns: ["project_id", "organisation_id"]
+            foreignKeyName: "review_events_company_same_organisation_fkey"
+            columns: ["company_id", "organisation_id"]
             isOneToOne: false
-            referencedRelation: "projects"
+            referencedRelation: "companies"
             referencedColumns: ["id", "organisation_id"]
           },
           {
-            foreignKeyName: "review_events_site_same_project_fkey"
-            columns: ["site_id", "project_id"]
+            foreignKeyName: "review_events_site_same_company_fkey"
+            columns: ["site_id", "company_id"]
             isOneToOne: false
             referencedRelation: "sites"
-            referencedColumns: ["id", "project_id"]
+            referencedColumns: ["id", "company_id"]
           },
           {
             foreignKeyName: "review_events_version_fkey"
@@ -698,28 +698,28 @@ export type Database = {
       }
       section_grants: {
         Row: {
+          company_id: string
           created_at: string
           granted_by: string | null
           organisation_id: string
-          project_id: string
           section_id: string
           site_id: string
           user_id: string
         }
         Insert: {
+          company_id: string
           created_at?: string
           granted_by?: string | null
           organisation_id: string
-          project_id: string
           section_id: string
           site_id: string
           user_id: string
         }
         Update: {
+          company_id?: string
           created_at?: string
           granted_by?: string | null
           organisation_id?: string
-          project_id?: string
           section_id?: string
           site_id?: string
           user_id?: string
@@ -727,24 +727,24 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "section_grants_assignment_fkey"
-            columns: ["project_id", "user_id"]
+            columns: ["company_id", "user_id"]
             isOneToOne: false
-            referencedRelation: "project_assignments"
-            referencedColumns: ["project_id", "user_id"]
+            referencedRelation: "company_assignments"
+            referencedColumns: ["company_id", "user_id"]
           },
           {
             foreignKeyName: "section_grants_organisation_fkey"
-            columns: ["project_id", "organisation_id"]
+            columns: ["company_id", "organisation_id"]
             isOneToOne: false
-            referencedRelation: "projects"
+            referencedRelation: "companies"
             referencedColumns: ["id", "organisation_id"]
           },
           {
             foreignKeyName: "section_grants_site_fkey"
-            columns: ["site_id", "project_id"]
+            columns: ["site_id", "company_id"]
             isOneToOne: false
             referencedRelation: "sites"
-            referencedColumns: ["id", "project_id"]
+            referencedColumns: ["id", "company_id"]
           },
         ]
       }
@@ -799,39 +799,39 @@ export type Database = {
       sites: {
         Row: {
           archived_at: string | null
+          company_id: string
           created_at: string
           id: string
           organisation_id: string
-          project_id: string
         }
         Insert: {
           archived_at?: string | null
+          company_id: string
           created_at?: string
           id?: string
           organisation_id: string
-          project_id: string
         }
         Update: {
           archived_at?: string | null
+          company_id?: string
           created_at?: string
           id?: string
           organisation_id?: string
-          project_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "sites_company_same_organisation_fkey"
+            columns: ["company_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id", "organisation_id"]
+          },
           {
             foreignKeyName: "sites_organisation_id_fkey"
             columns: ["organisation_id"]
             isOneToOne: false
             referencedRelation: "organisations"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sites_project_same_organisation_fkey"
-            columns: ["project_id", "organisation_id"]
-            isOneToOne: false
-            referencedRelation: "projects"
-            referencedColumns: ["id", "organisation_id"]
           },
         ]
       }
@@ -861,16 +861,16 @@ export type Database = {
         Args: { p_from: string; p_organisation_id: string; p_to: string }
         Returns: {
           calls: number
+          company_id: string
           input_tokens: number
           output_tokens: number
-          project_id: string
           requests: number
           unfinished: number
         }[]
       }
       can_read_media: { Args: { name: string }; Returns: boolean }
-      can_view_project: {
-        Args: { org: string; project: string }
+      can_view_company: {
+        Args: { company: string; org: string }
         Returns: boolean
       }
       can_view_site: { Args: { site: string }; Returns: boolean }
@@ -883,6 +883,7 @@ export type Database = {
         }
         Returns: {
           attempts: number
+          company_id: string
           created_at: string
           from_address: string
           from_name: string
@@ -892,7 +893,6 @@ export type Database = {
           last_error: string | null
           next_attempt_at: string
           organisation_id: string
-          project_id: string
           provider_message_id: string | null
           recipient_user_id: string
           sent_at: string | null
@@ -912,21 +912,21 @@ export type Database = {
         Args: {
           p_author_id: string
           p_change_summary: string
+          p_company_id: string
           p_organisation_id: string
-          p_project_id: string
           p_site_id: string
           p_spec: Json
         }
         Returns: string
       }
+      erase_company: { Args: { target: string }; Returns: Json }
       erase_person: { Args: { person: string }; Returns: Json }
-      erase_project: { Args: { target: string }; Returns: Json }
       erased_person_id: { Args: never; Returns: string }
       has_org_role: { Args: { org: string; roles: string[] }; Returns: boolean }
       is_org_member: { Args: { org: string }; Returns: boolean }
       keepalive: { Args: never; Returns: string }
+      media_object_company: { Args: { name: string }; Returns: string }
       media_object_org: { Args: { name: string }; Returns: string }
-      media_object_project: { Args: { name: string }; Returns: string }
       member_role: { Args: { org: string; person: string }; Returns: string }
       spec_content_keys: { Args: { spec: Json }; Returns: string[] }
       spec_nav_count: { Args: { list: string; spec: Json }; Returns: number }

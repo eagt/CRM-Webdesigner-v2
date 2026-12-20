@@ -319,7 +319,7 @@ test("a form posts to its third-party endpoint and nowhere else", async ({
   const form = page.locator("form[action*='formspree.io']");
   await form.getByLabel("Your name").fill("Ada");
   await form.getByLabel("Email").fill("ada@example.com");
-  await form.getByLabel("Tell us about the project").fill("A new site.");
+  await form.getByLabel("Tell us about the company").fill("A new site.");
   await form.getByLabel("I agree to be contacted").check();
   await form.locator("button[type='submit']").click();
   await expect.poll(() => posts.length).toBe(1);

@@ -8,7 +8,7 @@ import { getSignedInUser } from "../auth/session";
  * Who is looking at the client portal (P6.1): the signed-in person, their
  * organisation and role, and the server's database client. The organisation
  * and role come from `memberships`, never from the request. Unlike the
- * generation actor it needs no project: a client with no project yet, or a
+ * generation actor it needs no company: a client with no company yet, or a
  * team member with none assigned, still gets a page that says so.
  */
 export interface Viewer {

@@ -11,12 +11,11 @@ import {
 } from "../helpers/supabase";
 
 // X.3c (audit F-01): the storage policies of the `media` bucket decide by the
-// project in the path, `org/<organisation>/project/<project>/...`, for reads
+// company in the path, `org/<organisation>/company/<company>/...`, for reads
 // and for writes. Reading here means listing: the bucket is public, so a file
-// whose full name is known is served to anyone, on purpose. Real sign-ins for every role, a second project of the same
-// organisation and a second organisation. Files stored before X.3c keep their
-// old names (saved versions hold their addresses): the project whose versions
-// named them when the migration ran may read them.
+// whose full name is known is served to anyone, on purpose. Real sign-ins for every role, a second company of the same
+// organisation and a second organisation. A file stored under an older
+// name (no company folder) is reachable by an administrator only (X.30).
 
 const fixtures = new SiteFixtures();
 const service = serviceClient();
@@ -43,14 +42,14 @@ const dbs = {} as Record<Caller, SupabaseClient>;
 let org: string;
 let otherOrg: string;
 /** `team` and `client` are on it. */
-let project: string;
+let company: string;
 /** `otherTeam` and `otherClient` are on it. Same organisation. */
-let otherProject: string;
-let foreignProject: string;
+let otherCompany: string;
+let foreignCompany: string;
 const written = new Set<string>();
 
-const inProject = (file: string, p = project, o = org) =>
-  `org/${o}/project/${p}/${randomUUID()}/${file}`;
+const inCompany = (file: string, p = company, o = org) =>
+  `org/${o}/company/${p}/${randomUUID()}/${file}`;
 const legacy = (file: string, o = org) => `org/${o}/${randomUUID()}/${file}`;
 
 async function put(path: string): Promise<string> {
@@ -137,17 +136,17 @@ beforeAll(async () => {
   for (const k of ["client", "otherClient"] as const)
     await fixtures.member(org, ids[k], "client");
   await fixtures.member(otherOrg, ids.outsider, "admin");
-  project = await fixtures.project(org);
-  otherProject = await fixtures.project(org);
-  foreignProject = await fixtures.project(otherOrg);
+  company = await fixtures.company(org);
+  otherCompany = await fixtures.company(org);
+  foreignCompany = await fixtures.company(otherOrg);
   await withPg((pg) =>
     pg.query(
-      `insert into public.project_assignments (organisation_id, project_id, user_id)
+      `insert into public.company_assignments (organisation_id, company_id, user_id)
        values ($1, $2, $4), ($1, $2, $5), ($1, $3, $6), ($1, $3, $7)`,
       [
         org,
-        project,
-        otherProject,
+        company,
+        otherCompany,
         ids.team,
         ids.client,
         ids.otherTeam,
@@ -163,10 +162,10 @@ afterAll(async () => {
   for (const id of Object.values(ids)) await service.auth.admin.deleteUser(id);
 }, 120_000);
 
-describe("reading (listing) a project's files", () => {
+describe("reading (listing) a company's files", () => {
   let file: string;
   beforeAll(async () => {
-    file = await put(inProject("read.png"));
+    file = await put(inCompany("read.png"));
   });
 
   it.each(["admin", "team", "client"] as const)("%s sees it", async (who) => {
@@ -183,12 +182,12 @@ describe("reading (listing) a project's files", () => {
     expect(await lists(who, file)).toBe(false);
   });
 
-  it("walking the organisation's folder shows a client only their own project", async () => {
-    await put(inProject("theirs.png", otherProject));
+  it("walking the organisation's folder shows a client only their own company", async () => {
+    await put(inCompany("theirs.png", otherCompany));
     const { data } = await dbs.client.storage
       .from(MEDIA_BUCKET)
-      .list(`org/${org}/project`);
-    expect((data ?? []).map((o) => o.name)).toEqual([project]);
+      .list(`org/${org}/company`);
+    expect((data ?? []).map((o) => o.name)).toEqual([company]);
   });
 
   it("the public address still serves it, so published sites keep their pictures", async () => {
@@ -202,7 +201,7 @@ describe("reading (listing) a project's files", () => {
 
 describe("adding a file", () => {
   it.each(["admin", "team"] as const)("%s can", async (who) => {
-    expect(await uploads(who, inProject("add.png"))).toBe(true);
+    expect(await uploads(who, inCompany("add.png"))).toBe(true);
   });
 
   it.each([
@@ -213,23 +212,23 @@ describe("adding a file", () => {
     "outsider",
     "anon",
   ] as const)("%s cannot", async (who) => {
-    expect(await uploads(who, inProject("add.png"))).toBe(false);
+    expect(await uploads(who, inCompany("add.png"))).toBe(false);
   });
 
-  it("not even an administrator, into another organisation's project named under their own", async () => {
-    expect(await uploads("admin", inProject("x.png", foreignProject))).toBe(
+  it("not even an administrator, into another organisation's company named under their own", async () => {
+    expect(await uploads("admin", inCompany("x.png", foreignCompany))).toBe(
       false,
     );
   });
 
-  it("not even an administrator, into a project that does not exist", async () => {
-    expect(await uploads("admin", inProject("x.png", randomUUID()))).toBe(
+  it("not even an administrator, into a company that does not exist", async () => {
+    expect(await uploads("admin", inCompany("x.png", randomUUID()))).toBe(
       false,
     );
   });
 
   it.each(["admin", "team"] as const)(
-    "%s cannot add a new file at an old, project-less name",
+    "%s cannot add a new file at an old, company-less name",
     async (who) => {
       expect(await uploads(who, legacy("new.png"))).toBe(false);
     },
@@ -238,24 +237,25 @@ describe("adding a file", () => {
   it.each(["admin", "team"] as const)(
     "%s cannot add a font, which only the server writes",
     async (who) => {
-      expect(await uploads(who, inProject("font.woff2"))).toBe(false);
+      expect(await uploads(who, inCompany("font.woff2"))).toBe(false);
     },
   );
 
-  it("nobody adds to an archived project", async () => {
-    const archived = await fixtures.project(org);
+  it("nobody adds to an archived company", async () => {
+    const archived = await fixtures.company(org);
     await withPg((pg) =>
-      pg.query("update public.projects set archived_at = now() where id = $1", [
-        archived,
-      ]),
+      pg.query(
+        "update public.companies set archived_at = now() where id = $1",
+        [archived],
+      ),
     );
-    expect(await uploads("admin", inProject("x.png", archived))).toBe(false);
+    expect(await uploads("admin", inCompany("x.png", archived))).toBe(false);
   });
 });
 
 describe("overwriting a file", () => {
   it.each(["admin", "team"] as const)("%s can", async (who) => {
-    const file = await put(inProject("over.png"));
+    const file = await put(inCompany("over.png"));
     expect(await uploads(who, file, true)).toBe(true);
   });
 
@@ -267,14 +267,14 @@ describe("overwriting a file", () => {
     "outsider",
     "anon",
   ] as const)("%s cannot", async (who) => {
-    const file = await put(inProject("over.png"));
+    const file = await put(inCompany("over.png"));
     expect(await uploads(who, file, true)).toBe(false);
   });
 });
 
 describe("removing a file", () => {
   it.each(["admin", "team"] as const)("%s can", async (who) => {
-    expect(await removes(who, await put(inProject("gone.png")))).toBe(true);
+    expect(await removes(who, await put(inCompany("gone.png")))).toBe(true);
   });
 
   it.each([
@@ -285,93 +285,55 @@ describe("removing a file", () => {
     "outsider",
     "anon",
   ] as const)("%s cannot", async (who) => {
-    expect(await removes(who, await put(inProject("kept.png")))).toBe(false);
+    expect(await removes(who, await put(inCompany("kept.png")))).toBe(false);
   });
 });
 
-describe("moving and copying between projects", () => {
-  it("a team member cannot move a file of their project into another", async () => {
-    const file = await put(inProject("m.png"));
-    expect(await moves("team", file, inProject("m.png", otherProject))).toBe(
+describe("moving and copying between companies", () => {
+  it("a team member cannot move a file of their company into another", async () => {
+    const file = await put(inCompany("m.png"));
+    expect(await moves("team", file, inCompany("m.png", otherCompany))).toBe(
       false,
     );
     expect(await exists(file)).toBe(true);
   });
 
-  it("a team member cannot move another project's file into theirs", async () => {
-    const file = await put(inProject("m.png", otherProject));
-    expect(await moves("team", file, inProject("m.png"))).toBe(false);
+  it("a team member cannot move another company's file into theirs", async () => {
+    const file = await put(inCompany("m.png", otherCompany));
+    expect(await moves("team", file, inCompany("m.png"))).toBe(false);
     expect(await exists(file)).toBe(true);
   });
 
-  it("a team member cannot copy another project's file into theirs", async () => {
-    const file = await put(inProject("c.png", otherProject));
-    expect(await copies("team", file, inProject("c.png"))).toBe(false);
+  it("a team member cannot copy another company's file into theirs", async () => {
+    const file = await put(inCompany("c.png", otherCompany));
+    expect(await copies("team", file, inCompany("c.png"))).toBe(false);
   });
 
-  it("a team member can copy within their own project", async () => {
-    const file = await put(inProject("c.png"));
-    expect(await copies("team", file, inProject("c.png"))).toBe(true);
+  it("a team member can copy within their own company", async () => {
+    const file = await put(inCompany("c.png"));
+    expect(await copies("team", file, inCompany("c.png"))).toBe(true);
   });
 });
 
-describe("files stored before X.3c", () => {
-  let mine: string;
-  let theirs: string;
-  let shared: string;
-  let unreferenced: string;
+describe("files stored under an older name (no company folder)", () => {
+  // X.30 removed the record that gave a company access to these. Only an
+  // administrator of the organisation reaches one through the API; the public
+  // address still works.
+  let old: string;
   let foreign: string;
 
-  const address = (path: string) =>
-    `https://example.test/storage/v1/object/public/media/${path}`;
-  const claim = () =>
-    withPg((pg) => pg.query("select private.claim_legacy_media()"));
-  const site = (projectId: string, paths: string[], o = org) =>
-    fixtures.rawSite({
-      organisationId: o,
-      projectId,
-      authorId: ids.admin,
-      versions: [
-        {
-          version: 1,
-          spec: {
-            schemaVersion: 1,
-            meta: { version: 1 },
-            mediaLibrary: paths.map((p) => ({ url: address(p) })),
-          },
-        },
-      ],
-    });
-
   beforeAll(async () => {
-    mine = await put(legacy("mine.png"));
-    theirs = await put(legacy("theirs.png"));
-    shared = await put(legacy("shared.png"));
-    unreferenced = await put(legacy("unreferenced.png"));
+    old = await put(legacy("old.png"));
     foreign = await put(legacy("foreign.png", otherOrg));
-    // `foreign` is named by a site of this organisation: that must give nothing.
-    await site(project, [mine, shared, foreign]);
-    await site(otherProject, [theirs, shared]);
-    await claim();
   });
 
   it.each([
-    ["admin", () => mine, true],
-    ["team", () => mine, true],
-    ["client", () => mine, true],
-    ["otherTeam", () => mine, false],
-    ["unassigned", () => mine, false],
-    ["otherClient", () => mine, false],
-    ["outsider", () => mine, false],
-    ["anon", () => mine, false],
-    ["client", () => theirs, false],
-    ["otherClient", () => theirs, true],
-    ["client", () => shared, true],
-    ["otherClient", () => shared, true],
-    ["unassigned", () => shared, false],
-    ["admin", () => unreferenced, true],
-    ["team", () => unreferenced, false],
-    ["client", () => unreferenced, false],
+    ["admin", () => old, true],
+    ["team", () => old, false],
+    ["client", () => old, false],
+    ["otherTeam", () => old, false],
+    ["unassigned", () => old, false],
+    ["anon", () => old, false],
     ["team", () => foreign, false],
     ["client", () => foreign, false],
     ["outsider", () => foreign, true],
@@ -379,52 +341,29 @@ describe("files stored before X.3c", () => {
     expect(await lists(who, path())).toBe(allowed);
   });
 
-  it("keep their names and their public addresses", async () => {
+  it("keeps its name and its public address", async () => {
     const { apiUrl } = supabaseConfig();
-    for (const path of [mine, theirs, shared, unreferenced]) {
-      expect(await exists(path)).toBe(true);
-      const response = await fetch(
-        `${apiUrl}/storage/v1/object/public/${MEDIA_BUCKET}/${path}`,
-      );
-      expect(response.status).toBe(200);
-    }
-  });
-
-  it("naming another project's file in a later version gives no access to it", async () => {
-    await site(project, [theirs]);
-    await claim();
-    expect(await lists("client", theirs)).toBe(false);
-    expect(await lists("team", theirs)).toBe(false);
+    expect(await exists(old)).toBe(true);
+    const response = await fetch(
+      `${apiUrl}/storage/v1/object/public/${MEDIA_BUCKET}/${old}`,
+    );
+    expect(response.status).toBe(200);
   });
 
   it.each(["team", "otherTeam", "client"] as const)(
     "%s cannot overwrite or remove one",
     async (who) => {
-      expect(await uploads(who, shared, true)).toBe(false);
-      expect(await removes(who, shared)).toBe(false);
+      expect(await uploads(who, old, true)).toBe(false);
+      expect(await removes(who, old)).toBe(false);
     },
   );
 
-  it("an assigned team member cannot move one into their project", async () => {
-    expect(await moves("team", mine, inProject("mine.png"))).toBe(false);
-    expect(await exists(mine)).toBe(true);
+  it("an assigned team member cannot move one into their company", async () => {
+    expect(await moves("team", old, inCompany("old.png"))).toBe(false);
+    expect(await exists(old)).toBe(true);
   });
 
   it("an administrator can remove one", async () => {
-    expect(await removes("admin", unreferenced)).toBe(true);
-  });
-
-  it("claiming is for the database owner only", async () => {
-    const { rows } = await withPg((pg) =>
-      pg.query(
-        `select r as role,
-                has_schema_privilege(r, 'private', 'usage') as schema,
-                has_function_privilege(r, 'private.claim_legacy_media()', 'execute') as run
-           from unnest(array['anon', 'authenticated', 'service_role']) r`,
-      ),
-    );
-    for (const row of rows) {
-      expect(row, row.role).toMatchObject({ schema: false, run: false });
-    }
+    expect(await removes("admin", old)).toBe(true);
   });
 });

@@ -7,7 +7,7 @@ export function NotesPreview({ failing }: { failing: boolean }) {
   const me = "33333333-3333-4333-8333-333333333333";
   return (
     <NotesPanel
-      projectId="11111111-1111-4111-8111-111111111111"
+      companyId="11111111-1111-4111-8111-111111111111"
       viewerId={me}
       add={async () =>
         failing ? { ok: false, code: "failed" } : { ok: true, id: "new" }

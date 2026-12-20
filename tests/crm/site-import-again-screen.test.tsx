@@ -42,7 +42,7 @@ function setup(
       siteId={SITE_ID}
       baseVersion={3}
       address="http://fennel.example/"
-      backHref="/projects/p1"
+      backHref="/companies/p1"
       read={readFn}
       run={runFn}
     />,
@@ -67,9 +67,9 @@ describe("ImportAgainScreen", () => {
     expect(button("Import Again")).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: "Back to the Project" })
+        .getByRole("link", { name: "Back to the Company" })
         .getAttribute("href"),
-    ).toBe("/projects/p1");
+    ).toBe("/companies/p1");
     await expectNoA11yViolations(container);
   });
 

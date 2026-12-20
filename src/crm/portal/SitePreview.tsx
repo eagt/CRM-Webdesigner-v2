@@ -13,11 +13,11 @@ import styles from "./portal.module.css";
 export interface PreviewPage {
   slug: string;
   title: string;
-  /** The address of this project screen showing that page. */
+  /** The address of this company screen showing that page. */
   href: string;
 }
 
-/** The page links and the read-only preview, for the project screen. */
+/** The page links and the read-only preview, for the company screen. */
 export function SitePreview({
   spec,
   slug,

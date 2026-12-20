@@ -13,11 +13,11 @@ const base: NotificationContext = {
     logoUrl: "https://cdn.example.test/logo.png",
     supportEmail: "help@acme.test",
   },
-  projectName: "Bakery site",
+  companyName: "Bakery site",
   actorLabel: "Acme Studio",
   siteLabel: "Site 1",
   version: 4,
-  link: "https://app.example.test/projects/abc",
+  link: "https://app.example.test/companies/abc",
   excerpt: null,
 };
 const kinds: NotificationKind[] = [
@@ -75,7 +75,7 @@ describe("renderNotification", () => {
       expect(out.subject).toContain("Acme Studio");
       for (const part of [out.html, out.text]) {
         expect(part).toContain("Bakery site");
-        expect(part).toContain("https://app.example.test/projects/abc");
+        expect(part).toContain("https://app.example.test/companies/abc");
         expect(part).toContain("help@acme.test");
       }
       expect(out.html).toContain('src="https://cdn.example.test/logo.png"');
@@ -88,7 +88,7 @@ describe("renderNotification", () => {
     const out = renderNotification({
       ...base,
       kind: "comment_added",
-      projectName: `<b>"x"</b>`,
+      companyName: `<b>"x"</b>`,
       actorLabel: "<i>me</i>",
       excerpt: `<img src=x onerror=alert(1)> & more`,
       brand: { ...base.brand, agencyName: "A&B <Co>", logoUrl: null },
@@ -101,10 +101,10 @@ describe("renderNotification", () => {
     expect(out.text).toContain("A&B <Co>");
   });
 
-  it("keeps a subject on one line whatever the project is called", () => {
+  it("keeps a subject on one line whatever the company is called", () => {
     const out = renderNotification({
       ...base,
-      projectName: "Line one\r\nBcc: victim@example.test",
+      companyName: "Line one\r\nBcc: victim@example.test",
     });
     expect(out.subject).not.toMatch(/[\r\n]/);
   });

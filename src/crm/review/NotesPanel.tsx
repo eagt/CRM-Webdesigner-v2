@@ -4,21 +4,21 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, useCallback } from "react";
 import authStyles from "../auth/auth.module.css";
 import { MAX_COMMENT_LENGTH } from "./comments-limits";
-import type { AddNoteOutcome, ProjectNote } from "./notes";
+import type { AddNoteOutcome, CompanyNote } from "./notes";
 import { CardHead } from "./CardHead";
 import { NOTES_BOX_ID, REVIEW, ROLE_LABEL } from "./strings";
 import { FormMessage, type FormMessageState } from "./FormMessage";
 import styles from "./review.module.css";
 
-/** The project's notes and the form to add one (P6.3). */
+/** The company's notes and the form to add one (P6.3). */
 export function NotesPanel({
-  projectId,
+  companyId,
   notes,
   viewerId,
   add,
 }: {
-  projectId: string;
-  notes: ProjectNote[];
+  companyId: string;
+  notes: CompanyNote[];
   viewerId: string;
   add: (request: unknown) => Promise<AddNoteOutcome>;
 }) {
@@ -41,7 +41,7 @@ export function NotesPanel({
         onSubmit={(event) => {
           event.preventDefault();
           start(async () => {
-            const out = await add({ projectId, body });
+            const out = await add({ companyId, body });
             if (out.ok) {
               setBody("");
               setMessage({ kind: "status", text: T.added, id: Date.now() });

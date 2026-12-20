@@ -1,4 +1,4 @@
-// Local development setup: a local admin, one project, an email sender and the local
+// Local development setup: a local admin, one company, an email sender and the local
 // AI service, so a fresh `pnpm db:reset` is usable after one command
 // (`pnpm db:dev-setup`).
 // Safe to run again. Refuses to run unless .env.local points at this machine.
@@ -67,7 +67,7 @@ sql(
   `insert into memberships (organisation_id, user_id, role) values ('${org}', '${userId}', 'admin') on conflict do nothing`,
 );
 sql(
-  `insert into projects (organisation_id, name) select '${org}', 'First project' where not exists (select 1 from projects where organisation_id='${org}' and archived_at is null)`,
+  `insert into companies (organisation_id, name) select '${org}', 'First company' where not exists (select 1 from companies where organisation_id='${org}' and archived_at is null)`,
 );
 sql(
   `update organisation_settings set email_sender_address='crm@example.com', email_sender_name=coalesce(email_sender_name,'Webdesigner CRM') where organisation_id='${org}'`,

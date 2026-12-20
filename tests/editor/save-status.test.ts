@@ -43,7 +43,7 @@ const cases: [SaveStatus, RegExp, boolean][] = [
   ],
   [
     { kind: "not-allowed", denied: ["unassigned"] },
-    /^Not saved: you are not assigned to this project\./,
+    /^Not saved: you are not assigned to this company\./,
     true,
   ],
   [

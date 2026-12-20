@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { archiveProject, archiveSite } from "@/crm/archive";
-import { assignToProject } from "@/crm/access";
+import { archiveCompany, archiveSite } from "@/crm/archive";
+import { assignToCompany } from "@/crm/access";
 import type { GenerationActor } from "@/crm/generation/actor";
 import { mayStartWriting } from "@/crm/generation/permission";
 import { manageCompany } from "@/crm/portal/company-management";
-import { listViewableProjects, mayViewProject } from "@/crm/portal/projects";
+import { listViewableCompanies, mayViewCompany } from "@/crm/portal/companies";
 import type { Viewer } from "@/crm/portal/viewer";
 import { saveVersionFor } from "@/crm/save-version";
 import { createSite, getSite, listVersions } from "@/crm/site-repository";
@@ -56,7 +56,7 @@ const viewer = (who: Who, role: Viewer["role"]): Viewer => ({
 const actor = (who: Who): GenerationActor => ({
   db,
   organisationId: who === "outsider" ? otherOrg : org,
-  projectId: company,
+  companyId: company,
   authorId: ids[who],
 });
 
@@ -76,7 +76,7 @@ async function signIn(email: string): Promise<SupabaseClient> {
 const nameOf = async (id: string) =>
   (
     await withPg((pg) =>
-      pg.query("select name, archived_at from public.projects where id = $1", [
+      pg.query("select name, archived_at from public.companies where id = $1", [
         id,
       ]),
     )
@@ -108,24 +108,24 @@ beforeAll(async () => {
   await fixtures.member(org, ids.unassigned, "team");
   await fixtures.member(org, ids.client, "client");
   await fixtures.member(otherOrg, ids.outsider, "admin");
-  company = await fixtures.project(org);
-  foreign = await fixtures.project(otherOrg);
+  company = await fixtures.company(org);
+  foreign = await fixtures.company(otherOrg);
   await withPg((pg) =>
-    pg.query("update public.projects set name = 'Bakery' where id = $1", [
+    pg.query("update public.companies set name = 'Bakery' where id = $1", [
       company,
     ]),
   );
   for (const who of ["assigned", "client"] as const) {
-    await assignToProject(db, {
+    await assignToCompany(db, {
       organisationId: org,
-      projectId: company,
+      companyId: company,
       userId: ids[who],
     });
   }
   for (const name of ["a", "b"]) {
     const site = await createSite(db, {
       organisationId: org,
-      projectId: company,
+      companyId: company,
       spec: structuredClone(studio),
       authorId: ids.admin,
       changeSummary: `start ${name}`,
@@ -146,7 +146,7 @@ describe("a live company, read with each person's own session", () => {
   it("is read by the administrator and by those assigned to it, never by an unassigned team member nor across organisations", async () => {
     for (const who of ["admin", "assigned", "client"] as Who[]) {
       expect(
-        idsOf((await sessions[who].from("projects").select("id")).data),
+        idsOf((await sessions[who].from("companies").select("id")).data),
         who,
       ).toContain(company);
       expect(
@@ -155,13 +155,13 @@ describe("a live company, read with each person's own session", () => {
       ).toEqual(expect.arrayContaining([siteA, siteB]));
     }
     expect(
-      idsOf((await sessions.unassigned.from("projects").select("id")).data),
+      idsOf((await sessions.unassigned.from("companies").select("id")).data),
     ).not.toContain(company);
     expect(
       idsOf((await sessions.unassigned.from("sites").select("id")).data),
     ).not.toEqual(expect.arrayContaining([siteA]));
     expect(
-      idsOf((await sessions.outsider.from("projects").select("id")).data),
+      idsOf((await sessions.outsider.from("companies").select("id")).data),
     ).toEqual([foreign]);
   });
 
@@ -176,7 +176,7 @@ describe("a live company, read with each person's own session", () => {
     try {
       await fixtures.member(org, id, "client");
       const session = await signIn(stranger);
-      expect((await session.from("projects").select("id")).data).toEqual([]);
+      expect((await session.from("companies").select("id")).data).toEqual([]);
       expect((await session.from("sites").select("id")).data).toEqual([]);
     } finally {
       await withPg((pg) =>
@@ -191,14 +191,14 @@ describe("what a person's own session may write to a company", () => {
   it("only the administrator may make and rename with a browser session; team, client and another organisation may not", async () => {
     const made: string[] = [];
     const r = await sessions.admin
-      .from("projects")
+      .from("companies")
       .insert({ organisation_id: org, name: "By admin" })
       .select("id")
       .single();
     expect(r.error).toBeNull();
     made.push(r.data!.id);
     const renamed = await sessions.admin
-      .from("projects")
+      .from("companies")
       .update({ name: "Renamed by admin" })
       .eq("id", company)
       .select("id");
@@ -210,23 +210,23 @@ describe("what a person's own session may write to a company", () => {
       "outsider",
     ] as Who[]) {
       const insert = await sessions[who]
-        .from("projects")
+        .from("companies")
         .insert({ organisation_id: org, name: "no" });
       expect(insert.error?.code, who).toBe("42501");
       const rename = await sessions[who]
-        .from("projects")
+        .from("companies")
         .update({ name: "Hacked" })
         .eq("id", company)
         .select("id");
       expect(rename.data ?? [], who).toEqual([]);
     }
     await withPg((pg) =>
-      pg.query("delete from public.projects where id = any($1::uuid[])", [
+      pg.query("delete from public.companies where id = any($1::uuid[])", [
         made,
       ]),
     );
     await withPg((pg) =>
-      pg.query("update public.projects set name = 'Bakery' where id = $1", [
+      pg.query("update public.companies set name = 'Bakery' where id = $1", [
         company,
       ]),
     );
@@ -235,23 +235,23 @@ describe("what a person's own session may write to a company", () => {
   it("the database refuses a name over 120 characters, on insert and on rename", async () => {
     const long = "x".repeat(121);
     const insert = await sessions.admin
-      .from("projects")
+      .from("companies")
       .insert({ organisation_id: org, name: long });
     expect(insert.error?.code).toBe("23514");
     const rename = await sessions.admin
-      .from("projects")
+      .from("companies")
       .update({ name: long })
       .eq("id", company)
       .select("id");
     expect(rename.error?.code).toBe("23514");
     const ok = await sessions.admin
-      .from("projects")
+      .from("companies")
       .update({ name: "y".repeat(120) })
       .eq("id", company)
       .select("id");
     expect(ok.error).toBeNull();
     await withPg((pg) =>
-      pg.query("update public.projects set name = 'Bakery' where id = $1", [
+      pg.query("update public.companies set name = 'Bakery' where id = $1", [
         company,
       ]),
     );
@@ -265,12 +265,12 @@ describe("what a person's own session may write to a company", () => {
         { id: randomUUID() },
       ]) {
         const r = await sessions[who]
-          .from("projects")
+          .from("companies")
           .update(change)
           .eq("id", company);
         expect(r.error?.code, `${who} ${Object.keys(change)}`).toBe("42501");
       }
-      const insert = await sessions[who].from("projects").insert({
+      const insert = await sessions[who].from("companies").insert({
         organisation_id: org,
         name: "pre-archived",
         archived_at: new Date().toISOString(),
@@ -288,12 +288,12 @@ describe("the server's company operations", () => {
     input: Parameters<typeof manageCompany>[1],
   ) => manageCompany(viewer(who, role), input);
 
-  it("refuse a client, a signed-out caller and a bad project id, and touch nothing", async () => {
+  it("refuse a client, a signed-out caller and a bad company id, and touch nothing", async () => {
     expect(
       (
         await manage("client", "client", {
           operation: "delete",
-          projectId: company,
+          companyId: company,
           name: "Bakery",
         })
       ).ok,
@@ -302,7 +302,7 @@ describe("the server's company operations", () => {
       (
         await manageCompany(null, {
           operation: "delete",
-          projectId: company,
+          companyId: company,
           name: "Bakery",
         })
       ).ok,
@@ -311,7 +311,7 @@ describe("the server's company operations", () => {
       (
         await manage("admin", "admin", {
           operation: "delete",
-          projectId: "not-a-uuid",
+          companyId: "not-a-uuid",
           name: "Bakery",
         })
       ).ok,
@@ -326,7 +326,7 @@ describe("the server's company operations", () => {
     for (const operation of ["rename", "delete", "restore"] as const) {
       const r = await manage("outsider", "admin", {
         operation,
-        projectId: company,
+        companyId: company,
         name: "Bakery",
         previousName: "Bakery",
       });
@@ -347,7 +347,7 @@ describe("the server's company operations", () => {
     const rows = (
       await withPg((pg) =>
         pg.query(
-          "select id, organisation_id from public.projects where name = 'Fresh Co'",
+          "select id, organisation_id from public.companies where name = 'Fresh Co'",
         ),
       )
     ).rows;
@@ -356,17 +356,19 @@ describe("the server's company operations", () => {
     // The creator is assigned to it at once, so they can open what they made.
     const mine = await withPg((pg) =>
       pg.query(
-        "select 1 from public.project_assignments where project_id = $1 and user_id = $2",
+        "select 1 from public.company_assignments where company_id = $1 and user_id = $2",
         [rows[0].id, ids.assigned],
       ),
     );
     expect(mine.rowCount).toBe(1);
     await withPg(async (pg) => {
       await pg.query(
-        "delete from public.project_assignments where project_id = $1",
+        "delete from public.company_assignments where company_id = $1",
         [rows[0].id],
       );
-      await pg.query("delete from public.projects where id = $1", [rows[0].id]);
+      await pg.query("delete from public.companies where id = $1", [
+        rows[0].id,
+      ]);
     });
   });
 
@@ -374,7 +376,7 @@ describe("the server's company operations", () => {
     for (const operation of ["rename", "delete", "restore"] as const) {
       const r = await manage("unassigned", "team", {
         operation,
-        projectId: company,
+        companyId: company,
         name: operation === "rename" ? "Hijacked" : "Bakery",
         previousName: "Bakery",
       });
@@ -384,11 +386,11 @@ describe("the server's company operations", () => {
       name: "Bakery",
       archived_at: null,
     });
-    const listed = await listViewableProjects(viewer("unassigned", "team"));
-    expect(listed.ok && listed.projects.map((p) => p.id)).not.toContain(
+    const listed = await listViewableCompanies(viewer("unassigned", "team"));
+    expect(listed.ok && listed.companies.map((p) => p.id)).not.toContain(
       company,
     );
-    expect(await mayViewProject(viewer("unassigned", "team"), company)).toBe(
+    expect(await mayViewCompany(viewer("unassigned", "team"), company)).toBe(
       false,
     );
   });
@@ -396,14 +398,14 @@ describe("the server's company operations", () => {
   it("rename with the stored name and refuse a stale or blank one", async () => {
     const stale = await manage("assigned", "team", {
       operation: "rename",
-      projectId: company,
+      companyId: company,
       name: "Bakery 2",
       previousName: "Not the name",
     });
     expect(stale.ok).toBe(false);
     const blank = await manage("assigned", "team", {
       operation: "rename",
-      projectId: company,
+      companyId: company,
       name: "   ",
       previousName: "Bakery",
     });
@@ -411,7 +413,7 @@ describe("the server's company operations", () => {
     expect(
       await manage("assigned", "team", {
         operation: "rename",
-        projectId: company,
+        companyId: company,
         name: "Bakery 2",
         previousName: "Bakery",
       }),
@@ -419,7 +421,7 @@ describe("the server's company operations", () => {
     expect((await nameOf(company)).name).toBe("Bakery 2");
     await manage("admin", "admin", {
       operation: "rename",
-      projectId: company,
+      companyId: company,
       name: "Bakery",
       previousName: "Bakery 2",
     });
@@ -430,7 +432,7 @@ describe("the server's company operations", () => {
       ["First", "Second"].map((name) =>
         manage("assigned", "team", {
           operation: "rename",
-          projectId: company,
+          companyId: company,
           name,
           previousName: "Bakery",
         }),
@@ -440,7 +442,7 @@ describe("the server's company operations", () => {
     const winner = (await nameOf(company)).name;
     await manage("admin", "admin", {
       operation: "rename",
-      projectId: company,
+      companyId: company,
       name: "Bakery",
       previousName: winner,
     });
@@ -450,7 +452,7 @@ describe("the server's company operations", () => {
     for (const name of ["bakery", "Bakery ", "Bake", ""]) {
       const r = await manage("assigned", "team", {
         operation: "delete",
-        projectId: company,
+        companyId: company,
         name,
       });
       expect(r.ok, JSON.stringify(name)).toBe(false);
@@ -462,13 +464,13 @@ describe("the server's company operations", () => {
     const [rename, del] = await Promise.all([
       manage("assigned", "team", {
         operation: "rename",
-        projectId: company,
+        companyId: company,
         name: "Renamed in the race",
         previousName: "Bakery",
       }),
       manage("assigned", "team", {
         operation: "delete",
-        projectId: company,
+        companyId: company,
         name: "Bakery",
       }),
     ]);
@@ -480,7 +482,7 @@ describe("the server's company operations", () => {
     if (rename.ok) expect(row.archived_at).toBeNull();
     await withPg((pg) =>
       pg.query(
-        "update public.projects set name = 'Bakery', archived_at = null where id = $1",
+        "update public.companies set name = 'Bakery', archived_at = null where id = $1",
         [company],
       ),
     );
@@ -498,7 +500,7 @@ describe("deleting and restoring a company", () => {
 
     const deleted = await manageCompany(viewer("assigned", "team"), {
       operation: "delete",
-      projectId: company,
+      companyId: company,
       name: "Bakery",
     });
     expect(deleted).toEqual({ ok: true });
@@ -511,17 +513,17 @@ describe("deleting and restoring a company", () => {
       ["assigned", "team"],
       ["client", "client"],
     ] as const) {
-      const listed = await listViewableProjects(viewer(who, role));
-      expect(listed.ok && listed.projects.map((p) => p.id), who).not.toContain(
+      const listed = await listViewableCompanies(viewer(who, role));
+      expect(listed.ok && listed.companies.map((p) => p.id), who).not.toContain(
         company,
       );
-      expect(await mayViewProject(viewer(who, role), company), who).toBe(false);
+      expect(await mayViewCompany(viewer(who, role), company), who).toBe(false);
     }
     // Writing: AI, saving, history and export of any of its sites are refused.
     expect(
       await mayStartWriting(db, {
         organisationId: org,
-        projectId: company,
+        companyId: company,
         userId: ids.assigned,
       }),
     ).toBe(false);
@@ -551,7 +553,7 @@ describe("deleting and restoring a company", () => {
     // organisation still see nothing of it.
     for (const who of ["unassigned", "outsider"] as Who[]) {
       expect(
-        idsOf((await sessions[who].from("projects").select("id")).data),
+        idsOf((await sessions[who].from("companies").select("id")).data),
         who,
       ).not.toContain(company);
       expect(
@@ -564,7 +566,7 @@ describe("deleting and restoring a company", () => {
       (
         await manageCompany(viewer("admin", "admin"), {
           operation: "delete",
-          projectId: company,
+          companyId: company,
           name: "Bakery",
         })
       ).ok,
@@ -577,7 +579,7 @@ describe("deleting and restoring a company", () => {
       viewer("outsider", "admin"),
     ]) {
       expect(
-        (await manageCompany(v, { operation: "restore", projectId: company }))
+        (await manageCompany(v, { operation: "restore", companyId: company }))
           .ok,
       ).toBe(false);
     }
@@ -587,11 +589,11 @@ describe("deleting and restoring a company", () => {
     const restores = await Promise.all([
       manageCompany(viewer("assigned", "team"), {
         operation: "restore",
-        projectId: company,
+        companyId: company,
       }),
       manageCompany(viewer("admin", "admin"), {
         operation: "restore",
-        projectId: company,
+        companyId: company,
       }),
     ]);
     expect(restores.filter((r) => r.ok)).toHaveLength(1);
@@ -601,7 +603,7 @@ describe("deleting and restoring a company", () => {
     });
 
     // Everything is back, and the independent site archive survived.
-    expect(await mayViewProject(viewer("client", "client"), company)).toBe(
+    expect(await mayViewCompany(viewer("client", "client"), company)).toBe(
       true,
     );
     expect(
@@ -610,7 +612,7 @@ describe("deleting and restoring a company", () => {
     const sites = (
       await withPg((pg) =>
         pg.query(
-          "select id, archived_at from public.sites where project_id = $1",
+          "select id, archived_at from public.sites where company_id = $1",
           [company],
         ),
       )
@@ -622,7 +624,7 @@ describe("deleting and restoring a company", () => {
       (
         await withPg((pg) =>
           pg.query(
-            "select count(*)::int as n from public.project_assignments where project_id = $1",
+            "select count(*)::int as n from public.company_assignments where company_id = $1",
             [company],
           ),
         )
@@ -631,12 +633,12 @@ describe("deleting and restoring a company", () => {
   });
 
   it("archiving directly with the archive helper leaves the same state the server action does", async () => {
-    await archiveProject(db, { organisationId: org, projectId: company });
+    await archiveCompany(db, { organisationId: org, companyId: company });
     expect(
       (
         await manageCompany(viewer("admin", "admin"), {
           operation: "restore",
-          projectId: company,
+          companyId: company,
         })
       ).ok,
     ).toBe(true);

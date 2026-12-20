@@ -9,7 +9,7 @@ export async function manageCompany(
   viewer: Viewer | null,
   input: {
     operation: "create" | "rename" | "delete" | "restore";
-    projectId?: string;
+    companyId?: string;
     name?: string;
     previousName?: string;
   },
@@ -24,7 +24,7 @@ export async function manageCompany(
     return { ok: false, error: "Company unavailable." };
   if (
     input.operation !== "create" &&
-    !z.uuid().safeParse(input.projectId).success
+    !z.uuid().safeParse(input.companyId).success
   )
     return { ok: false, error: "Company unavailable." };
   const parsed = nameSchema.safeParse(input.name);
@@ -40,7 +40,7 @@ export async function manageCompany(
   try {
     if (input.operation === "create") {
       const made = await viewer.db
-        .from("projects")
+        .from("companies")
         .insert({ organisation_id: viewer.organisationId, name: parsed.data! })
         .select("id")
         .single();
@@ -50,13 +50,13 @@ export async function manageCompany(
       // creator is assigned to the new company at once. If that fails, the
       // empty company is removed rather than left unreachable.
       if (viewer.role === "team") {
-        const assigned = await viewer.db.from("project_assignments").insert({
+        const assigned = await viewer.db.from("company_assignments").insert({
           organisation_id: viewer.organisationId,
-          project_id: made.data.id,
+          company_id: made.data.id,
           user_id: viewer.userId,
         });
         if (assigned.error) {
-          await viewer.db.from("projects").delete().eq("id", made.data.id);
+          await viewer.db.from("companies").delete().eq("id", made.data.id);
           return { ok: false, error: "Could not create company." };
         }
       }
@@ -66,10 +66,10 @@ export async function manageCompany(
     // change it. The answer is the same as for a company that is not there.
     if (viewer.role === "team") {
       const mine = await viewer.db
-        .from("project_assignments")
-        .select("project_id")
+        .from("company_assignments")
+        .select("company_id")
         .eq("organisation_id", viewer.organisationId)
-        .eq("project_id", input.projectId!)
+        .eq("company_id", input.companyId!)
         .eq("user_id", viewer.userId)
         .maybeSingle();
       if (mine.error || !mine.data)
@@ -79,7 +79,7 @@ export async function manageCompany(
         };
     }
     let query = viewer.db
-      .from("projects")
+      .from("companies")
       .update(
         input.operation === "rename"
           ? { name: parsed.data! }
@@ -89,7 +89,7 @@ export async function manageCompany(
             },
       )
       .eq("organisation_id", viewer.organisationId)
-      .eq("id", input.projectId!);
+      .eq("id", input.companyId!);
     if (input.operation === "restore")
       query = query.not("archived_at", "is", null);
     else query = query.is("archived_at", null);

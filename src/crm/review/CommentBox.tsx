@@ -24,7 +24,7 @@ export interface CommentPlace {
 export function CommentBox({
   title,
   place,
-  projectId,
+  companyId,
   siteId,
   shownVersion,
   actions,
@@ -36,7 +36,7 @@ export function CommentBox({
   /** What the comment is about, in words: `Link “Get Started”`, or a section's name. */
   title: string;
   place: CommentPlace;
-  projectId: string;
+  companyId: string;
   siteId: string;
   shownVersion: number;
   actions: ReviewActions;
@@ -58,7 +58,7 @@ export function CommentBox({
     event.preventDefault();
     start(async () => {
       const out = await actions.add({
-        projectId,
+        companyId,
         siteId,
         version: shownVersion,
         sectionId,

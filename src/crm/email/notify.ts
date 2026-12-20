@@ -19,9 +19,9 @@ import {
  * failure here must not undo or hide the action that caused it.
  *
  * The rule is "the other side": when a client acts, the team is told
- * (administrators, and team members assigned to the project); when the team
- * acts, the clients on the project are told. Nobody is told about their own
- * action. Who sees what is the same as `can_view_project`.
+ * (administrators, and team members assigned to the company); when the team
+ * acts, the clients on the company are told. Nobody is told about their own
+ * action. Who sees what is the same as `can_view_company`.
  *
  * Nothing is queued when `EMAIL_PROVIDER` is unset (email is off) or when the
  * organisation has no sender address (`organisation_settings`): the brief's
@@ -52,7 +52,7 @@ export type NotifyOutcome =
 interface Loaded {
   kind: NotificationKind;
   organisationId: string;
-  projectId: string;
+  companyId: string;
   siteId: string;
   version: number;
   actorId: string;
@@ -67,7 +67,7 @@ async function load(
     const { data } = await db
       .from("review_events")
       .select(
-        "kind, organisation_id, project_id, site_id, version, actor_id, note",
+        "kind, organisation_id, company_id, site_id, version, actor_id, note",
       )
       .eq("id", source.id)
       .maybeSingle();
@@ -81,7 +81,7 @@ async function load(
     return {
       kind,
       organisationId: data.organisation_id,
-      projectId: data.project_id,
+      companyId: data.company_id,
       siteId: data.site_id,
       version: data.version,
       actorId: data.actor_id,
@@ -90,14 +90,14 @@ async function load(
   }
   const { data } = await db
     .from("review_comments")
-    .select("organisation_id, project_id, site_id, version, author_id, body")
+    .select("organisation_id, company_id, site_id, version, author_id, body")
     .eq("id", source.id)
     .maybeSingle();
   if (!data) return null;
   return {
     kind: "comment_added",
     organisationId: data.organisation_id,
-    projectId: data.project_id,
+    companyId: data.company_id,
     siteId: data.site_id,
     version: data.version,
     actorId: data.author_id,
@@ -105,11 +105,11 @@ async function load(
   };
 }
 
-/** The people on the project, with their roles: every administrator, plus whoever is assigned. */
-async function peopleOnProject(
+/** The people on the company, with their roles: every administrator, plus whoever is assigned. */
+async function peopleOnCompany(
   db: Db,
   organisationId: string,
-  projectId: string,
+  companyId: string,
 ): Promise<{ userId: string; role: Role }[]> {
   const [members, assigned] = await Promise.all([
     db
@@ -117,15 +117,15 @@ async function peopleOnProject(
       .select("user_id, role")
       .eq("organisation_id", organisationId),
     db
-      .from("project_assignments")
+      .from("company_assignments")
       .select("user_id")
       .eq("organisation_id", organisationId)
-      .eq("project_id", projectId),
+      .eq("company_id", companyId),
   ]);
   if (members.error || assigned.error) throw new Error("people query failed");
-  const onProject = new Set((assigned.data ?? []).map((row) => row.user_id));
+  const onCompany = new Set((assigned.data ?? []).map((row) => row.user_id));
   return (members.data ?? [])
-    .filter((m) => m.role === "admin" || onProject.has(m.user_id))
+    .filter((m) => m.role === "admin" || onCompany.has(m.user_id))
     .map((m) => ({ userId: m.user_id, role: m.role as Role }));
 }
 
@@ -136,13 +136,13 @@ export function logoUrl(env: Env, logoPath: string | null): string | null {
   return `${base.replace(/\/+$/, "")}/storage/v1/object/public/media/${path}`;
 }
 
-export function projectLink(env: Env, projectId: string): string | null {
+export function companyLink(env: Env, companyId: string): string | null {
   const base = env.APP_URL?.trim();
   if (!base) return null;
   try {
     const url = new URL(base);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    return `${url.origin}/projects/${projectId}`;
+    return `${url.origin}/companies/${companyId}`;
   } catch {
     return null;
   }
@@ -164,24 +164,24 @@ export async function notify(
     const loaded = await load(db, source);
     if (!loaded) return { status: "skipped", reason: "not_found" };
 
-    const [settings, project, people, sites] = await Promise.all([
+    const [settings, company, people, sites] = await Promise.all([
       getOrganisationSettings(db, loaded.organisationId),
       db
-        .from("projects")
+        .from("companies")
         .select("name")
-        .eq("id", loaded.projectId)
+        .eq("id", loaded.companyId)
         .eq("organisation_id", loaded.organisationId)
         .maybeSingle(),
-      peopleOnProject(db, loaded.organisationId, loaded.projectId),
+      peopleOnCompany(db, loaded.organisationId, loaded.companyId),
       listSites(db, {
         organisationId: loaded.organisationId,
-        projectId: loaded.projectId,
+        companyId: loaded.companyId,
       }),
     ]);
     if (!settings.emailSenderAddress) {
       return { status: "skipped", reason: "not_configured" };
     }
-    if (!project.data) return { status: "skipped", reason: "not_found" };
+    if (!company.data) return { status: "skipped", reason: "not_found" };
 
     const actor = people.find((p) => p.userId === loaded.actorId);
     const actorIsClient = actor?.role === "client";
@@ -202,7 +202,7 @@ export async function notify(
     const rendered = renderNotification({
       kind: loaded.kind,
       brand,
-      projectName: project.data.name,
+      companyName: company.data.name,
       // Sites have no name; the portal shows them as Site 1, Site 2, oldest first.
       siteLabel: `Site ${
         Math.max(
@@ -212,8 +212,8 @@ export async function notify(
       }`,
       version: loaded.version,
       // The client is named by its company, the agency by its name.
-      actorLabel: actorIsClient ? project.data.name : settings.agencyName,
-      link: projectLink(env, loaded.projectId),
+      actorLabel: actorIsClient ? company.data.name : settings.agencyName,
+      link: companyLink(env, loaded.companyId),
       excerpt: loaded.excerpt,
     });
     const from = {
@@ -225,7 +225,7 @@ export async function notify(
     for (const person of recipients) {
       const wrote = await enqueueEmail(db, {
         organisationId: loaded.organisationId,
-        projectId: loaded.projectId,
+        companyId: loaded.companyId,
         kind: loaded.kind,
         sourceId: source.id,
         recipientUserId: person.userId,

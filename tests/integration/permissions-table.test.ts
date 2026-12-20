@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { assignToProject, setCapabilities } from "@/crm/access";
+import { assignToCompany, setCapabilities } from "@/crm/access";
 import type { GenerationActor } from "@/crm/generation/actor";
 import { submitClientAnswers } from "@/crm/client-questionnaire";
 import { runGeneration } from "@/crm/generation/run";
@@ -73,15 +73,15 @@ const PASSWORD = "permissions-table-password-1";
 
 let orgA: string;
 let orgB: string;
-let project: string;
-let projectB: string;
+let company: string;
+let companyB: string;
 let siteId: string;
 let siteB: string;
 
 const actor = (who: Persona): GenerationActor => ({
   db,
   organisationId: who === "outsider" ? orgB : orgA,
-  projectId: project,
+  companyId: company,
   authorId: ids[who],
 });
 
@@ -114,18 +114,18 @@ beforeAll(async () => {
     await fixtures.member(orgA, ids[key], "team");
   await fixtures.member(orgA, ids.client, "client");
   await fixtures.member(orgB, ids.outsider, "admin");
-  project = await fixtures.project(orgA);
-  projectB = await fixtures.project(orgB);
+  company = await fixtures.company(orgA);
+  companyB = await fixtures.company(orgB);
   for (const key of ["team", "trusted", "client"] as const) {
-    await assignToProject(db, {
+    await assignToCompany(db, {
       organisationId: orgA,
-      projectId: project,
+      companyId: company,
       userId: ids[key],
     });
   }
   await setCapabilities(db, {
     organisationId: orgA,
-    projectId: project,
+    companyId: company,
     userId: ids.trusted,
     capabilities: [
       "design_tokens",
@@ -138,7 +138,7 @@ beforeAll(async () => {
   siteId = (
     await createSite(db, {
       organisationId: orgA,
-      projectId: project,
+      companyId: company,
       spec: structuredClone(studio),
       authorId: ids.admin,
     })
@@ -146,7 +146,7 @@ beforeAll(async () => {
   siteB = (
     await createSite(db, {
       organisationId: orgB,
-      projectId: projectB,
+      companyId: companyB,
       spec: structuredClone(studio),
       authorId: ids.outsider,
     })
@@ -195,22 +195,22 @@ async function probe(
 }
 
 describe("Scope (POSTGRES)", () => {
-  it("admin: all projects of the organisation; team: assigned; client: own; nobody: another organisation's", async () => {
-    const second = await fixtures.project(orgA); // not assigned to team, trusted or client
+  it("admin: all companies of the organisation; team: assigned; client: own; nobody: another organisation's", async () => {
+    const second = await fixtures.company(orgA); // not assigned to team, trusted or client
     const visible = async (who: Persona) =>
-      ((await sessions[who].from("projects").select("id")).data ?? []).map(
+      ((await sessions[who].from("companies").select("id")).data ?? []).map(
         (r) => r.id as string,
       );
-    expect((await visible("admin")).sort()).toEqual([project, second].sort());
+    expect((await visible("admin")).sort()).toEqual([company, second].sort());
     for (const who of ["team", "trusted", "client"] as const)
-      expect(await visible(who), who).toEqual([project]);
+      expect(await visible(who), who).toEqual([company]);
     expect(await visible("stranger")).toEqual([]);
-    expect(await visible("outsider")).toEqual([projectB]);
+    expect(await visible("outsider")).toEqual([companyB]);
   });
 });
 
-describe("View project and preview (POSTGRES)", () => {
-  it("every role that has the project sees its site and its versions; a stranger and another organisation do not", async () => {
+describe("View company and preview (POSTGRES)", () => {
+  it("every role that has the company sees its site and its versions; a stranger and another organisation do not", async () => {
     const sees = await probe(async (who) => {
       const sites =
         (await sessions[who].from("sites").select("id").eq("id", siteId))
@@ -246,20 +246,20 @@ describe("Comment, Approve, Export (not built yet)", () => {
 });
 
 describe("Complete the questionnaire (SERVER)", () => {
-  it("admin, assigned team and the invited client may send answers for their project; a stranger and another organisation may not", async () => {
+  it("admin, assigned team and the invited client may send answers for their company; a stranger and another organisation may not", async () => {
     const answers: unknown = JSON.parse(
       readFileSync(
         join(process.cwd(), "tests/fixtures/questionnaire/bakery.json"),
         "utf8",
       ),
     );
-    // A fresh project for each person (a project takes one submission).
+    // A fresh company for each person (a company takes one submission).
     const sends = await probe(async (who) => {
-      const own = await fixtures.project(orgA);
+      const own = await fixtures.company(orgA);
       if (who === "team" || who === "trusted" || who === "client") {
-        await assignToProject(db, {
+        await assignToCompany(db, {
           organisationId: orgA,
-          projectId: own,
+          companyId: own,
           userId: ids[who],
         });
       }
@@ -269,7 +269,7 @@ describe("Complete the questionnaire (SERVER)", () => {
           organisationId: who === "outsider" ? orgB : orgA,
           authorId: ids[who],
         },
-        { projectId: own, answers },
+        { companyId: own, answers },
       );
       return out.ok;
     });
@@ -418,7 +418,7 @@ describe("Delete sections or content (SERVER, and POSTGRES for a client)", () =>
 
   it("no session has DELETE on content, in any role (POSTGRES)", async () => {
     for (const who of ["admin", "team", "trusted", "client"] as const) {
-      for (const table of ["sites", "site_versions", "projects"]) {
+      for (const table of ["sites", "site_versions", "companies"]) {
         const r = await sessions[who]
           .from(table)
           .delete()
@@ -451,7 +451,7 @@ describe("Publish or unpublish (SERVER)", () => {
 });
 
 describe("View version history (POSTGRES for the rows, SERVER for the screen)", () => {
-  it("admin, team and client (view only) see the history of their project; a stranger and another organisation do not", async () => {
+  it("admin, team and client (view only) see the history of their company; a stranger and another organisation do not", async () => {
     const got = await probe(
       async (who) => (await listHistoryFor(actor(who), { siteId })).ok,
     );
@@ -501,20 +501,20 @@ describe("Restore a previous version (SERVER)", () => {
 });
 
 describe("Manage users and access (POSTGRES)", () => {
-  it("only an administrator of the organisation changes who is on a project, what they may do, and (never from a session) who has which role", async () => {
+  it("only an administrator of the organisation changes who is on a company, what they may do, and (never from a session) who has which role", async () => {
     const row = (user: string) => ({
       organisation_id: orgA,
-      project_id: project,
+      company_id: company,
       user_id: user,
     });
     // Assigning the stranger: the one new row.
     const assign = async (who: Persona) => {
       const r = await sessions[who]
-        .from("project_assignments")
+        .from("company_assignments")
         .insert(row(ids.stranger));
       if (!r.error) {
         await db
-          .from("project_assignments")
+          .from("company_assignments")
           .delete()
           .eq("user_id", ids.stranger);
         return true;
@@ -581,11 +581,11 @@ describe("Another organisation: no user reads or writes its rows or files (POSTG
     "organisations",
     "organisation_settings",
     "memberships",
-    "projects",
+    "companies",
     "sites",
     "site_versions",
     "ai_usage",
-    "project_assignments",
+    "company_assignments",
     "capability_grants",
     "section_grants",
   ];
@@ -613,21 +613,21 @@ describe("Another organisation: no user reads or writes its rows or files (POSTG
   it("the other organisation's administrator cannot write into this one", async () => {
     const o = sessions.outsider;
     const attempts = [
-      o.from("projects").insert({ organisation_id: orgA, name: "x" }),
-      o.from("project_assignments").insert({
+      o.from("companies").insert({ organisation_id: orgA, name: "x" }),
+      o.from("company_assignments").insert({
         organisation_id: orgA,
-        project_id: project,
+        company_id: company,
         user_id: ids.stranger,
       }),
       o.from("capability_grants").insert({
         organisation_id: orgA,
-        project_id: project,
+        company_id: company,
         user_id: ids.team,
         capability: "publish",
       }),
       o.from("section_grants").insert({
         organisation_id: orgA,
-        project_id: project,
+        company_id: company,
         site_id: siteId,
         user_id: ids.team,
         section_id: "x",
@@ -636,15 +636,15 @@ describe("Another organisation: no user reads or writes its rows or files (POSTG
     for (const attempt of attempts)
       expect((await attempt).error?.code).toBe("42501");
     const rename = await o
-      .from("projects")
+      .from("companies")
       .update({ name: "Hacked" })
-      .eq("id", project)
+      .eq("id", company)
       .select("id");
     expect(rename.data ?? []).toEqual([]);
     const { rows } = await withPg((pg) =>
-      pg.query("select name from public.projects where id = $1", [project]),
+      pg.query("select name from public.companies where id = $1", [company]),
     );
-    expect(rows[0].name).toBe("Test project");
+    expect(rows[0].name).toBe("Test company");
   });
 
   it("the other organisation's administrator cannot save to, restore or read the history of this one's site", async () => {
@@ -678,14 +678,14 @@ describe("Another organisation: no user reads or writes its rows or files (POSTG
   it("files: media storage refuses another organisation's reads of the list, uploads, overwrites and removals (see media-storage.test.ts)", async () => {
     // The storage policies are exercised file by file in `media-storage.test.ts`
     // for every role. Here: the one cross-organisation case through this suite's users.
-    const projectId = randomUUID();
+    const companyId = randomUUID();
     await withPg((pg) =>
       pg.query(
-        "insert into public.projects (id, organisation_id, name) values ($1, $2, 'P5.8 files')",
-        [projectId, orgA],
+        "insert into public.companies (id, organisation_id, name) values ($1, $2, 'P5.8 files')",
+        [companyId, orgA],
       ),
     );
-    const folder = `org/${orgA}/project/${projectId}/p58`;
+    const folder = `org/${orgA}/company/${companyId}/p58`;
     const name = `${folder}/${randomUUID()}.png`;
     const png = new Blob([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], {
       type: "image/png",
@@ -731,7 +731,7 @@ describe("Another organisation: no user reads or writes its rows or files (POSTG
     } finally {
       await admin.storage.from("media").remove([name]);
       await withPg((pg) =>
-        pg.query("delete from public.projects where id = $1", [projectId]),
+        pg.query("delete from public.companies where id = $1", [companyId]),
       );
     }
   });

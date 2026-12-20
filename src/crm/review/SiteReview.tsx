@@ -24,7 +24,7 @@ import {
 } from "./CommentsPanel";
 
 export interface SiteReviewProps {
-  projectId: string;
+  companyId: string;
   siteId: string;
   spec: SiteSpec;
   slug: string;
@@ -154,7 +154,7 @@ export function SiteReview(props: SiteReviewProps) {
     if (!target.quote && !target.what) return;
     setDeleting(true);
     const out = await props.actions.add({
-      projectId: props.projectId,
+      companyId: props.companyId,
       siteId: props.siteId,
       version: props.shownVersion,
       sectionId: target.sectionId,
@@ -313,7 +313,7 @@ export function SiteReview(props: SiteReviewProps) {
                 point: target.point,
                 quote: target.quote,
               }}
-              projectId={props.projectId}
+              companyId={props.companyId}
               siteId={props.siteId}
               shownVersion={props.shownVersion}
               actions={props.actions}
@@ -333,7 +333,7 @@ export function SiteReview(props: SiteReviewProps) {
         </div>
       </div>
       <CommentsPanel
-        projectId={props.projectId}
+        companyId={props.companyId}
         siteId={props.siteId}
         shownVersion={props.shownVersion}
         threads={props.threads}

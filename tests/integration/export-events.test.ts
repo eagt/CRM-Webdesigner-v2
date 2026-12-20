@@ -13,13 +13,13 @@ import { ReviewFixture } from "../helpers/review-fixture";
 
 // P9.8: who may export and the audit log. The functions for every role, the
 // trigger that holds the rules for every writer, and the policies with real
-// sign-ins. One project walked through in order.
+// sign-ins. One company walked through in order.
 
 const f = new ReviewFixture();
 beforeAll(() => f.setUp());
 afterAll(() => f.tearDown());
 
-const base = () => ({ projectId: f.project });
+const base = () => ({ companyId: f.company });
 const audit = () => ({
   ...base(),
   siteId: f.site,
@@ -32,8 +32,8 @@ const count = async (kind?: string) =>
   (
     await withPg((pg) =>
       pg.query(
-        "select count(*)::int as n from public.export_events where project_id = $1 and ($2::text is null or kind = $2)",
-        [f.project, kind ?? null],
+        "select count(*)::int as n from public.export_events where company_id = $1 and ($2::text is null or kind = $2)",
+        [f.company, kind ?? null],
       ),
     )
   ).rows[0].n as number;
@@ -78,7 +78,7 @@ describe("the walk through the rules", () => {
     expect(await count()).toBe(0);
   });
 
-  it("people outside the project learn nothing", async () => {
+  it("people outside the company learn nothing", async () => {
     for (const who of ["teamOff", "clientOff", "outsider"] as const) {
       expect(await requestExport(f.viewers[who], base()), who).toEqual({
         ok: false,
@@ -110,8 +110,8 @@ describe("the walk through the rules", () => {
     expect(out.ok).toBe(true);
     const { rows } = await withPg((pg) =>
       pg.query(
-        "select kind, actor_id, site_id, version, total_bytes, file_count, large from public.export_events where project_id = $1",
-        [f.project],
+        "select kind, actor_id, site_id, version, total_bytes, file_count, large from public.export_events where company_id = $1",
+        [f.company],
       ),
     );
     expect(rows).toEqual([
@@ -127,7 +127,7 @@ describe("the walk through the rules", () => {
     ]);
   });
 
-  it("an export names a real version of a site of the project", async () => {
+  it("an export names a real version of a site of the company", async () => {
     expect(
       await recordExport(f.viewers.admin, { ...audit(), version: 9 }),
     ).toEqual({ ok: false, code: "not_found" });
@@ -205,7 +205,7 @@ describe("the walk through the rules", () => {
       code: "wrong_state",
     });
     expect((await recordExport(f.viewers.client, audit())).ok).toBe(true);
-    // Other clients and team members of other projects stay out.
+    // Other clients and team members of other companies stay out.
     expect(await recordExport(f.viewers.clientOff, audit())).toEqual({
       ok: false,
       code: "not_found",
@@ -263,7 +263,7 @@ describe("the database holds the rules for every writer", () => {
     extra: Record<string, unknown> = {},
   ) => ({
     organisation_id: f.org,
-    project_id: f.project,
+    company_id: f.company,
     actor_id: actor,
     kind,
     ...extra,
@@ -320,7 +320,7 @@ describe("the database holds the rules for every writer", () => {
 describe("the policies, with real sign-ins", () => {
   const row = (actor: string, kind: string, extra = {}) => ({
     organisation_id: f.org,
-    project_id: f.project,
+    company_id: f.company,
     actor_id: actor,
     kind,
     ...extra,
@@ -353,7 +353,7 @@ describe("the policies, with real sign-ins", () => {
     }
   });
 
-  it("a session writes as itself, on a project it may see, and the trigger still applies", async () => {
+  it("a session writes as itself, on a company it may see, and the trigger still applies", async () => {
     const forged = await f.sessions.client
       .from("export_events")
       .insert(row(f.ids.admin, "access_opened"));
@@ -370,7 +370,7 @@ describe("the policies, with real sign-ins", () => {
       .from("export_events")
       .insert(row(f.ids.client, "requested"));
     expect(ok.error).toBeNull();
-    // A team member on the project may see it but not write it.
+    // A team member on the company may see it but not write it.
     const team = await f.sessions.team
       .from("export_events")
       .insert(row(f.ids.team, "requested"));

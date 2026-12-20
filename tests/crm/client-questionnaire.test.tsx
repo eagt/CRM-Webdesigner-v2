@@ -19,7 +19,7 @@ const answers: QuestionnaireAnswers = JSON.parse(
     "utf8",
   ),
 );
-const PROJECT = "11111111-1111-4111-8111-111111111111";
+const COMPANY = "11111111-1111-4111-8111-111111111111";
 
 // The form itself has its own tests: here it completes at once with the answers.
 vi.mock("@/crm/questionnaire/Questionnaire", () => ({
@@ -46,10 +46,10 @@ const click = async (name: string | RegExp) => {
 };
 
 describe("the client's questionnaire", () => {
-  it("sends the answers and the project, and thanks them", async () => {
+  it("sends the answers and the company, and thanks them", async () => {
     const send = vi.fn(async () => ({ ok: true as const, siteId: "s" }));
     const { container } = render(
-      <ClientQuestionnaire projectId={PROJECT} send={send} />,
+      <ClientQuestionnaire companyId={COMPANY} send={send} />,
     );
     await click("Finish the questions");
     expect(
@@ -58,7 +58,7 @@ describe("the client's questionnaire", () => {
     expect(send).not.toHaveBeenCalled();
     await expectNoA11yViolations(container, { page: true });
     await click("Send My Answers");
-    expect(send).toHaveBeenCalledWith({ projectId: PROJECT, answers });
+    expect(send).toHaveBeenCalledWith({ companyId: COMPANY, answers });
     expect(screen.getByRole("heading", { name: "Thank you" })).toBeTruthy();
     expect(container.textContent).toMatch(/sent to the team/);
     await expectNoA11yViolations(container, { page: true });
@@ -74,13 +74,13 @@ describe("the client's questionnaire", () => {
           ? { ok: false as const, code }
           : { ok: true as const, siteId: "s" };
       });
-      render(<ClientQuestionnaire projectId={PROJECT} send={send} />);
+      render(<ClientQuestionnaire companyId={COMPANY} send={send} />);
       await click("Finish the questions");
       await click("Send My Answers");
       expect(screen.getByRole("alert").textContent).toBe(CLIENT_PROBLEM[code]);
       await click("Send Again");
       expect(send).toHaveBeenCalledTimes(2);
-      expect(send).toHaveBeenLastCalledWith({ projectId: PROJECT, answers });
+      expect(send).toHaveBeenLastCalledWith({ companyId: COMPANY, answers });
       expect(screen.getByRole("heading", { name: "Thank you" })).toBeTruthy();
     },
   );
@@ -88,7 +88,7 @@ describe("the client's questionnaire", () => {
   it("treats `already_done` as done, not as an error", async () => {
     render(
       <ClientQuestionnaire
-        projectId={PROJECT}
+        companyId={COMPANY}
         send={async () => ({ ok: false, code: "already_done" })}
       />,
     );
@@ -101,7 +101,7 @@ describe("the client's questionnaire", () => {
   it("a send that throws reads as 'could not be sent', not a crash", async () => {
     render(
       <ClientQuestionnaire
-        projectId={PROJECT}
+        companyId={COMPANY}
         send={async () => {
           throw new Error("network");
         }}
@@ -115,7 +115,7 @@ describe("the client's questionnaire", () => {
   it("can go back and change an answer, starting from the earlier ones", async () => {
     render(
       <ClientQuestionnaire
-        projectId={PROJECT}
+        companyId={COMPANY}
         send={async () => ({ ok: true, siteId: "s" })}
       />,
     );
@@ -127,16 +127,16 @@ describe("the client's questionnaire", () => {
 });
 
 describe("the one path an invitation may carry", () => {
-  it("is the questionnaire of a project, and nothing else", () => {
-    expect(QUESTIONNAIRE_NEXT.test(questionnairePath(PROJECT))).toBe(true);
+  it("is the questionnaire of a company, and nothing else", () => {
+    expect(QUESTIONNAIRE_NEXT.test(questionnairePath(COMPANY))).toBe(true);
     for (const bad of [
       "/account",
-      "https://evil.example/projects/x/questionnaire",
+      "https://evil.example/companies/x/questionnaire",
       "//evil.example",
-      `/projects/${PROJECT}/questionnaire/../../admin`,
-      `/projects/${PROJECT}/questionnaire?x=1`,
-      `/projects/not-a-uuid/questionnaire`,
-      `/projects/${PROJECT}/editor`,
+      `/companies/${COMPANY}/questionnaire/../../admin`,
+      `/companies/${COMPANY}/questionnaire?x=1`,
+      `/companies/not-a-uuid/questionnaire`,
+      `/companies/${COMPANY}/editor`,
       "",
     ]) {
       expect(QUESTIONNAIRE_NEXT.test(bad), bad).toBe(false);

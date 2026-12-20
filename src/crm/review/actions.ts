@@ -21,7 +21,7 @@ import {
  * by its id, not by the page it is shown on, so each one asks who is calling
  * and refuses without a signed-in person before it reads or writes anything.
  * The organisation and the author come from the session, never the request;
- * `comments.ts` checks the project.
+ * `comments.ts` checks the company.
  */
 
 const SIGNED_OUT: { ok: false; code: "not_found" } = {

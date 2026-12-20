@@ -28,7 +28,7 @@ import type { Database } from "@/types/database.types";
 import { checkUpload, FREE_STORAGE_BYTES } from "./limits";
 import {
   buildMediaPath,
-  isProjectPath,
+  isCompanyPath,
   MEDIA_BUCKET,
   publicUrl,
 } from "./paths";
@@ -41,7 +41,7 @@ import { orgStorageUsage } from "./uploads";
  * source's pictures are tried in order, at most `maxTriesPerSlot`: fetched
  * with the scraper's limits (`fetchPicture`), checked as an upload is
  * (`checkUpload`, the organisation's file limit, the free 1 GB), stored under
- * the project's prefix as uploads are (`buildMediaPath`), added to the
+ * the company's prefix as uploads are (`buildMediaPath`), added to the
  * library with the licence note "Imported from source: <address>", and set in
  * the slot. A picture that fails is skipped and reported; the import goes on.
  *
@@ -82,22 +82,22 @@ export interface MediaStore {
 }
 
 /**
- * The media bucket, for one project's files, written with `db`'s rights (a
+ * The media bucket, for one company's files, written with `db`'s rights (a
  * signed-in person's client: the storage policies decide). `usageDb` counts
  * what the organisation stores: the server's client, because a person's own
- * client does not see the files of projects they are not on.
+ * client does not see the files of companies they are not on.
  */
 export function supabaseMediaStore(
   db: SupabaseClient<Database>,
   organisationId: string,
-  projectId: string,
+  companyId: string,
   apiUrl: string,
   usageDb: SupabaseClient<Database>,
 ): MediaStore {
   return {
     used: () => orgStorageUsage(usageDb, organisationId),
     async put(path, bytes, contentType) {
-      if (!isProjectPath(organisationId, projectId, path)) return false;
+      if (!isCompanyPath(organisationId, companyId, path)) return false;
       try {
         const body = new Blob([bytes], {
           type: contentType,
@@ -112,7 +112,7 @@ export function supabaseMediaStore(
     },
     async remove(paths) {
       const own = paths.filter((path) =>
-        isProjectPath(organisationId, projectId, path),
+        isCompanyPath(organisationId, companyId, path),
       );
       if (own.length === 0) return [];
       const { data, error } = await db.storage.from(MEDIA_BUCKET).remove(own);
@@ -130,8 +130,8 @@ export const DEFAULT_IMPORT_TIME_BUDGET_MS = 45_000;
 
 export interface ImportMediaOptions {
   organisationId: string;
-  /** The project the site will belong to: the files go under it. */
-  projectId: string;
+  /** The company the site will belong to: the files go under it. */
+  companyId: string;
   store: MediaStore;
   /** Per file, in bytes: `uploadLimitBytes` of the organisation's setting. */
   limitBytes: number;
@@ -291,7 +291,7 @@ async function importInto(
     }
     const path = buildMediaPath({
       organisationId: options.organisationId,
-      projectId: options.projectId,
+      companyId: options.companyId,
       fileName: fileWords(src) || "picture",
       contentType: picture.type,
       unique: unique(),

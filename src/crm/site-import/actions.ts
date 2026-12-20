@@ -66,24 +66,24 @@ export async function importSiteAction(
 }
 
 export async function readCompanySiteAction(
-  projectId: string,
+  companyId: string,
   request: unknown,
 ): Promise<ReadOutcome> {
   return readSite(
     await depsFor(
-      await actorForCompany(await resolveGenerationActor(), projectId),
+      await actorForCompany(await resolveGenerationActor(), companyId),
     ),
     request,
   );
 }
 
 export async function importCompanySiteAction(
-  projectId: string,
+  companyId: string,
   request: unknown,
 ): Promise<ImportOutcome> {
   return importSite(
     await depsFor(
-      await actorForCompany(await resolveGenerationActor(), projectId),
+      await actorForCompany(await resolveGenerationActor(), companyId),
     ),
     request,
   );

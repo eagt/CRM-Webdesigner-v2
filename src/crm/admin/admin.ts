@@ -5,14 +5,14 @@ import type { Database } from "@/types/database.types";
 import {
   AccessError,
   CAPABILITIES,
-  assignToProject,
-  getProjectAccess,
-  removeFromProject,
+  assignToCompany,
+  getCompanyAccess,
+  removeFromCompany,
   setCapabilities,
   setSectionGrants,
   type Capability,
 } from "../access";
-import { listProjects, listSites } from "../archive";
+import { listCompanies, listSites } from "../archive";
 import {
   ProviderSettingsError,
   clearAiProviderSettings,
@@ -51,7 +51,7 @@ export type AdminErrorCode =
   | "not_found"
   /** The organisation would be left with no administrator. */
   | "last_admin"
-  /** Administrators have every project: nothing to assign. */
+  /** Administrators have every company: nothing to assign. */
   | "admin_has_everything"
   /** A person who may delete cannot become a client. */
   | "has_delete_right"
@@ -133,7 +133,7 @@ export async function getPerson(
 
 /**
  * Change a member's role. The last administrator cannot be changed away from
- * administrator, and a person who holds the right to delete on any project
+ * administrator, and a person who holds the right to delete on any company
  * cannot become a client until it is taken away (the database says so too).
  */
 export async function changeRole(
@@ -184,7 +184,7 @@ export async function changeRole(
 }
 
 // ---------------------------------------------------------------------------
-// One person's access: projects, rights, sections
+// One person's access: companies, rights, sections
 // ---------------------------------------------------------------------------
 
 export interface SectionChoice {
@@ -202,34 +202,34 @@ export interface SiteAccess {
   limit: string[] | null;
 }
 
-export interface ProjectAccessView {
-  projectId: string;
-  projectName: string;
+export interface CompanyAccessView {
+  companyId: string;
+  companyName: string;
   assigned: boolean;
   capabilities: Capability[];
   sites: SiteAccess[];
 }
 
-/** The live projects of the organisation, with this person's access to each. */
+/** The live companies of the organisation, with this person's access to each. */
 export async function loadPersonAccess(
   ctx: AdminContext,
   userId: string,
-): Promise<{ person: Person; projects: ProjectAccessView[] }> {
+): Promise<{ person: Person; companies: CompanyAccessView[] }> {
   const person = await getPerson(ctx, userId);
-  const projects = await listProjects(ctx.db, {
+  const companies = await listCompanies(ctx.db, {
     organisationId: ctx.organisationId,
   });
-  const views: ProjectAccessView[] = [];
-  for (const project of projects) {
-    const access = await getProjectAccess(ctx.db, {
+  const views: CompanyAccessView[] = [];
+  for (const company of companies) {
+    const access = await getCompanyAccess(ctx.db, {
       organisationId: ctx.organisationId,
-      projectId: project.id,
+      companyId: company.id,
       userId,
     });
     const sites: SiteAccess[] = [];
     for (const site of await listSites(ctx.db, {
       organisationId: ctx.organisationId,
-      projectId: project.id,
+      companyId: company.id,
     })) {
       const current = await getSite(ctx.db, {
         organisationId: ctx.organisationId,
@@ -250,19 +250,19 @@ export async function loadPersonAccess(
       });
     }
     views.push({
-      projectId: project.id,
-      projectName: project.name,
+      companyId: company.id,
+      companyName: company.name,
       assigned: access?.assigned ?? false,
       capabilities: access?.capabilities ?? [],
       sites,
     });
   }
-  return { person, projects: views };
+  return { person, companies: views };
 }
 
 const accessInput = z.object({
   userId: uuid,
-  projectId: uuid,
+  companyId: uuid,
   assigned: z.boolean(),
   capabilities: z.array(z.enum(CAPABILITIES)),
   /** Site id → the sections to limit the person to (an empty list: no limit). */
@@ -270,11 +270,11 @@ const accessInput = z.object({
 });
 
 /**
- * Set one person's access to one project in one go: on or off the project,
+ * Set one person's access to one company in one go: on or off the company,
  * exactly these capabilities, and exactly these section limits per site. A
  * client gets the assignment only: no capabilities, no limits. An
  * administrator has everything and nothing to set. Taking a person off the
- * project removes their rights and limits there.
+ * company removes their rights and limits there.
  */
 export async function savePersonAccess(
   ctx: AdminContext,
@@ -288,23 +288,23 @@ export async function savePersonAccess(
   if (person.role === "admin") {
     throw new AdminError(
       "admin_has_everything",
-      "An administrator has every project",
+      "An administrator has every company",
     );
   }
   const base = {
     organisationId: ctx.organisationId,
-    projectId: i.projectId,
+    companyId: i.companyId,
     userId: i.userId,
   };
   try {
     if (!i.assigned) {
-      await removeFromProject(ctx.db, {
-        projectId: i.projectId,
+      await removeFromCompany(ctx.db, {
+        companyId: i.companyId,
         userId: i.userId,
       });
       return;
     }
-    await assignToProject(ctx.db, { ...base, assignedBy: ctx.adminId });
+    await assignToCompany(ctx.db, { ...base, assignedBy: ctx.adminId });
     const isTeam = person.role === "team";
     await setCapabilities(ctx.db, {
       ...base,
@@ -313,7 +313,7 @@ export async function savePersonAccess(
     });
     const sites = await listSites(ctx.db, {
       organisationId: ctx.organisationId,
-      projectId: i.projectId,
+      companyId: i.companyId,
       includeArchived: true,
     });
     for (const site of sites) {

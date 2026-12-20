@@ -65,7 +65,7 @@ function shell(over: Partial<EditorShellProps> = {}) {
       sectionCss={sectionCss}
       comments={{
         threads,
-        projectId: "p1",
+        companyId: "p1",
         shownVersion: 1,
         actions: { resolve, reply },
       }}
@@ -198,7 +198,7 @@ describe("the comments strip", () => {
     shell({
       comments: {
         threads: [thread({ id: "g", sectionId: "gone" })],
-        projectId: "p1",
+        companyId: "p1",
         shownVersion: 1,
         actions: { resolve, reply },
       },
@@ -214,7 +214,7 @@ describe("the comments strip", () => {
       fireEvent.click(within(card()).getByRole("button", { name: "Resolve" }));
     });
     expect(resolve).toHaveBeenCalledWith({
-      projectId: "p1",
+      companyId: "p1",
       commentId: "c2",
       resolved: true,
     });
@@ -250,7 +250,7 @@ describe("the comments strip", () => {
       );
     });
     expect(reply).toHaveBeenCalledWith({
-      projectId: "p1",
+      companyId: "p1",
       parentId: "c1",
       body: "Done, check it",
     });
@@ -266,7 +266,7 @@ describe("the comments strip", () => {
     shell({
       comments: {
         threads: [],
-        projectId: "p1",
+        companyId: "p1",
         shownVersion: 1,
         actions: { resolve, reply },
       },

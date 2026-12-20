@@ -31,13 +31,13 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 /**
- * Exporting a project's sites (P9.8b): who may, the check that warns before a
+ * Exporting a company's sites (P9.8b): who may, the check that warns before a
  * download, and the history. What a person may do is the server's answer
  * (`ExportStatus`), never worked out here; every action is checked again by
  * the server and the database.
  */
 export function ExportPanel({
-  projectId,
+  companyId,
   role,
   sites,
   status,
@@ -45,7 +45,7 @@ export function ExportPanel({
   actions,
   initialSiteId,
 }: {
-  projectId: string;
+  companyId: string;
   role: Role;
   sites: { id: string; name: string }[];
   status: ExportStatus;
@@ -93,7 +93,7 @@ export function ExportPanel({
     setChecked(null);
     start(async () => {
       const out = await (actions.check ?? checkExportRequest)({
-        projectId,
+        companyId,
         siteId: site.id,
       });
       setChecked(out);
@@ -149,8 +149,8 @@ export function ExportPanel({
               onClick={() =>
                 step(() =>
                   status.access === "open"
-                    ? actions.close({ projectId })
-                    : actions.open({ projectId }),
+                    ? actions.close({ companyId })
+                    : actions.open({ companyId }),
                 )
               }
             >
@@ -185,7 +185,7 @@ export function ExportPanel({
                       setError(EXPORT.fieldRequired(EXPORT.fields.declineNote));
                       return;
                     }
-                    step(() => actions.decline({ projectId, note }));
+                    step(() => actions.decline({ companyId, note }));
                   }}
                 >
                   {EXPORT.buttons.decline}
@@ -194,7 +194,7 @@ export function ExportPanel({
                   type="button"
                   className={authStyles.secondaryButton}
                   disabled={pending}
-                  onClick={() => step(() => actions.fulfil({ projectId }))}
+                  onClick={() => step(() => actions.fulfil({ companyId }))}
                 >
                   {EXPORT.buttons.fulfil}
                 </button>
@@ -211,7 +211,7 @@ export function ExportPanel({
             event.preventDefault();
             step(() =>
               actions.request({
-                projectId,
+                companyId,
                 note: requestNote.trim() || null,
               }),
             );
@@ -300,7 +300,7 @@ export function ExportPanel({
           ) : null}
           <p className={authStyles.hint}>{EXPORT.summary.layout}</p>
           <form method="post" action={DOWNLOAD_PATH}>
-            <input type="hidden" name="projectId" value={projectId} />
+            <input type="hidden" name="companyId" value={companyId} />
             <input type="hidden" name="siteId" value={site.id} />
             <button type="submit" className={authStyles.primaryButton}>
               {EXPORT.buttons.download}

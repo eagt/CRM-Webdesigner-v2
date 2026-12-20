@@ -10,7 +10,7 @@ import { createSessionClient } from "@/crm/auth/session";
  * and the person then chooses a password. Only `invite` is accepted, and the
  * place to go next is fixed, so nothing in the address decides where a person
  * lands (the one exception, P5.9: a client's link may carry the path of their
- * project's questionnaire, and nothing else). A link that does not work goes to sign-in with a fixed notice.
+ * company's questionnaire, and nothing else). A link that does not work goes to sign-in with a fixed notice.
  *
  * A link opened by a mail or chat scanner is spent by the scan. Invitations
  * are passed on by hand, not by email, so this is rare; the person asks for a
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     token_hash: tokenHash,
   });
   if (error) return failed();
-  // A client invited to a project carries on to its questionnaire once they
+  // A client invited to a company carries on to its questionnaire once they
   // have a password. Only that one path is accepted; anything else is ignored.
   const next = searchParams.get("next");
   const target = new URL("/auth/set-password", request.url);

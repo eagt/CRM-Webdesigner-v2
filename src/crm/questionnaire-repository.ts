@@ -50,7 +50,7 @@ export async function createSiteFromAnswers(
   db: Db,
   input: {
     organisationId: string;
-    projectId: string;
+    companyId: string;
     authorId: string;
     answers: unknown;
     /** For tests. Defaults to the current time. */
@@ -66,7 +66,7 @@ export async function createSiteFromAnswers(
   });
   return createSite(db, {
     organisationId: input.organisationId,
-    projectId: input.projectId,
+    companyId: input.companyId,
     authorId: input.authorId,
     spec,
     changeSummary: "Created from the questionnaire",

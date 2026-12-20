@@ -107,9 +107,9 @@ const fontSchema = z
         path: z
           .string()
           .max(500)
-          // With the project since X.3c; files stored before it have none.
+          // With the company since X.3c; files stored before it have none.
           .regex(
-            /^org\/[0-9a-f-]{36}\/(?:project\/[0-9a-f-]{36}\/)?[0-9a-f-]{36}\/[a-z0-9-]+\.woff2$/,
+            /^org\/[0-9a-f-]{36}\/(?:company\/[0-9a-f-]{36}\/)?[0-9a-f-]{36}\/[a-z0-9-]+\.woff2$/,
           ),
         url: z.url().max(2048),
         licenceNote: z.string().trim().min(1).max(1000),

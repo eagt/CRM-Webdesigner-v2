@@ -12,7 +12,7 @@ export function NoCompanyNotice({ code }: { code: NoCompany }) {
       <p>{NO_COMPANY.body[code]}</p>
       {code === "no_company" ? (
         <p>
-          <Link className={authStyles.link} href="/projects">
+          <Link className={authStyles.link} href="/companies">
             {NO_COMPANY.create}
           </Link>
         </p>

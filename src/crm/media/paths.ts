@@ -1,12 +1,12 @@
 /**
  * Where a media file lives in storage (P4.4, X.3c). A new file's name is
- * `org/<organisation_id>/project/<project_id>/...`, which is what the storage
- * policies scope by (`media_object_org` and `media_object_project` in the
+ * `org/<organisation_id>/company/<company_id>/...`, which is what the storage
+ * policies scope by (`media_object_org` and `media_object_company` in the
  * migrations). This is the app's copy of that rule.
  *
- * Files stored before X.3c are `org/<organisation_id>/<unique>/...` and keep
- * those names, because saved versions hold their addresses. They are valid
- * names of their organisation and of no project; nothing new is put there.
+ * A file stored under an older name, `org/<organisation_id>/<unique>/...`, is a
+ * valid name of its organisation and of no company. Only an administrator of the
+ * organisation reaches it through the API; nothing new is put there (X.30).
  */
 
 export const MEDIA_BUCKET = "media";
@@ -23,14 +23,14 @@ export function orgPrefix(organisationId: string): string | null {
     : null;
 }
 
-/** `org/<org>/project/<project>/`, or `null` when either id is not a lowercase UUID. */
-export function projectPrefix(
+/** `org/<org>/company/<company>/`, or `null` when either id is not a lowercase UUID. */
+export function companyPrefix(
   organisationId: string,
-  projectId: string,
+  companyId: string,
 ): string | null {
   const prefix = orgPrefix(organisationId);
-  return prefix && new RegExp(`^${UUID}$`).test(projectId)
-    ? `${prefix}project/${projectId}/`
+  return prefix && new RegExp(`^${UUID}$`).test(companyId)
+    ? `${prefix}company/${companyId}/`
     : null;
 }
 
@@ -47,13 +47,13 @@ export function orgOfPath(path: string): string | null {
 export const isOrgPath = (organisationId: string, path: string): boolean =>
   orgOfPath(path) === organisationId;
 
-/** True when `path` is a valid name of a file of this project of this organisation. */
-export function isProjectPath(
+/** True when `path` is a valid name of a file of this company of this organisation. */
+export function isCompanyPath(
   organisationId: string,
-  projectId: string,
+  companyId: string,
   path: string,
 ): boolean {
-  const prefix = projectPrefix(organisationId, projectId);
+  const prefix = companyPrefix(organisationId, companyId);
   return (
     prefix !== null &&
     path.startsWith(prefix) &&
@@ -88,8 +88,8 @@ export function safeStem(fileName: string): string {
 
 export interface PathRequest {
   organisationId: string;
-  /** The project (company) the file is for. */
-  projectId: string;
+  /** The company (company) the file is for. */
+  companyId: string;
   /** The browser's file name; only a cleaned version of it is used. */
   fileName: string;
   contentType: string;
@@ -100,24 +100,24 @@ export interface PathRequest {
 }
 
 /**
- * `org/<id>/project/<project>/<unique>/<stem>[-<width>w].<ext>`. The extension
+ * `org/<id>/company/<company>/<unique>/<stem>[-<width>w].<ext>`. The extension
  * comes from the checked content type, never from the file name. Returns
  * `null` for an id, type or unique value that cannot make a valid name.
  */
 export function buildMediaPath(request: PathRequest): string | null {
-  const prefix = projectPrefix(request.organisationId, request.projectId);
+  const prefix = companyPrefix(request.organisationId, request.companyId);
   const extension = EXTENSION[request.contentType];
   if (!prefix || !extension || !/^[0-9a-f-]{8,64}$/.test(request.unique)) {
     return null;
   }
   const suffix = request.width ? `-${request.width}w` : "";
   const path = `${prefix}${request.unique}/${safeStem(request.fileName)}${suffix}.${extension}`;
-  return isProjectPath(request.organisationId, request.projectId, path)
+  return isCompanyPath(request.organisationId, request.companyId, path)
     ? path
     : null;
 }
 
-/** The public address of a stored file. `apiUrl` is the project's API address. */
+/** The public address of a stored file. `apiUrl` is the company's API address. */
 export function publicUrl(apiUrl: string, path: string): string {
   return `${apiUrl.replace(/\/+$/, "")}/storage/v1/object/public/${MEDIA_BUCKET}/${path}`;
 }

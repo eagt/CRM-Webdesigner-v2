@@ -29,7 +29,7 @@ export interface EditorWithUploadsProps extends Omit<
    */
   comments?: {
     threads: CommentThread[];
-    projectId: string;
+    companyId: string;
     shownVersion: number;
   } | null;
   /**

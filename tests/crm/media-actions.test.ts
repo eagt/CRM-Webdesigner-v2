@@ -14,7 +14,7 @@ vi.mock("@/crm/media/uploads", () => ({
 
 const { prepareMediaUploadAction } = await import("@/crm/media/actions");
 
-const actor = { organisationId: "o", projectId: "p", authorId: "u" };
+const actor = { organisationId: "o", companyId: "p", authorId: "u" };
 const request = {
   kind: "image" as const,
   files: [{ name: "a.png", size: 1, type: "image/png" }],
@@ -30,8 +30,8 @@ beforeEach(() => {
 describe("prepareMediaUploadAction", () => {
   it.each([
     ["a site", { siteId: "s" }],
-    ["a project", { projectId: "p2" }],
-    ["the person's own project", null],
+    ["a company", { companyId: "p2" }],
+    ["the person's own company", null],
   ])("passes %s to the server check", async (_label, target) => {
     await prepareMediaUploadAction(target, request);
     expect(prepareUploads).toHaveBeenCalledWith(

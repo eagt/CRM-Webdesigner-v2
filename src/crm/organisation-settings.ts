@@ -41,7 +41,7 @@ const noControlCharacters = (value: string) => !CONTROL_CHARACTERS.test(value);
 export const featuresSchema = z.strictObject({
   /**
    * Whether clients may edit text fields at all. This is the organisation-wide
-   * switch; the brief makes the edit itself opt-in per project (P5), and an
+   * switch; the brief makes the edit itself opt-in per company (P5), and an
    * edit still goes to a pending state for a team member to approve.
    */
   clientTextEdits: z.boolean(),

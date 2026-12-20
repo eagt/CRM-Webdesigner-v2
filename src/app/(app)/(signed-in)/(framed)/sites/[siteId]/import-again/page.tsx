@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { projectHref } from "@/crm/portal/links";
+import { companyHref } from "@/crm/portal/links";
 import styles from "@/crm/questionnaire/questionnaire.module.css";
 import {
   importSiteAgainAction,
@@ -40,7 +40,7 @@ async function ImportAgain({
   params: PageProps<"/sites/[siteId]/import-again">["params"];
 }) {
   const { siteId } = await params;
-  const { spec, version, projectId } = await loadStoredSite(siteId);
+  const { spec, version, companyId } = await loadStoredSite(siteId);
   const address = readSourceUrl(spec.source);
   if (!address) notFound();
   return (
@@ -48,7 +48,7 @@ async function ImportAgain({
       siteId={siteId}
       baseVersion={version}
       address={address}
-      backHref={projectHref(projectId)}
+      backHref={companyHref(companyId)}
       read={readSiteAgainAction}
       run={importSiteAgainAction}
     />

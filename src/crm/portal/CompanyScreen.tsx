@@ -1,8 +1,8 @@
 import Link from "next/link";
 import authStyles from "../auth/auth.module.css";
 import styles from "./portal.module.css";
-import { projectHref } from "./links";
-import type { ProjectViewOutcome } from "./projects";
+import { companyHref } from "./links";
+import type { CompanyViewOutcome } from "./companies";
 import { readSourceUrl } from "@/spec";
 import { siteIsWritten } from "../generation/outcome";
 import { SiteReview } from "../review/SiteReview";
@@ -14,7 +14,7 @@ import {
 } from "../review/ReviewStatusPanel";
 import type { ReviewStatus } from "../review/review-state";
 import { NotesPanel } from "../review/NotesPanel";
-import type { AddNoteOutcome, ProjectNote } from "../review/notes";
+import type { AddNoteOutcome, CompanyNote } from "../review/notes";
 import { FeedPanel } from "../review/FeedPanel";
 import type { FeedItem } from "../review/feed";
 import type { Role } from "@/crm/auth/membership";
@@ -23,12 +23,12 @@ import { SitePreview } from "./SitePreview";
 import { SiteTabs } from "./SiteTabs";
 import { PORTAL } from "./strings";
 
-export interface ProjectScreenProps {
-  outcome: ProjectViewOutcome;
+export interface CompanyScreenProps {
+  outcome: CompanyViewOutcome;
   /** The page asked for in the address (`""`: the home page). */
   page: string;
   sectionCss: readonly string[];
-  /** Whether the viewer can open the questionnaire (a project with no site yet). */
+  /** Whether the viewer can open the questionnaire (a company with no site yet). */
   questionnaireHref?: string;
   /**
    * Who is looking. The team and the administrator get the company's and the
@@ -48,15 +48,15 @@ export interface ProjectScreenProps {
     viewerId: string;
     actions: ReviewStateActions;
   };
-  /** The project's notes (P6.3). Shown with or without a site. */
+  /** The company's notes (P6.3). Shown with or without a site. */
   notes?: {
-    notes: ProjectNote[];
+    notes: CompanyNote[];
     viewerId: string;
     add: (request: unknown) => Promise<AddNoteOutcome>;
   };
-  /** What happened on the project (P6.6). Shown with or without a site. */
+  /** What happened on the company (P6.6). Shown with or without a site. */
   feed?: { items: FeedItem[]; viewerId: string };
-  /** More screens for the project (review states, the feed) go here. */
+  /** More screens for the company (review states, the feed) go here. */
   children?: React.ReactNode;
 }
 
@@ -71,8 +71,8 @@ function when(iso: string): string {
   return Number.isNaN(date.getTime()) ? "" : `${dateFormat.format(date)} UTC`;
 }
 
-/** One project: its sites, the selected site's preview and its version history (P6.1, X.25). */
-export function ProjectScreen({
+/** One company: its sites, the selected site's preview and its version history (P6.1, X.25). */
+export function CompanyScreen({
   outcome,
   page,
   sectionCss,
@@ -83,7 +83,7 @@ export function ProjectScreen({
   notes,
   feed,
   children,
-}: ProjectScreenProps) {
+}: CompanyScreenProps) {
   if (!outcome.ok) {
     return (
       <p role="alert" className={authStyles.error}>
@@ -91,10 +91,10 @@ export function ProjectScreen({
       </p>
     );
   }
-  const { project, site, sites } = outcome;
+  const { company, site, sites } = outcome;
   const notesBlock = notes ? (
     <NotesPanel
-      projectId={project.id}
+      companyId={company.id}
       notes={notes.notes}
       viewerId={notes.viewerId}
       add={notes.add}
@@ -106,8 +106,8 @@ export function ProjectScreen({
   if (!site) {
     return (
       <>
-        <CompanyHeader project={project} role={role} />
-        <SiteTabs projectId={project.id} sites={sites} role={role} />
+        <CompanyHeader company={company} role={role} />
+        <SiteTabs companyId={company.id} sites={sites} role={role} />
         <p className={authStyles.intro}>{PORTAL.noSite}</p>
         {questionnaireHref ? (
           <Link href={questionnaireHref} className={authStyles.link}>
@@ -132,15 +132,15 @@ export function ProjectScreen({
   const pages = site.spec.pages.map((p) => ({
     slug: p.slug,
     title: p.title,
-    href: projectHref(project.id, choice({ page: p.slug || undefined })),
+    href: companyHref(company.id, choice({ page: p.slug || undefined })),
   }));
   const isOld = site.shownVersion !== site.latestVersion;
   const siteNumber = sites.findIndex((s) => s.id === site.id) + 1;
   return (
     <>
-      <CompanyHeader project={project} siteId={site.id} role={role} />
+      <CompanyHeader company={company} siteId={site.id} role={role} />
       <SiteTabs
-        projectId={project.id}
+        companyId={company.id}
         sites={sites}
         selectedId={site.id}
         role={role}
@@ -193,7 +193,7 @@ export function ProjectScreen({
         <p role="status" className={styles.oldNotice}>
           {PORTAL.viewingOld(site.shownVersion, site.latestVersion)}{" "}
           <Link
-            href={projectHref(project.id, {
+            href={companyHref(company.id, {
               site: sites.length > 1 ? site.id : undefined,
               page: page || undefined,
             })}
@@ -205,7 +205,7 @@ export function ProjectScreen({
       ) : null}
       {reviewState ? (
         <ReviewStatusPanel
-          projectId={project.id}
+          companyId={company.id}
           siteId={site.id}
           status={reviewState.status}
           shownVersion={site.shownVersion}
@@ -220,7 +220,7 @@ export function ProjectScreen({
         </h2>
         {review ? (
           <SiteReview
-            projectId={project.id}
+            companyId={company.id}
             siteId={site.id}
             spec={site.spec}
             slug={page}
@@ -268,7 +268,7 @@ export function ProjectScreen({
                     <span>{PORTAL.showing}</span>
                   ) : (
                     <Link
-                      href={projectHref(project.id, {
+                      href={companyHref(company.id, {
                         site: sites.length > 1 ? site.id : undefined,
                         version:
                           entry.version === site.latestVersion

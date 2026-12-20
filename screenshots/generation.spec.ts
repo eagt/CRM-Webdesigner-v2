@@ -3,7 +3,7 @@ import { blockOtherHosts } from "../e2e/support/questionnaire";
 
 /**
  * P3.6: the states of the generation screen at every width (one Playwright
- * project each, `screenshots/widths.ts`): working, failed three ways, done, done
+ * company each, `screenshots/widths.ts`): working, failed three ways, done, done
  * with a warning, and the question before writing the whole site again. The
  * states are fixed data on `/dev/generation/<state>` (no server, no AI). The
  * ready state is the questionnaire's completion page (`questionnaire.spec.ts`).

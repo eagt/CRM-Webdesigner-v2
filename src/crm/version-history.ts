@@ -88,7 +88,7 @@ function failure(error: unknown): HistoryFailure {
 
 /**
  * May this person see the site's history (P5.5)? An administrator, or a team
- * member or client assigned to its project. A site that is not found is left to
+ * member or client assigned to its company. A site that is not found is left to
  * the read, which says `not-found`.
  */
 async function mayView(
@@ -184,7 +184,7 @@ export async function restoreVersionFor(
   if (!parsed.success) return { ok: false, reason: "invalid" };
   try {
     // Restoring is its own right (P5.5): an administrator, or a team member on
-    // the project who was given it.
+    // the company who was given it.
     const loaded = await loadSaveRights(actor.db, {
       organisationId: actor.organisationId,
       siteId: parsed.data.siteId,

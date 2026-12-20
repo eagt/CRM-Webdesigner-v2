@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getProjectAccess } from "@/crm/access";
+import { getCompanyAccess } from "@/crm/access";
 import {
   AdminError,
   ProviderFormError,
@@ -38,8 +38,8 @@ const env = { [ENCRYPTION_SECRET_ENV]: randomBytes(32).toString("base64") };
 
 let org: string;
 let otherOrg: string;
-let projectA: string;
-let projectB: string;
+let companyA: string;
+let companyB: string;
 let siteA: string;
 const run = randomUUID().slice(0, 8);
 const ids = {} as Record<
@@ -66,11 +66,11 @@ beforeAll(async () => {
   await fixtures.member(org, ids.mate, "team");
   await fixtures.member(org, ids.client, "client");
   await fixtures.member(otherOrg, ids.foreign, "admin");
-  projectA = await fixtures.project(org);
-  projectB = await fixtures.project(org);
+  companyA = await fixtures.company(org);
+  companyB = await fixtures.company(org);
   const site = await createSite(db, {
     organisationId: org,
-    projectId: projectA,
+    companyId: companyA,
     spec: structuredClone(studio),
     authorId: ids.boss,
   });
@@ -142,7 +142,7 @@ describe("people", () => {
   it("refuses to make a person who may delete a client", async () => {
     await savePersonAccess(ctx, {
       userId: ids.mate,
-      projectId: projectA,
+      companyId: companyA,
       assigned: true,
       capabilities: ["delete"],
       limits: {},
@@ -152,7 +152,7 @@ describe("people", () => {
     ).toBe("has_delete_right");
     await savePersonAccess(ctx, {
       userId: ids.mate,
-      projectId: projectA,
+      companyId: companyA,
       assigned: false,
       capabilities: [],
       limits: {},
@@ -163,12 +163,12 @@ describe("people", () => {
 });
 
 describe("a person's access", () => {
-  const access = (userId: string, projectId = projectA) =>
-    getProjectAccess(db, { organisationId: org, projectId, userId });
+  const access = (userId: string, companyId = companyA) =>
+    getCompanyAccess(db, { organisationId: org, companyId, userId });
 
-  it("puts a team member on a project with exact rights and a section limit, then changes and removes them", async () => {
+  it("puts a team member on a company with exact rights and a section limit, then changes and removes them", async () => {
     const view0 = await loadPersonAccess(ctx, ids.mate);
-    const a0 = view0.projects.find((p) => p.projectId === projectA)!;
+    const a0 = view0.companies.find((p) => p.companyId === companyA)!;
     expect(a0).toMatchObject({ assigned: false, capabilities: [] });
     const site0 = a0.sites.find((s) => s.siteId === siteA)!;
     expect(site0.name).toBe("Studio North");
@@ -178,7 +178,7 @@ describe("a person's access", () => {
 
     await savePersonAccess(ctx, {
       userId: ids.mate,
-      projectId: projectA,
+      companyId: companyA,
       assigned: true,
       capabilities: ["publish", "restore"],
       limits: { [siteA]: [sectionId] },
@@ -188,8 +188,8 @@ describe("a person's access", () => {
       capabilities: ["publish", "restore"],
       sectionGrants: { [siteA]: [sectionId] },
     });
-    const seen = (await loadPersonAccess(ctx, ids.mate)).projects.find(
-      (p) => p.projectId === projectA,
+    const seen = (await loadPersonAccess(ctx, ids.mate)).companies.find(
+      (p) => p.companyId === companyA,
     )!;
     expect(seen.assigned).toBe(true);
     expect(seen.sites[0].limit).toEqual([sectionId]);
@@ -197,7 +197,7 @@ describe("a person's access", () => {
     // Change: other rights, no limit.
     await savePersonAccess(ctx, {
       userId: ids.mate,
-      projectId: projectA,
+      companyId: companyA,
       assigned: true,
       capabilities: ["add_reorder"],
       limits: {},
@@ -207,13 +207,13 @@ describe("a person's access", () => {
       sectionGrants: {},
     });
 
-    // Another project is separate.
-    expect(await access(ids.mate, projectB)).toMatchObject({ assigned: false });
+    // Another company is separate.
+    expect(await access(ids.mate, companyB)).toMatchObject({ assigned: false });
 
-    // Off the project: rights and limits go with it.
+    // Off the company: rights and limits go with it.
     await savePersonAccess(ctx, {
       userId: ids.mate,
-      projectId: projectA,
+      companyId: companyA,
       assigned: false,
       capabilities: ["publish"],
       limits: {},
@@ -229,7 +229,7 @@ describe("a person's access", () => {
   it("gives a client the assignment only: no rights, no limits", async () => {
     await savePersonAccess(ctx, {
       userId: ids.client,
-      projectId: projectA,
+      companyId: companyA,
       assigned: true,
       capabilities: ["delete", "publish"],
       limits: { [siteA]: ["x"] },
@@ -244,7 +244,7 @@ describe("a person's access", () => {
 
   it("has nothing to set for an administrator, and refuses what does not belong to this organisation", async () => {
     const base = {
-      projectId: projectA,
+      companyId: companyA,
       assigned: true,
       capabilities: [],
       limits: {},
@@ -255,13 +255,13 @@ describe("a person's access", () => {
     expect(
       await code(savePersonAccess(ctx, { ...base, userId: ids.foreign })),
     ).toBe("not_found");
-    const foreignProject = await fixtures.project(otherOrg);
+    const foreignCompany = await fixtures.company(otherOrg);
     expect(
       await code(
         savePersonAccess(ctx, {
           ...base,
           userId: ids.mate,
-          projectId: foreignProject,
+          companyId: foreignCompany,
         }),
       ),
     ).toBe("failed");
@@ -274,11 +274,11 @@ describe("a person's access", () => {
         }),
       ),
     ).toBe("invalid");
-    // Nothing was granted on the other organisation's project.
+    // Nothing was granted on the other organisation's company.
     const { rows } = await withPg((pg) =>
       pg.query(
-        "select count(*)::int as n from public.project_assignments where project_id = $1",
-        [foreignProject],
+        "select count(*)::int as n from public.company_assignments where company_id = $1",
+        [foreignCompany],
       ),
     );
     expect(rows[0].n).toBe(0);

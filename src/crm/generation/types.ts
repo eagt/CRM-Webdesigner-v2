@@ -87,7 +87,7 @@ export const FAILURE_CODES = [
   "no_company",
   /** The same, for a client, who has to ask an administrator. */
   "no_company_client",
-  /** The person may not start AI writing here: a client, or a team member not on the project (P5.10). */
+  /** The person may not start AI writing here: a client, or a team member not on the company (P5.10). */
   "not_allowed",
   /** `ANTHROPIC_API_KEY` is not set. */
   "ai_not_set_up",

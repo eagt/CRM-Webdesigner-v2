@@ -33,7 +33,7 @@ export async function SignedInShell({ children }: { children: ReactNode }) {
             Account
           </Link>
           {membership?.role === "client" ? null : (
-            <Link href="/projects" className={styles.link}>
+            <Link href="/companies" className={styles.link}>
               Companies
             </Link>
           )}

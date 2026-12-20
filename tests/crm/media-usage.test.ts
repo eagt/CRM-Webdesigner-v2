@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { orgStorageUsage } from "@/crm/media/uploads";
 
 // X.3c: the organisation's 1 GB is counted over both layouts: files under a
-// project, and files stored before files had a project in their name.
+// company, and files stored before files had a company in their name.
 
 const ORG = "00000000-0000-4000-8000-00000000000a";
 const A = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -48,12 +48,12 @@ describe("orgStorageUsage", () => {
     ).toBe(7);
   });
 
-  it("counts the files of every project, with the older ones", async () => {
+  it("counts the files of every company, with the older ones", async () => {
     const db = fakeDb({
       [`org/${ORG}/u1/a.png`]: 7,
-      [`org/${ORG}/project/${A}/u2/b.png`]: 11,
-      [`org/${ORG}/project/${A}/u2/b-480w.webp`]: 13,
-      [`org/${ORG}/project/${B}/u3/font.woff2`]: 17,
+      [`org/${ORG}/company/${A}/u2/b.png`]: 11,
+      [`org/${ORG}/company/${A}/u2/b-480w.webp`]: 13,
+      [`org/${ORG}/company/${B}/u3/font.woff2`]: 17,
     });
     expect(await orgStorageUsage(db, ORG)).toBe(48);
   });
@@ -61,7 +61,7 @@ describe("orgStorageUsage", () => {
   it("reads a folder with more than one page of entries", async () => {
     const files: Record<string, number> = {};
     for (let i = 0; i < 230; i++)
-      files[`org/${ORG}/project/${A}/u${i}/a.png`] = 1;
+      files[`org/${ORG}/company/${A}/u${i}/a.png`] = 1;
     expect(await orgStorageUsage(fakeDb(files), ORG)).toBe(230);
   });
 });

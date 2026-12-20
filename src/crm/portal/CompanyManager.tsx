@@ -6,22 +6,22 @@ import Link from "next/link";
 import authStyles from "../auth/auth.module.css";
 import styles from "./portal.module.css";
 import { companyAction } from "./company-actions";
-import { projectHref } from "./links";
-import type { PortalProject } from "./projects";
+import { companyHref } from "./links";
+import type { PortalCompany } from "./companies";
 import { PORTAL } from "./strings";
 
 const T = PORTAL.company;
 
 type Dialog =
   | { operation: "create" }
-  | { operation: "rename" | "delete"; project: PortalProject };
+  | { operation: "rename" | "delete"; company: PortalCompany };
 
 export function CompanyManager({
-  projects,
+  companies,
   deleted,
 }: {
-  projects: PortalProject[];
-  deleted: PortalProject[];
+  companies: PortalCompany[];
+  deleted: PortalCompany[];
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -40,7 +40,7 @@ export function CompanyManager({
   }, [dialog]);
   function open(value: Dialog) {
     setError("");
-    setName(value.operation === "rename" ? value.project.name : "");
+    setName(value.operation === "rename" ? value.company.name : "");
     setDialog(value);
   }
   // Closing through the dialog lets the browser return focus to the button
@@ -56,11 +56,11 @@ export function CompanyManager({
     try {
       const result = await companyAction({
         operation: dialog.operation,
-        projectId:
-          dialog.operation === "create" ? undefined : dialog.project.id,
+        companyId:
+          dialog.operation === "create" ? undefined : dialog.company.id,
         name,
         previousName:
-          dialog.operation === "rename" ? dialog.project.name : undefined,
+          dialog.operation === "rename" ? dialog.company.name : undefined,
       });
       if (!result.ok) {
         setError(result.error);
@@ -83,16 +83,16 @@ export function CompanyManager({
       setBusy(false);
     }
   }
-  async function restore(project: PortalProject) {
+  async function restore(company: PortalCompany) {
     if (busy) return;
     setBusy(true);
     setStatus("");
     try {
       const result = await companyAction({
         operation: "restore",
-        projectId: project.id,
+        companyId: company.id,
       });
-      setStatus(result.ok ? T.restored(project.name) : result.error);
+      setStatus(result.ok ? T.restored(company.name) : result.error);
       if (result.ok) {
         router.refresh();
         headingRef.current?.focus();
@@ -117,30 +117,30 @@ export function CompanyManager({
       <h2 ref={headingRef} tabIndex={-1} className={styles.heading}>
         {PORTAL.listTitle}
       </h2>
-      {projects.length === 0 ? (
+      {companies.length === 0 ? (
         <p>{T.none}</p>
       ) : (
-        <ul className={styles.projectList}>
-          {projects.map((project) => (
-            <li className={styles.projectItem} key={project.id}>
+        <ul className={styles.companyList}>
+          {companies.map((company) => (
+            <li className={styles.companyItem} key={company.id}>
               <Link
                 className={authStyles.link}
-                href={projectHref(project.id)}
-                aria-label={PORTAL.open(project.name)}
+                href={companyHref(company.id)}
+                aria-label={PORTAL.open(company.name)}
               >
-                {project.name}
+                {company.name}
               </Link>
               <button
                 className={authStyles.secondaryButton}
-                aria-label={T.editLabel(project.name)}
-                onClick={() => open({ operation: "rename", project })}
+                aria-label={T.editLabel(company.name)}
+                onClick={() => open({ operation: "rename", company })}
               >
                 {T.edit}
               </button>
               <button
                 className={authStyles.secondaryButton}
-                aria-label={T.deleteLabel(project.name)}
-                onClick={() => open({ operation: "delete", project })}
+                aria-label={T.deleteLabel(company.name)}
+                onClick={() => open({ operation: "delete", company })}
               >
                 {T.delete}
               </button>
@@ -152,15 +152,15 @@ export function CompanyManager({
       {deleted.length === 0 ? (
         <p>{T.noneDeleted}</p>
       ) : (
-        <ul className={styles.projectList}>
-          {deleted.map((project) => (
-            <li className={styles.projectItem} key={project.id}>
-              <span>{project.name}</span>
+        <ul className={styles.companyList}>
+          {deleted.map((company) => (
+            <li className={styles.companyItem} key={company.id}>
+              <span>{company.name}</span>
               <button
                 className={authStyles.secondaryButton}
                 disabled={busy}
-                aria-label={T.restoreLabel(project.name)}
-                onClick={() => restore(project)}
+                aria-label={T.restoreLabel(company.name)}
+                onClick={() => restore(company)}
               >
                 {T.restore}
               </button>
@@ -182,7 +182,7 @@ export function CompanyManager({
               ? T.createTitle
               : dialog.operation === "rename"
                 ? T.editTitle
-                : T.deleteTitle(dialog.project.name)}
+                : T.deleteTitle(dialog.company.name)}
           </h2>
           {dialog.operation === "delete" && <p>{T.deleteWarning}</p>}
           <form
@@ -218,7 +218,7 @@ export function CompanyManager({
                 disabled={
                   busy ||
                   (dialog.operation === "delete" &&
-                    name !== dialog.project.name)
+                    name !== dialog.company.name)
                 }
               >
                 {busy

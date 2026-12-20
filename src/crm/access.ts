@@ -4,22 +4,22 @@ import type { Database } from "@/types/database.types";
 import type { Role } from "./auth/membership";
 
 /**
- * Who works on which project and what else they may do there (P5.2). This is
+ * Who works on which company and what else they may do there (P5.2). This is
  * the data and its writes only: nothing here decides access. The policies
  * that read it are P5.3, the section check on save is P5.5, the screens are
  * P5.6. Server code only: with no policies yet, only a `service_role` client
  * can reach the tables.
  *
  * The rules the tables hold (`20261128210000_access_model.sql`):
- * - a person is assigned to a project of an organisation they are a member of;
- * - admins need no assignment (an admin has every project), so a row for one
+ * - a person is assigned to a company of an organisation they are a member of;
+ * - admins need no assignment (an admin has every company), so a row for one
  *   means nothing;
- * - a capability is a right beyond editing content, held per project;
+ * - a capability is a right beyond editing content, held per company;
  * - a person with NO section grants on a site may edit all of its sections;
  *   with ANY, only the listed ones.
  */
 
-/** The rights a team member can be given on a project (the brief's "if granted" rows). */
+/** The rights a team member can be given on a company (the brief's "if granted" rows). */
 export const CAPABILITIES = [
   "design_tokens",
   "add_reorder",
@@ -42,7 +42,7 @@ export type AccessErrorCode =
   | "invalid"
   | "not_a_member"
   | "not_assigned"
-  | "wrong_project"
+  | "wrong_company"
   | "client_cannot_delete"
   | "query_failed";
 
@@ -82,49 +82,49 @@ function fail(
 
 const assignInput = z.object({
   organisationId: uuid,
-  projectId: uuid,
+  companyId: uuid,
   userId: uuid,
   assignedBy: uuid.nullable().optional(),
 });
 
 /**
- * Put a member of the organisation on a project. Repeating it changes nothing.
+ * Put a member of the organisation on a company. Repeating it changes nothing.
  * `not_a_member` when the person has no membership in the organisation,
- * `wrong_project` when the project is not the organisation's.
+ * `wrong_company` when the company is not the organisation's.
  */
-export async function assignToProject(
+export async function assignToCompany(
   db: Db,
   input: z.input<typeof assignInput>,
 ): Promise<void> {
   const i = parse(assignInput, input, "The assignment");
-  const { error } = await db.from("project_assignments").upsert(
+  const { error } = await db.from("company_assignments").upsert(
     {
       organisation_id: i.organisationId,
-      project_id: i.projectId,
+      company_id: i.companyId,
       user_id: i.userId,
       assigned_by: i.assignedBy ?? null,
     },
-    { onConflict: "project_id,user_id", ignoreDuplicates: true },
+    { onConflict: "company_id,user_id", ignoreDuplicates: true },
   );
   if (error) {
     // Two foreign keys can refuse: tell them apart by their name.
-    const wrongProject = error.message.includes("same_organisation");
-    fail(error, wrongProject ? "wrong_project" : "not_a_member", "Assigning");
+    const wrongCompany = error.message.includes("same_organisation");
+    fail(error, wrongCompany ? "wrong_company" : "not_a_member", "Assigning");
   }
 }
 
 /**
- * Take a person off a project, and their capability and section grants there
+ * Take a person off a company, and their capability and section grants there
  * with it. The grants go first (no foreign key cascades), so a failure in
  * between leaves them assigned with fewer rights, never grants without an
  * assignment.
  */
-export async function removeFromProject(
+export async function removeFromCompany(
   db: Db,
-  input: { projectId: string; userId: string },
+  input: { companyId: string; userId: string },
 ): Promise<void> {
   const i = parse(
-    z.object({ projectId: uuid, userId: uuid }),
+    z.object({ companyId: uuid, userId: uuid }),
     input,
     "The assignment",
   );
@@ -132,30 +132,30 @@ export async function removeFromProject(
     const { error } = await db
       .from(table)
       .delete()
-      .eq("project_id", i.projectId)
+      .eq("company_id", i.companyId)
       .eq("user_id", i.userId);
     if (error) fail(error, "query_failed", "Removing grants");
   }
   const { error } = await db
-    .from("project_assignments")
+    .from("company_assignments")
     .delete()
-    .eq("project_id", i.projectId)
+    .eq("company_id", i.companyId)
     .eq("user_id", i.userId);
   if (error) fail(error, "query_failed", "Removing the assignment");
 }
 
 const capabilitiesInput = z.object({
   organisationId: uuid,
-  projectId: uuid,
+  companyId: uuid,
   userId: uuid,
   capabilities: z.array(capabilitySchema).max(CAPABILITIES.length),
   grantedBy: uuid.nullable().optional(),
 });
 
 /**
- * Set exactly which capabilities a person holds on a project: the ones listed
+ * Set exactly which capabilities a person holds on a company: the ones listed
  * are kept or added, the rest are taken away. `not_assigned` when they are not
- * on the project. A client can never hold `delete` (`client_cannot_delete`).
+ * on the company. A client can never hold `delete` (`client_cannot_delete`).
  * Not one transaction: the removal runs first, so a failure in between leaves
  * fewer rights, never more.
  */
@@ -179,7 +179,7 @@ export async function setCapabilities(
   const removal = await db
     .from("capability_grants")
     .delete()
-    .eq("project_id", i.projectId)
+    .eq("company_id", i.companyId)
     .eq("user_id", i.userId)
     .not("capability", "in", keep);
   if (removal.error) fail(removal.error, "query_failed", "Removing rights");
@@ -187,19 +187,19 @@ export async function setCapabilities(
   const { error } = await db.from("capability_grants").upsert(
     wanted.map((capability) => ({
       organisation_id: i.organisationId,
-      project_id: i.projectId,
+      company_id: i.companyId,
       user_id: i.userId,
       capability,
       granted_by: i.grantedBy ?? null,
     })),
-    { onConflict: "project_id,user_id,capability", ignoreDuplicates: true },
+    { onConflict: "company_id,user_id,capability", ignoreDuplicates: true },
   );
   if (error) fail(error, "not_assigned", "Granting rights");
 }
 
 const sectionsInput = z.object({
   organisationId: uuid,
-  projectId: uuid,
+  companyId: uuid,
   siteId: uuid,
   userId: uuid,
   sectionIds: z.array(sectionIdSchema).max(500),
@@ -209,7 +209,7 @@ const sectionsInput = z.object({
 /**
  * Limit a person to exactly these sections of a site (an empty list removes
  * the limit: they may edit every section again). `not_assigned` when they are
- * not on the project, `wrong_project` when the site is not the project's.
+ * not on the company, `wrong_company` when the site is not the company's.
  * Not one transaction, and the order matters: the new list is written first,
  * then what is no longer listed is removed. Removing first would be wrong,
  * because a failed write afterwards would leave no rows, which means "no
@@ -227,7 +227,7 @@ export async function setSectionGrants(
     const { error } = await db.from("section_grants").upsert(
       wanted.map((section_id) => ({
         organisation_id: i.organisationId,
-        project_id: i.projectId,
+        company_id: i.companyId,
         site_id: i.siteId,
         user_id: i.userId,
         section_id,
@@ -239,7 +239,7 @@ export async function setSectionGrants(
       fail(
         error,
         error.message.includes("section_grants_site_fkey")
-          ? "wrong_project"
+          ? "wrong_company"
           : "not_assigned",
         "Granting sections",
       );
@@ -258,23 +258,23 @@ export async function setSectionGrants(
   if (error) fail(error, "query_failed", "Removing section grants");
 }
 
-/** What a person may be given on a project: the data P5.3 and P5.5 read. */
-export interface ProjectAccess {
+/** What a person may be given on a company: the data P5.3 and P5.5 read. */
+export interface CompanyAccess {
   role: Role;
-  /** Has an assignment row. Admins have every project whether or not they do. */
+  /** Has an assignment row. Admins have every company whether or not they do. */
   assigned: boolean;
   capabilities: Capability[];
   /** Site id → the sections the person is limited to. A site with no entry: no limit. */
   sectionGrants: Record<string, string[]>;
 }
 
-/** The person's role, assignment and grants for one project, or `null` when they are not a member. */
-export async function getProjectAccess(
+/** The person's role, assignment and grants for one company, or `null` when they are not a member. */
+export async function getCompanyAccess(
   db: Db,
-  input: { organisationId: string; projectId: string; userId: string },
-): Promise<ProjectAccess | null> {
+  input: { organisationId: string; companyId: string; userId: string },
+): Promise<CompanyAccess | null> {
   const i = parse(
-    z.object({ organisationId: uuid, projectId: uuid, userId: uuid }),
+    z.object({ organisationId: uuid, companyId: uuid, userId: uuid }),
     input,
     "The request",
   );
@@ -282,21 +282,21 @@ export async function getProjectAccess(
   if (role === null) return null;
   const [assignment, caps, sections] = await Promise.all([
     db
-      .from("project_assignments")
+      .from("company_assignments")
       .select("user_id")
-      .eq("project_id", i.projectId)
+      .eq("company_id", i.companyId)
       .eq("organisation_id", i.organisationId)
       .eq("user_id", i.userId),
     db
       .from("capability_grants")
       .select("capability")
-      .eq("project_id", i.projectId)
+      .eq("company_id", i.companyId)
       .eq("organisation_id", i.organisationId)
       .eq("user_id", i.userId),
     db
       .from("section_grants")
       .select("site_id, section_id")
-      .eq("project_id", i.projectId)
+      .eq("company_id", i.companyId)
       .eq("organisation_id", i.organisationId)
       .eq("user_id", i.userId),
   ]);
@@ -319,8 +319,8 @@ export async function getProjectAccess(
   };
 }
 
-/** The ids of the projects a person is assigned to in an organisation, oldest first. */
-export async function listAssignedProjects(
+/** The ids of the companies a person is assigned to in an organisation, oldest first. */
+export async function listAssignedCompanies(
   db: Db,
   input: { organisationId: string; userId: string },
 ): Promise<string[]> {
@@ -330,14 +330,14 @@ export async function listAssignedProjects(
     "The request",
   );
   const { data, error } = await db
-    .from("project_assignments")
-    .select("project_id, created_at")
+    .from("company_assignments")
+    .select("company_id, created_at")
     .eq("organisation_id", i.organisationId)
     .eq("user_id", i.userId)
     .order("created_at", { ascending: true })
-    .order("project_id", { ascending: true });
-  if (error) fail(error, "query_failed", "Listing projects");
-  return (data ?? []).map((r) => r.project_id);
+    .order("company_id", { ascending: true });
+  if (error) fail(error, "query_failed", "Listing companies");
+  return (data ?? []).map((r) => r.company_id);
 }
 
 async function roleOf(

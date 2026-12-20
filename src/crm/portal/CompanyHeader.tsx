@@ -11,18 +11,18 @@ import { PORTAL } from "./strings";
  * the name only.
  */
 export function CompanyHeader({
-  project,
+  company,
   siteId,
   role,
 }: {
-  project: { id: string; name: string };
+  company: { id: string; name: string };
   siteId?: string;
   role: Role;
 }) {
-  const base = `/projects/${encodeURIComponent(project.id)}`;
+  const base = `/companies/${encodeURIComponent(company.id)}`;
   return (
     <div className={styles.companyHeader} data-testid="company-header">
-      <h1 className={styles.companyName}>{project.name}</h1>
+      <h1 className={styles.companyName}>{company.name}</h1>
       {role !== "client" ? (
         <div className={styles.actionRow}>
           <Link className={styles.dashedButton} href={`${base}/import`}>

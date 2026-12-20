@@ -26,7 +26,7 @@ const deps = {
   fontFetcher: mockFontFetcher(),
 };
 const body = (over = {}) => ({
-  projectId: f.project,
+  companyId: f.company,
   siteId: f.site,
   ...over,
 });
@@ -34,8 +34,8 @@ const logged = async () =>
   (
     await withPg((pg) =>
       pg.query(
-        "select actor_id, version, total_bytes, file_count, large from public.export_events where project_id = $1 and kind = 'exported' order by seq",
-        [f.project],
+        "select actor_id, version, total_bytes, file_count, large from public.export_events where company_id = $1 and kind = 'exported' order by seq",
+        [f.company],
       ),
     )
   ).rows;
@@ -95,7 +95,7 @@ describe("a font that cannot be fetched (P9.10)", () => {
     const out = await downloadSiteExport(f.viewers.admin, body(), failing);
     expect(out).toEqual({
       ok: false,
-      backTo: `/projects/${f.project}/export?failed=fonts`,
+      backTo: `/companies/${f.company}/export?failed=fonts`,
     });
   });
 });
@@ -122,34 +122,34 @@ describe("downloadSiteExport", () => {
 
   it("sends a refused person back with the reason, and logs nothing", async () => {
     const back = (id: string, code: string) =>
-      `/projects/${id}/export?failed=${code}`;
+      `/companies/${id}/export?failed=${code}`;
     const before = (await logged()).length;
     expect(await downloadSiteExport(f.viewers.team, body(), deps)).toEqual({
       ok: false,
-      backTo: back(f.project, "not_allowed"),
+      backTo: back(f.company, "not_allowed"),
     });
     expect(await downloadSiteExport(f.viewers.client, body(), deps)).toEqual({
       ok: false,
-      backTo: back(f.project, "not_allowed"),
+      backTo: back(f.company, "not_allowed"),
     });
     expect(await downloadSiteExport(f.viewers.outsider, body(), deps)).toEqual({
       ok: false,
-      backTo: back(f.project, "not_found"),
+      backTo: back(f.company, "not_found"),
     });
     expect(await downloadSiteExport(null, body(), deps)).toEqual({
       ok: false,
-      backTo: back(f.project, "not_found"),
+      backTo: back(f.company, "not_found"),
     });
     expect(
-      await downloadSiteExport(f.viewers.admin, { projectId: "x" }, deps),
-    ).toEqual({ ok: false, backTo: "/projects" });
+      await downloadSiteExport(f.viewers.admin, { companyId: "x" }, deps),
+    ).toEqual({ ok: false, backTo: "/companies" });
     expect(
       await downloadSiteExport(
         f.viewers.admin,
         { ...body(), siteId: "x" },
         deps,
       ),
-    ).toEqual({ ok: false, backTo: back(f.project, "invalid") });
+    ).toEqual({ ok: false, backTo: back(f.company, "invalid") });
     expect((await logged()).length).toBe(before);
   });
 
@@ -164,13 +164,13 @@ describe("downloadSiteExport", () => {
     });
     expect(out).toEqual({
       ok: false,
-      backTo: `/projects/${f.project}/export?failed=forms`,
+      backTo: `/companies/${f.company}/export?failed=forms`,
     });
   });
 
   it("a client exports once access is open, and the row is theirs", async () => {
     expect(
-      (await openExportAccess(f.viewers.admin, { projectId: f.project })).ok,
+      (await openExportAccess(f.viewers.admin, { companyId: f.company })).ok,
     ).toBe(true);
     const before = (await logged()).length;
     const out = await downloadSiteExport(f.viewers.client, body(), deps);

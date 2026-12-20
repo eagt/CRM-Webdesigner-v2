@@ -73,7 +73,7 @@ const rows = async (
 
 const email = (over: Partial<Parameters<typeof enqueueEmail>[1]> = {}) => ({
   organisationId: f.org,
-  projectId: f.project,
+  companyId: f.company,
   kind: "comment_added" as const,
   sourceId: randomUUID(),
   recipientUserId: f.ids.client,
@@ -99,7 +99,7 @@ describe("the queue", () => {
     expect(read.error ?? read.data?.length === 0).toBeTruthy();
     const write = await f.sessions.admin.from("email_outbox").insert({
       organisation_id: f.org,
-      project_id: f.project,
+      company_id: f.company,
       kind: "comment_added",
       source_id: randomUUID(),
       recipient_user_id: f.ids.admin,
@@ -273,7 +273,7 @@ describe("who is told", () => {
   it("a client's comment tells the administrator and the assigned team, not the client or the unassigned", async () => {
     await settle();
     const made = await addComment(f.viewers.client, {
-      projectId: f.project,
+      companyId: f.company,
       siteId: f.site,
       version: 1,
       body: "Make the title <b>bigger</b>",
@@ -298,7 +298,7 @@ describe("who is told", () => {
     expect(row.subject).toContain("has a new comment");
     expect(row.html).toContain("&lt;b&gt;bigger&lt;/b&gt;");
     expect(row.html).toContain(
-      `https://app.example.test/projects/${f.project}`,
+      `https://app.example.test/companies/${f.company}`,
     );
     expect(row.html).toContain("help@acme.test");
     // A repeat does not queue twice.
@@ -313,7 +313,7 @@ describe("who is told", () => {
   it("a review request tells the client; the answer tells the team", async () => {
     await settle();
     const asked = await requestReview(f.viewers.team, {
-      projectId: f.project,
+      companyId: f.company,
       siteId: f.site,
       version: 1,
     });
@@ -328,7 +328,7 @@ describe("who is told", () => {
     expect(asking.kind).toBe("review_requested");
 
     const answered = await decideReview(f.viewers.client, {
-      projectId: f.project,
+      companyId: f.company,
       siteId: f.site,
       version: 1,
       decision: "changes_requested",
@@ -351,7 +351,7 @@ describe("who is told", () => {
   it("queues nothing when email is off, or the organisation has no sender address", async () => {
     await settle();
     const made = await addComment(f.viewers.client, {
-      projectId: f.project,
+      companyId: f.company,
       siteId: f.site,
       version: 1,
       body: "Another",

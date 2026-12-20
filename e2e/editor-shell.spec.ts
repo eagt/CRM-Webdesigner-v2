@@ -13,7 +13,7 @@ import type { Database } from "../src/types/database.types";
 import {
   E2E_AUTHOR_ID,
   E2E_ORGANISATION_ID,
-  E2E_PROJECT_ID,
+  E2E_COMPANY_ID,
   readSites,
   removeTestOrganisation,
   requireLocalStack,
@@ -69,7 +69,7 @@ test.beforeAll(async ({ browser }) => {
   );
   const site = await createSite(db, {
     organisationId: E2E_ORGANISATION_ID,
-    projectId: E2E_PROJECT_ID,
+    companyId: E2E_COMPANY_ID,
     authorId: E2E_AUTHOR_ID,
     spec,
     changeSummary: "Saved by the editor shell's end-to-end test",
@@ -1538,7 +1538,7 @@ test("the fixed example can undo and redo but cannot save, and says so", async (
 });
 
 // P5.1a: the links in the editor. The account header of every signed-in
-// screen is on the editor too: Account, Projects and Sign out are there, and
+// screen is on the editor too: Account, Companies and Sign out are there, and
 // the editor keeps only its own link to the answers.
 
 const siteLinks = (page: Page) =>
@@ -1657,7 +1657,7 @@ test("leaving through the account header also keeps the draft", async ({
   await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
   // Straight away, before the autosave pause has passed.
   await accountHeader(page).getByRole("link", { name: "Companies" }).click();
-  await expect(page).toHaveURL(`${EDITOR_SERVER}/projects`);
+  await expect(page).toHaveURL(`${EDITOR_SERVER}/companies`);
   await openEditor(page);
   await expect(
     page.getByRole("group", { name: "Unsaved draft found" }),

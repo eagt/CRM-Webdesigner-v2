@@ -57,7 +57,7 @@ export function ReviewStatePreview({
       : ({ ok: true, id: "n" } as const);
   return (
     <ReviewStatusPanel
-      projectId="11111111-1111-4111-8111-111111111111"
+      companyId="11111111-1111-4111-8111-111111111111"
       siteId="22222222-2222-4222-8222-222222222222"
       status={{ state, latestVersion: 3, steps }}
       shownVersion={3}

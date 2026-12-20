@@ -36,7 +36,7 @@ async function Person({
     throw error;
   });
   if (!loaded) notFound();
-  const { person, projects } = loaded;
+  const { person, companies } = loaded;
   return (
     <>
       <h1 className={styles.title}>
@@ -49,20 +49,20 @@ async function Person({
       </p>
       <h2>Role</h2>
       <RoleForm userId={person.userId} role={person.role} />
-      <h2>Projects</h2>
+      <h2>Companies</h2>
       {person.role === "admin" ? (
         <p>
-          An administrator has every project and every right. Nothing to set.
+          An administrator has every company and every right. Nothing to set.
         </p>
-      ) : projects.length === 0 ? (
-        <p>Your organisation has no projects yet.</p>
+      ) : companies.length === 0 ? (
+        <p>Your organisation has no companies yet.</p>
       ) : (
-        projects.map((project) => (
+        companies.map((company) => (
           <AccessForm
-            key={project.projectId}
+            key={company.companyId}
             userId={person.userId}
             role={person.role as "team" | "client"}
-            project={project}
+            company={company}
           />
         ))
       )}

@@ -140,7 +140,7 @@ function variantSections(): [string, Section][] {
         variant,
         {
           heading: "Why teams come back to us",
-          intro: "Five things that stay the same on every project.",
+          intro: "Five things that stay the same on every company.",
           items: features,
         },
         ["img_work_1", "img_work_2"],
@@ -233,7 +233,7 @@ function variantSections(): [string, Section][] {
     {
       name: "Studio",
       price: "£4,500",
-      period: "per project",
+      period: "per company",
       description: `The full identity, ready for a ${LONG_WORD}.`,
       features: [
         "Everything in Starter",
@@ -271,7 +271,7 @@ function variantSections(): [string, Section][] {
     {
       name: "Lena Brandt",
       role: `Head of ${LONG_WORD} relations`,
-      bio: "Keeps every project on time and every client in the loop.",
+      bio: "Keeps every company on time and every client in the loop.",
       photo: "img_lena",
     },
     { name: "Sam Ito", role: "Designer" },
@@ -304,7 +304,7 @@ function variantSections(): [string, Section][] {
       { kind: "heading", heading: `How a ${LONG_WORD} rebrand works` },
       {
         kind: "text",
-        body: "Every project runs in three stages, and you see the work at the end of each one.\n\nNothing goes to print until you have signed it off.",
+        body: "Every company runs in three stages, and you see the work at the end of each one.\n\nNothing goes to print until you have signed it off.",
       },
       { kind: "image", image: "img_work_2" },
       { kind: "button", label: "Our process", target: home },
@@ -421,10 +421,10 @@ const VARIANT_POSTS: SiteSpec["blog"]["posts"] = [
     category: "Process",
     tags: ["branding", "process", LONG_WORD.toLowerCase()],
     excerpt:
-      "Every project runs in three stages, and you see the work at the end of each one.",
+      "Every company runs in three stages, and you see the work at the end of each one.",
     cover: "img_work_1",
     body: [
-      "Every project runs in three stages. Nothing goes to print until you have signed it off.",
+      "Every company runs in three stages. Nothing goes to print until you have signed it off.",
       "",
       "## Listen",
       "",

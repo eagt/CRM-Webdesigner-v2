@@ -25,7 +25,7 @@ export interface ReviewActions {
 }
 
 export interface CommentsPanelProps {
-  projectId: string;
+  companyId: string;
   siteId: string;
   /** The version of the site being looked at: a new comment is about it. */
   shownVersion: number;
@@ -69,7 +69,7 @@ function who(
 /** The threads (P6.2). Writing a comment is the box beside the preview (`CommentBox`). */
 export function CommentsPanel(props: CommentsPanelProps) {
   const {
-    projectId,
+    companyId,
     shownVersion,
     threads,
     sections,
@@ -120,7 +120,7 @@ export function CommentsPanel(props: CommentsPanelProps) {
                 key={thread.id}
                 thread={thread}
                 viewerId={viewerId}
-                projectId={projectId}
+                companyId={companyId}
                 shownVersion={shownVersion}
                 place={sectionLabel(thread)}
                 pin={props.pinNumbers.get(thread.id)}
@@ -146,7 +146,7 @@ export function CommentsPanel(props: CommentsPanelProps) {
                 key={thread.id}
                 thread={thread}
                 viewerId={viewerId}
-                projectId={projectId}
+                companyId={companyId}
                 shownVersion={shownVersion}
                 place={sectionLabel(thread)}
                 actions={actions}
@@ -164,7 +164,7 @@ export function CommentsPanel(props: CommentsPanelProps) {
 function Thread({
   thread,
   viewerId,
-  projectId,
+  companyId,
   shownVersion,
   place,
   pin,
@@ -176,7 +176,7 @@ function Thread({
 }: {
   thread: CommentThread;
   viewerId: string;
-  projectId: string;
+  companyId: string;
   shownVersion: number;
   place: string;
   pin?: number;
@@ -281,7 +281,7 @@ function Thread({
           onClick={() =>
             run(() =>
               actions.resolve({
-                projectId,
+                companyId,
                 commentId: thread.id,
                 resolved: !isResolved,
               }),
@@ -298,7 +298,7 @@ function Thread({
           onSubmit={(event) => {
             event.preventDefault();
             run(() =>
-              actions.reply({ projectId, parentId: thread.id, body: reply }),
+              actions.reply({ companyId, parentId: thread.id, body: reply }),
             );
           }}
         >

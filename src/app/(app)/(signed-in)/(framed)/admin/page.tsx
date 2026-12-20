@@ -46,7 +46,7 @@ async function People() {
       </nav>
       <table className={adminStyles.table}>
         <caption className={styles.hint}>
-          Everyone in your organisation. Administrators have every project.
+          Everyone in your organisation. Administrators have every company.
         </caption>
         <thead>
           <tr>

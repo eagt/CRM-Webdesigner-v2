@@ -30,7 +30,7 @@ export function siteView(
 
 /**
  * Whether a site has any text yet: a site that has only its saved answers has
- * pages with no sections (P3.15). Plain data in, a yes or no out, so the project
+ * pages with no sections (P3.15). Plain data in, a yes or no out, so the company
  * page and the Continue screen say the same thing.
  */
 export function siteIsWritten(spec: SiteSpec): boolean {

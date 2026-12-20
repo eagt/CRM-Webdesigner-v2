@@ -23,7 +23,7 @@ export const woff2Bytes = (url: string): Uint8Array =>
   Uint8Array.from([...WOFF2_MAGIC, ...new TextEncoder().encode(url)]);
 
 export const oflText = (family: string): string =>
-  `Copyright 2020 The ${family} Project Authors (https://example.invalid/${encodeURIComponent(family)})\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\n`;
+  `Copyright 2020 The ${family} Company Authors (https://example.invalid/${encodeURIComponent(family)})\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\n`;
 
 export function mockFontCss(
   requestUrl: string,

@@ -109,7 +109,7 @@ export async function setPasswordAction(
             : "The password could not be saved. Try again.",
     };
   }
-  // A client who came from an invitation to a project goes on to its questionnaire.
+  // A client who came from an invitation to a company goes on to its questionnaire.
   const next = text(data, "next");
   redirect(QUESTIONNAIRE_NEXT.test(next) ? next : "/account?password=saved");
 }
@@ -131,7 +131,7 @@ export async function inviteAction(
     outcome: await createInvite(db, user, {
       email: text(data, "email"),
       role: text(data, "role"),
-      projectId: text(data, "projectId"),
+      companyId: text(data, "companyId"),
     }),
   };
 }

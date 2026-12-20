@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { assignToProject, setCapabilities } from "@/crm/access";
+import { assignToCompany, setCapabilities } from "@/crm/access";
 import { uploadFontFor } from "@/crm/font-upload";
 import { createSite, getSite, saveSite } from "@/crm/site-repository";
 import { saveVersionFor } from "@/crm/save-version";
@@ -11,7 +11,7 @@ import { validSpec } from "../spec/helpers";
 const fixtures = new SiteFixtures();
 const db = serviceDb();
 let org: string,
-  project: string,
+  company: string,
   siteId: string,
   admin: string,
   team: string,
@@ -24,7 +24,7 @@ const bytes = new Uint8Array(
 const actor = (authorId: string, organisationId = org) => ({
   db,
   organisationId,
-  projectId: project,
+  companyId: company,
   authorId,
 });
 const request = () => ({
@@ -45,15 +45,15 @@ beforeAll(async () => {
   await fixtures.member(org, team, "team");
   await fixtures.member(org, client, "client");
   await fixtures.member(otherOrg, outsider, "admin");
-  project = await fixtures.project(org);
-  await assignToProject(db, {
+  company = await fixtures.company(org);
+  await assignToCompany(db, {
     organisationId: org,
-    projectId: project,
+    companyId: company,
     userId: team,
   });
   const site = await createSite(db, {
     organisationId: org,
-    projectId: project,
+    companyId: company,
     authorId: admin,
     spec: validSpec(),
   });
@@ -61,7 +61,7 @@ beforeAll(async () => {
 });
 afterAll(() => fixtures.cleanup());
 
-it("enforces role, project and design permission at upload", async () => {
+it("enforces role, company and design permission at upload", async () => {
   expect(
     (await uploadFontFor(actor(client), request(), supabaseConfig().apiUrl)).ok,
   ).toBe(false);
@@ -79,7 +79,7 @@ it("enforces role, project and design permission at upload", async () => {
   ).toBe(false);
   await setCapabilities(db, {
     organisationId: org,
-    projectId: project,
+    companyId: company,
     userId: team,
     capabilities: ["design_tokens"],
   });
@@ -100,7 +100,7 @@ it("enforces role, project and design permission at upload", async () => {
   expect(result.ok).toBe(true);
   if (!result.ok) return;
   expect(result.file.path).toMatch(
-    new RegExp(`^org/${org}/project/${project}/[0-9a-f-]{36}/font\\.woff2$`),
+    new RegExp(`^org/${org}/company/${company}/[0-9a-f-]{36}/font\\.woff2$`),
   );
   const current = await getSite(db, { organisationId: org, siteId });
   const spec = structuredClone(current.current.spec);
@@ -153,7 +153,7 @@ it("enforces role, project and design permission at upload", async () => {
   await expect(
     createSite(db, {
       organisationId: org,
-      projectId: project,
+      companyId: company,
       spec: foreign,
       authorId: admin,
     }),

@@ -31,7 +31,7 @@ import {
  */
 
 export type UsageErrorCode =
-  /** The project or the site is not in this organisation (or the author does not exist). */
+  /** The company or the site is not in this organisation (or the author does not exist). */
   | "not_found"
   /** The database failed, or answered with something unreadable. */
   | "query_failed";
@@ -62,7 +62,7 @@ export const NO_USAGE: RecordedUsage = {
 
 export interface ReserveInput {
   organisationId: string;
-  projectId: string;
+  companyId: string;
   /** Known for a rewrite; unknown for a first write (it is given to `finishAiCall`). */
   siteId?: string;
   authorId: string;
@@ -136,7 +136,7 @@ export async function reserveAiCall(
     .from("ai_usage")
     .insert({
       organisation_id: input.organisationId,
-      project_id: input.projectId,
+      company_id: input.companyId,
       site_id: input.siteId ?? null,
       author_id: input.authorId,
       kind: input.kind,
@@ -146,11 +146,11 @@ export async function reserveAiCall(
     .select("id")
     .single();
   if (error || !data) {
-    // A foreign key says the project, site or author is not in this organisation.
+    // A foreign key says the company, site or author is not in this organisation.
     if (error?.code === "23503") {
       throw new UsageError(
         "not_found",
-        `The project, site or author does not exist in organisation ${input.organisationId}`,
+        `The company, site or author does not exist in organisation ${input.organisationId}`,
         error,
       );
     }
@@ -235,13 +235,13 @@ const EMPTY_TOTALS: UsageTotals = {
 
 export interface UsageSummary {
   organisation: UsageTotals;
-  /** By project id; a project with no requests in the period is absent. */
-  projects: Record<string, UsageTotals>;
+  /** By company id; a company with no requests in the period is absent. */
+  companies: Record<string, UsageTotals>;
 }
 
 /**
  * What an organisation used from `from` up to (not including) `to`, in all and
- * per project. For the team's cost view (a later screen) and for checking the
+ * per company. For the team's cost view (a later screen) and for checking the
  * limits by hand. Tokens are the real counts of finished requests.
  */
 export async function getUsageTotals(
@@ -262,7 +262,7 @@ export async function getUsageTotals(
   }
   const summary: UsageSummary = {
     organisation: EMPTY_TOTALS,
-    projects: {},
+    companies: {},
   };
   for (const row of data) {
     const totals: UsageTotals = {
@@ -272,9 +272,9 @@ export async function getUsageTotals(
       outputTokens: Number(row.output_tokens),
       unfinished: Number(row.unfinished),
     };
-    // The row with no project is the whole organisation (`group by rollup`).
-    if (row.project_id === null) summary.organisation = totals;
-    else summary.projects[row.project_id] = totals;
+    // The row with no company is the whole organisation (`group by rollup`).
+    if (row.company_id === null) summary.organisation = totals;
+    else summary.companies[row.company_id] = totals;
   }
   return summary;
 }

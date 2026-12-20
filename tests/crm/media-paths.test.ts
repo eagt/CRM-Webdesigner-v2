@@ -4,15 +4,15 @@ import {
   isOrgPath,
   orgOfPath,
   orgPrefix,
-  projectPrefix,
-  isProjectPath,
+  companyPrefix,
+  isCompanyPath,
   publicUrl,
   safeStem,
 } from "@/crm/media/paths";
 
 const ORG = "00000000-0000-4000-8000-00000000000a";
 const OTHER = "00000000-0000-4000-8000-00000000000b";
-const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const COMPANY = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const UNIQUE = "3f2b8a10-5c1d-4e7a-9a52-0c3e6d1f7b99";
 
 describe("orgPrefix", () => {
@@ -25,36 +25,36 @@ describe("orgPrefix", () => {
   );
 });
 
-describe("projectPrefix", () => {
-  it("builds org/<org>/project/<project>/", () => {
-    expect(projectPrefix(ORG, PROJECT)).toBe(`org/${ORG}/project/${PROJECT}/`);
+describe("companyPrefix", () => {
+  it("builds org/<org>/company/<company>/", () => {
+    expect(companyPrefix(ORG, COMPANY)).toBe(`org/${ORG}/company/${COMPANY}/`);
   });
-  it.each(["", "abc", PROJECT.toUpperCase(), `${PROJECT}/..`, "../x"])(
-    "refuses the project %j",
-    (id) => expect(projectPrefix(ORG, id)).toBeNull(),
+  it.each(["", "abc", COMPANY.toUpperCase(), `${COMPANY}/..`, "../x"])(
+    "refuses the company %j",
+    (id) => expect(companyPrefix(ORG, id)).toBeNull(),
   );
   it("refuses a bad organisation", () => {
-    expect(projectPrefix("x", PROJECT)).toBeNull();
+    expect(companyPrefix("x", COMPANY)).toBeNull();
   });
 });
 
-describe("isProjectPath", () => {
-  const prefix = `org/${ORG}/project/${PROJECT}/`;
-  it("accepts a file in the project's folder", () => {
-    expect(isProjectPath(ORG, PROJECT, `${prefix}${UNIQUE}/a.png`)).toBe(true);
+describe("isCompanyPath", () => {
+  const prefix = `org/${ORG}/company/${COMPANY}/`;
+  it("accepts a file in the company's folder", () => {
+    expect(isCompanyPath(ORG, COMPANY, `${prefix}${UNIQUE}/a.png`)).toBe(true);
   });
   it.each([
-    ["another project", `org/${ORG}/project/${OTHER}/${UNIQUE}/a.png`],
-    ["another organisation", `org/${OTHER}/project/${PROJECT}/${UNIQUE}/a.png`],
-    ["an old name with no project", `org/${ORG}/${UNIQUE}/a.png`],
+    ["another company", `org/${ORG}/company/${OTHER}/${UNIQUE}/a.png`],
+    ["another organisation", `org/${OTHER}/company/${COMPANY}/${UNIQUE}/a.png`],
+    ["an old name with no company", `org/${ORG}/${UNIQUE}/a.png`],
     ["the folder itself", prefix],
     ["a path that climbs out", `${prefix}../${OTHER}/a.png`],
   ])("refuses %s", (_label, path) => {
-    expect(isProjectPath(ORG, PROJECT, path)).toBe(false);
+    expect(isCompanyPath(ORG, COMPANY, path)).toBe(false);
   });
 });
 
-describe("files stored before X.3c", () => {
+describe("files stored under an older name", () => {
   const path = `org/${ORG}/${UNIQUE}/old.jpg`;
   it("are still valid names of their organisation", () => {
     expect(isOrgPath(ORG, path)).toBe(true);
@@ -69,26 +69,26 @@ describe("files stored before X.3c", () => {
 describe("buildMediaPath", () => {
   const base = {
     organisationId: ORG,
-    projectId: PROJECT,
+    companyId: COMPANY,
     fileName: "My Photo (1).JPG",
     contentType: "image/jpeg",
     unique: UNIQUE,
   };
-  it("puts the file under its project's prefix", () => {
+  it("puts the file under its company's prefix", () => {
     const path = buildMediaPath(base);
-    expect(path).toBe(`org/${ORG}/project/${PROJECT}/${UNIQUE}/my-photo-1.jpg`);
+    expect(path).toBe(`org/${ORG}/company/${COMPANY}/${UNIQUE}/my-photo-1.jpg`);
     expect(isOrgPath(ORG, path!)).toBe(true);
     expect(isOrgPath(OTHER, path!)).toBe(false);
   });
   it("names a smaller copy with its width", () => {
     expect(buildMediaPath({ ...base, width: 480 })).toBe(
-      `org/${ORG}/project/${PROJECT}/${UNIQUE}/my-photo-1-480w.jpg`,
+      `org/${ORG}/company/${COMPANY}/${UNIQUE}/my-photo-1-480w.jpg`,
     );
   });
   it("takes the extension from the type, never from the file name", () => {
     expect(
       buildMediaPath({ ...base, fileName: "a.php", contentType: "image/png" }),
-    ).toBe(`org/${ORG}/project/${PROJECT}/${UNIQUE}/a.png`);
+    ).toBe(`org/${ORG}/company/${COMPANY}/${UNIQUE}/a.png`);
   });
   it("cannot be steered out of the prefix by the file name", () => {
     for (const fileName of [
@@ -108,7 +108,7 @@ describe("buildMediaPath", () => {
       buildMediaPath({ ...base, contentType: "image/svg+xml" }),
     ).toBeNull();
     expect(buildMediaPath({ ...base, organisationId: "x" })).toBeNull();
-    expect(buildMediaPath({ ...base, projectId: "x" })).toBeNull();
+    expect(buildMediaPath({ ...base, companyId: "x" })).toBeNull();
     expect(buildMediaPath({ ...base, unique: "../" })).toBeNull();
   });
 });

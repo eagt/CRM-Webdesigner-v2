@@ -4,9 +4,9 @@ import { devPreviewsEnabled } from "@/app/dev-previews";
 import { loadFixture } from "@/app/(site)/dev/site/fixtures";
 import authStyles from "@/crm/auth/auth.module.css";
 import portalStyles from "@/crm/portal/portal.module.css";
-import { ProjectList } from "@/crm/portal/ProjectList";
-import { ProjectScreen } from "@/crm/portal/ProjectScreen";
-import type { ProjectViewOutcome } from "@/crm/portal/projects";
+import { CompanyList } from "@/crm/portal/CompanyList";
+import { CompanyScreen } from "@/crm/portal/CompanyScreen";
+import type { CompanyViewOutcome } from "@/crm/portal/companies";
 import {
   PORTAL_PREVIEW_STATES,
   type PortalPreviewState,
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const PROJECT = "11111111-1111-4111-8111-111111111111";
+const COMPANY = "11111111-1111-4111-8111-111111111111";
 const SITE = "22222222-2222-4222-8222-222222222222";
 
 const isState = (value: string): value is PortalPreviewState =>
@@ -47,23 +47,23 @@ export function generateStaticParams() {
   return PORTAL_PREVIEW_STATES.map((state) => ({ state }));
 }
 
-function outcomeFor(state: PortalPreviewState): ProjectViewOutcome {
+function outcomeFor(state: PortalPreviewState): CompanyViewOutcome {
   const spec = loadFixture("valid-studio");
   if (!spec) throw new Error("The valid-studio fixture is missing");
   const base = {
     ok: true as const,
-    project: { id: PROJECT, name: "Fennel & Flour Bakery" },
+    company: { id: COMPANY, name: "Fennel & Flour Bakery" },
     sites: [{ id: SITE }],
     versionMissing: false,
   };
-  if (state === "project-no-site") return { ...base, sites: [], site: null };
-  if (state === "project-refused") return { ok: false, code: "not_found" };
+  if (state === "company-no-site") return { ...base, sites: [], site: null };
+  if (state === "company-refused") return { ok: false, code: "not_found" };
   return {
     ...base,
     site: {
       id: SITE,
       latestVersion: 3,
-      shownVersion: state === "project-old-version" ? 1 : 3,
+      shownVersion: state === "company-old-version" ? 1 : 3,
       spec,
       history: [
         {
@@ -92,17 +92,17 @@ export default async function PortalPreviewPage({
     return (
       <main
         id="main"
-        className={`${authStyles.page} ${portalStyles.projectPage}`}
+        className={`${authStyles.page} ${portalStyles.companyPage}`}
       >
         <h1 className={authStyles.title}>{PORTAL.listTitle}</h1>
         <p className={authStyles.intro}>{PORTAL.listIntro}</p>
-        <ProjectList
+        <CompanyList
           outcome={{
             ok: true,
-            projects:
+            companies:
               state === "list"
                 ? [
-                    { id: PROJECT, name: "Fennel & Flour Bakery" },
+                    { id: COMPANY, name: "Fennel & Flour Bakery" },
                     { id: SITE, name: "Hollis Florist" },
                   ]
                 : [],
@@ -123,7 +123,7 @@ export default async function PortalPreviewPage({
     return (
       <main
         id="main"
-        className={`${authStyles.page} ${portalStyles.projectPage}`}
+        className={`${authStyles.page} ${portalStyles.companyPage}`}
       >
         <h1 className={authStyles.title}>Fennel &amp; Flour Bakery</h1>
         <ReviewStatePreview
@@ -142,7 +142,7 @@ export default async function PortalPreviewPage({
     return (
       <main
         id="main"
-        className={`${authStyles.page} ${portalStyles.projectPage}`}
+        className={`${authStyles.page} ${portalStyles.companyPage}`}
       >
         <h1 className={authStyles.title}>Fennel &amp; Flour Bakery</h1>
         <NotesPreview failing={state === "notes-failed"} />
@@ -155,7 +155,7 @@ export default async function PortalPreviewPage({
     return (
       <main
         id="main"
-        className={`${authStyles.page} ${portalStyles.projectPage}`}
+        className={`${authStyles.page} ${portalStyles.companyPage}`}
       >
         <h1 className={authStyles.title}>Fennel &amp; Flour Bakery</h1>
         <ReviewPreview
@@ -170,23 +170,23 @@ export default async function PortalPreviewPage({
   return (
     <main
       id="main"
-      className={`${authStyles.page} ${portalStyles.projectPage}`}
+      className={`${authStyles.page} ${portalStyles.companyPage}`}
     >
       {outcome.ok ? null : (
         <h1 className={authStyles.title}>{PORTAL.listTitle}</h1>
       )}
-      <ProjectScreen
+      <CompanyScreen
         role={
-          state === "project-client"
+          state === "company-client"
             ? "client"
-            : state === "project-team"
+            : state === "company-team"
               ? "team"
               : "admin"
         }
         outcome={outcome}
         page=""
         sectionCss={readSectionCss()}
-        questionnaireHref={`/projects/${PROJECT}/questionnaire`}
+        questionnaireHref={`/companies/${COMPANY}/questionnaire`}
       />
     </main>
   );

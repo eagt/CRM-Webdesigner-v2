@@ -3,11 +3,11 @@ import { mayStartWriting } from "@/crm/generation/permission";
 import { fakeSupabase } from "../helpers/fake-supabase";
 
 it("refuses an archived or inaccessible company before checking its grants", async () => {
-  const fake = fakeSupabase({ projects: [{ data: null, error: null }] });
+  const fake = fakeSupabase({ companies: [{ data: null, error: null }] });
   expect(
     await mayStartWriting(fake.db, {
       organisationId: "10000000-0000-4000-8000-000000000001",
-      projectId: "10000000-0000-4000-8000-000000000002",
+      companyId: "10000000-0000-4000-8000-000000000002",
       userId: "10000000-0000-4000-8000-000000000003",
     }),
   ).toBe(false);
@@ -20,13 +20,13 @@ it("refuses an archived or inaccessible company before checking its grants", asy
 
 it("refuses an archived site before checking grants or starting work", async () => {
   const fake = fakeSupabase({
-    projects: [{ data: { id: "company" }, error: null }],
+    companies: [{ data: { id: "company" }, error: null }],
     sites: [{ data: null, error: null }],
   });
   expect(
     await mayStartWriting(fake.db, {
       organisationId: "10000000-0000-4000-8000-000000000001",
-      projectId: "10000000-0000-4000-8000-000000000002",
+      companyId: "10000000-0000-4000-8000-000000000002",
       userId: "10000000-0000-4000-8000-000000000003",
       siteId: "10000000-0000-4000-8000-000000000004",
     }),

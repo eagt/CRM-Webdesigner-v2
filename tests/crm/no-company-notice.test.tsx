@@ -19,7 +19,7 @@ describe("NoCompanyNotice", () => {
       screen
         .getByRole("link", { name: "Create a Company" })
         .getAttribute("href"),
-    ).toBe("/projects");
+    ).toBe("/companies");
     await expectNoA11yViolations(container);
   });
 

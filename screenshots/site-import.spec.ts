@@ -3,7 +3,7 @@ import { blockOtherHosts } from "../e2e/support/questionnaire";
 
 /**
  * P7.5: the confirm step of the site import at every width (one Playwright
- * project each, `screenshots/widths.ts`): colours and fonts read from a site
+ * company each, `screenshots/widths.ts`): colours and fonts read from a site
  * (a theme colour, an unlisted font), a brand colour too light to read (moved
  * by the contrast check), and a site that gave nothing (the template's). Fixed
  * data on `/dev/site-import/<state>`: no site is read, no server, no AI.

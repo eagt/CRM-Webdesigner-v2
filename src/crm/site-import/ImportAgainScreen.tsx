@@ -46,7 +46,7 @@ export interface ImportAgainScreenProps {
   baseVersion: number;
   /** The stored address, as shown. */
   address: string;
-  /** The project page, for "Back to the Project". */
+  /** The company page, for "Back to the Company". */
   backHref: string;
   read: (request: ReadAgainRequest) => Promise<ReadAgainOutcome>;
   run: (request: ImportAgainRequest) => Promise<ImportAgainOutcome>;

@@ -18,7 +18,7 @@ beforeAll(() => f.setUp({ versions: 2 }));
 afterAll(() => f.tearDown());
 
 const base = () => ({
-  projectId: f.project,
+  companyId: f.company,
   siteId: f.site,
   version: 2,
   body: "Please make this bigger",
@@ -28,8 +28,8 @@ const countRows = async () =>
   (
     await withPg((pg) =>
       pg.query(
-        "select count(*)::int as n from public.review_comments where project_id = $1",
-        [f.project],
+        "select count(*)::int as n from public.review_comments where company_id = $1",
+        [f.company],
       ),
     )
   ).rows[0].n as number;
@@ -43,7 +43,7 @@ describe("addComment", () => {
     });
     expect(out.ok).toBe(true);
     const list = await listCommentThreads(f.viewers.admin, {
-      projectId: f.project,
+      companyId: f.company,
       siteId: f.site,
     });
     if (!list.ok) throw new Error("list failed");
@@ -60,7 +60,7 @@ describe("addComment", () => {
     });
   });
 
-  it("allows a comment on the whole site, from every role that may see the project", async () => {
+  it("allows a comment on the whole site, from every role that may see the company", async () => {
     for (const who of ["admin", "team", "client"] as const) {
       const out = await addComment(f.viewers[who], {
         ...base(),
@@ -69,7 +69,7 @@ describe("addComment", () => {
       expect(out.ok, who).toBe(true);
     }
     const list = await listCommentThreads(f.viewers.team, {
-      projectId: f.project,
+      companyId: f.company,
       siteId: f.site,
     });
     if (!list.ok) throw new Error("list failed");
@@ -110,17 +110,17 @@ describe("addComment", () => {
     expect(await countRows()).toBe(before);
   });
 
-  it("answers 'not found' and writes nothing for a person not on the project, another organisation, a project that is not the site's", async () => {
+  it("answers 'not found' and writes nothing for a person not on the company, another organisation, a company that is not the site's", async () => {
     const before = await countRows();
     const refused = [
       await addComment(f.viewers.teamOff, base()),
       await addComment(f.viewers.clientOff, base()),
       await addComment(f.viewers.outsider, base()),
-      await addComment(f.viewers.admin, { ...base(), projectId: f.projectOff }),
+      await addComment(f.viewers.admin, { ...base(), companyId: f.companyOff }),
       await addComment(f.viewers.admin, { ...base(), siteId: f.siteOff }),
       await addComment(f.viewers.admin, {
         ...base(),
-        projectId: f.projectOther,
+        companyId: f.companyOther,
         siteId: f.siteOther,
       }),
     ];
@@ -136,19 +136,19 @@ describe("replies and resolving", () => {
     const root = await addComment(f.viewers.client, base());
     if (!root.ok) throw new Error("no root");
     const reply = await replyToComment(f.viewers.team, {
-      projectId: f.project,
+      companyId: f.company,
       parentId: root.id,
       body: "Done, take a look",
     });
     if (!reply.ok) throw new Error("no reply");
     const nested = await replyToComment(f.viewers.client, {
-      projectId: f.project,
+      companyId: f.company,
       parentId: reply.id,
       body: "reply to a reply",
     });
     expect(nested).toEqual({ ok: false, code: "invalid" });
     const list = await listCommentThreads(f.viewers.client, {
-      projectId: f.project,
+      companyId: f.company,
       siteId: f.site,
     });
     if (!list.ok) throw new Error("list failed");
@@ -162,10 +162,10 @@ describe("replies and resolving", () => {
     expect(list.threads.some((t) => t.id === reply.id)).toBe(false);
   });
 
-  it("resolves and reopens a thread, as any role that may see the project", async () => {
+  it("resolves and reopens a thread, as any role that may see the company", async () => {
     const root = await addComment(f.viewers.admin, base());
     if (!root.ok) throw new Error("no root");
-    const request = { projectId: f.project, commentId: root.id };
+    const request = { companyId: f.company, commentId: root.id };
     expect(
       await setCommentResolved(f.viewers.client, {
         ...request,
@@ -174,7 +174,7 @@ describe("replies and resolving", () => {
     ).toEqual({ ok: true });
     const read = async () => {
       const list = await listCommentThreads(f.viewers.admin, {
-        projectId: f.project,
+        companyId: f.company,
         siteId: f.site,
       });
       if (!list.ok) throw new Error("list failed");
@@ -188,33 +188,33 @@ describe("replies and resolving", () => {
     expect((await read()).resolvedAt).toBeNull();
   });
 
-  it("refuses to resolve a reply, a comment of another project, and for a person who may not see it", async () => {
+  it("refuses to resolve a reply, a comment of another company, and for a person who may not see it", async () => {
     const root = await addComment(f.viewers.client, base());
     if (!root.ok) throw new Error("no root");
     const reply = await replyToComment(f.viewers.client, {
-      projectId: f.project,
+      companyId: f.company,
       parentId: root.id,
       body: "r",
     });
     if (!reply.ok) throw new Error("no reply");
     const attempts = [
       setCommentResolved(f.viewers.admin, {
-        projectId: f.project,
+        companyId: f.company,
         commentId: reply.id,
         resolved: true,
       }),
       setCommentResolved(f.viewers.admin, {
-        projectId: f.projectOff,
+        companyId: f.companyOff,
         commentId: root.id,
         resolved: true,
       }),
       setCommentResolved(f.viewers.teamOff, {
-        projectId: f.project,
+        companyId: f.company,
         commentId: root.id,
         resolved: true,
       }),
       setCommentResolved(f.viewers.outsider, {
-        projectId: f.project,
+        companyId: f.company,
         commentId: root.id,
         resolved: true,
       }),
@@ -226,11 +226,11 @@ describe("replies and resolving", () => {
 });
 
 describe("listCommentThreads", () => {
-  it("is refused for a person who may not see the project", async () => {
+  it("is refused for a person who may not see the company", async () => {
     for (const who of ["teamOff", "clientOff", "outsider"] as const) {
       expect(
         await listCommentThreads(f.viewers[who], {
-          projectId: f.project,
+          companyId: f.company,
           siteId: f.site,
         }),
       ).toEqual({ ok: false, code: "not_found" });
@@ -241,7 +241,7 @@ describe("listCommentThreads", () => {
 describe("the policies and triggers, with real sign-ins", () => {
   const row = (author: string, extra: Record<string, unknown> = {}) => ({
     organisation_id: f.org,
-    project_id: f.project,
+    company_id: f.company,
     site_id: f.site,
     version: 1,
     author_id: author,
@@ -260,7 +260,7 @@ describe("the policies and triggers, with real sign-ins", () => {
     ).toBe("42501");
   });
 
-  it("reads: the people on the project and the administrator see its comments; the rest see none", async () => {
+  it("reads: the people on the company and the administrator see its comments; the rest see none", async () => {
     const seen = async (who: keyof typeof f.sessions) => {
       const { data, error } = await f.sessions[who]
         .from("review_comments")
@@ -332,7 +332,7 @@ describe("the policies and triggers, with real sign-ins", () => {
     expect(lonePoint.error?.code).toBe("23514");
   });
 
-  it("resolves: a person on the project, as themselves; not as another, not a reply, not from outside", async () => {
+  it("resolves: a person on the company, as themselves; not as another, not a reply, not from outside", async () => {
     const root = await f.sessions.admin
       .from("review_comments")
       .insert(row(f.ids.admin))
@@ -442,7 +442,7 @@ describe("quoted words (X.25 Part B)", () => {
     });
     expect(out.ok).toBe(true);
     const list = await listCommentThreads(f.viewers.admin, {
-      projectId: f.project,
+      companyId: f.company,
       siteId: f.site,
     });
     if (!list.ok) throw new Error("list failed");
@@ -463,7 +463,7 @@ describe("quoted words (X.25 Part B)", () => {
     });
     expect(out.ok).toBe(true);
     const list = await listCommentThreads(f.viewers.admin, {
-      projectId: f.project,
+      companyId: f.company,
       siteId: f.site,
     });
     if (!list.ok) throw new Error("list failed");
@@ -491,7 +491,7 @@ describe("quoted words (X.25 Part B)", () => {
     if (!root.ok) throw new Error("no root");
     const reply = await f.sessions.client.from("review_comments").insert({
       organisation_id: f.org,
-      project_id: f.project,
+      company_id: f.company,
       site_id: f.site,
       version: 2,
       parent_id: root.id,
@@ -502,11 +502,11 @@ describe("quoted words (X.25 Part B)", () => {
     expect(reply.error?.code).toBe("23514");
   });
 
-  it("any role that may see the project may quote; nobody else may, and nobody changes a quote", async () => {
+  it("any role that may see the company may quote; nobody else may, and nobody changes a quote", async () => {
     for (const who of ["admin", "team", "client"] as const) {
       const { error } = await f.sessions[who].from("review_comments").insert({
         organisation_id: f.org,
-        project_id: f.project,
+        company_id: f.company,
         site_id: f.site,
         version: 2,
         section_id: f.sectionId,
@@ -520,7 +520,7 @@ describe("quoted words (X.25 Part B)", () => {
     for (const who of ["teamOff", "clientOff", "outsider"] as const) {
       const { error } = await f.sessions[who].from("review_comments").insert({
         organisation_id: f.org,
-        project_id: f.project,
+        company_id: f.company,
         site_id: f.site,
         version: 2,
         section_id: f.sectionId,

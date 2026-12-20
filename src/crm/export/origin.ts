@@ -1,7 +1,7 @@
 /**
  * Where an export reads the media library from (P9.8b). Stored media are
  * absolute addresses of the `media` bucket of our Supabase project
- * (`prepareUploads`), so the origin is that project's address: `httpMediaFetcher`
+ * (`prepareUploads`), so the origin is that company's address: `httpMediaFetcher`
  * always allows its origin's own host, which is how a local stack's
  * `127.0.0.1` addresses work, while any other address in a spec still has to
  * pass the guard (no IP addresses, no local names). A library path such as

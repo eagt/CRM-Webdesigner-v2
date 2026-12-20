@@ -154,7 +154,7 @@ async function runSave(
   if (
     !(await mayStartWriting(db, {
       organisationId,
-      projectId: actor.projectId,
+      companyId: actor.companyId,
       userId: authorId,
     }))
   ) {
@@ -162,7 +162,7 @@ async function runSave(
   }
   const site = await createSiteFromAnswers(db, {
     organisationId,
-    projectId: actor.projectId,
+    companyId: actor.companyId,
     authorId,
     answers,
     ...(deps.now ? { now: deps.now } : {}),
@@ -191,7 +191,7 @@ async function run(
     if (
       !(await mayStartWriting(db, {
         organisationId,
-        projectId: actor.projectId,
+        companyId: actor.companyId,
         userId: authorId,
       }))
     ) {
@@ -203,11 +203,11 @@ async function run(
       deps,
       actor,
       context,
-      { kind: "create", projectId: actor.projectId },
+      { kind: "create", companyId: actor.companyId },
       async () => {
         const site = await createSiteFromAnswers(db, {
           organisationId,
-          projectId: actor.projectId,
+          companyId: actor.companyId,
           authorId,
           answers: request.answers,
           ...(deps.now ? { now: deps.now } : {}),
@@ -230,14 +230,14 @@ async function run(
     );
   }
 
-  const { projectId, current } = await getSite(db, {
+  const { companyId, current } = await getSite(db, {
     organisationId,
     siteId: request.siteId,
   });
   if (
     !(await mayStartWriting(db, {
       organisationId,
-      projectId,
+      companyId,
       siteId: request.siteId,
       userId: authorId,
     }))
@@ -254,7 +254,7 @@ async function run(
     });
   }
 
-  const spend = { projectId, siteId: request.siteId };
+  const spend = { companyId, siteId: request.siteId };
   if (request.kind === "write") {
     // The first text of a site that has only its answers: like writing the
     // whole site again, but it is the first time (so it reads as "written").
@@ -341,7 +341,7 @@ async function metered(
   deps: GenerationDeps,
   actor: GenerationActor,
   context: RunContext,
-  spend: { kind: AiRequestKind; projectId: string; siteId?: string },
+  spend: { kind: AiRequestKind; companyId: string; siteId?: string },
   work: () => Promise<GenerationOutcome>,
 ): Promise<GenerationOutcome> {
   const { limits } = await getOrganisationSettings(
@@ -350,7 +350,7 @@ async function metered(
   );
   const reservation = await reserveAiCall(actor.db, {
     organisationId: actor.organisationId,
-    projectId: spend.projectId,
+    companyId: spend.companyId,
     ...(spend.siteId ? { siteId: spend.siteId } : {}),
     authorId: actor.authorId,
     kind: spend.kind,

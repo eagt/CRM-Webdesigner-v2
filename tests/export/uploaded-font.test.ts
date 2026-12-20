@@ -56,8 +56,8 @@ describe("exporting an uploaded font", () => {
   it.each([
     ["a file stored before X.3c", path, "22222222-2222-4222-8222-222222222222"],
     [
-      "a file stored under its project",
-      "org/11111111-1111-4111-8111-111111111111/project/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444/font.woff2",
+      "a file stored under its company",
+      "org/11111111-1111-4111-8111-111111111111/company/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444/font.woff2",
       "44444444-4444-4444-8444-444444444444",
     ],
   ])("names the folder of %s by the file's own id", async (_l, at, id) => {

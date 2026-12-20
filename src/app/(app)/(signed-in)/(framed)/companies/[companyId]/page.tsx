@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import authStyles from "@/crm/auth/auth.module.css";
 import portalStyles from "@/crm/portal/portal.module.css";
-import { ProjectScreen } from "@/crm/portal/ProjectScreen";
-import { loadProjectView } from "@/crm/portal/projects";
+import { CompanyScreen } from "@/crm/portal/CompanyScreen";
+import { loadCompanyView } from "@/crm/portal/companies";
 import { PORTAL } from "@/crm/portal/strings";
 import {
   addCommentAction,
@@ -21,9 +21,9 @@ import { resolveViewer } from "@/crm/portal/viewer";
 import { readSectionCss } from "@/renderer/section-css";
 
 /**
- * One project, for a person who may look at it (P6.1): `/projects/<id>`, with
+ * One company, for a person who may look at it (P6.1): `/companies/<id>`, with
  * `?page=<slug>`, `?version=<n>` and `?site=<id>` to choose what is shown.
- * A project the person may not see answers exactly like one that
+ * A company the person may not see answers exactly like one that
  * does not exist. Kept out of search engines.
  */
 export const metadata: Metadata = {
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export function generateStaticParams() {
-  return [{ projectId: "off" }];
+  return [{ companyId: "off" }];
 }
 
 const first = (value: string | string[] | undefined): string | undefined =>
@@ -46,8 +46,8 @@ function wholeNumber(value: string | undefined): number | undefined {
 async function Body({
   params,
   searchParams,
-}: Pick<PageProps<"/projects/[projectId]">, "params" | "searchParams">) {
-  const { projectId } = await params;
+}: Pick<PageProps<"/companies/[companyId]">, "params" | "searchParams">) {
+  const { companyId } = await params;
   const query = await searchParams;
   const viewer = await resolveViewer();
   if (!viewer) {
@@ -60,34 +60,34 @@ async function Body({
       </>
     );
   }
-  const outcome = await loadProjectView(viewer, {
-    projectId,
+  const outcome = await loadCompanyView(viewer, {
+    companyId,
     siteId: first(query.site),
     version: wholeNumber(first(query.version)),
   });
   const threads =
     outcome.ok && outcome.site
       ? await listCommentThreads(viewer, {
-          projectId,
+          companyId,
           siteId: outcome.site.id,
         })
       : null;
   const reviewStatus =
     outcome.ok && outcome.site
       ? await getReviewStatus(viewer, {
-          projectId,
+          companyId,
           siteId: outcome.site.id,
           latestVersion: outcome.site.latestVersion,
         })
       : null;
-  const notes = outcome.ok ? await listNotes(viewer, { projectId }) : null;
-  const feed = outcome.ok ? await listFeed(viewer, { projectId }) : null;
+  const notes = outcome.ok ? await listNotes(viewer, { companyId }) : null;
+  const feed = outcome.ok ? await listFeed(viewer, { companyId }) : null;
   return (
     <>
       {outcome.ok ? null : (
         <h1 className={authStyles.title}>{PORTAL.listTitle}</h1>
       )}
-      <ProjectScreen
+      <CompanyScreen
         role={viewer.role}
         reviewState={
           reviewStatus?.ok
@@ -130,20 +130,20 @@ async function Body({
         outcome={outcome}
         page={first(query.page) ?? ""}
         sectionCss={readSectionCss()}
-        questionnaireHref={`/projects/${encodeURIComponent(projectId)}/questionnaire`}
+        questionnaireHref={`/companies/${encodeURIComponent(companyId)}/questionnaire`}
       />
     </>
   );
 }
 
-export default function ProjectPage({
+export default function CompanyPage({
   params,
   searchParams,
-}: PageProps<"/projects/[projectId]">) {
+}: PageProps<"/companies/[companyId]">) {
   return (
     <main
       id="main"
-      className={`${authStyles.page} ${portalStyles.projectPage}`}
+      className={`${authStyles.page} ${portalStyles.companyPage}`}
     >
       <Suspense fallback={<p role="status">Loading…</p>}>
         <Body params={params} searchParams={searchParams} />

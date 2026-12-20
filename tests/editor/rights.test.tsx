@@ -141,7 +141,7 @@ describe("a team member limited to one section", () => {
   });
 });
 
-describe("a client and a team member who is not on the project", () => {
+describe("a client and a team member who is not on the company", () => {
   const client = () =>
     editorRights({
       role: "client",
