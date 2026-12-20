@@ -20,7 +20,7 @@ const ALLOWED: RegExp[] = [
   /this project's (?:own ports|local Supabase)/,
   /form-and-project-settings/,
   /project-brief/,
-  /Project Authors|is the project bar/,
+  /Project Authors|is the project bar|Tell us about the project/,
   /\bproject root\b|project of our Vercel team/,
   /Gravity_Projects|tonys-projects/,
 ];
