@@ -3,7 +3,7 @@
 import { useActionState, useId } from "react";
 import { savePersonAccessAction } from "./actions";
 import { CopyLink } from "./CopyLink";
-import type { ProjectAccessView } from "./admin";
+import type { CompanyAccessView } from "./admin";
 import { IDLE, type AdminFormState } from "./form-state";
 import styles from "../auth/auth.module.css";
 import admin from "./admin.module.css";
@@ -39,20 +39,20 @@ type Action = (
 ) => Promise<AdminFormState>;
 
 /**
- * One person's access to one project (P5.6): on or off the project, the
+ * One person's access to one company (P5.6): on or off the company, the
  * rights of a team member, and which sections of each site a team member is
- * limited to. A client only chooses whether they are on the project. The
+ * limited to. A client only chooses whether they are on the company. The
  * server applies the same rules whatever this form sends.
  */
 export function AccessForm({
   userId,
   role,
-  project,
+  company,
   action = savePersonAccessAction,
 }: {
   userId: string;
   role: "team" | "client";
-  project: ProjectAccessView;
+  company: CompanyAccessView;
   action?: Action;
 }) {
   const [state, run, pending] = useActionState(action, IDLE);
@@ -60,28 +60,28 @@ export function AccessForm({
   return (
     <form action={run} className={styles.form}>
       <input type="hidden" name="userId" value={userId} />
-      <input type="hidden" name="projectId" value={project.projectId} />
+      <input type="hidden" name="companyId" value={company.companyId} />
       <fieldset className={admin.group}>
-        <legend>{project.projectName}</legend>
+        <legend>{company.companyName}</legend>
         <label className={admin.check}>
           <input
             type="checkbox"
             name="assigned"
-            defaultChecked={project.assigned}
+            defaultChecked={company.assigned}
           />
           <span>
             {role === "client"
-              ? "Can see this project"
-              : "Works on this project"}
+              ? "Can see this company"
+              : "Works on this company"}
           </span>
         </label>
 
         {role === "team" ? (
           <>
             <fieldset className={admin.subgroup}>
-              <legend>Rights on this project</legend>
+              <legend>Rights on this company</legend>
               <p className={styles.hint}>
-                Everyone on the project can edit text and media in the sections
+                Everyone on the company can edit text and media in the sections
                 they may change. Tick what else this person may do.
               </p>
               {Object.entries(CAPABILITY_LABEL).map(([value, text]) => (
@@ -90,7 +90,7 @@ export function AccessForm({
                     type="checkbox"
                     name="capability"
                     value={value}
-                    defaultChecked={project.capabilities.includes(
+                    defaultChecked={company.capabilities.includes(
                       value as never,
                     )}
                   />
@@ -102,7 +102,7 @@ export function AccessForm({
               ))}
             </fieldset>
 
-            {project.sites.map((site) => (
+            {company.sites.map((site) => (
               <fieldset key={site.siteId} className={admin.subgroup}>
                 <legend>Sections of {site.name}</legend>
                 <p className={styles.hint} id={`${id}-${site.siteId}`}>
@@ -126,13 +126,13 @@ export function AccessForm({
         ) : (
           <>
             <p className={styles.hint}>
-              A client can see their project and leave feedback. They cannot
+              A client can see their company and leave feedback. They cannot
               change the site.
             </p>
-            {project.assigned ? (
+            {company.assigned ? (
               <CopyLink
-                label="Link to this project's questionnaire"
-                path={`/projects/${project.projectId}/questionnaire`}
+                label="Link to this company's questionnaire"
+                path={`/companies/${company.companyId}/questionnaire`}
               />
             ) : null}
           </>
@@ -149,7 +149,7 @@ export function AccessForm({
         </p>
       ) : null}
       <button type="submit" disabled={pending} className={styles.primaryButton}>
-        {pending ? "Saving…" : `Save Access to ${project.projectName}`}
+        {pending ? "Saving…" : `Save Access to ${company.companyName}`}
       </button>
     </form>
   );

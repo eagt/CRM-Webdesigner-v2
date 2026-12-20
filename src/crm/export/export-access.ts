@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Role } from "../auth/membership";
-import { mayViewProject } from "../portal/projects";
+import { mayViewCompany } from "../portal/companies";
 import type { Viewer } from "../portal/viewer";
 
 /**
@@ -42,16 +42,16 @@ const note = z
   .transform((text) => text.trim())
   .pipe(z.string().min(1).max(MAX_EXPORT_NOTE));
 
-const projectOnly = z.strictObject({
-  projectId: z.uuid(),
+const companyOnly = z.strictObject({
+  companyId: z.uuid(),
   note: note.nullable().optional(),
 });
 const declineSchema = z.strictObject({
-  projectId: z.uuid(),
+  companyId: z.uuid(),
   note,
 });
 const exportedSchema = z.strictObject({
-  projectId: z.uuid(),
+  companyId: z.uuid(),
   siteId: z.uuid(),
   version: z.number().int().min(1).max(1_000_000),
   totalBytes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
@@ -61,7 +61,7 @@ const exportedSchema = z.strictObject({
 
 interface Row {
   organisationId: string;
-  projectId: string;
+  companyId: string;
   kind: ExportKind;
   note?: string | null;
   siteId?: string;
@@ -76,7 +76,7 @@ async function write(viewer: Viewer, row: Row): Promise<ExportOutcome> {
     .from("export_events")
     .insert({
       organisation_id: row.organisationId,
-      project_id: row.projectId,
+      company_id: row.companyId,
       kind: row.kind,
       actor_id: viewer.userId,
       note: row.note ?? null,
@@ -107,12 +107,12 @@ async function step(
   kind: ExportKind,
   input: unknown,
   allowed: readonly Role[],
-  schema: z.ZodType<{ projectId: string; note?: string | null }> = projectOnly,
+  schema: z.ZodType<{ companyId: string; note?: string | null }> = companyOnly,
 ): Promise<ExportOutcome> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid" };
   try {
-    if (!(await mayViewProject(viewer, parsed.data.projectId))) {
+    if (!(await mayViewCompany(viewer, parsed.data.companyId))) {
       return { ok: false, code: "not_found" };
     }
     if (!allowed.includes(viewer.role)) {
@@ -120,7 +120,7 @@ async function step(
     }
     return await write(viewer, {
       organisationId: viewer.organisationId,
-      projectId: parsed.data.projectId,
+      companyId: parsed.data.companyId,
       kind,
       note: parsed.data.note ?? null,
     });
@@ -129,7 +129,7 @@ async function step(
   }
 }
 
-/** An administrator lets the client of the project export by themselves. */
+/** An administrator lets the client of the company export by themselves. */
 export const openExportAccess = (viewer: Viewer, input: unknown) =>
   step(viewer, "access_opened", input, ["admin"]);
 
@@ -162,7 +162,7 @@ export async function recordExport(
   if (!parsed.success) return { ok: false, code: "invalid" };
   const i = parsed.data;
   try {
-    if (!(await mayViewProject(viewer, i.projectId))) {
+    if (!(await mayViewCompany(viewer, i.companyId))) {
       return { ok: false, code: "not_found" };
     }
     if (viewer.role === "team") return { ok: false, code: "not_allowed" };
@@ -170,7 +170,7 @@ export async function recordExport(
       .from("sites")
       .select("id")
       .eq("id", i.siteId)
-      .eq("project_id", i.projectId)
+      .eq("company_id", i.companyId)
       .eq("organisation_id", viewer.organisationId)
       .is("archived_at", null)
       .maybeSingle();
@@ -178,7 +178,7 @@ export async function recordExport(
     if (!site.data) return { ok: false, code: "not_found" };
     return await write(viewer, {
       organisationId: viewer.organisationId,
-      projectId: i.projectId,
+      companyId: i.companyId,
       kind: "exported",
       siteId: i.siteId,
       version: i.version,
@@ -228,16 +228,16 @@ export type ExportStatusOutcome =
 const roleOf = (v: unknown): Role | null =>
   v === "admin" || v === "team" || v === "client" ? v : null;
 
-/** The state of exporting for a project, as this person sees it. */
+/** The state of exporting for a company, as this person sees it. */
 export async function exportStatus(
   viewer: Viewer,
-  input: { projectId: string },
+  input: { companyId: string },
 ): Promise<ExportStatusOutcome> {
-  if (!z.uuid().safeParse(input.projectId).success) {
+  if (!z.uuid().safeParse(input.companyId).success) {
     return { ok: false, code: "invalid" };
   }
   try {
-    if (!(await mayViewProject(viewer, input.projectId))) {
+    if (!(await mayViewCompany(viewer, input.companyId))) {
       return { ok: false, code: "not_found" };
     }
     const rows = await viewer.db
@@ -245,7 +245,7 @@ export async function exportStatus(
       .select(
         "id, kind, actor_id, note, site_id, version, total_bytes, file_count, large, created_at, seq",
       )
-      .eq("project_id", input.projectId)
+      .eq("company_id", input.companyId)
       .eq("organisation_id", viewer.organisationId)
       .order("seq", { ascending: false });
     if (rows.error) return { ok: false, code: "failed" };

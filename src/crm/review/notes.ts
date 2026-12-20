@@ -1,14 +1,14 @@
 import { z } from "zod";
 import type { Role } from "../auth/membership";
-import { mayViewProject } from "../portal/projects";
+import { mayViewCompany } from "../portal/companies";
 import type { Viewer } from "../portal/viewer";
 import { MAX_COMMENT_LENGTH } from "./comments-limits";
 
 /**
- * Project notes (P6.3): short messages about the project as a whole, shared by
+ * Company notes (P6.3): short messages about the company as a whole, shared by
  * everyone who may see it (administrator, assigned team members, assigned
  * clients). Same rules as comments: the organisation and author come from the
- * session, every function starts with `mayViewProject`, outcomes never throw,
+ * session, every function starts with `mayViewCompany`, outcomes never throw,
  * and a note is never edited or deleted (the database refuses it).
  */
 
@@ -17,7 +17,7 @@ export type AddNoteOutcome =
   { ok: true; id: string } | { ok: false; code: NoteFailure };
 
 const addSchema = z.strictObject({
-  projectId: z.uuid(),
+  companyId: z.uuid(),
   body: z
     .string()
     .transform((text) => text.trim())
@@ -31,14 +31,14 @@ export async function addNote(
   const parsed = addSchema.safeParse(request);
   if (!parsed.success) return { ok: false, code: "invalid" };
   try {
-    if (!(await mayViewProject(viewer, parsed.data.projectId))) {
+    if (!(await mayViewCompany(viewer, parsed.data.companyId))) {
       return { ok: false, code: "not_found" };
     }
     const { data, error } = await viewer.db
-      .from("project_notes")
+      .from("company_notes")
       .insert({
         organisation_id: viewer.organisationId,
-        project_id: parsed.data.projectId,
+        company_id: parsed.data.companyId,
         author_id: viewer.userId,
         body: parsed.data.body,
       })
@@ -51,7 +51,7 @@ export async function addNote(
   }
 }
 
-export interface ProjectNote {
+export interface CompanyNote {
   id: string;
   authorId: string;
   authorRole: Role | null;
@@ -60,27 +60,27 @@ export interface ProjectNote {
 }
 
 export type NotesOutcome =
-  { ok: true; notes: ProjectNote[] } | { ok: false; code: NoteFailure };
+  { ok: true; notes: CompanyNote[] } | { ok: false; code: NoteFailure };
 
 /** Most notes the screen reads. */
 export const NOTES_LIMIT = 200;
 
-/** The project's notes, newest first. */
+/** The company's notes, newest first. */
 export async function listNotes(
   viewer: Viewer,
-  input: { projectId: string },
+  input: { companyId: string },
 ): Promise<NotesOutcome> {
-  if (!z.uuid().safeParse(input.projectId).success) {
+  if (!z.uuid().safeParse(input.companyId).success) {
     return { ok: false, code: "invalid" };
   }
   try {
-    if (!(await mayViewProject(viewer, input.projectId))) {
+    if (!(await mayViewCompany(viewer, input.companyId))) {
       return { ok: false, code: "not_found" };
     }
     const rows = await viewer.db
-      .from("project_notes")
+      .from("company_notes")
       .select("id, author_id, body, created_at")
-      .eq("project_id", input.projectId)
+      .eq("company_id", input.companyId)
       .eq("organisation_id", viewer.organisationId)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })

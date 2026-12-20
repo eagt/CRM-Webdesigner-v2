@@ -279,7 +279,7 @@ test("a draft post's own page in the preview, its Markdown text typed (P8.5b)", 
     .getByLabel(/^Text/)
     .fill(
       [
-        "Every project starts with **one conversation**.",
+        "Every company starts with **one conversation**.",
         "",
         "## The three stages",
         "",

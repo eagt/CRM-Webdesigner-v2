@@ -36,7 +36,7 @@ const untouchedDb = new Proxy(
 const actor: GenerationActor = {
   db: untouchedDb,
   organisationId: "22222222-2222-4222-8222-222222222222",
-  projectId: "33333333-3333-4333-8333-333333333333",
+  companyId: "33333333-3333-4333-8333-333333333333",
   authorId: "44444444-4444-4444-8444-444444444444",
 };
 const invalid = { ok: false, reason: "invalid" };

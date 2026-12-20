@@ -11,13 +11,18 @@ import { tablesWithoutRls } from "../helpers/rls-audit";
 import { anonClient, serviceClient, withPg } from "../helpers/supabase";
 import { failure, inRolledBackTx } from "../helpers/transaction";
 
-// P1.5: organisations, projects, sites, site_versions. Tests that write data
+// P1.5: organisations, companies, sites, site_versions. Tests that write data
 // run inside a transaction that is always rolled back, so nothing is left
 // behind (site_versions rows can never be deleted, by design).
 
 const AGENCY_ID = "00000000-0000-4000-8000-000000000001";
-const TABLES = ["organisations", "projects", "sites", "site_versions"] as const;
-const TENANT_TABLES = ["projects", "sites", "site_versions"] as const;
+const TABLES = [
+  "organisations",
+  "companies",
+  "sites",
+  "site_versions",
+] as const;
+const TENANT_TABLES = ["companies", "sites", "site_versions"] as const;
 
 /** A spec shaped like what the repository will write (only what the DB checks). */
 function specFor(version: number, extra: Record<string, unknown> = {}) {
@@ -30,16 +35,16 @@ function specFor(version: number, extra: Record<string, unknown> = {}) {
 
 interface Ids {
   org: string;
-  project: string;
+  company: string;
   site: string;
   user: string;
 }
 
-/** Insert a second organisation, one project, one site and one auth user. */
+/** Insert a second organisation, one company, one site and one auth user. */
 async function seedTree(db: Client): Promise<Ids> {
   const ids: Ids = {
     org: randomUUID(),
-    project: randomUUID(),
+    company: randomUUID(),
     site: randomUUID(),
     user: randomUUID(),
   };
@@ -49,12 +54,12 @@ async function seedTree(db: Client): Promise<Ids> {
     [ids.org],
   );
   await db.query(
-    "insert into public.projects (id, organisation_id, name) values ($1, $2, 'P')",
-    [ids.project, ids.org],
+    "insert into public.companies (id, organisation_id, name) values ($1, $2, 'P')",
+    [ids.company, ids.org],
   );
   await db.query(
-    "insert into public.sites (id, organisation_id, project_id) values ($1, $2, $3)",
-    [ids.site, ids.org, ids.project],
+    "insert into public.sites (id, organisation_id, company_id) values ($1, $2, $3)",
+    [ids.site, ids.org, ids.company],
   );
   return ids;
 }
@@ -114,8 +119,8 @@ describe("table shape", () => {
     });
   });
 
-  it("projects", async () => {
-    expect(await columns("projects")).toEqual({
+  it("companies", async () => {
+    expect(await columns("companies")).toEqual({
       archived_at: "timestamp with time zone",
       created_at: "timestamp with time zone not null",
       id: "uuid not null",
@@ -130,7 +135,7 @@ describe("table shape", () => {
       created_at: "timestamp with time zone not null",
       id: "uuid not null",
       organisation_id: "uuid not null",
-      project_id: "uuid not null",
+      company_id: "uuid not null",
     });
   });
 
@@ -175,15 +180,15 @@ describe("table shape", () => {
     );
     // 3 organisation_id, 2 composite parent links, 1 author (P1.5), the
     // organisation_settings -> organisations link (P1.5a), and the five of
-    // ai_usage (P3.7): organisation, author, and its project, its site and
-    // that site's project; ai_provider_settings (P3.7a): organisation and the
+    // ai_usage (P3.7): organisation, author, and its company, its site and
+    // that site's company; ai_provider_settings (P3.7a): organisation and the
     // person who changed it; memberships (P4.4): organisation and user; the
-    // access tables (P5.2): three on assignments (project, member, assigner),
-    // three on capability grants (assignment, project, grantor) and four on
-    // section grants (assignment, site, project, grantor); and review_comments
-    // (P6.2): project, site, version, author membership, parent, author, resolver;
-    // project_notes (P6.3): project, author membership, author; and
-    // review_events (P6.4): project, site, version, actor membership, actor;
+    // access tables (P5.2): three on assignments (company, member, assigner),
+    // three on capability grants (assignment, company, grantor) and four on
+    // section grants (assignment, site, company, grantor); and review_comments
+    // (P6.2): company, site, version, author membership, parent, author, resolver;
+    // company_notes (P6.3): company, author membership, author; and
+    // review_events (P6.4): company, site, version, actor membership, actor;
     // and export_events (P9.8): the same five.
     expect(rows).toHaveLength(46);
     expect(rows.filter((r) => r.confdeltype !== "r")).toEqual([]);
@@ -199,9 +204,9 @@ describe("organisation_id rules", () => {
     await inRolledBackTx(async (db) => {
       const ids = await seedTree(db);
       const sql = {
-        projects:
-          "insert into public.projects (organisation_id, name) values (null, 'x')",
-        sites: `insert into public.sites (organisation_id, project_id) values (null, '${ids.project}')`,
+        companies:
+          "insert into public.companies (organisation_id, name) values (null, 'x')",
+        sites: `insert into public.sites (organisation_id, company_id) values (null, '${ids.company}')`,
         site_versions: `insert into public.site_versions (organisation_id, site_id, version, spec, author_id)
                         values (null, '${ids.site}', 1, '${specFor(1)}', '${ids.user}')`,
       }[table];
@@ -209,24 +214,24 @@ describe("organisation_id rules", () => {
     });
   });
 
-  it("a project must belong to an existing organisation", async () => {
+  it("a company must belong to an existing organisation", async () => {
     await inRolledBackTx(async (db) => {
       const e = await failure(
         db,
-        "insert into public.projects (organisation_id, name) values ($1, 'x')",
+        "insert into public.companies (organisation_id, name) values ($1, 'x')",
         [randomUUID()],
       );
       expect(e.code).toBe("23503");
     });
   });
 
-  it("a site cannot point at a project of another organisation", async () => {
+  it("a site cannot point at a company of another organisation", async () => {
     await inRolledBackTx(async (db) => {
       const a = await seedTree(db);
       const e = await failure(
         db,
-        "insert into public.sites (organisation_id, project_id) values ($1, $2)",
-        [AGENCY_ID, a.project],
+        "insert into public.sites (organisation_id, company_id) values ($1, $2)",
+        [AGENCY_ID, a.company],
       );
       expect(e.code).toBe("23503");
     });
@@ -253,7 +258,7 @@ describe("organisation_id rules", () => {
       );
       const e2 = await failure(
         db,
-        "insert into public.projects (organisation_id, name) values ($1, '')",
+        "insert into public.companies (organisation_id, name) values ($1, '')",
         [AGENCY_ID],
       );
       expect([e1.code, e2.code]).toEqual(["23514", "23514"]);
@@ -296,8 +301,8 @@ describe("site_versions", () => {
       const ids = await seedTree(db);
       const other = randomUUID();
       await db.query(
-        "insert into public.sites (id, organisation_id, project_id) values ($1, $2, $3)",
-        [other, ids.org, ids.project],
+        "insert into public.sites (id, organisation_id, company_id) values ($1, $2, $3)",
+        [other, ids.org, ids.company],
       );
       await insertVersion(db, ids, 1);
       await insertVersion(db, { ...ids, site: other }, 1);
@@ -456,18 +461,20 @@ describe("deleting parents cannot remove version history", () => {
     });
   });
 
-  it("a project with sites cannot be deleted, so neither can its history", async () => {
+  it("a company with sites cannot be deleted, so neither can its history", async () => {
     await inRolledBackTx(async (db) => {
       const ids = await seedTree(db);
       await insertVersion(db, ids, 1);
-      const e = await failure(db, "delete from public.projects where id = $1", [
-        ids.project,
-      ]);
+      const e = await failure(
+        db,
+        "delete from public.companies where id = $1",
+        [ids.company],
+      );
       expect(e.code).toBe("23503");
     });
   });
 
-  it("an organisation with projects cannot be deleted", async () => {
+  it("an organisation with companies cannot be deleted", async () => {
     await inRolledBackTx(async (db) => {
       const ids = await seedTree(db);
       const e = await failure(
@@ -490,12 +497,12 @@ describe("deleting parents cannot remove version history", () => {
     });
   });
 
-  it("a site or project with no history can still be deleted", async () => {
+  it("a site or company with no history can still be deleted", async () => {
     await inRolledBackTx(async (db) => {
       const ids = await seedTree(db);
       await db.query("delete from public.sites where id = $1", [ids.site]);
-      await db.query("delete from public.projects where id = $1", [
-        ids.project,
+      await db.query("delete from public.companies where id = $1", [
+        ids.company,
       ]);
       await db.query("delete from public.organisations where id = $1", [
         ids.org,
@@ -505,7 +512,7 @@ describe("deleting parents cannot remove version history", () => {
 });
 
 describe("what anon and authenticated can do with the four tables", () => {
-  // anon: nothing. authenticated (P5.3): read all four, make a project; the
+  // anon: nothing. authenticated (P5.3): read all four, make a company; the
   // policies decide which rows, `rls-policies.test.ts` proves them.
   it.each([
     ["anon", {}],
@@ -513,8 +520,8 @@ describe("what anon and authenticated can do with the four tables", () => {
       "authenticated",
       {
         organisations: ["SELECT"],
-        // INSERT and UPDATE on projects are column-level (below), not table-level.
-        projects: ["SELECT"],
+        // INSERT and UPDATE on companies are column-level (below), not table-level.
+        companies: ["SELECT"],
         sites: ["SELECT"],
         site_versions: ["SELECT"],
       },
@@ -543,8 +550,8 @@ describe("what anon and authenticated can do with the four tables", () => {
     const { rows } = await withPg((db) =>
       db.query<{ c: string; i: boolean; u: boolean }>(
         `select c,
-                has_column_privilege('authenticated', 'public.projects', c, 'INSERT') as i,
-                has_column_privilege('authenticated', 'public.projects', c, 'UPDATE') as u
+                has_column_privilege('authenticated', 'public.companies', c, 'INSERT') as i,
+                has_column_privilege('authenticated', 'public.companies', c, 'UPDATE') as u
          from unnest(array['id','organisation_id','name','created_at','archived_at']) as c`,
       ),
     );
@@ -580,7 +587,7 @@ describe("what anon and authenticated can do with the four tables", () => {
             )
           ).code,
         ).toBe("42501");
-        const upd = await db.query("update public.projects set name = 'x'");
+        const upd = await db.query("update public.companies set name = 'x'");
         const del = await db.query("delete from public.sites");
         expect([upd.rowCount, del.rowCount]).toEqual([0, 0]);
       });
@@ -609,11 +616,11 @@ describe("what anon and authenticated can do with the four tables", () => {
           expect(read.error, `${persona} read ${table}`).toBeNull();
           expect(read.data, `${persona} read ${table}`).toEqual([]);
         }
-        // Not a member of the organisation: the policy refuses a new project.
-        const project = await db
-          .from("projects")
+        // Not a member of the organisation: the policy refuses a new company.
+        const company = await db
+          .from("companies")
           .insert({ organisation_id: ORG_IDS.A, name: "x" });
-        expect(project.error?.code, `${persona} project`).toBe("42501");
+        expect(company.error?.code, `${persona} company`).toBe("42501");
         // No privilege at all to write these.
         for (const table of ["organisations", "sites", "site_versions"]) {
           const write = await db.from(table).insert({});

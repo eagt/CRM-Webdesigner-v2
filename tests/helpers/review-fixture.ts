@@ -2,16 +2,16 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { assignToProject } from "@/crm/access";
+import { assignToCompany } from "@/crm/access";
 import type { Viewer } from "@/crm/portal/viewer";
 import { createSite, saveSite } from "@/crm/site-repository";
 import { SiteFixtures } from "./site-fixtures";
 import { serviceClient, serviceDb, supabaseConfig } from "./supabase";
 
 /**
- * People, organisations, a project and a site for the Phase 6 integration
+ * People, organisations, a company and a site for the Phase 6 integration
  * tests (comments, notes, review, activity): an administrator, a team member
- * and a client on the project, a team member who is not, a client who is not,
+ * and a client on the company, a team member who is not, a client who is not,
  * and the administrator of another organisation. Each is a real account that
  * has signed in, so a test can act through PostgREST with their own session
  * (`sessions`, the policies) or through the app's functions (`viewers`).
@@ -28,10 +28,10 @@ export class ReviewFixture {
   org!: string;
   otherOrg!: string;
   /** Team and client are assigned. */
-  project!: string;
+  company!: string;
   /** Nobody but the administrator. */
-  projectOff!: string;
-  projectOther!: string;
+  companyOff!: string;
+  companyOther!: string;
   site!: string;
   siteOff!: string;
   siteOther!: string;
@@ -96,13 +96,13 @@ export class ReviewFixture {
         role: roles[key],
       };
     }
-    this.project = await this.fixtures.project(this.org);
-    this.projectOff = await this.fixtures.project(this.org);
-    this.projectOther = await this.fixtures.project(this.otherOrg);
+    this.company = await this.fixtures.company(this.org);
+    this.companyOff = await this.fixtures.company(this.org);
+    this.companyOther = await this.fixtures.company(this.otherOrg);
     for (const key of ["team", "client"] as const) {
-      await assignToProject(this.db, {
+      await assignToCompany(this.db, {
         organisationId: this.org,
-        projectId: this.project,
+        companyId: this.company,
         userId: this.ids[key],
       });
     }
@@ -112,15 +112,15 @@ export class ReviewFixture {
         "utf8",
       ),
     );
-    const make = async (organisationId: string, projectId: string) =>
+    const make = async (organisationId: string, companyId: string) =>
       createSite(this.db, {
         organisationId,
-        projectId,
+        companyId,
         authorId: this.ids.admin,
         spec: structuredClone(studio),
         changeSummary: "Version 1",
       });
-    const first = await make(this.org, this.project);
+    const first = await make(this.org, this.company);
     this.site = first.id;
     let current = first.current;
     for (let v = 2; v <= (spec.versions ?? 1); v++) {
@@ -134,12 +134,12 @@ export class ReviewFixture {
       });
     }
     this.latestVersion = spec.versions ?? 1;
-    this.siteOff = (await make(this.org, this.projectOff)).id;
+    this.siteOff = (await make(this.org, this.companyOff)).id;
     // The other organisation's site is written by its own administrator.
     this.siteOther = (
       await createSite(this.db, {
         organisationId: this.otherOrg,
-        projectId: this.projectOther,
+        companyId: this.companyOther,
         authorId: this.ids.outsider,
         spec: structuredClone(studio),
         changeSummary: "Version 1",

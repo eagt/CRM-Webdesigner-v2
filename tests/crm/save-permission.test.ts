@@ -60,7 +60,7 @@ describe("who is held to what", () => {
     expect(denials(client, copy())).toEqual([]);
   });
 
-  it("a team member who is not on the project may change nothing", () => {
+  it("a team member who is not on the company may change nothing", () => {
     const stranger: SaveRights = {
       role: "team",
       assigned: false,
@@ -357,7 +357,7 @@ describe("design, publishing and the rest", () => {
 });
 
 describe("restoring", () => {
-  it("is for an administrator, or a team member on the project with the right", () => {
+  it("is for an administrator, or a team member on the company with the right", () => {
     expect(
       canRestore({
         role: "admin",

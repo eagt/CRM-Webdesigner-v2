@@ -8,31 +8,31 @@ import {
 
 /**
  * Who is asking, and where the site goes (P3.6). Everything a write needs that
- * the browser must never choose: the organisation, the project, the author and
+ * the browser must never choose: the organisation, the company, the author and
  * the database client.
  */
 export interface GenerationActor {
   /** A server-side client (`service_role` until P5.3 adds policies). Never sent to the browser. */
   db: SupabaseClient<Database>;
   organisationId: string;
-  /** The project a new site is created in. */
-  projectId: string;
+  /** The company a new site is created in. */
+  companyId: string;
   /** An `auth.users` id: the author of every version written. */
   authorId: string;
 }
 
 /**
  * THE SEAM FOR AUTH (P5.1). Returns the signed-in person with their
- * organisation and project, or `null`.
+ * organisation and company, or `null`.
  *
  * It reads the session (`src/crm/auth/session.ts`: the Auth server checks the
  * token), finds the person's organisation in `memberships` and the
- * organisation's project (`src/crm/auth/resolve-actor.ts`), and pairs them
- * with the server's database client. The organisation, project and author are
+ * organisation's company (`src/crm/auth/resolve-actor.ts`), and pairs them
+ * with the server's database client. The organisation, company and author are
  * never taken from the request.
  *
  * It returns `null` for everyone who is not signed in, who belongs to no
- * organisation, or whose organisation has no project yet, and the callers
+ * organisation, or whose organisation has no company yet, and the callers
  * then refuse before they read, call or write anything. NEVER a public, shared
  * or anonymous actor (P3.8): the P3.7 limits are per organisation and per
  * site, so one anonymous caller could use up the whole organisation's allowance

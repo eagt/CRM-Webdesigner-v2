@@ -25,7 +25,7 @@ Users then refine copy and layout before launch. The internal team can tweak any
 | Layer | Choice | Why |
 |---|---|---|
 | App and renderer | Next.js (TypeScript) | One codebase for the CRM, editor and site renderer. |
-| Database, auth, storage | Supabase (Postgres) | Row-level security enforces project and section access in the database. |
+| Database, auth, storage | Supabase (Postgres) | Row-level security enforces company and section access in the database. |
 | Hosting | Vercel | Simple deploys and preview URLs. |
 | AI | Claude API | Maps scraped content to the spec and drafts copy from questionnaire answers. |
 | URL scraping | Playwright or Firecrawl | Fetches and parses existing sites. |
@@ -44,15 +44,15 @@ The project runs on free plans only (Vercel Hobby, Supabase Free). Sources and d
 ### Roles
 
 - **Admin:** runs the account and has full access.
-- **Team member:** works on projects they are assigned to, optionally limited to specific sections.
-- **Client:** sees only their own projects. Reviews and gives feedback.
+- **Team member:** works on companies they are assigned to, optionally limited to specific sections.
+- **Client:** sees only their own companies. Reviews and gives feedback.
 
 ### Permissions table
 
 | Capability | Admin | Team member | Client |
 |---|---|---|---|
-| Scope | All projects | Assigned projects, optionally specific sections | Own projects only |
-| View project and preview | Yes | Yes (assigned) | Yes (own) |
+| Scope | All companies | Assigned companies, optionally specific sections | Own companies only |
+| View company and preview | Yes | Yes (assigned) | Yes (own) |
 | Complete the questionnaire | Yes | Yes (assigned) | Yes (own, when invited) |
 | Start AI writing (whole site or one section) | Yes | Yes (assigned) | No |
 | Comment and leave notes | Yes | Yes | Yes |
@@ -64,13 +64,13 @@ The project runs on free plans only (Vercel Hobby, Supabase Free). Sources and d
 | Publish or unpublish | Yes | If granted | No |
 | Export site and content | Yes | No | Yes, on plan exit (self-serve or requested via admin) |
 | Manage users and access | Yes | No | No |
-| View version history | Yes | Yes | View only, own projects |
+| View version history | Yes | Yes | View only, own companies |
 | Restore a previous version | Yes | If granted | No |
 
 ### Rules
 
 - Clients never get delete rights. A client deleting a section on a live site is the most likely cause of support work.
-- Client text edits are opt-in per project. They land in a pending state, and a team member approves them before they go live.
+- Client text edits are opt-in per company. They land in a pending state, and a team member approves them before they go live.
 - Access is enforced with row-level security in Postgres, not only in the UI.
 
 ## 5. Site spec outline
@@ -193,7 +193,7 @@ Because sites are rendered from the spec, export is a small feature if the princ
 ### Decided (X.1, owner, 2026-12-17)
 
 - **Hosting:** published sites are hosted by us by default, with the client's own domain pointed at them. A client who wants their own hosting gets the export.
-- **Client text edits:** opt-in per project for now. They can become a plan feature later.
+- **Client text edits:** opt-in per company for now. They can become a plan feature later.
 - **Paid plans:** yes, designed later. Sites are previewed on the free plans; Vercel is upgraded before the first payment is taken, and client payments fund paid Vercel and Supabase.
 
 The checklist for this is in `docs/going_live.md`.

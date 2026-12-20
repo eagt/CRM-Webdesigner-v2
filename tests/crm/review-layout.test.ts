@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 const review = readFileSync("src/crm/review/review.module.css", "utf8");
 const portal = readFileSync("src/crm/portal/portal.module.css", "utf8");
 const page = readFileSync(
-  "src/app/(app)/(signed-in)/(framed)/projects/[projectId]/page.tsx",
+  "src/app/(app)/(signed-in)/(framed)/companies/[companyId]/page.tsx",
   "utf8",
 );
 
@@ -20,13 +20,13 @@ function rule(css: string, selector: string): string {
 
 describe("review layout", () => {
   it("the company page is wide from 64rem, so the preview has room beside the comment box", () => {
-    expect(page).toContain("portalStyles.projectPage");
+    expect(page).toContain("portalStyles.companyPage");
     expect(page).not.toContain("authStyles.wide");
     const wide = portal.slice(portal.indexOf("@media (min-width: 64rem)"));
     expect(wide).toMatch(
-      /\.projectPage\s*{[^}]*max-width:\s*var\(--crm-editor-max-width\)/,
+      /\.companyPage\s*{[^}]*max-width:\s*var\(--crm-editor-max-width\)/,
     );
-    expect(rule(portal, ".projectPage")).toMatch(
+    expect(rule(portal, ".companyPage")).toMatch(
       /max-width:\s*var\(--crm-content-width\)/,
     );
   });

@@ -7,7 +7,7 @@ import { prepareUploads, type PrepareOutcome } from "./uploads";
  * The server action the media picker calls (P4.4): "I want to send these
  * files". The organisation comes from the actor seam (`resolveGenerationActor`,
  * replaced in P5.1), never from the request. `target` says what the files are
- * for (a site, a project, or `null` for the person's own project); it is only
+ * for (a site, a company, or `null` for the person's own company); it is only
  * a claim, and `prepareUploads` checks the person against it. Returns an outcome, never throws.
  * `NEXT_PUBLIC_SUPABASE_URL` is read as an object lookup, so Next does not
  * inline it.

@@ -7,7 +7,7 @@ import {
 import {
   readSites,
   readUsage,
-  E2E_PROJECT_ID,
+  E2E_COMPANY_ID,
   removeTestOrganisation,
   requireLocalStack,
   seedTestOrganisation,
@@ -80,10 +80,10 @@ test.describe.configure({ mode: "serial" });
 
 test("a private address is refused before any request", async ({ page }) => {
   await blockOtherHosts(page);
-  await page.goto(`${SERVER}/projects`);
-  await page.getByRole("link", { name: "Open E2E project" }).click();
+  await page.goto(`${SERVER}/companies`);
+  await page.getByRole("link", { name: "Open E2E company" }).click();
   await page.getByRole("link", { name: "Import Site", exact: true }).click();
-  await expect(page).toHaveURL(`${SERVER}/projects/${E2E_PROJECT_ID}/import`);
+  await expect(page).toHaveURL(`${SERVER}/companies/${E2E_COMPANY_ID}/import`);
   expect(await axeViolations(page)).toEqual([]);
 
   await page.getByLabel("Site address").fill("http://127.0.0.1:3190/");
@@ -178,7 +178,7 @@ test("paste a URL, confirm the colours, get an editable, versioned site", async 
   }
 });
 
-test("Import Again from the project page: the next version, the design kept (P7.11)", async ({
+test("Import Again from the company page: the next version, the design kept (P7.11)", async ({
   page,
 }) => {
   await blockOtherHosts(page);
@@ -186,7 +186,7 @@ test("Import Again from the project page: the next version, the design kept (P7.
   const v1 = siteSpecSchema.parse(before!.versions[0]!.spec);
   const aiBefore = fakeAi.requests.length;
 
-  await page.goto(`${SERVER}/projects/${E2E_PROJECT_ID}`);
+  await page.goto(`${SERVER}/companies/${E2E_COMPANY_ID}`);
   await page
     .getByRole("region", { name: "Site tools" })
     .getByRole("link", { name: "Import Again" })

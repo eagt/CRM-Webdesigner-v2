@@ -1,19 +1,19 @@
 import { z } from "zod";
 import type { Role } from "../auth/membership";
-import { mayViewProject } from "../portal/projects";
+import { mayViewCompany } from "../portal/companies";
 import type { Viewer } from "../portal/viewer";
 import { MAX_REVIEW_NOTE } from "./review-state-limits";
 
 /**
  * Review states (P6.4): the team asks for a review of the latest version of a
- * site; the client (or anyone else on the project) approves it or asks for
+ * site; the client (or anyone else on the company) approves it or asks for
  * changes. Every step is recorded per version in `review_events`; a version's
  * state is its latest step. The database holds the rules in a trigger (only
  * the latest version, only the team asks, answers need an open request,
  * changes need a note), so these functions map its refusals to words and
  * never decide anything the trigger would not.
  *
- * Who may: whoever may see the project (`mayViewProject`) can approve or ask
+ * Who may: whoever may see the company (`mayViewCompany`) can approve or ask
  * for changes; only an administrator or a team member can request a review.
  * Outcomes never throw.
  */
@@ -35,14 +35,14 @@ const note = z
   .pipe(z.string().min(1).max(MAX_REVIEW_NOTE));
 
 const requestSchema = z.strictObject({
-  projectId: z.uuid(),
+  companyId: z.uuid(),
   siteId: z.uuid(),
   version: z.number().int().min(1).max(1_000_000),
   note: note.nullable().optional(),
 });
 
 const decideSchema = z.strictObject({
-  projectId: z.uuid(),
+  companyId: z.uuid(),
   siteId: z.uuid(),
   version: z.number().int().min(1).max(1_000_000),
   decision: z.enum(["approved", "changes_requested"]),
@@ -52,7 +52,7 @@ const decideSchema = z.strictObject({
 async function write(
   viewer: Viewer,
   row: {
-    projectId: string;
+    companyId: string;
     siteId: string;
     version: number;
     kind: ReviewKind;
@@ -63,7 +63,7 @@ async function write(
     .from("sites")
     .select("id")
     .eq("id", row.siteId)
-    .eq("project_id", row.projectId)
+    .eq("company_id", row.companyId)
     .eq("organisation_id", viewer.organisationId)
     .is("archived_at", null)
     .maybeSingle();
@@ -73,7 +73,7 @@ async function write(
     .from("review_events")
     .insert({
       organisation_id: viewer.organisationId,
-      project_id: row.projectId,
+      company_id: row.companyId,
       site_id: row.siteId,
       version: row.version,
       kind: row.kind,
@@ -108,7 +108,7 @@ export async function requestReview(
   const parsed = requestSchema.safeParse(request);
   if (!parsed.success) return { ok: false, code: "invalid" };
   try {
-    if (!(await mayViewProject(viewer, parsed.data.projectId))) {
+    if (!(await mayViewCompany(viewer, parsed.data.companyId))) {
       return { ok: false, code: "not_found" };
     }
     if (viewer.role === "client") return { ok: false, code: "not_allowed" };
@@ -134,7 +134,7 @@ export async function decideReview(
     return { ok: false, code: "invalid" };
   }
   try {
-    if (!(await mayViewProject(viewer, rest.projectId))) {
+    if (!(await mayViewCompany(viewer, rest.companyId))) {
       return { ok: false, code: "not_found" };
     }
     return await write(viewer, {
@@ -175,23 +175,23 @@ export const REVIEW_STEPS_LIMIT = 100;
 /** The review state of the site's latest version and the steps so far. */
 export async function getReviewStatus(
   viewer: Viewer,
-  input: { projectId: string; siteId: string; latestVersion: number },
+  input: { companyId: string; siteId: string; latestVersion: number },
 ): Promise<ReviewStatusOutcome> {
   if (
-    !z.uuid().safeParse(input.projectId).success ||
+    !z.uuid().safeParse(input.companyId).success ||
     !z.uuid().safeParse(input.siteId).success
   ) {
     return { ok: false, code: "invalid" };
   }
   try {
-    if (!(await mayViewProject(viewer, input.projectId))) {
+    if (!(await mayViewCompany(viewer, input.companyId))) {
       return { ok: false, code: "not_found" };
     }
     const rows = await viewer.db
       .from("review_events")
       .select("id, version, kind, actor_id, note, created_at, seq")
       .eq("site_id", input.siteId)
-      .eq("project_id", input.projectId)
+      .eq("company_id", input.companyId)
       .eq("organisation_id", viewer.organisationId)
       .order("seq", { ascending: false })
       .limit(REVIEW_STEPS_LIMIT);

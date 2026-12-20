@@ -13,16 +13,16 @@ import {
 import { exportStatus } from "@/crm/export/export-access";
 import { ExportPanel } from "@/crm/export/ExportPanel";
 import { EXPORT } from "@/crm/export/strings";
-import { projectHref } from "@/crm/portal/links";
-import { mayViewProject } from "@/crm/portal/projects";
+import { companyHref } from "@/crm/portal/links";
+import { mayViewCompany } from "@/crm/portal/companies";
 import { resolveViewer } from "@/crm/portal/viewer";
 import { getSite } from "@/crm/site-repository";
 
 /**
- * Export a project's sites (P9.8b): `/projects/<id>/export`. An administrator
+ * Export a company's sites (P9.8b): `/companies/<id>/export`. An administrator
  * exports at any time and decides whether the client may; a client exports
  * once the agency has opened it, or asks; a team member sees why not. A
- * project the person may not see answers like one that does not exist.
+ * company the person may not see answers like one that does not exist.
  * `?failed=<code>` is where the download route sends a person back.
  */
 export const metadata: Metadata = {
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
 };
 
 export function generateStaticParams() {
-  return [{ projectId: "off" }];
+  return [{ companyId: "off" }];
 }
 
 const first = (value: string | string[] | undefined): string | null =>
@@ -40,13 +40,16 @@ const first = (value: string | string[] | undefined): string | null =>
 async function Body({
   params,
   searchParams,
-}: Pick<PageProps<"/projects/[projectId]/export">, "params" | "searchParams">) {
-  const { projectId } = await params;
+}: Pick<
+  PageProps<"/companies/[companyId]/export">,
+  "params" | "searchParams"
+>) {
+  const { companyId } = await params;
   const query = await searchParams;
   const viewer = await resolveViewer();
   const status =
-    viewer && (await mayViewProject(viewer, projectId))
-      ? await exportStatus(viewer, { projectId })
+    viewer && (await mayViewCompany(viewer, companyId))
+      ? await exportStatus(viewer, { companyId })
       : null;
   if (!viewer || !status?.ok) {
     return (
@@ -63,7 +66,7 @@ async function Body({
   const listed = status.status.mayExport
     ? await listSites(viewer.db, {
         organisationId: viewer.organisationId,
-        projectId,
+        companyId,
       }).catch(() => [])
     : [];
   const sites = await Promise.all(
@@ -80,12 +83,12 @@ async function Body({
       <h1 className={authStyles.title}>{EXPORT.title}</h1>
       <p className={authStyles.intro}>{EXPORT.intro}</p>
       <p>
-        <Link className={authStyles.link} href={projectHref(projectId)}>
+        <Link className={authStyles.link} href={companyHref(companyId)}>
           {EXPORT.back}
         </Link>
       </p>
       <ExportPanel
-        projectId={projectId}
+        companyId={companyId}
         role={viewer.role}
         sites={sites.filter((s) => s !== null)}
         initialSiteId={first(query.site)}
@@ -106,7 +109,7 @@ async function Body({
 export default function ExportPage({
   params,
   searchParams,
-}: PageProps<"/projects/[projectId]/export">) {
+}: PageProps<"/companies/[companyId]/export">) {
   return (
     <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
       <Suspense fallback={<p role="status">Loading…</p>}>

@@ -76,7 +76,7 @@ async function axeViolations(page: Page) {
 const stored = async (name: string) =>
   (
     await service
-      .from("projects")
+      .from("companies")
       .select("id, name, archived_at")
       .eq("organisation_id", E2E_ORGANISATION_ID)
       .eq("name", name)
@@ -85,7 +85,7 @@ const stored = async (name: string) =>
 test("a team member creates a company and is assigned to it", async ({
   page,
 }) => {
-  await page.goto("/projects");
+  await page.goto("/companies");
   await page.getByRole("button", { name: "Create Company" }).click();
   const dialog = page.getByRole("dialog", { name: "Create company" });
   await expect(dialog.getByLabel("Company name")).toBeFocused();
@@ -109,7 +109,7 @@ test("a team member creates a company and is assigned to it", async ({
 test("Escape closes a dialog and focus returns to the button that opened it", async ({
   page,
 }) => {
-  await page.goto("/projects");
+  await page.goto("/companies");
   const edit = page.getByRole("button", { name: "Edit E2E Bakery" });
   await edit.focus();
   await page.keyboard.press("Enter");
@@ -129,13 +129,13 @@ test("Escape closes a dialog and focus returns to the button that opened it", as
 test("renaming keeps the input on a failure and updates the card on success", async ({
   page,
 }) => {
-  await page.goto("/projects");
+  await page.goto("/companies");
   await page.getByRole("button", { name: "Edit E2E Bakery" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit company" });
   // Someone else renames it while the dialog is open.
   const [row] = await stored("E2E Bakery");
   await service
-    .from("projects")
+    .from("companies")
     .update({ name: "E2E Bakery (other)" })
     .eq("id", row.id);
   await dialog.getByLabel("Company name").fill("E2E Bakehouse");
@@ -157,7 +157,7 @@ test("renaming keeps the input on a failure and updates the card on success", as
 test("deleting needs the exact current name, hides the company, and it can be restored", async ({
   page,
 }) => {
-  await page.goto("/projects");
+  await page.goto("/companies");
   const [row] = await stored("E2E Bakehouse");
   await page.getByRole("button", { name: "Delete E2E Bakehouse" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete E2E Bakehouse" });
@@ -170,7 +170,7 @@ test("deleting needs the exact current name, hides the company, and it can be re
 
   // The name changes behind the dialog: the server refuses, nothing is archived.
   await service
-    .from("projects")
+    .from("companies")
     .update({ name: "E2E Bakehouse 2" })
     .eq("id", row.id);
   await confirm.click();
@@ -180,7 +180,7 @@ test("deleting needs the exact current name, hides the company, and it can be re
 
   // Back to a name the dialog knows, then delete for real.
   await service
-    .from("projects")
+    .from("companies")
     .update({ name: "E2E Bakehouse" })
     .eq("id", row.id);
   await page.reload();
@@ -198,11 +198,11 @@ test("deleting needs the exact current name, hides the company, and it can be re
   expect((await stored("E2E Bakehouse"))[0].archived_at).not.toBeNull();
 
   // The direct address of a deleted company says it is not available.
-  await page.goto(`/projects/${row.id}`);
+  await page.goto(`/companies/${row.id}`);
   await expect(page.getByText("not available to you")).toBeVisible();
 
   // Restore it.
-  await page.goto("/projects");
+  await page.goto("/companies");
   await page.getByRole("button", { name: "Restore E2E Bakehouse" }).click();
   await expect(page.getByRole("status")).toContainText(
     "E2E Bakehouse restored.",
@@ -216,11 +216,11 @@ test("the list and its controls fit a 320px screen, even with a long name", asyn
 }) => {
   const [row] = await stored("E2E Bakehouse");
   await service
-    .from("projects")
+    .from("companies")
     .update({ name: "A Very Long Company Name ".repeat(4).trim() })
     .eq("id", row.id);
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/projects");
+  await page.goto("/companies");
   await expect(
     page.getByRole("button", { name: /^Edit A Very/ }),
   ).toBeVisible();

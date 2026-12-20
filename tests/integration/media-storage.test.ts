@@ -19,28 +19,28 @@ import { prepareUploads, orgStorageUsage } from "@/crm/media/uploads";
 import { putToSignedUrl } from "@/crm/media/send";
 import { serviceDb } from "../helpers/supabase";
 
-// P4.4: storage RLS for the `media` bucket, on the files of one project that
-// the team member and the client are on (X.3c; the per-project rules are in
-// `media-project-scope.test.ts`). Every role of organisation A, a
+// P4.4: storage RLS for the `media` bucket, on the files of one company that
+// the team member and the client are on (X.3c; the per-company rules are in
+// `media-company-scope.test.ts`). Every role of organisation A, a
 // user of organisation B, and escape attempts through the object name. The
 // fixture's two organisations are inserted into the real `organisations` and
 // `memberships` tables for this file and removed again.
 
 const A = ORG_IDS.A;
-const PROJECT_A = "aaaaaaaa-2222-4222-8222-aaaaaaaaaaaa";
+const COMPANY_A = "aaaaaaaa-2222-4222-8222-aaaaaaaaaaaa";
 const uploader = () => ({
   db: serviceDb(),
   organisationId: A,
-  projectId: PROJECT_A,
+  companyId: COMPANY_A,
   authorId: userId("admin"),
 });
 const B = ORG_IDS.B;
 const PNG = new Blob([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], {
   type: "image/png",
 });
-const PROJECT_B = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
+const COMPANY_B = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
 const folder = (org: string) =>
-  `org/${org}/project/${org === A ? PROJECT_A : PROJECT_B}/t`;
+  `org/${org}/company/${org === A ? COMPANY_A : COMPANY_B}/t`;
 const name = (org: string, file: string) => `${folder(org)}/${file}`;
 
 async function upload(persona: PersonaKey, path: string) {
@@ -66,17 +66,17 @@ beforeAll(async () => {
       );
     }
     await db.query(
-      "insert into public.projects (id, organisation_id, name) values ($1, $2, $3)",
-      [PROJECT_A, A, "Media test"],
+      "insert into public.companies (id, organisation_id, name) values ($1, $2, $3)",
+      [COMPANY_A, A, "Media test"],
     );
     await db.query(
-      "insert into public.projects (id, organisation_id, name) values ($1, $2, $3)",
-      [PROJECT_B, B, "Media test"],
+      "insert into public.companies (id, organisation_id, name) values ($1, $2, $3)",
+      [COMPANY_B, B, "Media test"],
     );
     await db.query(
-      `insert into public.project_assignments (organisation_id, project_id, user_id)
+      `insert into public.company_assignments (organisation_id, company_id, user_id)
        values ($1, $2, $3), ($1, $2, $4)`,
-      [A, PROJECT_A, userId("team"), userId("client")],
+      [A, COMPANY_A, userId("team"), userId("client")],
     );
   });
 }, 60_000);
@@ -90,11 +90,11 @@ afterAll(async () => {
   }
   await withPg(async (db) => {
     await db.query(
-      "delete from public.project_assignments where organisation_id = any($1)",
+      "delete from public.company_assignments where organisation_id = any($1)",
       [[A, B]],
     );
     await db.query(
-      "delete from public.projects where organisation_id = any($1)",
+      "delete from public.companies where organisation_id = any($1)",
       [[A, B]],
     );
     await db.query(
@@ -210,7 +210,7 @@ describe("uploads", () => {
 
 describe("listing and reading through the API", () => {
   it.each(["admin", "team", "client"] as const)(
-    "%s lists their project's files",
+    "%s lists their company's files",
     async (who) => {
       const db = await signInAs(who);
       const { data, error } = await db.storage
@@ -305,7 +305,7 @@ describe("prepareUploads (the server step) against the real bucket", () => {
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     for (const item of outcome.uploads) {
-      expect(item.path.startsWith(`org/${A}/project/${PROJECT_A}/`)).toBe(true);
+      expect(item.path.startsWith(`org/${A}/company/${COMPANY_A}/`)).toBe(true);
       const sent = await putToSignedUrl(item.signedUrl, PNG);
       expect(sent.ok).toBe(true);
       expect((await fetch(item.publicUrl)).status).toBe(200);
@@ -368,7 +368,7 @@ describe("prepareUploads (the server step) against the real bucket", () => {
     const before = await orgStorageUsage(serviceDb(), A);
     const path = buildMediaPath({
       organisationId: A,
-      projectId: PROJECT_A,
+      companyId: COMPANY_A,
       fileName: "u.png",
       contentType: "image/png",
       unique: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",

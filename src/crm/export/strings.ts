@@ -6,11 +6,11 @@ export const EXPORT = {
   intro:
     "A zip of the site that runs on any web host, with its content, blog files, redirects and a README that explains how to put it online.",
   openLink: "Export Site",
-  back: "Back to Project",
+  back: "Back to Company",
   notFound:
-    "This project is not available to you. Check the address, or ask the person who sent it.",
-  notAllowed: "You cannot export this project.",
-  noSite: "There is no site in this project to export yet.",
+    "This company is not available to you. Check the address, or ask the person who sent it.",
+  notAllowed: "You cannot export this company.",
+  noSite: "There is no site in this company to export yet.",
   fieldRequired: (label: string) => `${label} is required.`,
   buttons: {
     check: "Check Export",
@@ -30,7 +30,7 @@ export const EXPORT = {
     declineNote: "Reason for declining",
   },
   state: {
-    admin: "You can export any site of this project at any time.",
+    admin: "You can export any site of this company at any time.",
     clientOpen: "The agency has opened export for you. You can export now.",
     clientClosed:
       "Export is not open yet. Ask the agency to open it, for example when you leave your plan.",

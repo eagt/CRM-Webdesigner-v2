@@ -29,7 +29,7 @@ vi.mock("@/spec", async (importOriginal) => {
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const OTHER_ORG = "00000000-0000-4000-8000-0000000000aa";
-const PROJECT = "22222222-2222-4222-8222-222222222222";
+const COMPANY = "22222222-2222-4222-8222-222222222222";
 const SITE = "11111111-1111-4111-8111-111111111111";
 const AUTHOR = "33333333-3333-4333-8333-333333333333";
 const NOW = new Date("2026-11-27T10:00:00.000Z");
@@ -93,7 +93,7 @@ describe("getSite", () => {
   const siteRow = (versions: unknown[]) => ({
     id: SITE,
     organisation_id: ORG,
-    project_id: PROJECT,
+    company_id: COMPANY,
     created_at: "2026-11-26T08:00:00.000Z",
     site_versions: versions,
   });
@@ -107,7 +107,7 @@ describe("getSite", () => {
     expect(site).toMatchObject({
       id: SITE,
       organisationId: ORG,
-      projectId: PROJECT,
+      companyId: COMPANY,
       current: { version: 3, authorId: AUTHOR, changeSummary: "v3" },
     });
     expect(site.current.spec.meta.version).toBe(3);
@@ -323,7 +323,7 @@ describe("createSite", () => {
     });
     const site = await createSite(db, {
       organisationId: ORG,
-      projectId: PROJECT,
+      companyId: COMPANY,
       // Stale values the repository must replace.
       spec: brokenSpec((s) => {
         Object.assign(at(s, "meta"), { id: "someone_elses", version: 7 });
@@ -341,7 +341,7 @@ describe("createSite", () => {
     });
     expect(site).toMatchObject({
       organisationId: ORG,
-      projectId: PROJECT,
+      companyId: COMPANY,
       createdAt: "2026-11-27T10:00:00.123Z",
       current: { version: 1, authorId: AUTHOR, changeSummary: "First draft" },
     });
@@ -352,7 +352,7 @@ describe("createSite", () => {
     ];
     expect(params).toMatchObject({
       p_organisation_id: ORG,
-      p_project_id: PROJECT,
+      p_company_id: COMPANY,
       p_site_id: site.id,
       p_author_id: AUTHOR,
       p_change_summary: "First draft",
@@ -366,7 +366,7 @@ describe("createSite", () => {
       () =>
         createSite(db, {
           organisationId: ORG,
-          projectId: PROJECT,
+          companyId: COMPANY,
           spec: brokenSpec((s) => {
             s.pages = [];
           }),
@@ -388,7 +388,7 @@ describe("createSite", () => {
       () =>
         createSite(db, {
           organisationId: ORG,
-          projectId: PROJECT,
+          companyId: COMPANY,
           spec: validSpec(),
           authorId: AUTHOR,
         }),
@@ -409,7 +409,7 @@ describe("createSite", () => {
       () =>
         createSite(db, {
           organisationId: ORG,
-          projectId: PROJECT,
+          companyId: COMPANY,
           spec: validSpec(),
           authorId: AUTHOR,
         }),
@@ -419,8 +419,8 @@ describe("createSite", () => {
   });
 
   it.each([
-    ["project", { projectId: "nope", authorId: AUTHOR }],
-    ["author", { projectId: PROJECT, authorId: "nope" }],
+    ["company", { companyId: "nope", authorId: AUTHOR }],
+    ["author", { companyId: COMPANY, authorId: "nope" }],
   ])("is not_found for a malformed %s id, without a query", async (_n, ids) => {
     const { db, calls } = fakeSupabase({});
     await rejection(

@@ -10,7 +10,7 @@ import { supabaseConfig, withPg } from "../helpers/supabase";
 
 const FIVE_TABLES = [
   "organisations",
-  "projects",
+  "companies",
   "sites",
   "site_versions",
   "organisation_settings",

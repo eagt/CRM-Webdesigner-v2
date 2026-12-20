@@ -4,15 +4,15 @@ import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  archiveProject,
+  archiveCompany,
   archiveSite,
   ArchiveError,
-  listProjects,
+  listCompanies,
   listSites,
-  unarchiveProject,
+  unarchiveCompany,
   unarchiveSite,
 } from "@/crm/archive";
-import { findDefaultProject } from "@/crm/auth/membership";
+import { findDefaultCompany } from "@/crm/auth/membership";
 import { createSite, getSite, saveSite } from "@/crm/site-repository";
 import { SiteRepositoryError } from "@/crm/sites";
 import { SiteFixtures } from "../helpers/site-fixtures";
@@ -64,10 +64,10 @@ afterAll(async () => {
   );
 });
 
-async function site(projectId: string, by = admin) {
+async function site(companyId: string, by = admin) {
   return fixtures.rawSite({
     organisationId: org,
-    projectId,
+    companyId,
     authorId: by,
     versions: [{ version: 1, spec: spec(1, by) }],
   });
@@ -87,11 +87,11 @@ async function insertVersion(siteId: string, version: number) {
 
 describe("archive", () => {
   it("hides a site from the lists, keeps it readable by id, and takes no new version until it is un-archived", async () => {
-    const project = await fixtures.project(org);
-    const live = await site(project);
-    const old = await site(project);
+    const company = await fixtures.company(org);
+    const live = await site(company);
+    const old = await site(company);
     expect(
-      (await listSites(db, { organisationId: org, projectId: project }))
+      (await listSites(db, { organisationId: org, companyId: company }))
         .map((s) => s.id)
         .sort(),
     ).toEqual([live, old].sort());
@@ -99,12 +99,12 @@ describe("archive", () => {
     await archiveSite(db, { organisationId: org, siteId: old });
     const shown = await listSites(db, {
       organisationId: org,
-      projectId: project,
+      companyId: company,
     });
     expect(shown.map((s) => s.id)).toEqual([live]);
     const all = await listSites(db, {
       organisationId: org,
-      projectId: project,
+      companyId: company,
       includeArchived: true,
     });
     expect(all.map((s) => s.id).sort()).toEqual([live, old].sort());
@@ -122,24 +122,24 @@ describe("archive", () => {
     await unarchiveSite(db, { organisationId: org, siteId: old });
     expect(await insertVersion(old, 2)).toBeNull();
     expect(
-      (await listSites(db, { organisationId: org, projectId: project }))
+      (await listSites(db, { organisationId: org, companyId: company }))
         .map((s) => s.id)
         .sort(),
     ).toEqual([live, old].sort());
   });
 
-  it("an archived project hides its sites and takes no version either", async () => {
-    const project = await fixtures.project(org);
-    const s = await site(project);
-    await archiveProject(db, { organisationId: org, projectId: project });
+  it("an archived company hides its sites and takes no version either", async () => {
+    const company = await fixtures.company(org);
+    const s = await site(company);
+    await archiveCompany(db, { organisationId: org, companyId: company });
     expect(
-      (await listProjects(db, { organisationId: org })).map((p) => p.id),
-    ).not.toContain(project);
+      (await listCompanies(db, { organisationId: org })).map((p) => p.id),
+    ).not.toContain(company);
     expect(
       (
-        await listProjects(db, { organisationId: org, includeArchived: true })
+        await listCompanies(db, { organisationId: org, includeArchived: true })
       ).map((p) => p.id),
-    ).toContain(project);
+    ).toContain(company);
     expect(
       (await listSites(db, { organisationId: org })).map((x) => x.id),
     ).not.toContain(s);
@@ -149,15 +149,15 @@ describe("archive", () => {
       ),
     ).toContain(s);
     expect((await insertVersion(s, 2))?.code).toBe("55000");
-    await unarchiveProject(db, { organisationId: org, projectId: project });
+    await unarchiveCompany(db, { organisationId: org, companyId: company });
     expect(await insertVersion(s, 2)).toBeNull();
   });
 
   it("the repository reports a save to an archived site as `archived`, and reads it by id", async () => {
-    const project = await fixtures.project(org);
+    const company = await fixtures.company(org);
     const created = await createSite(db, {
       organisationId: org,
-      projectId: project,
+      companyId: company,
       spec: structuredClone(studio),
       authorId: admin,
     });
@@ -186,40 +186,40 @@ describe("archive", () => {
   });
 
   it("archiving twice keeps the first time, and another organisation's id is not found", async () => {
-    const project = await fixtures.project(org);
-    await archiveProject(db, { organisationId: org, projectId: project });
+    const company = await fixtures.company(org);
+    await archiveCompany(db, { organisationId: org, companyId: company });
     const first = (
-      await listProjects(db, { organisationId: org, includeArchived: true })
-    ).find((p) => p.id === project)!.archivedAt;
+      await listCompanies(db, { organisationId: org, includeArchived: true })
+    ).find((p) => p.id === company)!.archivedAt;
     await new Promise((r) => setTimeout(r, 15));
-    await archiveProject(db, { organisationId: org, projectId: project });
+    await archiveCompany(db, { organisationId: org, companyId: company });
     const second = (
-      await listProjects(db, { organisationId: org, includeArchived: true })
-    ).find((p) => p.id === project)!.archivedAt;
+      await listCompanies(db, { organisationId: org, includeArchived: true })
+    ).find((p) => p.id === company)!.archivedAt;
     expect(second).toBe(first);
     await expect(
-      archiveProject(db, { organisationId: org2, projectId: project }),
+      archiveCompany(db, { organisationId: org2, companyId: company }),
     ).rejects.toMatchObject({ code: "not_found" });
     await expect(
       archiveSite(db, { organisationId: org, siteId: "nope" }),
     ).rejects.toBeInstanceOf(ArchiveError);
   });
 
-  it("is skipped when choosing the project for new sites", async () => {
+  it("is skipped when choosing the company for new sites", async () => {
     const orgX = await fixtures.organisation();
-    const first = await fixtures.project(orgX);
+    const first = await fixtures.company(orgX);
     await new Promise((r) => setTimeout(r, 15));
-    const second = await fixtures.project(orgX);
-    expect(await findDefaultProject(db, orgX)).toBe(first);
-    await archiveProject(db, { organisationId: orgX, projectId: first });
-    expect(await findDefaultProject(db, orgX)).toBe(second);
-    await archiveProject(db, { organisationId: orgX, projectId: second });
-    expect(await findDefaultProject(db, orgX)).toBeNull();
+    const second = await fixtures.company(orgX);
+    expect(await findDefaultCompany(db, orgX)).toBe(first);
+    await archiveCompany(db, { organisationId: orgX, companyId: first });
+    expect(await findDefaultCompany(db, orgX)).toBe(second);
+    await archiveCompany(db, { organisationId: orgX, companyId: second });
+    expect(await findDefaultCompany(db, orgX)).toBeNull();
   });
 
   it("a person's own session cannot archive anything, but still reads an archived site", async () => {
-    const project = await fixtures.project(org);
-    const s = await site(project);
+    const company = await fixtures.company(org);
+    const s = await site(company);
     await archiveSite(db, { organisationId: org, siteId: s });
     const admin2 = serviceClient();
     const email = `p54a-${randomUUID().slice(0, 8)}@example.test`;
@@ -248,11 +248,11 @@ describe("archive", () => {
           .data,
       ).toHaveLength(1);
       // No privilege to change the column, on either table.
-      for (const table of ["sites", "projects"]) {
+      for (const table of ["sites", "companies"]) {
         const r = await user
           .from(table)
           .update({ archived_at: null })
-          .eq("id", table === "sites" ? s : project);
+          .eq("id", table === "sites" ? s : company);
         expect(r.error?.code, table).toBe("42501");
       }
     } finally {
@@ -273,7 +273,7 @@ describe("erasure", () => {
       for (const fn of [
         "public.erased_person_id()",
         "public.erase_person(uuid)",
-        "public.erase_project(uuid)",
+        "public.erase_company(uuid)",
       ]) {
         for (const role of ["anon", "authenticated", "service_role"]) {
           const r = await pg.query(
@@ -294,8 +294,8 @@ describe("erasure", () => {
   it("erase_person moves what a person authored to the placeholder, removes their access and account, and keeps the history", async () => {
     const person = await fixtures.author();
     await fixtures.member(org, person, "team");
-    const project = await fixtures.project(org);
-    const s = await site(project);
+    const company = await fixtures.company(org);
+    const s = await site(company);
     // Version 2 is by the person (the fixture helper gives every version one author).
     await db.from("site_versions").insert({
       organisation_id: org,
@@ -314,24 +314,24 @@ describe("erasure", () => {
     });
     // Their authored AI usage, assignment, grants, and what they granted.
     await owner(
-      `insert into public.ai_usage (organisation_id, project_id, site_id, author_id, kind, reserved_tokens)
+      `insert into public.ai_usage (organisation_id, company_id, site_id, author_id, kind, reserved_tokens)
        values ($1, $2, $3, $4, 'all', 5)`,
-      [org, project, s, person],
+      [org, company, s, person],
     );
     await owner(
-      `insert into public.project_assignments (organisation_id, project_id, user_id, assigned_by)
+      `insert into public.company_assignments (organisation_id, company_id, user_id, assigned_by)
        values ($1, $2, $3, $4), ($1, $2, $5, $4)`,
-      [org, project, person, admin, writer],
+      [org, company, person, admin, writer],
     );
     await owner(
-      `insert into public.capability_grants (organisation_id, project_id, user_id, capability, granted_by)
+      `insert into public.capability_grants (organisation_id, company_id, user_id, capability, granted_by)
        values ($1, $2, $3, 'publish', $4), ($1, $2, $5, 'restore', $4)`,
-      [org, project, person, admin, writer],
+      [org, company, person, admin, writer],
     );
     // The person assigned the other team member: that "assigned by" must go.
     await owner(
-      "update public.project_assignments set assigned_by = $1 where user_id = $2 and project_id = $3",
-      [person, writer, project],
+      "update public.company_assignments set assigned_by = $1 where user_id = $2 and company_id = $3",
+      [person, writer, company],
     );
 
     const result = await owner<{ r: Record<string, number> }>(
@@ -360,16 +360,16 @@ describe("erasure", () => {
     const left = await owner<{ n: number }>(
       `select (select count(*) from auth.users where id = $1)::int
             + (select count(*) from public.memberships where user_id = $1)::int
-            + (select count(*) from public.project_assignments where user_id = $1)::int
+            + (select count(*) from public.company_assignments where user_id = $1)::int
             + (select count(*) from public.capability_grants where user_id = $1)::int
             + (select count(*) from public.ai_usage where author_id = $1)::int
-            + (select count(*) from public.project_assignments where assigned_by = $1)::int as n`,
+            + (select count(*) from public.company_assignments where assigned_by = $1)::int as n`,
       [person],
     );
     expect(left.rows[0].n).toBe(0);
     // The other member's own rows stay.
     const kept = await owner<{ n: number }>(
-      "select count(*)::int as n from public.project_assignments where user_id = $1",
+      "select count(*)::int as n from public.company_assignments where user_id = $1",
       [writer],
     );
     expect(kept.rows[0].n).toBe(1);
@@ -427,12 +427,12 @@ describe("erasure", () => {
     ).rejects.toThrow(/not a person/);
   });
 
-  it("erase_project deletes the project and all under it, and nothing else", async () => {
-    const doomed = await fixtures.project(org);
-    const spared = await fixtures.project(org);
+  it("erase_company deletes the company and all under it, and nothing else", async () => {
+    const doomed = await fixtures.company(org);
+    const spared = await fixtures.company(org);
     const a = await fixtures.rawSite({
       organisationId: org,
-      projectId: doomed,
+      companyId: doomed,
       authorId: admin,
       versions: [
         { version: 1, spec: spec(1, admin) },
@@ -441,29 +441,29 @@ describe("erasure", () => {
     });
     const b = await site(spared);
     await owner(
-      `insert into public.ai_usage (organisation_id, project_id, site_id, author_id, kind, reserved_tokens)
+      `insert into public.ai_usage (organisation_id, company_id, site_id, author_id, kind, reserved_tokens)
        values ($1, $2, $3, $4, 'all', 5)`,
       [org, doomed, a, admin],
     );
     await owner(
-      "insert into public.project_assignments (organisation_id, project_id, user_id) values ($1, $2, $3)",
+      "insert into public.company_assignments (organisation_id, company_id, user_id) values ($1, $2, $3)",
       [org, doomed, writer],
     );
     await owner(
-      "insert into public.section_grants (organisation_id, project_id, site_id, user_id, section_id) values ($1, $2, $3, $4, 's1')",
+      "insert into public.section_grants (organisation_id, company_id, site_id, user_id, section_id) values ($1, $2, $3, $4, 's1')",
       [org, doomed, a, writer],
     );
     const result = await owner<{ r: Record<string, number> }>(
-      "select public.erase_project($1) as r",
+      "select public.erase_company($1) as r",
       [doomed],
     );
     expect(result.rows[0].r).toEqual({ ai_usage: 1, versions: 2, sites: 1 });
     const gone = await owner<{ n: number }>(
-      `select (select count(*) from public.projects where id = $1)::int
+      `select (select count(*) from public.companies where id = $1)::int
             + (select count(*) from public.sites where id = $2)::int
             + (select count(*) from public.site_versions where site_id = $2)::int
-            + (select count(*) from public.project_assignments where project_id = $1)::int
-            + (select count(*) from public.section_grants where project_id = $1)::int as n`,
+            + (select count(*) from public.company_assignments where company_id = $1)::int
+            + (select count(*) from public.section_grants where company_id = $1)::int as n`,
       [doomed, a],
     );
     expect(gone.rows[0].n).toBe(0);
@@ -472,12 +472,12 @@ describe("erasure", () => {
       [b],
     );
     expect(kept.rows[0].n).toBe(1);
-    // Immutable again, and no such project the second time.
+    // Immutable again, and no such company the second time.
     await expect(
       owner("update public.site_versions set change_summary = 'x'"),
     ).rejects.toThrow(/immutable/);
     await expect(
-      owner("select public.erase_project($1)", [doomed]),
-    ).rejects.toThrow(/no such project/);
+      owner("select public.erase_company($1)", [doomed]),
+    ).rejects.toThrow(/no such company/);
   });
 });

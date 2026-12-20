@@ -25,9 +25,9 @@ const PASSWORD = "policy-test-password-1";
 
 let orgA: string;
 let orgB: string;
-let projectA1: string; // team and client assigned
-let projectA2: string; // nobody but the admin
-let projectB: string;
+let companyA1: string; // team and client assigned
+let companyA2: string; // nobody but the admin
+let companyB: string;
 let siteA1: string;
 let siteA2: string;
 let siteB: string;
@@ -66,44 +66,44 @@ beforeAll(async () => {
   await fixtures.member(orgA, ids.team2, "team");
   await fixtures.member(orgA, ids.client, "client");
   await fixtures.member(orgB, ids.outsider, "admin");
-  projectA1 = await fixtures.project(orgA);
-  projectA2 = await fixtures.project(orgA);
-  projectB = await fixtures.project(orgB);
-  const site = (organisationId: string, projectId: string) =>
+  companyA1 = await fixtures.company(orgA);
+  companyA2 = await fixtures.company(orgA);
+  companyB = await fixtures.company(orgB);
+  const site = (organisationId: string, companyId: string) =>
     fixtures.rawSite({
       organisationId,
-      projectId,
+      companyId,
       authorId: ids.admin,
       versions: [{ version: 1, spec }],
     });
-  siteA1 = await site(orgA, projectA1);
-  siteA2 = await site(orgA, projectA2);
-  siteB = await site(orgB, projectB);
+  siteA1 = await site(orgA, companyA1);
+  siteA2 = await site(orgA, companyA2);
+  siteB = await site(orgB, companyB);
   await fixtures.limits(orgA, {});
   await fixtures.limits(orgB, {});
   await withPg(async (pg) => {
     await pg.query(
-      `insert into public.project_assignments (organisation_id, project_id, user_id)
+      `insert into public.company_assignments (organisation_id, company_id, user_id)
        values ($1, $2, $3), ($1, $2, $4)`,
-      [orgA, projectA1, ids.team, ids.client],
+      [orgA, companyA1, ids.team, ids.client],
     );
     const r = await pg.query(
-      `insert into public.ai_usage (organisation_id, project_id, site_id, author_id, kind, reserved_tokens)
+      `insert into public.ai_usage (organisation_id, company_id, site_id, author_id, kind, reserved_tokens)
        values ($1, $2, $3, $4, 'all', 10) returning id`,
-      [orgA, projectA1, siteA1, ids.admin],
+      [orgA, companyA1, siteA1, ids.admin],
     );
     usageA = r.rows[0].id;
   });
 });
 
-// Projects made through the API in this file, removed before the fixtures.
-const madeProjects: string[] = [];
+// Companies made through the API in this file, removed before the fixtures.
+const madeCompanies: string[] = [];
 
 afterAll(async () => {
-  if (madeProjects.length) {
+  if (madeCompanies.length) {
     await withPg((pg) =>
-      pg.query("delete from public.projects where id = any($1::uuid[])", [
-        madeProjects,
+      pg.query("delete from public.companies where id = any($1::uuid[])", [
+        madeCompanies,
       ]),
     );
   }
@@ -120,12 +120,12 @@ describe("nobody signed in", () => {
     for (const table of [
       "organisations",
       "memberships",
-      "projects",
+      "companies",
       "sites",
       "site_versions",
       "organisation_settings",
       "ai_usage",
-      "project_assignments",
+      "company_assignments",
       "capability_grants",
       "section_grants",
       "ai_provider_settings",
@@ -134,7 +134,7 @@ describe("nobody signed in", () => {
       expect(read.error?.code, table).toBe("42501");
     }
     const write = await anon
-      .from("projects")
+      .from("companies")
       .insert({ organisation_id: orgA, name: "x" });
     expect(write.error?.code).toBe("42501");
   });
@@ -150,17 +150,17 @@ describe("what each person can read", () => {
     expect(idsOf(data)).toEqual([orgB]);
   });
 
-  it("projects: an admin all of theirs, team and client only the assigned, nothing of another organisation", async () => {
+  it("companies: an admin all of theirs, team and client only the assigned, nothing of another organisation", async () => {
     const seen = async (key: Key) =>
-      sorted(idsOf((await dbs[key].from("projects").select("id")).data));
-    expect(await seen("admin")).toEqual(sorted([projectA1, projectA2]));
-    expect(await seen("team")).toEqual([projectA1]);
-    expect(await seen("client")).toEqual([projectA1]);
+      sorted(idsOf((await dbs[key].from("companies").select("id")).data));
+    expect(await seen("admin")).toEqual(sorted([companyA1, companyA2]));
+    expect(await seen("team")).toEqual([companyA1]);
+    expect(await seen("client")).toEqual([companyA1]);
     expect(await seen("team2")).toEqual([]);
-    expect(await seen("outsider")).toEqual([projectB]);
+    expect(await seen("outsider")).toEqual([companyB]);
   });
 
-  it("sites and versions follow the project", async () => {
+  it("sites and versions follow the company", async () => {
     const sites = async (key: Key) =>
       sorted(idsOf((await dbs[key].from("sites").select("id")).data));
     expect(await sites("admin")).toEqual(sorted([siteA1, siteA2]));
@@ -218,7 +218,7 @@ describe("what each person can read", () => {
     const mine = async (key: Key) =>
       sorted(
         (
-          (await dbs[key].from("project_assignments").select("user_id")).data ??
+          (await dbs[key].from("company_assignments").select("user_id")).data ??
           []
         ).map((r) => r.user_id),
       );
@@ -238,52 +238,52 @@ describe("what each person can read", () => {
 });
 
 describe("what a person can write", () => {
-  it("only an admin makes or renames a project, in their own organisation", async () => {
+  it("only an admin makes or renames a company, in their own organisation", async () => {
     const made = await dbs.admin
-      .from("projects")
+      .from("companies")
       .insert({ organisation_id: orgA, name: "Made by the admin" })
       .select("id")
       .single();
     expect(made.error).toBeNull();
-    madeProjects.push(made.data!.id);
+    madeCompanies.push(made.data!.id);
     for (const key of ["team", "client", "team2"] as Key[]) {
       const r = await dbs[key]
-        .from("projects")
+        .from("companies")
         .insert({ organisation_id: orgA, name: "no" });
       expect(r.error?.code, key).toBe("42501");
     }
     // The other organisation's admin cannot make one in this organisation.
     const cross = await dbs.outsider
-      .from("projects")
+      .from("companies")
       .insert({ organisation_id: orgA, name: "no" });
     expect(cross.error?.code).toBe("42501");
 
     const renamed = await dbs.admin
-      .from("projects")
+      .from("companies")
       .update({ name: "Renamed" })
-      .eq("id", projectA1)
+      .eq("id", companyA1)
       .select("id");
     expect(renamed.data).toHaveLength(1);
     for (const key of ["team", "client", "outsider"] as Key[]) {
       const r = await dbs[key]
-        .from("projects")
+        .from("companies")
         .update({ name: "Hacked" })
-        .eq("id", projectA1)
+        .eq("id", companyA1)
         .select("id");
       expect(r.data ?? [], key).toEqual([]);
     }
     const { rows } = await withPg((pg) =>
-      pg.query("select name from public.projects where id = $1", [projectA1]),
+      pg.query("select name from public.companies where id = $1", [companyA1]),
     );
     expect(rows[0].name).toBe("Renamed");
   });
 
-  it("a person's session can change nothing but a project's name", async () => {
-    // The organisation of a project cannot be moved (no column privilege).
+  it("a person's session can change nothing but a company's name", async () => {
+    // The organisation of a company cannot be moved (no column privilege).
     const r = await dbs.admin
-      .from("projects")
+      .from("companies")
       .update({ organisation_id: orgB })
-      .eq("id", projectA1);
+      .eq("id", companyA1);
     expect(r.error?.code).toBe("42501");
   });
 
@@ -291,7 +291,7 @@ describe("what a person can write", () => {
     for (const key of ["admin", "team", "client"] as Key[]) {
       const site = await dbs[key]
         .from("sites")
-        .insert({ organisation_id: orgA, project_id: projectA1 });
+        .insert({ organisation_id: orgA, company_id: companyA1 });
       expect(site.error?.code, `${key} site`).toBe("42501");
       const version = await dbs[key].from("site_versions").insert({
         organisation_id: orgA,
@@ -309,7 +309,7 @@ describe("what a person can write", () => {
       // A column every row has, for the filter a delete needs.
       for (const [table, column] of [
         ["organisations", "id"],
-        ["projects", "id"],
+        ["companies", "id"],
         ["sites", "id"],
         ["site_versions", "id"],
         ["memberships", "user_id"],
@@ -334,52 +334,52 @@ describe("what a person can write", () => {
   it("only an admin manages assignments, and not across organisations", async () => {
     const row = {
       organisation_id: orgA,
-      project_id: projectA2,
+      company_id: companyA2,
       user_id: ids.team,
     };
     for (const key of ["team", "client", "team2", "outsider"] as Key[]) {
-      const r = await dbs[key].from("project_assignments").insert(row);
+      const r = await dbs[key].from("company_assignments").insert(row);
       expect(r.error?.code, key).toBe("42501");
     }
     expect(
-      (await dbs.admin.from("project_assignments").insert(row)).error,
+      (await dbs.admin.from("company_assignments").insert(row)).error,
     ).toBeNull();
-    // Now the team member sees the second project.
+    // Now the team member sees the second company.
     expect(
-      idsOf((await dbs.team.from("projects").select("id")).data),
-    ).toContain(projectA2);
+      idsOf((await dbs.team.from("companies").select("id")).data),
+    ).toContain(companyA2);
     // A person who is not a member of the organisation is refused by the foreign key.
-    const stranger = await dbs.admin.from("project_assignments").insert({
+    const stranger = await dbs.admin.from("company_assignments").insert({
       ...row,
       user_id: ids.outsider,
     });
     expect(stranger.error?.code).toBe("23503");
     // Removing it: the team member cannot, the admin can.
     const byTeam = await dbs.team
-      .from("project_assignments")
+      .from("company_assignments")
       .delete()
-      .eq("project_id", projectA2)
+      .eq("company_id", companyA2)
       .eq("user_id", ids.team)
       .select("user_id");
     // The privilege exists, the policy hides the row: nothing is removed.
     expect(byTeam.error).toBeNull();
     expect(byTeam.data).toEqual([]);
     const byAdmin = await dbs.admin
-      .from("project_assignments")
+      .from("company_assignments")
       .delete()
-      .eq("project_id", projectA2)
+      .eq("company_id", companyA2)
       .eq("user_id", ids.team)
       .select("user_id");
     expect(byAdmin.data).toHaveLength(1);
     expect(
-      idsOf((await dbs.team.from("projects").select("id")).data),
-    ).not.toContain(projectA2);
+      idsOf((await dbs.team.from("companies").select("id")).data),
+    ).not.toContain(companyA2);
   });
 
   it("only an admin grants capabilities and sections, and a client can never be given delete", async () => {
     const cap = (user: string, capability: string) => ({
       organisation_id: orgA,
-      project_id: projectA1,
+      company_id: companyA1,
       user_id: user,
       capability,
     });
@@ -403,7 +403,7 @@ describe("what a person can write", () => {
           .insert(cap(ids.team, "delete"))
       ).error,
     ).toBeNull();
-    // The client may hold other rights on the project, never delete.
+    // The client may hold other rights on the company, never delete.
     const clientDelete = await dbs.admin
       .from("capability_grants")
       .insert(cap(ids.client, "delete"));
@@ -421,7 +421,7 @@ describe("what a person can write", () => {
 
     const section = {
       organisation_id: orgA,
-      project_id: projectA1,
+      company_id: companyA1,
       site_id: siteA1,
       user_id: ids.team,
       section_id: "hero-1",

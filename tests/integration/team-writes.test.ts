@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { assignToProject } from "@/crm/access";
+import { assignToCompany } from "@/crm/access";
 import { submitClientAnswers } from "@/crm/client-questionnaire";
 import { runGeneration, type GenerationDeps } from "@/crm/generation/run";
 import { getSite, listVersions } from "@/crm/site-repository";
@@ -12,7 +12,7 @@ import { serviceDb, withPg } from "../helpers/supabase";
 
 // P5.10: the team writes the site from a client's answers. Who may start the
 // AI is checked on the server first (an administrator, or a team member on the
-// project; never a client), and the per-site limits and the one-at-a-time rule
+// company; never a client), and the per-site limits and the one-at-a-time rule
 // apply as they always did. Real database, a mock AI: no AI is ever called.
 
 const fixtures = new SiteFixtures();
@@ -28,7 +28,7 @@ const minutes = (n: number) => new Date(NOW.getTime() + n * 60_000);
 
 let org: string;
 let otherOrg: string;
-let project: string;
+let company: string;
 let admin: string;
 let team: string;
 let stranger: string;
@@ -39,7 +39,7 @@ let siteId: string;
 const actor = (who: string, organisationId = org) => ({
   db,
   organisationId,
-  projectId: project,
+  companyId: company,
   authorId: who,
 });
 const deps = (
@@ -78,20 +78,20 @@ beforeAll(async () => {
   await fixtures.member(org, stranger, "team");
   await fixtures.member(org, client, "client");
   await fixtures.member(otherOrg, outsider, "admin");
-  project = await fixtures.project(org);
-  await assignToProject(db, {
+  company = await fixtures.company(org);
+  await assignToCompany(db, {
     organisationId: org,
-    projectId: project,
+    companyId: company,
     userId: team,
   });
-  await assignToProject(db, {
+  await assignToCompany(db, {
     organisationId: org,
-    projectId: project,
+    companyId: company,
     userId: client,
   });
   const sent = await submitClientAnswers(
     { db, organisationId: org, authorId: client },
-    { projectId: project, answers },
+    { companyId: company, answers },
   );
   if (!sent.ok)
     throw new Error(`the client's answers were not saved: ${sent.code}`);
@@ -103,7 +103,7 @@ const request = (baseVersion: number) =>
   ({ kind: "all", siteId, baseVersion }) as const;
 
 describe("who may start the AI (P5.10)", () => {
-  it("refuses a client, a team member not on the project, and another organisation, before anything is spent", async () => {
+  it("refuses a client, a team member not on the company, and another organisation, before anything is spent", async () => {
     for (const who of [client, stranger]) {
       const claude = createMockClaude([]);
       expect(await runGeneration(deps(who, claude), request(1))).toEqual({
@@ -205,16 +205,16 @@ describe("the team writes from the client's answers", () => {
   it("a stale version is refused before the AI is called, as before", async () => {
     const o = await fixtures.organisation();
     await fixtures.member(o, admin, "admin");
-    const p = await fixtures.project(o);
+    const p = await fixtures.company(o);
     const sent = await submitClientAnswers(
       { db, organisationId: o, authorId: admin },
-      { projectId: p, answers },
+      { companyId: p, answers },
     );
     if (!sent.ok) throw new Error("setup");
     const claude = createMockClaude([]);
     const out = await runGeneration(
       {
-        actor: { db, organisationId: o, projectId: p, authorId: admin },
+        actor: { db, organisationId: o, companyId: p, authorId: admin },
         ai: { client: claude },
         now: NOW,
         sleep: noSleep,

@@ -134,7 +134,7 @@ export const UI = {
     readOnlyClient:
       "You can look at this site but not change it: clients cannot edit it yet.",
     readOnlyUnassigned:
-      "You can look at this site but not change it: you are not assigned to its project. Ask an administrator.",
+      "You can look at this site but not change it: you are not assigned to its company. Ask an administrator.",
     design:
       "You may not change the design. Ask an administrator for the right.",
     addReorder:
@@ -277,7 +277,7 @@ export const UI = {
           return "Not saved: clients cannot change the site here. Your changes are still here.";
         }
         if (denied.includes("unassigned")) {
-          return "Not saved: you are not assigned to this project. Your changes are still here. Ask an administrator.";
+          return "Not saved: you are not assigned to this company. Your changes are still here. Ask an administrator.";
         }
         const parts = denied.map((d) => NOT_ALLOWED_PART[d] ?? d);
         return `Not saved: you may not ${parts.join(", ")}. Your changes are still here. Undo those changes, or ask an administrator for the right.`;

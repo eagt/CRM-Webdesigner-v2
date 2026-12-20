@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 // The signed-in header no longer carries "New site": it lives on the
-// Projects page. Role by role, the links are the ones below.
+// Companies page. Role by role, the links are the ones below.
 
 let role: "admin" | "client" | "editor" = "admin";
 

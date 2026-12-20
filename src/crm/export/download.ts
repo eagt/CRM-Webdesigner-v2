@@ -16,29 +16,29 @@ export type DownloadOutcome =
   | { ok: true; zip: Uint8Array; fileName: string }
   | { ok: false; backTo: string };
 
-const request = z.strictObject({ projectId: z.uuid(), siteId: z.uuid() });
+const request = z.strictObject({ companyId: z.uuid(), siteId: z.uuid() });
 
-const back = (projectId: string, failed: string) =>
-  `/projects/${encodeURIComponent(projectId)}/export?failed=${failed}`;
+const back = (companyId: string, failed: string) =>
+  `/companies/${encodeURIComponent(companyId)}/export?failed=${failed}`;
 
 export async function downloadSiteExport(
   viewer: Viewer | null,
   input: unknown,
   deps: BuildDeps | null = defaultBuildDeps(),
 ): Promise<DownloadOutcome> {
-  const project = z.object({ projectId: z.uuid() }).safeParse(input);
-  if (!project.success) return { ok: false, backTo: "/projects" };
-  const { projectId } = project.data;
-  if (!viewer) return { ok: false, backTo: back(projectId, "not_found") };
+  const company = z.object({ companyId: z.uuid() }).safeParse(input);
+  if (!company.success) return { ok: false, backTo: "/companies" };
+  const { companyId } = company.data;
+  if (!viewer) return { ok: false, backTo: back(companyId, "not_found") };
   const parsed = request.safeParse({
-    projectId,
+    companyId,
     siteId: (input as { siteId?: unknown }).siteId,
   });
-  if (!parsed.success) return { ok: false, backTo: back(projectId, "invalid") };
-  if (!deps) return { ok: false, backTo: back(projectId, "failed") };
+  if (!parsed.success) return { ok: false, backTo: back(companyId, "invalid") };
+  if (!deps) return { ok: false, backTo: back(companyId, "failed") };
 
   const built = await buildSiteExport(viewer, parsed.data, deps);
-  if (!built.ok) return { ok: false, backTo: back(projectId, built.code) };
+  if (!built.ok) return { ok: false, backTo: back(companyId, built.code) };
 
   let zip: Uint8Array;
   let fileCount: number;
@@ -46,16 +46,16 @@ export async function downloadSiteExport(
     fileCount = exportEntries(built.pkg).length;
     zip = exportZip(built.pkg);
   } catch {
-    return { ok: false, backTo: back(projectId, "failed") };
+    return { ok: false, backTo: back(companyId, "failed") };
   }
   const logged = await recordExport(viewer, {
-    projectId,
+    companyId,
     siteId: parsed.data.siteId,
     version: built.version,
     totalBytes: built.pkg.totalBytes,
     fileCount,
     large: built.pkg.large,
   });
-  if (!logged.ok) return { ok: false, backTo: back(projectId, logged.code) };
+  if (!logged.ok) return { ok: false, backTo: back(companyId, logged.code) };
   return { ok: true, zip, fileName: zipFileName(built.siteName) };
 }

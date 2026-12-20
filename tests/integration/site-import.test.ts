@@ -34,18 +34,18 @@ import { jpeg, png } from "../scrape/image-bytes";
 import { publicResolver, routeFetch, type FakeRoute } from "../scrape/net";
 
 // P7.10 against the real local database and media bucket: an import saves
-// version 1 of a new site in the person's project, its pictures are written
+// version 1 of a new site in the person's company, its pictures are written
 // with the person's OWN client (so the bucket's policies decide), and the
 // usage log is finished with the new site. Who may import, for every role:
 // an administrator and an assigned team member may; a team member who is not
-// on the project and a client may not, and nothing is read, stored or saved
+// on the company and a client may not, and nothing is read, stored or saved
 // for them. The site is a fake network (no real site) and the AI a mock.
 
 const A = ORG_IDS.A;
 const B = ORG_IDS.B;
 const fixtures = new SiteFixtures();
 const db = serviceClient() as unknown as SupabaseClient<Database>;
-let project: string;
+let company: string;
 let unassigned: string;
 
 const WWW = "https://www.fennel.example";
@@ -81,7 +81,7 @@ async function depsFor(
     actor: {
       db,
       organisationId: A,
-      projectId: project,
+      companyId: company,
       authorId: userId(who),
     },
     personDb: (await signInAs(who)) as unknown as SupabaseClient<Database>,
@@ -103,7 +103,7 @@ const style = (): ScrapedStyleChoice => ({
   brandColor: "#0f766e",
 });
 
-const usageRows = async (projectId: string) =>
+const usageRows = async (companyId: string) =>
   withPg(async (pg) => {
     const { rows } = await pg.query<{
       kind: string;
@@ -111,17 +111,17 @@ const usageRows = async (projectId: string) =>
       calls: number;
       finished_at: string | null;
     }>(
-      "select kind, site_id, calls, finished_at from public.ai_usage where project_id = $1 order by started_at",
-      [projectId],
+      "select kind, site_id, calls, finished_at from public.ai_usage where company_id = $1 order by started_at",
+      [companyId],
     );
     return rows;
   });
 
-const sitesIn = async (projectId: string) =>
+const sitesIn = async (companyId: string) =>
   withPg(async (pg) => {
     const { rows } = await pg.query<{ id: string }>(
-      "select id from public.sites where project_id = $1",
-      [projectId],
+      "select id from public.sites where company_id = $1",
+      [companyId],
     );
     return rows.map((r) => r.id);
   });
@@ -144,15 +144,15 @@ beforeAll(async () => {
       );
     }
   });
-  project = await fixtures.project(A);
-  unassigned = await fixtures.project(A);
-  // The team member is on the first project only; the client too (a client
+  company = await fixtures.company(A);
+  unassigned = await fixtures.company(A);
+  // The team member is on the first company only; the client too (a client
   // still may not import).
   await withPg(async (pg) => {
     for (const who of ["team", "client"] as const) {
       await pg.query(
-        "insert into public.project_assignments (organisation_id, project_id, user_id) values ($1, $2, $3)",
-        [A, project, userId(who)],
+        "insert into public.company_assignments (organisation_id, company_id, user_id) values ($1, $2, $3)",
+        [A, company, userId(who)],
       );
     }
   });
@@ -182,20 +182,20 @@ afterAll(async () => {
 
 describe("importSite against the real database and bucket", () => {
   it.each(["admin", "team"] as const)(
-    "%s imports the site: version 1 in their project, pictures in the bucket, usage logged",
+    "%s imports the site: version 1 in their company, pictures in the bucket, usage logged",
     async (who) => {
-      const before = await sitesIn(project);
+      const before = await sitesIn(company);
       const chosen = style();
       const deps = await depsFor(who);
       const out = await importSite(deps, { ...read, style: chosen });
       if (!out.ok) throw new Error(`import failed: ${out.failure.code}`);
       expect(out.version).toBe(1);
-      expect(await sitesIn(project)).toEqual(
+      expect(await sitesIn(company)).toEqual(
         expect.arrayContaining([...before, out.siteId]),
       );
 
       const site = await getSite(db, { organisationId: A, siteId: out.siteId });
-      expect(site.projectId).toBe(project);
+      expect(site.companyId).toBe(company);
       const spec = site.current.spec;
       expect(spec.meta.updatedBy).toBe(userId(who));
       expect(spec.source).toEqual({
@@ -228,7 +228,7 @@ describe("importSite against the real database and bucket", () => {
         expect((await fetch(item.url)).status).toBe(200);
       }
 
-      const rows = await usageRows(project);
+      const rows = await usageRows(company);
       const row = rows.find((r) => r.site_id === out.siteId);
       expect(row).toMatchObject({ kind: "create", calls: 1 });
       expect(row!.finished_at).not.toBeNull();
@@ -277,12 +277,12 @@ describe("importSite against the real database and bucket", () => {
     expect(out.notes.join(" ")).toContain("https://northside.example/photos");
   });
 
-  it("refuses a team member who is not on the project: nothing read, stored, saved or counted", async () => {
+  it("refuses a team member who is not on the company: nothing read, stored, saved or counted", async () => {
     const deps = await depsFor("team", {
       actor: {
         db,
         organisationId: A,
-        projectId: unassigned,
+        companyId: unassigned,
         authorId: userId("team"),
       },
     });
@@ -295,17 +295,17 @@ describe("importSite against the real database and bucket", () => {
     expect(await usageRows(unassigned)).toEqual([]);
   });
 
-  it("refuses a client, even one on the project", async () => {
-    const before = await sitesIn(project);
-    const rowsBefore = (await usageRows(project)).length;
+  it("refuses a client, even one on the company", async () => {
+    const before = await sitesIn(company);
+    const rowsBefore = (await usageRows(company)).length;
     const deps = await depsFor("client");
     const readOut = await readSite(deps, { address: "http://fennel.example/" });
     expect(readOut.ok ? "ok" : readOut.failure.code).toBe("not_allowed");
     const out = await importSite(deps, { ...read, style: style() });
     expect(out.ok ? "ok" : out.failure.code).toBe("not_allowed");
     expect(deps.network.calls).toHaveLength(0);
-    expect(await sitesIn(project)).toEqual(before);
-    expect((await usageRows(project)).length).toBe(rowsBefore);
+    expect(await sitesIn(company)).toEqual(before);
+    expect((await usageRows(company)).length).toBe(rowsBefore);
   });
 
   it("writes pictures with the person's own client: another organisation's session cannot write here", async () => {

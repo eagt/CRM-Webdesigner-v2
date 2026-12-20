@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import authStyles from "@/crm/auth/auth.module.css";
-import { listAssignedProjects } from "@/crm/access";
-import { listProjects } from "@/crm/archive";
+import { listAssignedCompanies } from "@/crm/access";
+import { listCompanies } from "@/crm/archive";
 import { CompanyManager } from "@/crm/portal/CompanyManager";
-import { ProjectList } from "@/crm/portal/ProjectList";
-import { listViewableProjects } from "@/crm/portal/projects";
+import { CompanyList } from "@/crm/portal/CompanyList";
+import { listViewableCompanies } from "@/crm/portal/companies";
 import { PORTAL } from "@/crm/portal/strings";
 import { resolveViewer } from "@/crm/portal/viewer";
 
-/** The projects a person may look at (P6.1): `/projects`. */
+/** The companies a person may look at (P6.1): `/companies`. */
 export const metadata: Metadata = {
   title: "Companies | Webdesigner CRM",
   robots: { index: false, follow: false },
 };
 
-async function Projects() {
+async function Companies() {
   const viewer = await resolveViewer();
   if (!viewer) {
     return (
@@ -24,10 +24,10 @@ async function Projects() {
       </p>
     );
   }
-  const outcome = await listViewableProjects(viewer);
+  const outcome = await listViewableCompanies(viewer);
   if (viewer.role === "client" || !outcome.ok)
-    return <ProjectList outcome={outcome} />;
-  const archived = await listProjects(viewer.db, {
+    return <CompanyList outcome={outcome} />;
+  const archived = await listCompanies(viewer.db, {
     organisationId: viewer.organisationId,
     includeArchived: true,
   }).catch(() => null);
@@ -42,7 +42,7 @@ async function Projects() {
   const mine =
     viewer.role === "team"
       ? new Set(
-          await listAssignedProjects(viewer.db, {
+          await listAssignedCompanies(viewer.db, {
             organisationId: viewer.organisationId,
             userId: viewer.userId,
           }).catch(() => []),
@@ -50,7 +50,7 @@ async function Projects() {
       : null;
   return (
     <CompanyManager
-      projects={outcome.projects}
+      companies={outcome.companies}
       deleted={archived.filter(
         (p) => p.archivedAt !== null && (!mine || mine.has(p.id)),
       )}
@@ -58,13 +58,13 @@ async function Projects() {
   );
 }
 
-export default function ProjectsPage() {
+export default function CompaniesPage() {
   return (
     <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
       <h1 className={authStyles.title}>{PORTAL.listTitle}</h1>
       <p className={authStyles.intro}>{PORTAL.listIntro}</p>
       <Suspense fallback={<p role="status">Loading…</p>}>
-        <Projects />
+        <Companies />
       </Suspense>
     </main>
   );

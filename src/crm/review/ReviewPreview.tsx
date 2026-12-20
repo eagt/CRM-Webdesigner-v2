@@ -5,7 +5,7 @@ import type { CommentThread } from "./comments";
 import type { ReviewActions } from "./CommentsPanel";
 import { SiteReview } from "./SiteReview";
 
-const PROJECT = "11111111-1111-4111-8111-111111111111";
+const COMPANY = "11111111-1111-4111-8111-111111111111";
 const SITE = "22222222-2222-4222-8222-222222222222";
 export const PREVIEW_VIEWER = "33333333-3333-4333-8333-333333333333";
 
@@ -92,7 +92,7 @@ export function ReviewPreview({
   };
   return (
     <SiteReview
-      projectId={PROJECT}
+      companyId={COMPANY}
       siteId={SITE}
       spec={spec}
       slug=""

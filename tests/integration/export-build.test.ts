@@ -23,7 +23,7 @@ const deps = {
 const ask = (who: keyof typeof f.viewers, over = {}) =>
   buildSiteExport(
     f.viewers[who],
-    { projectId: f.project, siteId: f.site, ...over },
+    { companyId: f.company, siteId: f.site, ...over },
     deps,
   );
 
@@ -44,13 +44,13 @@ describe("buildSiteExport", () => {
 
   it("lets the client build once an administrator has opened access", async () => {
     expect(
-      (await openExportAccess(f.viewers.admin, { projectId: f.project })).ok,
+      (await openExportAccess(f.viewers.admin, { companyId: f.company })).ok,
     ).toBe(true);
     expect((await ask("client")).ok).toBe(true);
     expect(await ask("team")).toEqual({ ok: false, code: "not_allowed" });
   });
 
-  it("knows nothing of other projects, other organisations or a bad request", async () => {
+  it("knows nothing of other companies, other organisations or a bad request", async () => {
     for (const who of ["teamOff", "clientOff", "outsider"] as const) {
       expect(await ask(who), who).toEqual({ ok: false, code: "not_found" });
     }
@@ -74,7 +74,7 @@ describe("buildSiteExport", () => {
     ];
     const out = await buildSiteExport(
       f.viewers.admin,
-      { projectId: f.project, siteId: f.site },
+      { companyId: f.company, siteId: f.site },
       {
         ...deps,
         build: async () => {
@@ -88,7 +88,7 @@ describe("buildSiteExport", () => {
   it("a build that fails for any other reason is a plain failure", async () => {
     const out = await buildSiteExport(
       f.viewers.admin,
-      { projectId: f.project, siteId: f.site },
+      { companyId: f.company, siteId: f.site },
       {
         ...deps,
         build: async () => {
@@ -102,7 +102,7 @@ describe("buildSiteExport", () => {
   it("a font that cannot be fetched is its own failure, and no package is built", async () => {
     const out = await buildSiteExport(
       f.viewers.admin,
-      { projectId: f.project, siteId: f.site },
+      { companyId: f.company, siteId: f.site },
       { ...deps, fontFetcher: mockFontFetcher({ failOn: "css" }) },
     );
     expect(out).toEqual({ ok: false, code: "fonts" });

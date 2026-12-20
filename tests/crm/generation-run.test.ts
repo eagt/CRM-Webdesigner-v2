@@ -55,7 +55,7 @@ const untouchedDb = new Proxy(
 const actor = {
   db: untouchedDb,
   organisationId: "00000000-0000-4000-8000-000000000001",
-  projectId: "00000000-0000-4000-8000-0000000000aa",
+  companyId: "00000000-0000-4000-8000-0000000000aa",
   authorId: "00000000-0000-4000-8000-0000000000bb",
 };
 const SITE_ID = "6f1f4c0e-2b1d-4c53-9d1e-0a1b2c3d4e5f";
@@ -76,13 +76,13 @@ describe("runGeneration: who may write (P5.10)", () => {
     );
     expect(out).toEqual({ ok: false, code: "not_allowed" });
     expect(claude.calls).toHaveLength(0);
-    // Asked about this person, on this organisation's project. (The argument
+    // Asked about this person, on this organisation's company. (The argument
     // list is read by index: comparing the database stand-in would use it.)
     const calls = permission.may.mock.calls as unknown as [unknown, unknown][];
     expect(calls).toHaveLength(1);
     expect(calls[0][1]).toEqual({
       organisationId: actor.organisationId,
-      projectId: actor.projectId,
+      companyId: actor.companyId,
       userId: actor.authorId,
     });
   });
@@ -100,7 +100,7 @@ describe("runGeneration: refused before anything is spent", () => {
       { kind: "all", siteId: SITE_ID, baseVersion: 0 },
       { kind: "all", siteId: SITE_ID, baseVersion: 1.5 },
       { kind: "all", siteId: SITE_ID },
-      // The organisation, project and author are never the browser's to choose.
+      // The organisation, company and author are never the browser's to choose.
       {
         kind: "all",
         siteId: SITE_ID,
@@ -109,7 +109,7 @@ describe("runGeneration: refused before anything is spent", () => {
       },
       { kind: "section", siteId: SITE_ID, baseVersion: 1, sectionId: "" },
       { kind: "create", answers: { business: { name: "x" } } },
-      { kind: "create", answers: bakery(), projectId: actor.projectId },
+      { kind: "create", answers: bakery(), companyId: actor.companyId },
     ];
     for (const request of bad) {
       expect(
@@ -305,10 +305,10 @@ describe("outcomeFor", () => {
     expect(code("query_failed").code).toBe("save_failed");
   });
 
-  it("maps a usage error: a project that is not there is not found; anything else is unexpected and logged by name only", () => {
+  it("maps a usage error: a company that is not there is not found; anything else is unexpected and logged by name only", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(
-      outcomeFor(new UsageError("not_found", "no such project sk-secret")),
+      outcomeFor(new UsageError("not_found", "no such company sk-secret")),
     ).toEqual({ ok: false, code: "not_found" });
     expect(spy).not.toHaveBeenCalled();
     expect(

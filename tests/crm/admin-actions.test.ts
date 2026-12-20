@@ -141,7 +141,7 @@ describe("savePersonAccessAction", () => {
       IDLE,
       form([
         ["userId", "u1"],
-        ["projectId", "p1"],
+        ["companyId", "p1"],
         ["assigned", "on"],
         ["capability", "publish"],
         ["capability", "delete"],
@@ -153,7 +153,7 @@ describe("savePersonAccessAction", () => {
     );
     expect(mocks.savePersonAccess).toHaveBeenCalledWith(CTX, {
       userId: "u1",
-      projectId: "p1",
+      companyId: "p1",
       assigned: true,
       capabilities: ["publish", "delete"],
       limits: { s1: ["a", "b"], s2: ["c"] },
@@ -166,12 +166,12 @@ describe("savePersonAccessAction", () => {
       IDLE,
       form([
         ["userId", "u1"],
-        ["projectId", "p1"],
+        ["companyId", "p1"],
       ]),
     );
     expect(mocks.savePersonAccess).toHaveBeenCalledWith(CTX, {
       userId: "u1",
-      projectId: "p1",
+      companyId: "p1",
       assigned: false,
       capabilities: [],
       limits: {},
@@ -183,7 +183,7 @@ describe("savePersonAccessAction", () => {
       new AdminError("admin_has_everything", "x"),
     );
     expect((await savePersonAccessAction(IDLE, form([]))).message).toMatch(
-      /every project/,
+      /every company/,
     );
     mocks.savePersonAccess.mockRejectedValueOnce(
       new AdminError("invalid", "x"),

@@ -4,15 +4,15 @@ import type { Viewer } from "@/crm/portal/viewer";
 import { fakeSupabase, type FakeResponse } from "../helpers/fake-supabase";
 
 const organisationId = "10000000-0000-4000-8000-000000000001";
-const projectId = "10000000-0000-4000-8000-000000000002";
+const companyId = "10000000-0000-4000-8000-000000000002";
 const userId = "10000000-0000-4000-8000-000000000003";
 function setup(
   role: Viewer["role"],
-  rows: unknown = [{ id: projectId }],
+  rows: unknown = [{ id: companyId }],
   extra: Record<string, FakeResponse[]> = {},
 ) {
   const fake = fakeSupabase({
-    projects: [{ data: rows, error: null }],
+    companies: [{ data: rows, error: null }],
     ...extra,
   });
   return { ...fake, viewer: { db: fake.db, organisationId, userId, role } };
@@ -24,7 +24,7 @@ describe("company management", () => {
       (
         await manageCompany(viewer, {
           operation: "delete",
-          projectId,
+          companyId,
           name: "A",
         })
       ).ok,
@@ -35,7 +35,7 @@ describe("company management", () => {
     expect(calls).toHaveLength(0);
   });
   it("creates with a trimmed name and session organisation", async () => {
-    const { viewer, calls } = setup("admin", { id: projectId });
+    const { viewer, calls } = setup("admin", { id: companyId });
     expect(
       await manageCompany(viewer, { operation: "create", name: "  A  " }),
     ).toEqual({ ok: true });
@@ -47,32 +47,32 @@ describe("company management", () => {
   it("assigns a team member who creates a company, and removes it if that fails", async () => {
     const ok = setup(
       "team",
-      { id: projectId },
+      { id: companyId },
       {
-        project_assignments: [{ data: null, error: null }],
+        company_assignments: [{ data: null, error: null }],
       },
     );
     expect(
       await manageCompany(ok.viewer, { operation: "create", name: "A" }),
     ).toEqual({ ok: true });
-    expect(ok.calls[1].target).toBe("project_assignments");
+    expect(ok.calls[1].target).toBe("company_assignments");
     expect(ok.calls[1].ops).toContainEqual({
       method: "insert",
       args: [
         {
           organisation_id: organisationId,
-          project_id: projectId,
+          company_id: companyId,
           user_id: userId,
         },
       ],
     });
     const bad = setup(
       "team",
-      { id: projectId },
+      { id: companyId },
       {
-        project_assignments: [{ data: null, error: { message: "no" } }],
-        projects: [
-          { data: { id: projectId }, error: null },
+        company_assignments: [{ data: null, error: { message: "no" } }],
+        companies: [
+          { data: { id: companyId }, error: null },
           { data: null, error: null },
         ],
       },
@@ -84,12 +84,12 @@ describe("company management", () => {
   });
   it("refuses a team member who is not assigned, before any change", async () => {
     for (const operation of ["rename", "delete", "restore"] as const) {
-      const { viewer, calls } = setup("team", [{ id: projectId }], {
-        project_assignments: [{ data: null, error: null }],
+      const { viewer, calls } = setup("team", [{ id: companyId }], {
+        company_assignments: [{ data: null, error: null }],
       });
       const out = await manageCompany(viewer, {
         operation,
-        projectId,
+        companyId,
         name: "New",
         previousName: "Old",
       });
@@ -97,7 +97,7 @@ describe("company management", () => {
       expect(
         calls.map((c) => c.target),
         operation,
-      ).toEqual(["project_assignments"]);
+      ).toEqual(["company_assignments"]);
     }
   });
   it("rejects blank names without a write", async () => {
@@ -109,13 +109,13 @@ describe("company management", () => {
   });
   it("makes deletion conditional on organisation, exact name and live state", async () => {
     const { viewer, calls } = setup("team", [], {
-      project_assignments: [{ data: { project_id: projectId }, error: null }],
+      company_assignments: [{ data: { company_id: companyId }, error: null }],
     });
     expect(
       (
         await manageCompany(viewer, {
           operation: "delete",
-          projectId,
+          companyId,
           name: "Old",
         })
       ).ok,
@@ -129,23 +129,23 @@ describe("company management", () => {
     );
   });
   it("requires the previous name for renames and archived state for restores", async () => {
-    const { viewer, calls } = setup("team", [{ id: projectId }], {
-      project_assignments: [
-        { data: { project_id: projectId }, error: null },
-        { data: { project_id: projectId }, error: null },
+    const { viewer, calls } = setup("team", [{ id: companyId }], {
+      company_assignments: [
+        { data: { company_id: companyId }, error: null },
+        { data: { company_id: companyId }, error: null },
       ],
     });
     expect(
       (
         await manageCompany(viewer, {
           operation: "rename",
-          projectId,
+          companyId,
           name: "New",
         })
       ).ok,
     ).toBe(false);
     expect(
-      await manageCompany(viewer, { operation: "restore", projectId }),
+      await manageCompany(viewer, { operation: "restore", companyId }),
     ).toEqual({ ok: true });
     expect(calls.at(-1)?.ops).toContainEqual({
       method: "not",

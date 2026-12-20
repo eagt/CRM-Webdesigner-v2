@@ -8,7 +8,7 @@ import type { Database } from "../src/types/database.types";
 import {
   E2E_AUTHOR_ID,
   E2E_ORGANISATION_ID,
-  E2E_PROJECT_ID,
+  E2E_COMPANY_ID,
   readSites,
   removeTestOrganisation,
   requireLocalStack,
@@ -31,7 +31,7 @@ import { blockOtherHosts } from "./support/questionnaire";
  */
 
 const SERVER = "http://localhost:3100";
-const PROJECT = E2E_PROJECT_ID;
+const COMPANY = E2E_COMPANY_ID;
 const STATE = "test-results/e2e-state-answers.json";
 
 // Every page starts signed in as the seeded administrator (P5.1).
@@ -62,7 +62,7 @@ test.beforeAll(async ({ browser }) => {
   siteId = (
     await createSiteFromAnswers(db, {
       organisationId: E2E_ORGANISATION_ID,
-      projectId: PROJECT,
+      companyId: COMPANY,
       authorId: E2E_AUTHOR_ID,
       answers,
     })
@@ -76,7 +76,7 @@ test.beforeAll(async ({ browser }) => {
   urlSiteId = (
     await createSite(db, {
       organisationId: E2E_ORGANISATION_ID,
-      projectId: PROJECT,
+      companyId: COMPANY,
       authorId: E2E_AUTHOR_ID,
       spec: {
         ...spec,

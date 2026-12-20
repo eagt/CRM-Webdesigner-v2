@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Role } from "../auth/membership";
-import { mayViewProject } from "../portal/projects";
+import { mayViewCompany } from "../portal/companies";
 import type { Viewer } from "../portal/viewer";
 import { getVersion } from "../site-repository";
 import {
@@ -14,7 +14,7 @@ import {
  * (organisation and person come from the session, never the request). Every
  * function returns an outcome and never throws.
  *
- * Who may: whoever may see the project (`mayViewProject`: an administrator, or
+ * Who may: whoever may see the company (`mayViewCompany`: an administrator, or
  * a team member or client assigned to it), which is the brief's "comment and
  * leave notes: yes" for all three roles. The database says the same in its
  * policies (`review_comments_*`, proven with real sign-ins in
@@ -56,7 +56,7 @@ const quoteSchema = z
   .optional();
 
 const addSchema = z.strictObject({
-  projectId: uuid,
+  companyId: uuid,
   siteId: uuid,
   /** The version of the site the person was looking at. */
   version: z.number().int().min(1).max(1_000_000),
@@ -74,13 +74,13 @@ const addSchema = z.strictObject({
 });
 
 const replySchema = z.strictObject({
-  projectId: uuid,
+  companyId: uuid,
   parentId: uuid,
   body: bodySchema,
 });
 
 const resolveSchema = z.strictObject({
-  projectId: uuid,
+  companyId: uuid,
   commentId: uuid,
   resolved: z.boolean(),
 });
@@ -97,21 +97,21 @@ export async function addComment(
 ): Promise<AddOutcome> {
   const parsed = addSchema.safeParse(request);
   if (!parsed.success) return { ok: false, code: "invalid" };
-  const { projectId, siteId, version, body } = parsed.data;
+  const { companyId, siteId, version, body } = parsed.data;
   const sectionId = parsed.data.sectionId ?? null;
   const point = parsed.data.point ?? null;
   const quote = parsed.data.quote ?? null;
   if (point && !sectionId) return { ok: false, code: "invalid" };
   if (quote && !sectionId) return { ok: false, code: "invalid" };
   try {
-    if (!(await mayViewProject(viewer, projectId))) {
+    if (!(await mayViewCompany(viewer, companyId))) {
       return { ok: false, code: "not_found" };
     }
     const site = await viewer.db
       .from("sites")
       .select("id")
       .eq("id", siteId)
-      .eq("project_id", projectId)
+      .eq("company_id", companyId)
       .eq("organisation_id", viewer.organisationId)
       .is("archived_at", null)
       .maybeSingle();
@@ -138,7 +138,7 @@ export async function addComment(
       .from("review_comments")
       .insert({
         organisation_id: viewer.organisationId,
-        project_id: projectId,
+        company_id: companyId,
         site_id: siteId,
         version,
         section_id: sectionId,
@@ -171,16 +171,16 @@ export async function replyToComment(
 ): Promise<AddOutcome> {
   const parsed = replySchema.safeParse(request);
   if (!parsed.success) return { ok: false, code: "invalid" };
-  const { projectId, parentId, body } = parsed.data;
+  const { companyId, parentId, body } = parsed.data;
   try {
-    if (!(await mayViewProject(viewer, projectId))) {
+    if (!(await mayViewCompany(viewer, companyId))) {
       return { ok: false, code: "not_found" };
     }
     const parent = await viewer.db
       .from("review_comments")
       .select("id, site_id, version, parent_id")
       .eq("id", parentId)
-      .eq("project_id", projectId)
+      .eq("company_id", companyId)
       .eq("organisation_id", viewer.organisationId)
       .maybeSingle();
     if (parent.error) return { ok: false, code: "failed" };
@@ -191,7 +191,7 @@ export async function replyToComment(
       .from("review_comments")
       .insert({
         organisation_id: viewer.organisationId,
-        project_id: projectId,
+        company_id: companyId,
         site_id: parent.data.site_id,
         version: parent.data.version,
         parent_id: parent.data.id,
@@ -214,9 +214,9 @@ export async function setCommentResolved(
 ): Promise<ResolveOutcome> {
   const parsed = resolveSchema.safeParse(request);
   if (!parsed.success) return { ok: false, code: "invalid" };
-  const { projectId, commentId, resolved } = parsed.data;
+  const { companyId, commentId, resolved } = parsed.data;
   try {
-    if (!(await mayViewProject(viewer, projectId))) {
+    if (!(await mayViewCompany(viewer, companyId))) {
       return { ok: false, code: "not_found" };
     }
     const { data, error } = await viewer.db
@@ -230,7 +230,7 @@ export async function setCommentResolved(
           : { resolved_at: null, resolved_by: null },
       )
       .eq("id", commentId)
-      .eq("project_id", projectId)
+      .eq("company_id", companyId)
       .eq("organisation_id", viewer.organisationId)
       .is("parent_id", null)
       .select("id");
@@ -272,16 +272,16 @@ const isRole = (value: unknown): value is Role =>
 /** The threads of a site, oldest first, each with its replies oldest first. */
 export async function listCommentThreads(
   viewer: Viewer,
-  input: { projectId: string; siteId: string },
+  input: { companyId: string; siteId: string },
 ): Promise<ThreadsOutcome> {
-  if (!uuid.safeParse(input.projectId).success) {
+  if (!uuid.safeParse(input.companyId).success) {
     return { ok: false, code: "invalid" };
   }
   if (!uuid.safeParse(input.siteId).success) {
     return { ok: false, code: "invalid" };
   }
   try {
-    if (!(await mayViewProject(viewer, input.projectId))) {
+    if (!(await mayViewCompany(viewer, input.companyId))) {
       return { ok: false, code: "not_found" };
     }
     const rows = await viewer.db
@@ -290,7 +290,7 @@ export async function listCommentThreads(
         "id, parent_id, version, section_id, page_slug, point_x, point_y, quote, author_id, body, created_at, resolved_at, resolved_by",
       )
       .eq("site_id", input.siteId)
-      .eq("project_id", input.projectId)
+      .eq("company_id", input.companyId)
       .eq("organisation_id", viewer.organisationId)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true });

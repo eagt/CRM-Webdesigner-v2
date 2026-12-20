@@ -25,7 +25,7 @@ export function Preview({ state }: { state: ImportScreenPreviewState }) {
           siteId="6f1f4c0e-2b1d-4c53-9d1e-0a1b2c3d4e5f"
           baseVersion={3}
           address={AGAIN_ADDRESS}
-          backHref="/projects"
+          backHref="/companies"
           read={never}
           run={never}
           initialState={IMPORT_AGAIN_STATES[state]}

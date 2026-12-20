@@ -10,7 +10,7 @@ import type { GenerationOutcome } from "./types";
  * The server action the generation screen calls (P3.6). It resolves who is
  * asking (the auth seam, `actor.ts`) and which AI service that organisation uses, then runs
  * the step. The request comes from the browser, so it is validated inside
- * `runGeneration`; the organisation, project and author never come from it.
+ * `runGeneration`; the organisation, company and author never come from it.
  * Returns an outcome and never throws, so the screen always has something to
  * say.
  */
@@ -35,12 +35,12 @@ export async function generateSiteAction(
 
 /** The company in the URL is untrusted and is checked on every request. */
 export async function generateCompanySiteAction(
-  projectId: string,
+  companyId: string,
   request: unknown,
 ): Promise<GenerationOutcome> {
   const actor = await actorForCompany(
     await resolveGenerationActor(),
-    projectId,
+    companyId,
   );
   return runGeneration(
     {

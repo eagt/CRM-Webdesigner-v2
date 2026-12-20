@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Sample screenshot test (P0.2a). It runs once per width project. Section
+// Sample screenshot test (P0.2a). It runs once per width company. Section
 // variants and templates follow the same pattern from P2.10 on.
 test("home page", async ({ page }) => {
   await page.goto("/");

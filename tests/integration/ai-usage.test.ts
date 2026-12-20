@@ -23,19 +23,19 @@ const db = serviceDb();
 
 let orgA: string;
 let orgB: string;
-let projectA1: string;
-let projectA2: string;
-let projectB: string;
+let companyA1: string;
+let companyA2: string;
+let companyB: string;
 let siteA1: string;
 let siteA2: string;
 let siteB: string;
 let author: string;
 
 const spec1 = { schemaVersion: 1, meta: { version: 1 } };
-const rawSite = (organisationId: string, projectId: string) =>
+const rawSite = (organisationId: string, companyId: string) =>
   fixtures.rawSite({
     organisationId,
-    projectId,
+    companyId,
     authorId: author,
     versions: [{ version: 1, spec: spec1 }],
   });
@@ -44,12 +44,12 @@ beforeAll(async () => {
   author = await fixtures.author();
   orgA = await fixtures.organisation();
   orgB = await fixtures.organisation();
-  projectA1 = await fixtures.project(orgA);
-  projectA2 = await fixtures.project(orgA);
-  projectB = await fixtures.project(orgB);
-  siteA1 = await rawSite(orgA, projectA1);
-  siteA2 = await rawSite(orgA, projectA2);
-  siteB = await rawSite(orgB, projectB);
+  companyA1 = await fixtures.company(orgA);
+  companyA2 = await fixtures.company(orgA);
+  companyB = await fixtures.company(orgB);
+  siteA1 = await rawSite(orgA, companyA1);
+  siteA2 = await rawSite(orgA, companyA2);
+  siteB = await rawSite(orgB, companyB);
 });
 afterAll(() => fixtures.cleanup());
 
@@ -69,7 +69,7 @@ const BIG: AiLimits = {
 function input(over: Partial<ReserveInput> = {}): ReserveInput {
   return {
     organisationId: orgA,
-    projectId: projectA1,
+    companyId: companyA1,
     siteId: siteA1,
     authorId: author,
     kind: "all",
@@ -125,7 +125,7 @@ describe("table shape", () => {
       kind: "text not null",
       organisation_id: "uuid not null",
       output_tokens: "integer not null",
-      project_id: "uuid not null",
+      company_id: "uuid not null",
       reserved_tokens: "integer not null",
       site_id: "uuid",
       started_at: "timestamp with time zone not null",
@@ -285,7 +285,7 @@ describe("grants", () => {
 describe("what the database refuses", () => {
   const base = (over: Record<string, unknown> = {}) => ({
     organisation_id: orgA,
-    project_id: projectA1,
+    company_id: companyA1,
     site_id: siteA1,
     author_id: author,
     kind: "all",
@@ -317,22 +317,22 @@ describe("what the database refuses", () => {
     });
   });
 
-  it("refuses a project of another organisation (23503)", async () => {
+  it("refuses a company of another organisation (23503)", async () => {
     expect(
-      (await attempt(base({ project_id: projectB, site_id: null }))).code,
+      (await attempt(base({ company_id: companyB, site_id: null }))).code,
     ).toBe("23503");
   });
 
   it("refuses a site of another organisation (23503)", async () => {
     expect(
-      (await attempt(base({ site_id: siteB, project_id: projectA1 }))).code,
+      (await attempt(base({ site_id: siteB, company_id: companyA1 }))).code,
     ).toBe("23503");
     expect(
       (
         await attempt(
           base({
             organisation_id: orgB,
-            project_id: projectB,
+            company_id: companyB,
             site_id: siteA1,
           }),
         )
@@ -340,9 +340,9 @@ describe("what the database refuses", () => {
     ).toBe("23503");
   });
 
-  it("refuses a site that belongs to another project of the same organisation (23503)", async () => {
+  it("refuses a site that belongs to another company of the same organisation (23503)", async () => {
     expect(
-      (await attempt(base({ site_id: siteA2, project_id: projectA1 }))).code,
+      (await attempt(base({ site_id: siteA2, company_id: companyA1 }))).code,
     ).toBe("23503");
   });
 
@@ -398,9 +398,9 @@ describe("a row is finished once and then never changes (trigger)", () => {
   ) => {
     const { rows } = await pg.query<{ id: string }>(
       `insert into public.ai_usage
-         (organisation_id, project_id, site_id, author_id, kind, reserved_tokens)
+         (organisation_id, company_id, site_id, author_id, kind, reserved_tokens)
        values ($1, $2, $3, $4, 'all', 1000) returning id`,
-      [orgA, projectA1, siteId, author],
+      [orgA, companyA1, siteId, author],
     );
     return rows[0]!.id;
   };
@@ -449,7 +449,7 @@ describe("a row is finished once and then never changes (trigger)", () => {
         "finished_at = now(), kind = 'create'",
         "finished_at = now(), reserved_tokens = 0",
         "finished_at = now(), started_at = now() - interval '2 days'",
-        "finished_at = now(), project_id = '" + projectA2 + "'",
+        "finished_at = now(), company_id = '" + companyA2 + "'",
         "finished_at = now(), organisation_id = '" + orgB + "'",
         "finished_at = now(), author_id = '" + randomUUID() + "'",
         "finished_at = now(), site_id = '" + siteA2 + "'",
@@ -465,10 +465,10 @@ describe("a row is finished once and then never changes (trigger)", () => {
     });
   });
 
-  it("lets a first write learn its site once, and only a site of its own project", async () => {
+  it("lets a first write learn its site once, and only a site of its own company", async () => {
     await inRolledBackTx(async (pg) => {
       const id = await seed(pg, null);
-      // A site of another project of the same organisation: the foreign key refuses.
+      // A site of another company of the same organisation: the foreign key refuses.
       expect(
         (
           await failure(
@@ -503,7 +503,7 @@ describe("reserveAiCall and finishAiCall", () => {
     if (!reservation.ok) throw new Error("refused");
     expect(await row(reservation.id)).toMatchObject({
       organisation_id: orgA,
-      project_id: projectA1,
+      company_id: companyA1,
       site_id: siteA1,
       author_id: author,
       kind: "section",
@@ -550,9 +550,9 @@ describe("reserveAiCall and finishAiCall", () => {
     expect((await row(reservation.id)).site_id).toBe(siteA1);
   });
 
-  it("says not_found for a project or a site that is not in the organisation, and writes nothing", async () => {
+  it("says not_found for a company or a site that is not in the organisation, and writes nothing", async () => {
     for (const over of [
-      { projectId: projectB, siteId: undefined },
+      { companyId: companyB, siteId: undefined },
       { siteId: siteB },
       { siteId: siteA2 },
       { authorId: randomUUID() },
@@ -586,22 +586,22 @@ function freshMonth(months = 1): Date {
 describe("the limits, counted from the real table", () => {
   const limits = (over: Partial<AiLimits>): AiLimits => ({ ...BIG, ...over });
 
-  it("allows up to the daily limit and refuses at it, with the limit counted over the whole organisation (two projects, two sites)", async () => {
+  it("allows up to the daily limit and refuses at it, with the limit counted over the whole organisation (two companies, two sites)", async () => {
     const now = freshMonth();
     const cap = limits({ aiRequestsPerDay: 3 });
     await used({ now, limits: cap });
     await used({
       now: minutes(now, 20),
       limits: cap,
-      projectId: projectA2,
+      companyId: companyA2,
       siteId: siteA2,
     });
-    // A first write: no site yet, another project.
+    // A first write: no site yet, another company.
     await used({
       now: minutes(now, 40),
       limits: cap,
       siteId: undefined,
-      projectId: projectA2,
+      companyId: companyA2,
     });
     const at = minutes(now, 60);
     expect(await reserveAiCall(db, input({ now: at, limits: cap }))).toEqual({
@@ -626,7 +626,7 @@ describe("the limits, counted from the real table", () => {
       now,
       limits: cap,
       organisationId: orgB,
-      projectId: projectB,
+      companyId: companyB,
       siteId: siteB,
     });
     expect(
@@ -672,7 +672,7 @@ describe("the limits, counted from the real table", () => {
           input({
             now: later,
             siteId: siteA2,
-            projectId: projectA2,
+            companyId: companyA2,
             limits: limits({ aiTokensPerMonth: 1249 }),
           }),
         )
@@ -691,7 +691,7 @@ describe("the limits, counted from the real table", () => {
           now: lastMs,
           limits: tight,
           siteId: siteA2,
-          projectId: projectA2,
+          companyId: companyA2,
         }),
       ),
     ).toMatchObject({ ok: false, reason: "month" });
@@ -742,7 +742,7 @@ describe("the limits, counted from the real table", () => {
       (
         await reserveAiCall(
           db,
-          input({ now, limits: cap, siteId: siteA2, projectId: projectA2 }),
+          input({ now, limits: cap, siteId: siteA2, companyId: companyA2 }),
         )
       ).ok,
     ).toBe(true);
@@ -778,7 +778,7 @@ describe("the limits, counted from the real table", () => {
       (
         await reserveAiCall(
           db,
-          input({ now: minutes(now, 1), siteId: siteA2, projectId: projectA2 }),
+          input({ now: minutes(now, 1), siteId: siteA2, companyId: companyA2 }),
         )
       ).ok,
     ).toBe(true);
@@ -810,7 +810,7 @@ describe("the limits, counted from the real table", () => {
         input({
           now: later,
           siteId: siteA2,
-          projectId: projectA2,
+          companyId: companyA2,
           limits: limits({ aiTokensPerMonth: RESERVED_TOKENS.all }),
         }),
       ),
@@ -831,7 +831,7 @@ describe("the limits, counted from the real table", () => {
         limits: cap,
         kind: "section",
         siteId: siteA2,
-        projectId: projectA2,
+        companyId: companyA2,
       }),
     );
     const c = await reserveAiCall(
@@ -853,7 +853,7 @@ describe("the limits, counted from the real table", () => {
               now,
               limits: cap,
               siteId,
-              ...(siteId === siteA2 ? { projectId: projectA2 } : {}),
+              ...(siteId === siteA2 ? { companyId: companyA2 } : {}),
             }),
           ),
         ),
@@ -876,7 +876,7 @@ describe("the limits, counted from the real table", () => {
 });
 
 describe("getUsageTotals", () => {
-  it("sums per project and for the organisation over [from, to), and leaves out other organisations, other periods and cancelled requests", async () => {
+  it("sums per company and for the organisation over [from, to), and leaves out other organisations, other periods and cancelled requests", async () => {
     const f = freshMonth(2);
     const from = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth(), 1));
     const to = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth() + 1, 1));
@@ -889,13 +889,13 @@ describe("getUsageTotals", () => {
       { inputTokens: 10, outputTokens: 4, calls: 1 },
     );
     await used(
-      { now: minutes(from, 40), projectId: projectA2, siteId: siteA2 },
+      { now: minutes(from, 40), companyId: companyA2, siteId: siteA2 },
       { inputTokens: 1, outputTokens: 2, calls: 1 },
     );
     // A running request that never reported.
     const dead = await reserveAiCall(
       db,
-      input({ now: minutes(from, 60), siteId: siteA2, projectId: projectA2 }),
+      input({ now: minutes(from, 60), siteId: siteA2, companyId: companyA2 }),
     );
     expect(dead.ok).toBe(true);
     // Cancelled: no calls.
@@ -905,7 +905,7 @@ describe("getUsageTotals", () => {
       {
         now: minutes(from, 100),
         organisationId: orgB,
-        projectId: projectB,
+        companyId: companyB,
         siteId: siteB,
       },
       { inputTokens: 9999, outputTokens: 9999, calls: 9 },
@@ -918,14 +918,14 @@ describe("getUsageTotals", () => {
       from,
       to,
     });
-    expect(summary.projects[projectA1]).toEqual({
+    expect(summary.companies[companyA1]).toEqual({
       requests: 2,
       calls: 3,
       inputTokens: 110,
       outputTokens: 44,
       unfinished: 0,
     });
-    expect(summary.projects[projectA2]).toEqual({
+    expect(summary.companies[companyA2]).toEqual({
       requests: 2,
       calls: 1,
       inputTokens: 1,
@@ -939,10 +939,10 @@ describe("getUsageTotals", () => {
       outputTokens: 46,
       unfinished: 1,
     });
-    expect(summary.projects[projectB]).toBeUndefined();
-    // The organisation's total is the sum of its projects.
+    expect(summary.companies[companyB]).toBeUndefined();
+    // The organisation's total is the sum of its companies.
     const sum = (key: "requests" | "calls" | "inputTokens" | "outputTokens") =>
-      Object.values(summary.projects).reduce((n, p) => n + p[key], 0);
+      Object.values(summary.companies).reduce((n, p) => n + p[key], 0);
     expect(sum("requests")).toBe(summary.organisation.requests);
     expect(sum("inputTokens")).toBe(summary.organisation.inputTokens);
 
@@ -969,7 +969,7 @@ describe("getUsageTotals", () => {
         outputTokens: 0,
         unfinished: 0,
       },
-      projects: {},
+      companies: {},
     });
   });
 });

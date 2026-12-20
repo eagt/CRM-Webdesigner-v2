@@ -35,16 +35,16 @@ This project has no budget. Never propose, set up or depend on anything that cos
 
 Code lives in `src/`. Each folder has a short `README.md` saying what belongs there and what must not. Read it before adding code to a folder.
 
-| Folder         | Holds                                                        | Must not import from                                    |
-| -------------- | ------------------------------------------------------------ | ------------------------------------------------------- |
-| `src/spec`     | Zod schemas, inferred types, migrations, diffing             | any other `src/` folder                                 |
-| `src/sections` | Section components and variants (tokens only)                | `renderer`, `editor`, `crm`, `ai`, `export`, `scrape`   |
-| `src/renderer` | Spec → pages → sections; renders statically                  | `editor`, `crm`, `ai`, `export`, `scrape`               |
-| `src/editor`   | Editing UI, history, live preview                            | (no limit yet)                                          |
-| `src/crm`      | Organisations, projects, roles, review, Supabase data access | (no limit yet)                                          |
-| `src/ai`       | Claude API calls, prompts, output repair                     | `sections`, `renderer`, `editor`, `crm`, `export`       |
-| `src/export`   | Static site and data export, form swaps                      | `editor`, `crm`, `ai`, `scrape`                         |
-| `src/scrape`   | Reading an existing site: fetch, parse, robots.txt, limits   | `sections`, `renderer`, `editor`, `crm`, `ai`, `export` |
+| Folder         | Holds                                                         | Must not import from                                    |
+| -------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
+| `src/spec`     | Zod schemas, inferred types, migrations, diffing              | any other `src/` folder                                 |
+| `src/sections` | Section components and variants (tokens only)                 | `renderer`, `editor`, `crm`, `ai`, `export`, `scrape`   |
+| `src/renderer` | Spec → pages → sections; renders statically                   | `editor`, `crm`, `ai`, `export`, `scrape`               |
+| `src/editor`   | Editing UI, history, live preview                             | (no limit yet)                                          |
+| `src/crm`      | Organisations, companies, roles, review, Supabase data access | (no limit yet)                                          |
+| `src/ai`       | Claude API calls, prompts, output repair                      | `sections`, `renderer`, `editor`, `crm`, `export`       |
+| `src/export`   | Static site and data export, form swaps                       | `editor`, `crm`, `ai`, `scrape`                         |
+| `src/scrape`   | Reading an existing site: fetch, parse, robots.txt, limits    | `sections`, `renderer`, `editor`, `crm`, `ai`, `export` |
 
 - The boundaries are enforced by ESLint (`importBoundaries` in `eslint.config.mjs`) and tested in `tests/lint/`. Everything an export needs (`spec`, `sections`, `renderer`) never depends on our servers.
 - The lint rule matches the `@/` alias and climbing relative paths (`../crm`). It does not resolve other import forms.
@@ -185,7 +185,7 @@ db:start:       pnpm db:start       (local Supabase in Docker; needs Docker runn
 db:stop:        pnpm db:stop
 db:status:      pnpm db:status      (prints the local URLs and keys for .env.local)
 db:reset:       pnpm db:reset       (re-applies supabase/migrations, then supabase/seed.sql)
-db:dev-setup:   pnpm db:dev-setup   (local only, safe to repeat: admin@local.test, one project, email sender, Ollama AI service; run after db:reset; refuses a non-local .env.local)
+db:dev-setup:   pnpm db:dev-setup   (local only, safe to repeat: admin@local.test, one company, email sender, Ollama AI service; run after db:reset; refuses a non-local .env.local)
 db:types:       pnpm db:types       (regenerates src/types/database.types.ts; run after every migration)
 ```
 

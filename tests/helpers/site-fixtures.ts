@@ -24,7 +24,7 @@ export const AGENCY_ID = "00000000-0000-4000-8000-000000000001";
  */
 export class SiteFixtures {
   private orgs: string[] = [];
-  private projects: string[] = [];
+  private companies: string[] = [];
   private users: string[] = [];
   private settings: string[] = [];
 
@@ -77,16 +77,16 @@ export class SiteFixtures {
     );
   }
 
-  /** A new project, in organisation #1 unless another organisation is given. */
-  async project(organisationId: string = AGENCY_ID): Promise<string> {
+  /** A new company, in organisation #1 unless another organisation is given. */
+  async company(organisationId: string = AGENCY_ID): Promise<string> {
     const id = randomUUID();
     await withPg((db) =>
       db.query(
-        "insert into public.projects (id, organisation_id, name) values ($1, $2, $3)",
-        [id, organisationId, "Test project"],
+        "insert into public.companies (id, organisation_id, name) values ($1, $2, $3)",
+        [id, organisationId, "Test company"],
       ),
     );
-    this.projects.push(id);
+    this.companies.push(id);
     return id;
   }
 
@@ -107,7 +107,7 @@ export class SiteFixtures {
    */
   async rawSite(input: {
     organisationId?: string;
-    projectId: string;
+    companyId: string;
     authorId: string;
     versions: { version: number; spec: unknown }[];
   }): Promise<string> {
@@ -115,8 +115,8 @@ export class SiteFixtures {
     const siteId = randomUUID();
     await withPg(async (db) => {
       await db.query(
-        "insert into public.sites (id, organisation_id, project_id) values ($1, $2, $3)",
-        [siteId, organisationId, input.projectId],
+        "insert into public.sites (id, organisation_id, company_id) values ($1, $2, $3)",
+        [siteId, organisationId, input.companyId],
       );
       for (const { version, spec } of input.versions) {
         await db.query(
@@ -140,7 +140,7 @@ export class SiteFixtures {
   async cleanup(): Promise<void> {
     if (
       !this.orgs.length &&
-      !this.projects.length &&
+      !this.companies.length &&
       !this.users.length &&
       !this.settings.length
     )
@@ -157,8 +157,8 @@ export class SiteFixtures {
           "alter table public.review_comments disable trigger review_comments_resolve_only",
         );
         await db.query(
-          "delete from public.review_comments where project_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
-          [this.projects, this.orgs],
+          "delete from public.review_comments where company_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
+          [this.companies, this.orgs],
         );
         await db.query(
           "alter table public.review_comments enable trigger review_comments_resolve_only",
@@ -168,8 +168,8 @@ export class SiteFixtures {
           "alter table public.review_events disable trigger review_events_immutable_row",
         );
         await db.query(
-          "delete from public.review_events where project_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
-          [this.projects, this.orgs],
+          "delete from public.review_events where company_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
+          [this.companies, this.orgs],
         );
         await db.query(
           "alter table public.review_events enable trigger review_events_immutable_row",
@@ -179,38 +179,38 @@ export class SiteFixtures {
           "alter table public.export_events disable trigger export_events_immutable_row",
         );
         await db.query(
-          "delete from public.export_events where project_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
-          [this.projects, this.orgs],
+          "delete from public.export_events where company_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
+          [this.companies, this.orgs],
         );
         await db.query(
           "alter table public.export_events enable trigger export_events_immutable_row",
         );
-        // Project notes (P6.3): same door.
+        // Company notes (P6.3): same door.
         await db.query(
-          "alter table public.project_notes disable trigger project_notes_immutable_row",
+          "alter table public.company_notes disable trigger company_notes_immutable_row",
         );
         await db.query(
-          "delete from public.project_notes where project_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
-          [this.projects, this.orgs],
+          "delete from public.company_notes where company_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
+          [this.companies, this.orgs],
         );
         await db.query(
-          "alter table public.project_notes enable trigger project_notes_immutable_row",
+          "alter table public.company_notes enable trigger company_notes_immutable_row",
         );
-        // The usage log refers to sites and projects; it has no delete grant,
+        // The usage log refers to sites and companies; it has no delete grant,
         // so this is the only way it is ever removed.
         await db.query(
-          "delete from public.ai_usage where project_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
-          [this.projects, this.orgs],
+          "delete from public.ai_usage where company_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
+          [this.companies, this.orgs],
         );
-        // Access rows (P5.2) refer to projects, sites and memberships.
+        // Access rows (P5.2) refer to companies, sites and memberships.
         for (const table of [
           "section_grants",
           "capability_grants",
-          "project_assignments",
+          "company_assignments",
         ]) {
           await db.query(
-            `delete from public.${table} where project_id = any($1::uuid[]) or organisation_id = any($2::uuid[])`,
-            [this.projects, this.orgs],
+            `delete from public.${table} where company_id = any($1::uuid[]) or organisation_id = any($2::uuid[])`,
+            [this.companies, this.orgs],
           );
         }
         await db.query(
@@ -225,18 +225,18 @@ export class SiteFixtures {
           "delete from public.organisation_settings where organisation_id = any($1::uuid[])",
           [this.settings],
         );
-        const sites = `select id from public.sites where project_id = any($1::uuid[])`;
+        const sites = `select id from public.sites where company_id = any($1::uuid[])`;
         await db.query(
           `delete from public.site_versions where site_id in (${sites})`,
-          [this.projects],
+          [this.companies],
         );
         await db.query(
-          "delete from public.sites where project_id = any($1::uuid[])",
-          [this.projects],
+          "delete from public.sites where company_id = any($1::uuid[])",
+          [this.companies],
         );
         await db.query(
-          "delete from public.projects where id = any($1::uuid[])",
-          [this.projects],
+          "delete from public.companies where id = any($1::uuid[])",
+          [this.companies],
         );
         await db.query(
           "delete from public.organisations where id = any($1::uuid[])",
@@ -255,7 +255,7 @@ export class SiteFixtures {
       }
     });
     this.orgs = [];
-    this.projects = [];
+    this.companies = [];
     this.users = [];
     this.settings = [];
   }

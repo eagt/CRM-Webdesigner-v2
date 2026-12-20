@@ -7,7 +7,7 @@ import { fakeSupabase, type FakeResponse } from "../../helpers/fake-supabase";
 
 const USER = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", email: "a@x.test" };
 const ORG = "22222222-2222-4222-8222-222222222222";
-const PROJECT = "33333333-3333-4333-8333-333333333333";
+const COMPANY = "33333333-3333-4333-8333-333333333333";
 
 const ok = (data: unknown): FakeResponse => ({ data, error: null });
 const fail: FakeResponse = { data: null, error: { code: "XX", message: "x" } };
@@ -18,16 +18,16 @@ describe("noCompanyFor", () => {
     ["admin", "no_company"],
     ["client", "no_company_client"],
   ])("%s in an organisation with no live company: %s", async (role, code) => {
-    const t = fakeSupabase({ memberships: as(role), projects: [ok([])] });
+    const t = fakeSupabase({ memberships: as(role), companies: [ok([])] });
     expect(await noCompanyFor(t.db, USER)).toBe(code);
   });
 
   it("a team member assigned to no live company may create one", async () => {
     const t = fakeSupabase({
       memberships: as("team"),
-      project_assignments: [ok([])],
-      projects: [
-        ok([{ id: PROJECT, name: "P", created_at: "a", archived_at: null }]),
+      company_assignments: [ok([])],
+      companies: [
+        ok([{ id: COMPANY, name: "P", created_at: "a", archived_at: null }]),
       ],
     });
     expect(await noCompanyFor(t.db, USER)).toBe("no_company");
@@ -36,7 +36,7 @@ describe("noCompanyFor", () => {
   it("is null when there is a company", async () => {
     const t = fakeSupabase({
       memberships: as("admin"),
-      projects: [ok([{ id: PROJECT }])],
+      companies: [ok([{ id: COMPANY }])],
     });
     expect(await noCompanyFor(t.db, USER)).toBeNull();
   });
@@ -52,7 +52,7 @@ describe("noCompanyFor", () => {
     ).toBeNull();
     expect(
       await noCompanyFor(
-        fakeSupabase({ memberships: as("admin"), projects: [fail] }).db,
+        fakeSupabase({ memberships: as("admin"), companies: [fail] }).db,
         USER,
       ),
     ).toBeNull();

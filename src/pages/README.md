@@ -10,7 +10,7 @@ Next's Pages Router, used for one thing: API routes that build an export (P9.8b)
 
 ## Current contents
 
-- `api/export/check.ts` (P9.8b): `POST` JSON `{ projectId, siteId }` gives the check's summary (`CheckExportOutcome`) or why not. Builds the package, sends nothing of it.
-- `api/export/download.ts` (P9.8b): `POST` form `projectId`, `siteId`. Builds the package, writes the audit row before sending a byte, then streams the zip. Any failure is a `303` back to the export screen with `?failed=<code>`.
+- `api/export/check.ts` (P9.8b): `POST` JSON `{ companyId, siteId }` gives the check's summary (`CheckExportOutcome`) or why not. Builds the package, sends nothing of it.
+- `api/export/download.ts` (P9.8b): `POST` form `companyId`, `siteId`. Builds the package, writes the audit row before sending a byte, then streams the zip. Any failure is a `303` back to the export screen with `?failed=<code>`.
 
 Both refuse a request whose `Origin` is not this site, answer `no-store`, and ship the section CSS (`outputFileTracingIncludes` in `next.config.ts`).

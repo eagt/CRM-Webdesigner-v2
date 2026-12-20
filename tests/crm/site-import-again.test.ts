@@ -69,14 +69,14 @@ const untouchedDb = new Proxy(
 ) as SupabaseClient<Database>;
 
 const ORG = "00000000-0000-4000-8000-000000000001";
-const PROJECT = "00000000-0000-4000-8000-0000000000aa";
-const SITE_PROJECT = "00000000-0000-4000-8000-0000000000cc";
+const COMPANY = "00000000-0000-4000-8000-0000000000aa";
+const SITE_COMPANY = "00000000-0000-4000-8000-0000000000cc";
 const AUTHOR = "00000000-0000-4000-8000-0000000000bb";
 const SITE_ID = "6f1f4c0e-2b1d-4c53-9d1e-0a1b2c3d4e5f";
 const actor = {
   db: untouchedDb,
   organisationId: ORG,
-  projectId: PROJECT,
+  companyId: COMPANY,
   authorId: AUTHOR,
 };
 
@@ -200,7 +200,7 @@ function storedSite(spec: SiteSpec, version = 3) {
   return {
     id: SITE_ID,
     organisationId: ORG,
-    projectId: SITE_PROJECT,
+    companyId: SITE_COMPANY,
     createdAt: "2026-12-03T10:00:00.000Z",
     current: {
       version,
@@ -275,7 +275,7 @@ const again = (over: Record<string, unknown> = {}) => ({
 // ---------------------------------------------------------------------------
 
 describe("readSiteAgain", () => {
-  it("reads the stored address of the site, with no AI call, and asks who may for the site's own project", async () => {
+  it("reads the stored address of the site, with no AI call, and asks who may for the site's own company", async () => {
     const claude = ai([]);
     const out = await readSiteAgain(deps({ ai: { client: claude } }), {
       siteId: SITE_ID,
@@ -297,7 +297,7 @@ describe("readSiteAgain", () => {
     ];
     expect(asked).toEqual({
       organisationId: ORG,
-      projectId: SITE_PROJECT,
+      companyId: SITE_COMPANY,
       siteId: SITE_ID,
       userId: AUTHOR,
     });
@@ -479,12 +479,12 @@ describe("importSiteAgain: what is kept and what is replaced", () => {
     await importSiteAgain(deps(), again());
     const [, reserved] = usage.reserve.mock.calls[0] as unknown as [
       unknown,
-      { kind: string; siteId: string; projectId: string },
+      { kind: string; siteId: string; companyId: string },
     ];
     expect(reserved).toMatchObject({
       kind: "all",
       siteId: SITE_ID,
-      projectId: SITE_PROJECT,
+      companyId: SITE_COMPANY,
     });
     const [, finished] = usage.finish.mock.calls[0] as unknown as [
       unknown,

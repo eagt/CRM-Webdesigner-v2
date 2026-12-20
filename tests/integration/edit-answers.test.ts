@@ -13,12 +13,12 @@ import { validSpec } from "../spec/helpers";
 
 const fixtures = new SiteFixtures();
 const db = serviceDb();
-let project: string;
+let company: string;
 let author: string;
 let otherOrg: string;
 
 beforeAll(async () => {
-  project = await fixtures.project();
+  company = await fixtures.company();
   author = await fixtures.author();
   // Reading and saving need a role (X.3a): the actor is an administrator.
   await fixtures.member(AGENCY_ID, author, "admin");
@@ -29,14 +29,14 @@ afterAll(() => fixtures.cleanup());
 const actor = (organisationId = AGENCY_ID): GenerationActor => ({
   db,
   organisationId,
-  projectId: project,
+  companyId: company,
   authorId: author,
 });
 
 const newSite = () =>
   createSiteFromAnswers(db, {
     organisationId: AGENCY_ID,
-    projectId: project,
+    companyId: company,
     authorId: author,
     answers: bakery(),
   });
@@ -116,7 +116,7 @@ describe("readAnswersFor / saveAnswersFor", () => {
   it("says there are no answers for a site from a URL, or with legacy answers", async () => {
     const legacy = await createSite(db, {
       organisationId: AGENCY_ID,
-      projectId: project,
+      companyId: company,
       spec: validSpec(),
       authorId: author,
     });
@@ -127,7 +127,7 @@ describe("readAnswersFor / saveAnswersFor", () => {
     });
     const site = await createSite(db, {
       organisationId: AGENCY_ID,
-      projectId: project,
+      companyId: company,
       spec: {
         ...validSpec(),
         source: { origin: "url", sourceUrl: "https://example.com/" },

@@ -8,7 +8,7 @@ import {
   readUsage,
   E2E_AUTHOR_ID,
   E2E_ORGANISATION_ID,
-  E2E_PROJECT_ID,
+  E2E_COMPANY_ID,
   removeTestOrganisation,
   requireLocalStack,
   seedTestOrganisation,
@@ -69,7 +69,7 @@ test.beforeAll(async ({ browser }) => {
   );
   const site = await createSite(service, {
     organisationId: E2E_ORGANISATION_ID,
-    projectId: E2E_PROJECT_ID,
+    companyId: E2E_COMPANY_ID,
     authorId: E2E_AUTHOR_ID,
     spec,
     changeSummary: "Saved by the admin spec",
@@ -109,7 +109,7 @@ const access = async () => {
     .select("section_id")
     .eq("user_id", teamId);
   const assigned = await service
-    .from("project_assignments")
+    .from("company_assignments")
     .select("user_id")
     .eq("user_id", teamId);
   return {
@@ -144,7 +144,7 @@ test("the administrator sees everyone, with a link to manage each, and the page 
   ).toBeVisible();
 });
 
-test("put a team member on the project with a right and a section limit, and it is kept", async ({
+test("put a team member on the company with a right and a section limit, and it is kept", async ({
   page,
 }) => {
   await page.goto(`/admin/people/${teamId}`);
@@ -153,13 +153,13 @@ test("put a team member on the project with a right and a section limit, and it 
     capabilities: [],
     sections: [],
   });
-  await page.getByRole("checkbox", { name: "Works on this project" }).check();
+  await page.getByRole("checkbox", { name: "Works on this company" }).check();
   await page.getByRole("checkbox", { name: /^Publish and unpublish/ }).check();
   const limit = page.getByRole("checkbox", { name: /^Services: / }).first();
   await limit.check();
   expect(await axeViolations(page), "axe on a person").toEqual([]);
   await page
-    .getByRole("button", { name: "Save Access to E2E project" })
+    .getByRole("button", { name: "Save Access to E2E company" })
     .click();
   await expect(
     page.getByRole("status").filter({ hasText: "The access is saved." }),
@@ -172,7 +172,7 @@ test("put a team member on the project with a right and a section limit, and it 
   // A reload shows what is stored.
   await page.reload();
   await expect(
-    page.getByRole("checkbox", { name: "Works on this project" }),
+    page.getByRole("checkbox", { name: "Works on this company" }),
   ).toBeChecked();
   await expect(
     page.getByRole("checkbox", { name: /^Publish and unpublish/ }),
@@ -190,7 +190,7 @@ test("put a team member on the project with a right and a section limit, and it 
     .first()
     .uncheck();
   await page
-    .getByRole("button", { name: "Save Access to E2E project" })
+    .getByRole("button", { name: "Save Access to E2E company" })
     .click();
   await expect(
     page.getByRole("status").filter({ hasText: "The access is saved." }),
@@ -208,9 +208,9 @@ test("change a role, and the last administrator cannot be changed away", async (
     page.getByRole("status").filter({ hasText: "The role is saved." }),
   ).toBeVisible();
   await page.reload();
-  // A client is offered only whether they see the project.
+  // A client is offered only whether they see the company.
   await expect(
-    page.getByRole("checkbox", { name: "Can see this project" }),
+    page.getByRole("checkbox", { name: "Can see this company" }),
   ).toBeChecked();
   await expect(
     page.getByRole("checkbox", { name: /^Publish and unpublish/ }),
@@ -224,7 +224,7 @@ test("change a role, and the last administrator cannot be changed away", async (
   // The only administrator.
   await page.goto(`/admin/people/${E2E_AUTHOR_ID}`);
   await expect(
-    page.getByText(/administrator has every project/i),
+    page.getByText(/administrator has every company/i),
   ).toBeVisible();
   await page.getByLabel("Role").selectOption("team");
   await page.getByRole("button", { name: "Save Role" }).click();
@@ -319,15 +319,15 @@ test("what the administrator allowed shows in the editor, and the allowed save i
     .eq("user_id", teamId);
   await service.from("capability_grants").delete().eq("user_id", teamId);
   await service.from("section_grants").delete().eq("user_id", teamId);
-  await service.from("project_assignments").delete().eq("user_id", teamId);
-  await service.from("project_assignments").insert({
+  await service.from("company_assignments").delete().eq("user_id", teamId);
+  await service.from("company_assignments").insert({
     organisation_id: E2E_ORGANISATION_ID,
-    project_id: E2E_PROJECT_ID,
+    company_id: E2E_COMPANY_ID,
     user_id: teamId,
   });
   await service.from("section_grants").insert({
     organisation_id: E2E_ORGANISATION_ID,
-    project_id: E2E_PROJECT_ID,
+    company_id: E2E_COMPANY_ID,
     site_id: siteId,
     user_id: teamId,
     section_id: sectionId,
@@ -418,9 +418,9 @@ test("a client can look at the editor and change nothing", async ({
     user_id: id,
     role: "client",
   });
-  await service.from("project_assignments").insert({
+  await service.from("company_assignments").insert({
     organisation_id: E2E_ORGANISATION_ID,
-    project_id: E2E_PROJECT_ID,
+    company_id: E2E_COMPANY_ID,
     user_id: id,
   });
   const file = "test-results/e2e-state-admin-client.json";
@@ -476,34 +476,34 @@ test("a team member sees no admin link, and the admin screens say only an admini
   await context.close();
 });
 
-// P5.9: the agency invites a client to a project, the client opens the link,
-// chooses a password, lands on that project's questionnaire and sends the
+// P5.9: the agency invites a client to a company, the client opens the link,
+// chooses a password, lands on that company's questionnaire and sends the
 // answers: version 1, authored by the client, and no AI is called.
-test("an administrator invites a client to a project; the client answers and the answers arrive as version 1, with no AI call", async ({
+test("an administrator invites a client to a company; the client answers and the answers arrive as version 1, with no AI call", async ({
   page,
   browser,
 }) => {
   const email = "e2e-invited-client@e2e.invalid";
   const password = "e2e-invited-password-1";
-  // A fresh project with no site, so the questionnaire is still to do.
+  // A fresh company with no site, so the questionnaire is still to do.
   const created = await service
-    .from("projects")
-    .insert({ organisation_id: E2E_ORGANISATION_ID, name: "Client project" })
+    .from("companies")
+    .insert({ organisation_id: E2E_ORGANISATION_ID, name: "Client company" })
     .select("id")
     .single();
-  const projectId = created.data!.id;
+  const companyId = created.data!.id;
 
   await page.goto("/invite");
   await page.getByLabel("Email of the person to invite").fill(email);
   await page.getByLabel("Role").selectOption("client");
   await page
-    .getByLabel(/^Project whose questionnaire they open/)
-    .selectOption({ label: "Client project" });
+    .getByLabel(/^Company whose questionnaire they open/)
+    .selectOption({ label: "Client company" });
   expect(await axeViolations(page), "axe on the invite form").toEqual([]);
   await page.getByRole("button", { name: "Make Invitation Link" }).click();
   const link = await page.getByLabel("Invitation link").inputValue();
   expect(new URL(link).searchParams.get("next")).toBe(
-    `/projects/${projectId}/questionnaire`,
+    `/companies/${companyId}/questionnaire`,
   );
 
   // The client: not signed in, opens the link.
@@ -522,7 +522,7 @@ test("an administrator invites a client to a project; the client answers and the
   await client.getByLabel("Type it again").fill(password);
   await client.getByRole("button", { name: /^Save/ }).click();
   await expect(client).toHaveURL(
-    `${SERVER}/projects/${projectId}/questionnaire`,
+    `${SERVER}/companies/${companyId}/questionnaire`,
   );
   await expect(
     client.getByRole("heading", {
@@ -562,7 +562,7 @@ test("an administrator invites a client to a project; the client answers and the
   const sites = await service
     .from("sites")
     .select("id, site_versions(version, author_id, change_summary)")
-    .eq("project_id", projectId);
+    .eq("company_id", companyId);
   expect(sites.data).toHaveLength(1);
   const versions = sites.data![0].site_versions as {
     version: number;
@@ -581,16 +581,16 @@ test("an administrator invites a client to a project; the client answers and the
   expect(await readUsage(stack)).toEqual([]);
 
   // Opened again, the page says it was done and shows no form; the client can reach it from the account.
-  await client.goto(`/projects/${projectId}/questionnaire`);
+  await client.goto(`/companies/${companyId}/questionnaire`);
   await expect(client.getByText("already sent")).toBeVisible();
   await client.goto("/account");
   // A client has no "New site" link: writing a site is the team's (P5.10).
   await expect(client.getByRole("link", { name: "New Site" })).toHaveCount(0);
   await expect(
     client.getByRole("link", { name: "Open the questionnaire" }),
-  ).toHaveAttribute("href", `/projects/${projectId}/questionnaire`);
-  // The client cannot open another project's questionnaire.
-  await client.goto(`/projects/${E2E_PROJECT_ID}/questionnaire`);
+  ).toHaveAttribute("href", `/companies/${companyId}/questionnaire`);
+  // The client cannot open another company's questionnaire.
+  await client.goto(`/companies/${E2E_COMPANY_ID}/questionnaire`);
   await expect(client.locator("p[role='alert']")).toContainText(
     "not available to you",
   );

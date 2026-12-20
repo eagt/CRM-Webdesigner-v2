@@ -52,9 +52,9 @@ describe("uploaded font metadata", () => {
     const input = withFont({ family: "My Font", source: "upload", file });
     expect(tokensSchema.parse(input)).toEqual(input);
   });
-  it("accepts a file stored under its project (X.3c)", () => {
+  it("accepts a file stored under its company (X.3c)", () => {
     const path =
-      "org/11111111-1111-4111-8111-111111111111/project/33333333-3333-4333-8333-333333333333/22222222-2222-4222-8222-222222222222/font.woff2";
+      "org/11111111-1111-4111-8111-111111111111/company/33333333-3333-4333-8333-333333333333/22222222-2222-4222-8222-222222222222/font.woff2";
     const input = withFont({
       family: "My Font",
       source: "upload",
@@ -75,7 +75,7 @@ describe("uploaded font metadata", () => {
   it("rejects hostile paths, URLs, empty notes and file metadata on Google fonts", () => {
     for (const bad of [
       { ...file, path: "../../secret.woff2" },
-      ...["project/nope", "other/33333333-3333-4333-8333-333333333333"].map(
+      ...["company/nope", "other/33333333-3333-4333-8333-333333333333"].map(
         (middle) => {
           const path = `org/11111111-1111-4111-8111-111111111111/${middle}/22222222-2222-4222-8222-222222222222/font.woff2`;
           return {

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PROVIDER_NOTICE } from "@/ai";
 import type { AdminFormState } from "@/crm/admin/form-state";
 import { AccessForm } from "@/crm/admin/AccessForm";
-import type { ProjectAccessView, ProviderScreen } from "@/crm/admin/admin";
+import type { CompanyAccessView, ProviderScreen } from "@/crm/admin/admin";
 import { ProviderForm } from "@/crm/admin/ProviderForm";
 import { RoleForm } from "@/crm/admin/RoleForm";
 import { expectNoA11yViolations } from "../helpers/axe";
@@ -13,7 +13,7 @@ import { expectNoA11yViolations } from "../helpers/axe";
 // lean on are in `tests/integration/admin.test.ts`.
 
 const SITE = "11111111-1111-4111-8111-111111111111";
-const PROJECT = "22222222-2222-4222-8222-222222222222";
+const COMPANY = "22222222-2222-4222-8222-222222222222";
 const USER = "33333333-3333-4333-8333-333333333333";
 
 const saved = (message: string): AdminFormState => ({
@@ -71,9 +71,9 @@ describe("RoleForm", () => {
   });
 });
 
-const project = (over: Partial<ProjectAccessView> = {}): ProjectAccessView => ({
-  projectId: PROJECT,
-  projectName: "Studio launch",
+const company = (over: Partial<CompanyAccessView> = {}): CompanyAccessView => ({
+  companyId: COMPANY,
+  companyName: "Studio launch",
   assigned: true,
   capabilities: ["publish"],
   sites: [
@@ -93,11 +93,11 @@ const project = (over: Partial<ProjectAccessView> = {}): ProjectAccessView => ({
 describe("AccessForm", () => {
   it("shows a team member's rights and section limit as they are, and is accessible", async () => {
     const { container } = render(
-      <AccessForm userId={USER} role="team" project={project()} />,
+      <AccessForm userId={USER} role="team" company={company()} />,
     );
     const checked = (name: string | RegExp) =>
       (screen.getByRole("checkbox", { name }) as HTMLInputElement).checked;
-    expect(checked("Works on this project")).toBe(true);
+    expect(checked("Works on this company")).toBe(true);
     expect(checked(/^Publish and unpublish/)).toBe(true);
     expect(checked(/^Delete/)).toBe(false);
     expect(checked("Services: faq")).toBe(true);
@@ -114,12 +114,12 @@ describe("AccessForm", () => {
       <AccessForm
         userId={USER}
         role="team"
-        project={project({ assigned: false, capabilities: [] })}
+        company={company({ assigned: false, capabilities: [] })}
         action={action}
       />,
     );
     fireEvent.click(
-      screen.getByRole("checkbox", { name: "Works on this project" }),
+      screen.getByRole("checkbox", { name: "Works on this company" }),
     );
     fireEvent.click(screen.getByRole("checkbox", { name: /^Delete/ }));
     fireEvent.click(
@@ -129,7 +129,7 @@ describe("AccessForm", () => {
     await submit("Save Access to Studio launch");
     const data = action.mock.calls[0][1];
     expect(data.get("userId")).toBe(USER);
-    expect(data.get("projectId")).toBe(PROJECT);
+    expect(data.get("companyId")).toBe(COMPANY);
     expect(data.get("assigned")).toBe("on");
     expect(data.getAll("capability").sort()).toEqual([
       "delete",
@@ -143,12 +143,12 @@ describe("AccessForm", () => {
     expect(screen.getByRole("status").textContent).toBe("The access is saved.");
   });
 
-  it("offers a client only the choice to be on the project", async () => {
+  it("offers a client only the choice to be on the company", async () => {
     const { container } = render(
-      <AccessForm userId={USER} role="client" project={project()} />,
+      <AccessForm userId={USER} role="client" company={company()} />,
     );
     expect(
-      screen.getByRole("checkbox", { name: "Can see this project" }),
+      screen.getByRole("checkbox", { name: "Can see this company" }),
     ).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: /^Delete/ })).toBeNull();
     expect(screen.queryByRole("checkbox", { name: "Home: hero" })).toBeNull();
@@ -161,7 +161,7 @@ describe("AccessForm", () => {
       <AccessForm
         userId={USER}
         role="team"
-        project={project()}
+        company={company()}
         action={async () => failed("That could not be saved. Try again.")}
       />,
     );
@@ -170,7 +170,7 @@ describe("AccessForm", () => {
       "That could not be saved. Try again.",
     );
     expect(
-      screen.getByRole("checkbox", { name: "Works on this project" }),
+      screen.getByRole("checkbox", { name: "Works on this company" }),
     ).toBeTruthy();
   });
 });

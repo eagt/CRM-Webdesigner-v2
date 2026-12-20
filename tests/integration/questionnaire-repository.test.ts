@@ -19,18 +19,18 @@ import { validSpec } from "../spec/helpers";
 
 const fixtures = new SiteFixtures();
 const db = serviceDb();
-let project: string;
+let company: string;
 let author: string;
 
 beforeAll(async () => {
-  project = await fixtures.project();
+  company = await fixtures.company();
   author = await fixtures.author();
 });
 afterAll(() => fixtures.cleanup());
 
 const base = () => ({
   organisationId: AGENCY_ID,
-  projectId: project,
+  companyId: company,
   authorId: author,
 });
 
@@ -216,7 +216,7 @@ describe("saveQuestionnaireAnswers", () => {
       sourceUrl: "https://old.example/",
     };
     const urlSite = await fixtures.rawSite({
-      projectId: project,
+      companyId: company,
       authorId: author,
       versions: [{ version: 1, spec: urlSpec }],
     });
@@ -254,7 +254,7 @@ describe("saveQuestionnaireAnswers", () => {
 describe("a site saved before the answers had a shape", () => {
   it("still opens, and has no answers to regenerate from", async () => {
     const site = await fixtures.rawSite({
-      projectId: project,
+      companyId: company,
       authorId: author,
       versions: [{ version: 1, spec: validSpec() }],
     });
@@ -277,6 +277,6 @@ async function countSites(): Promise<number> {
   const { count } = await db
     .from("sites")
     .select("id", { count: "exact", head: true })
-    .eq("project_id", project);
+    .eq("company_id", company);
   return count ?? 0;
 }

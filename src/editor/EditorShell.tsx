@@ -153,7 +153,7 @@ export interface EditorShellProps {
    */
   comments?: {
     threads: CommentThread[];
-    projectId: string;
+    companyId: string;
     shownVersion: number;
     actions: CommentActions;
   } | null;
@@ -1211,7 +1211,7 @@ export function EditorShell({
                       key={activeThread.id}
                       thread={activeThread}
                       number={commentNumbers.get(activeThread.id) ?? 0}
-                      projectId={comments.projectId}
+                      companyId={comments.companyId}
                       actions={comments.actions}
                       sectionGone={
                         activeThread.sectionId !== null &&

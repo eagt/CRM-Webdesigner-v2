@@ -27,7 +27,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 export function CommentCard({
   thread,
   number,
-  projectId,
+  companyId,
   actions,
   sectionGone,
   sentReplies,
@@ -37,7 +37,7 @@ export function CommentCard({
 }: {
   thread: CommentThread;
   number: number;
-  projectId: string;
+  companyId: string;
   actions: CommentActions;
   /** Whether the section of the comment is gone from the site. */
   sectionGone: boolean;
@@ -117,7 +117,7 @@ export function CommentCard({
             event.preventDefault();
             const body = reply;
             run(
-              () => actions.reply({ projectId, parentId: thread.id, body }),
+              () => actions.reply({ companyId, parentId: thread.id, body }),
               () => {
                 onReplied(body.trim());
                 setReply("");
@@ -162,7 +162,7 @@ export function CommentCard({
             run(
               () =>
                 actions.resolve({
-                  projectId,
+                  companyId,
                   commentId: thread.id,
                   resolved: true,
                 }),

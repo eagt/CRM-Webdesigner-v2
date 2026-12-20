@@ -12,14 +12,14 @@ import styles from "./questionnaire.module.css";
 export const CLIENT_PROBLEM = {
   invalid: "Some answers are not valid. Go back and check them.",
   not_allowed:
-    "You are not allowed to send answers for this project. Ask the person who invited you.",
-  not_found: "This project could not be found. Ask the person who invited you.",
-  already_done: "Your answers for this project were already sent. Thank you.",
+    "You are not allowed to send answers for this company. Ask the person who invited you.",
+  not_found: "This company could not be found. Ask the person who invited you.",
+  already_done: "Your answers for this company were already sent. Thank you.",
   failed: "Your answers could not be sent. Nothing was lost: try again.",
 } as const;
 
 type Send = (request: {
-  projectId: string;
+  companyId: string;
   answers: QuestionnaireAnswers;
 }) => Promise<ClientSubmitOutcome>;
 
@@ -30,11 +30,11 @@ type Send = (request: {
  * send keeps the answers and offers to try again.
  */
 export function ClientQuestionnaire({
-  projectId,
+  companyId,
   send,
   prepareUpload,
 }: {
-  projectId: string;
+  companyId: string;
   send: Send;
   /** The server step that prepares a logo upload (P3.14); absent: no upload. */
   prepareUpload?: PrepareUpload;
@@ -53,7 +53,7 @@ export function ClientQuestionnaire({
 
   const submit = async (value: QuestionnaireAnswers) => {
     setState({ kind: "sending" });
-    const outcome = await send({ projectId, answers: value }).catch(
+    const outcome = await send({ companyId, answers: value }).catch(
       (): ClientSubmitOutcome => ({ ok: false, code: "failed" }),
     );
     setState(

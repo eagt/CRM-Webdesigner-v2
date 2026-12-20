@@ -69,13 +69,13 @@ const untouchedDb = new Proxy(
 ) as SupabaseClient<Database>;
 
 const ORG = "00000000-0000-4000-8000-000000000001";
-const PROJECT = "00000000-0000-4000-8000-0000000000aa";
+const COMPANY = "00000000-0000-4000-8000-0000000000aa";
 const AUTHOR = "00000000-0000-4000-8000-0000000000bb";
 const SITE_ID = "6f1f4c0e-2b1d-4c53-9d1e-0a1b2c3d4e5f";
 const actor = {
   db: untouchedDb,
   organisationId: ORG,
-  projectId: PROJECT,
+  companyId: COMPANY,
   authorId: AUTHOR,
 };
 
@@ -202,7 +202,7 @@ beforeEach(() => {
     return {
       id: SITE_ID,
       organisationId: ORG,
-      projectId: PROJECT,
+      companyId: COMPANY,
       createdAt: "2026-12-03T10:00:00.000Z",
       current: { version: 1, spec },
     };
@@ -250,7 +250,7 @@ describe("readSite: who may, before any request", () => {
     expect(permission.may).not.toHaveBeenCalled();
   });
 
-  it("refuses a person who may not start writing on their project (a client, a team member not on it)", async () => {
+  it("refuses a person who may not start writing on their company (a client, a team member not on it)", async () => {
     permission.may.mockImplementation(async () => false);
     const net = network();
     const out = await readSite(deps({ network: net }), {
@@ -264,7 +264,7 @@ describe("readSite: who may, before any request", () => {
     ];
     expect(asked).toEqual({
       organisationId: ORG,
-      projectId: PROJECT,
+      companyId: COMPANY,
       userId: AUTHOR,
     });
   });
@@ -508,14 +508,14 @@ describe("importSite: the site", () => {
       unknown,
       {
         organisationId: string;
-        projectId: string;
+        companyId: string;
         authorId: string;
         spec: SiteSpec;
         changeSummary: string;
       },
     ];
     expect(saved.organisationId).toBe(ORG);
-    expect(saved.projectId).toBe(PROJECT);
+    expect(saved.companyId).toBe(COMPANY);
     expect(saved.authorId).toBe(AUTHOR);
     expect(saved.changeSummary).toBe("Imported from fennel.example");
     const spec = siteSpecSchema.parse(saved.spec);
@@ -544,9 +544,9 @@ describe("importSite: the site", () => {
     expect(out.usage).toEqual(finished.usage);
     const [, reserved] = usage.reserve.mock.calls[0] as [
       unknown,
-      { kind: string; projectId: string; siteId?: string },
+      { kind: string; companyId: string; siteId?: string },
     ];
-    expect(reserved).toMatchObject({ kind: "create", projectId: PROJECT });
+    expect(reserved).toMatchObject({ kind: "create", companyId: COMPANY });
     expect(reserved.siteId).toBeUndefined();
   });
 

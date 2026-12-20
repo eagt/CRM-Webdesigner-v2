@@ -14,7 +14,7 @@ import type { Database } from "../src/types/database.types";
 import {
   E2E_AUTHOR_ID,
   E2E_ORGANISATION_ID,
-  E2E_PROJECT_ID,
+  E2E_COMPANY_ID,
   removeTestOrganisation,
   requireLocalStack,
   seedTestOrganisation,
@@ -47,13 +47,13 @@ test.describe.configure({ mode: "serial" });
 let stack: LocalStack;
 let service: ReturnType<typeof createClient<Database>>;
 let siteId: string;
-let secondProjectId: string;
+let secondCompanyId: string;
 
 async function makeMember(
   email: string,
   password: string,
   role: "client" | "team",
-  projectId: string | null,
+  companyId: string | null,
 ): Promise<string> {
   const made = await service.auth.admin.createUser({
     email,
@@ -68,10 +68,10 @@ async function makeMember(
     role,
   });
   if (member.error) throw member.error;
-  if (projectId) {
-    const assigned = await service.from("project_assignments").insert({
+  if (companyId) {
+    const assigned = await service.from("company_assignments").insert({
       organisation_id: E2E_ORGANISATION_ID,
-      project_id: projectId,
+      company_id: companyId,
       user_id: id,
     });
     if (assigned.error) throw assigned.error;
@@ -96,7 +96,7 @@ test.beforeAll(async ({ browser }) => {
   );
   const site = await createSite(service, {
     organisationId: E2E_ORGANISATION_ID,
-    projectId: E2E_PROJECT_ID,
+    companyId: E2E_COMPANY_ID,
     authorId: E2E_AUTHOR_ID,
     spec,
     changeSummary: "First draft",
@@ -111,15 +111,15 @@ test.beforeAll(async ({ browser }) => {
     changeSummary: "Second pass",
   });
   const second = await service
-    .from("projects")
+    .from("companies")
     .insert({ organisation_id: E2E_ORGANISATION_ID, name: "Not the client's" })
     .select("id")
     .single();
   if (second.error) throw second.error;
-  secondProjectId = second.data.id;
-  await makeMember(CLIENT_EMAIL, CLIENT_PASSWORD, "client", E2E_PROJECT_ID);
+  secondCompanyId = second.data.id;
+  await makeMember(CLIENT_EMAIL, CLIENT_PASSWORD, "client", E2E_COMPANY_ID);
   await makeMember(OTHER_EMAIL, OTHER_PASSWORD, "client", null);
-  await makeMember(TEAM_EMAIL, TEAM_PASSWORD, "team", E2E_PROJECT_ID);
+  await makeMember(TEAM_EMAIL, TEAM_PASSWORD, "team", E2E_COMPANY_ID);
   await signInOnce(
     browser,
     SERVER,
@@ -155,28 +155,28 @@ async function axeViolations(page: Page) {
 test.describe("client portal (P6.1)", () => {
   test.use({ storageState: CLIENT_STATE });
 
-  test("a client sees only their project, its preview and its versions, and can change nothing", async ({
+  test("a client sees only their company, its preview and its versions, and can change nothing", async ({
     page,
   }) => {
     await blockOtherHosts(page);
     await page.goto("/account");
     // A client has no Companies link in the header.
     await expect(page.getByRole("link", { name: "Companies" })).toHaveCount(0);
-    await page.goto("/projects");
-    await expect(page).toHaveURL(`${SERVER}/projects`);
+    await page.goto("/companies");
+    await expect(page).toHaveURL(`${SERVER}/companies`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Your companies" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Open E2E project" }),
+      page.getByRole("link", { name: "Open E2E company" }),
     ).toBeVisible();
     await expect(page.getByText("Not the client's")).toHaveCount(0);
     expect(await axeViolations(page), "axe on the list").toEqual([]);
 
-    await page.getByRole("link", { name: "Open E2E project" }).click();
-    await expect(page).toHaveURL(`${SERVER}/projects/${E2E_PROJECT_ID}`);
+    await page.getByRole("link", { name: "Open E2E company" }).click();
+    await expect(page).toHaveURL(`${SERVER}/companies/${E2E_COMPANY_ID}`);
     await expect(
-      page.getByRole("heading", { level: 1, name: "E2E project" }),
+      page.getByRole("heading", { level: 1, name: "E2E company" }),
     ).toBeVisible();
     // The real renderer drew the site inside a sandboxed frame.
     const frame = page.frameLocator("iframe");
@@ -192,12 +192,12 @@ test.describe("client portal (P6.1)", () => {
     await expect(history.getByRole("listitem")).toHaveCount(2);
     await expect(history.getByText("Version 2 (latest)")).toBeVisible();
     await expect(history.getByText("Second pass")).toBeVisible();
-    expect(await axeViolations(page), "axe on the project").toEqual([]);
+    expect(await axeViolations(page), "axe on the company").toEqual([]);
 
     // An older version is shown on request and says so.
     await history.getByRole("link", { name: "Look at version 1" }).click();
     await expect(page).toHaveURL(
-      `${SERVER}/projects/${E2E_PROJECT_ID}?version=1`,
+      `${SERVER}/companies/${E2E_COMPANY_ID}?version=1`,
     );
     await expect(page.getByRole("status")).toContainText(
       "looking at version 1",
@@ -205,7 +205,7 @@ test.describe("client portal (P6.1)", () => {
     await page
       .getByRole("link", { name: "Back to the latest version" })
       .click();
-    await expect(page).toHaveURL(`${SERVER}/projects/${E2E_PROJECT_ID}`);
+    await expect(page).toHaveURL(`${SERVER}/companies/${E2E_COMPANY_ID}`);
 
     // Another page of the site, by its link.
     const pages = page.getByRole("navigation", { name: "Pages of the site" });
@@ -220,29 +220,29 @@ test.describe("client portal (P6.1)", () => {
     expect(versions.data?.map((v) => v.version).sort()).toEqual([1, 2]);
   });
 
-  test("a project the client is not on answers like one that does not exist", async ({
+  test("a company the client is not on answers like one that does not exist", async ({
     page,
   }) => {
     await blockOtherHosts(page);
-    await page.goto(`/projects/${secondProjectId}`);
+    await page.goto(`/companies/${secondCompanyId}`);
     const refused = await page.locator("main p[role=alert]").innerText();
-    await page.goto("/projects/00000000-0000-4000-8000-0000000000ff");
+    await page.goto("/companies/00000000-0000-4000-8000-0000000000ff");
     expect(await page.locator("main p[role=alert]").innerText()).toBe(refused);
     await expect(page.locator("iframe")).toHaveCount(0);
   });
 });
 
-test.describe("a client with no project (P6.1)", () => {
+test.describe("a client with no company (P6.1)", () => {
   test.use({ storageState: OTHER_STATE });
 
-  test("sees an empty list and cannot open anyone's project", async ({
+  test("sees an empty list and cannot open anyone's company", async ({
     page,
   }) => {
     await blockOtherHosts(page);
-    await page.goto("/projects");
+    await page.goto("/companies");
     await expect(page.getByText(/no companies yet/i)).toBeVisible();
     expect(await axeViolations(page), "axe on the empty list").toEqual([]);
-    await page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await page.goto(`/companies/${E2E_COMPANY_ID}`);
     await expect(page.locator("main p[role=alert]")).toContainText(
       "not available to you",
     );
@@ -287,7 +287,7 @@ test.describe("comments (P6.2)", () => {
   }) => {
     const client = await asPerson(browser, CLIENT_STATE);
     const page = client.page;
-    await page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await page.goto(`/companies/${E2E_COMPANY_ID}`);
 
     const box = page.getByRole("dialog");
     const regionOfComments = page.getByRole("region", {
@@ -358,9 +358,9 @@ test.describe("comments (P6.2)", () => {
     expect(new Set(rows.data?.map((r) => r.author_id)).size).toBe(1);
     await client.context.close();
 
-    // The team member on the project reads them as "Client", replies and resolves.
+    // The team member on the company reads them as "Client", replies and resolves.
     const team = await asPerson(browser, TEAM_STATE);
-    await team.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await team.page.goto(`/companies/${E2E_COMPANY_ID}`);
     const first = team.page
       .getByRole("region", { name: "Comments", exact: true })
       .getByRole("listitem")
@@ -381,7 +381,7 @@ test.describe("comments (P6.2)", () => {
 
     // The client sees the answer, and the resolved thread in its own block.
     const again = await asPerson(browser, CLIENT_STATE);
-    await again.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await again.page.goto(`/companies/${E2E_COMPANY_ID}`);
     await again.page.getByText("Resolved comments (1)").click();
     await expect(
       again.page
@@ -405,12 +405,12 @@ test.describe("comments (P6.2)", () => {
     expect(removal.error?.code).toBe("42501");
   });
 
-  test("a client with no project is not offered the comment form", async ({
+  test("a client with no company is not offered the comment form", async ({
     browser,
   }) => {
     // The screen is a refusal for them (the actions refuse too: tests/crm/review-actions.test.ts).
     const other = await asPerson(browser, OTHER_STATE);
-    await other.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await other.page.goto(`/companies/${E2E_COMPANY_ID}`);
     await expect(
       other.page.getByLabel("Your comment", { exact: true }),
     ).toHaveCount(0);
@@ -418,18 +418,18 @@ test.describe("comments (P6.2)", () => {
   });
 });
 
-test.describe("project notes (P6.3)", () => {
+test.describe("company notes (P6.3)", () => {
   test("a client and a team member leave notes that both read; a note cannot be changed or removed", async ({
     browser,
   }) => {
     const client = await asPerson(browser, CLIENT_STATE);
-    await client.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await client.page.goto(`/companies/${E2E_COMPANY_ID}`);
     await client.page.getByLabel("Your note").fill("We close on Mondays");
     await client.page.getByRole("button", { name: "Add Note" }).click();
     await expect(client.page.getByText("Your note is added.")).toBeVisible();
     await expect(
       client.page
-        .getByRole("region", { name: "Project notes" })
+        .getByRole("region", { name: "Company notes" })
         .getByRole("listitem")
         .filter({ hasText: "We close on Mondays" }),
     ).toBeVisible();
@@ -448,9 +448,9 @@ test.describe("project notes (P6.3)", () => {
     await client.context.close();
 
     const team = await asPerson(browser, TEAM_STATE);
-    await team.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await team.page.goto(`/companies/${E2E_COMPANY_ID}`);
     const mine = team.page
-      .getByRole("region", { name: "Project notes" })
+      .getByRole("region", { name: "Company notes" })
       .getByRole("listitem")
       .filter({ hasText: "We close on Mondays" });
     await expect(mine.getByText("Note: Client", { exact: true })).toBeVisible();
@@ -461,30 +461,30 @@ test.describe("project notes (P6.3)", () => {
     await expect(team.page.getByText("Your note is added.")).toBeVisible();
     await expect(
       team.page
-        .getByRole("region", { name: "Project notes" })
+        .getByRole("region", { name: "Company notes" })
         .getByRole("listitem")
         .filter({ hasText: "Thanks, added to the contact page" }),
     ).toBeVisible();
     await team.context.close();
 
     const rows = await service
-      .from("project_notes")
+      .from("company_notes")
       .select("id, body")
-      .eq("project_id", E2E_PROJECT_ID);
+      .eq("company_id", E2E_COMPANY_ID);
     expect(rows.data).toHaveLength(2);
     const id = rows.data![0].id;
     expect(
-      (await service.from("project_notes").delete().eq("id", id)).error?.code,
+      (await service.from("company_notes").delete().eq("id", id)).error?.code,
     ).toBe("42501");
     expect(
-      (await service.from("project_notes").update({ body: "x" }).eq("id", id))
+      (await service.from("company_notes").update({ body: "x" }).eq("id", id))
         .error?.code,
     ).toBe("42501");
   });
 
-  test("a client with no project sees no notes form", async ({ browser }) => {
+  test("a client with no company sees no notes form", async ({ browser }) => {
     const other = await asPerson(browser, OTHER_STATE);
-    await other.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await other.page.goto(`/companies/${E2E_COMPANY_ID}`);
     await expect(other.page.getByLabel("Your note")).toHaveCount(0);
     await other.context.close();
   });
@@ -496,7 +496,7 @@ test.describe("review states (P6.4)", () => {
   }) => {
     // The client cannot ask, and sees no message about a review nobody asked for.
     const first = await asPerson(browser, CLIENT_STATE);
-    await first.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await first.page.goto(`/companies/${E2E_COMPANY_ID}`);
     await expect(first.page.getByText(/team will ask you/)).toHaveCount(0);
     await expect(first.page.getByText(/No review has been asked/)).toHaveCount(
       0,
@@ -507,7 +507,7 @@ test.describe("review states (P6.4)", () => {
     await first.context.close();
 
     const team = await asPerson(browser, TEAM_STATE);
-    await team.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await team.page.goto(`/companies/${E2E_COMPANY_ID}`);
     await team.page
       .getByLabel("Note for the reviewer (optional)")
       .fill("Please check the opening hours");
@@ -518,7 +518,7 @@ test.describe("review states (P6.4)", () => {
     await team.context.close();
 
     const client = await asPerson(browser, CLIENT_STATE);
-    await client.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await client.page.goto(`/companies/${E2E_COMPANY_ID}`);
     await expect(
       client.page.getByText("Version 2 - Awaiting review"),
     ).toBeVisible();
@@ -530,7 +530,7 @@ test.describe("review states (P6.4)", () => {
     await client.context.close();
 
     const again = await asPerson(browser, TEAM_STATE);
-    await again.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await again.page.goto(`/companies/${E2E_COMPANY_ID}`);
     await expect(
       again.page
         .getByRole("region", { name: "Review", exact: true })
@@ -543,7 +543,7 @@ test.describe("review states (P6.4)", () => {
     await again.context.close();
 
     const done = await asPerson(browser, CLIENT_STATE);
-    await done.page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await done.page.goto(`/companies/${E2E_COMPANY_ID}`);
     await done.page
       .getByRole("button", { name: "Approve this Version" })
       .click();
@@ -567,7 +567,7 @@ test.describe("review states (P6.4)", () => {
     ]);
     expect(new Set(rows.data?.map((r) => r.version))).toEqual(new Set([2]));
     expect(rows.data?.[1].note).toBe(
-      "Changes asked for. See the comments on the page and the project notes.",
+      "Changes asked for. See the comments on the page and the company notes.",
     );
   });
 
@@ -577,7 +577,7 @@ test.describe("review states (P6.4)", () => {
     ).data![0].actor_id;
     const approve = await service.from("review_events").insert({
       organisation_id: E2E_ORGANISATION_ID,
-      project_id: E2E_PROJECT_ID,
+      company_id: E2E_COMPANY_ID,
       site_id: siteId,
       version: 2,
       kind: "approved",
@@ -586,7 +586,7 @@ test.describe("review states (P6.4)", () => {
     expect(approve.error?.message).toMatch(/review:state/);
     const old = await service.from("review_events").insert({
       organisation_id: E2E_ORGANISATION_ID,
-      project_id: E2E_PROJECT_ID,
+      company_id: E2E_COMPANY_ID,
       site_id: siteId,
       version: 1,
       kind: "requested",
@@ -602,7 +602,7 @@ test.describe("review modes (X.25 Part B)", () => {
   }) => {
     const client = await asPerson(browser, CLIENT_STATE);
     const page = client.page;
-    await page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await page.goto(`/companies/${E2E_COMPANY_ID}`);
     const frame = page.frameLocator("iframe");
 
     // Check UI is chosen on open.
@@ -689,7 +689,7 @@ test("a visitor who is not signed in is sent to sign-in", async ({
     storageState: { cookies: [], origins: [] },
   });
   const page = await context.newPage();
-  await page.goto(`/projects/${E2E_PROJECT_ID}`);
+  await page.goto(`/companies/${E2E_COMPANY_ID}`);
   await expect(page).toHaveURL(/\/sign-in\?next=/);
   await context.close();
 });

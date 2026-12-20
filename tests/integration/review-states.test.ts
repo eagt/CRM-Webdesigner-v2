@@ -18,7 +18,7 @@ afterAll(() => f.tearDown());
 
 const ask = (who: keyof typeof f.viewers, over: Record<string, unknown> = {}) =>
   requestReview(f.viewers[who], {
-    projectId: f.project,
+    companyId: f.company,
     siteId: f.site,
     version: 2,
     ...over,
@@ -29,7 +29,7 @@ const decide = (
   over: Record<string, unknown> = {},
 ) =>
   decideReview(f.viewers[who], {
-    projectId: f.project,
+    companyId: f.company,
     siteId: f.site,
     version: 2,
     decision,
@@ -37,7 +37,7 @@ const decide = (
   });
 const status = async (who: keyof typeof f.viewers = "admin", latest = 2) => {
   const out = await getReviewStatus(f.viewers[who], {
-    projectId: f.project,
+    companyId: f.company,
     siteId: f.site,
     latestVersion: latest,
   });
@@ -59,7 +59,7 @@ describe("the walk through the states", () => {
     expect((await status()).state).toBe("none");
   });
 
-  it("a client cannot ask for a review; a person outside the project learns nothing", async () => {
+  it("a client cannot ask for a review; a person outside the company learns nothing", async () => {
     expect(await ask("client")).toEqual({ ok: false, code: "not_allowed" });
     for (const who of ["teamOff", "clientOff", "outsider"] as const) {
       expect(await ask(who)).toEqual({ ok: false, code: "not_found" });
@@ -160,11 +160,11 @@ describe("the walk through the states", () => {
 
   it("refuses malformed requests", async () => {
     for (const request of [
-      { projectId: "x", siteId: f.site, version: 3 },
-      { projectId: f.project, siteId: f.site, version: 0 },
-      { projectId: f.project, siteId: f.site, version: 3, kind: "approved" },
+      { companyId: "x", siteId: f.site, version: 3 },
+      { companyId: f.company, siteId: f.site, version: 0 },
+      { companyId: f.company, siteId: f.site, version: 3, kind: "approved" },
       {
-        projectId: f.project,
+        companyId: f.company,
         siteId: f.site,
         version: 3,
         note: "x".repeat(2001),
@@ -174,7 +174,7 @@ describe("the walk through the states", () => {
     }
     expect(
       await requestReview(f.viewers.admin, {
-        projectId: f.project,
+        companyId: f.company,
         siteId: f.siteOff,
         version: 1,
       }),
@@ -189,7 +189,7 @@ describe("the trigger binds every writer, and the policies bind a person's sessi
     extra: Record<string, unknown> = {},
   ) => ({
     organisation_id: f.org,
-    project_id: f.project,
+    company_id: f.company,
     site_id: f.site,
     version: 3,
     kind,
@@ -228,7 +228,7 @@ describe("the trigger binds every writer, and the policies bind a person's sessi
     ).toBe("42501");
   });
 
-  it("reads: the people on the project and the administrator; nobody else", async () => {
+  it("reads: the people on the company and the administrator; nobody else", async () => {
     const total = await count();
     for (const who of ["admin", "team", "client"] as const) {
       const { data } = await f.sessions[who].from("review_events").select("id");
@@ -240,7 +240,7 @@ describe("the trigger binds every writer, and the policies bind a person's sessi
     }
   });
 
-  it("a session answers as itself only, and only on a project it may see", async () => {
+  it("a session answers as itself only, and only on a company it may see", async () => {
     const forged = await f.sessions.client
       .from("review_events")
       .insert(row(f.ids.admin, "approved"));
@@ -251,7 +251,7 @@ describe("the trigger binds every writer, and the policies bind a person's sessi
         .insert(row(f.ids[who], "approved"));
       expect(out.error?.code, who).toBe("42501");
     }
-    // A client, as themselves, on their own project: allowed (request is open on v3).
+    // A client, as themselves, on their own company: allowed (request is open on v3).
     const ok = await f.sessions.client
       .from("review_events")
       .insert(row(f.ids.client, "approved"));

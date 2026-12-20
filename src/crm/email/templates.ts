@@ -26,7 +26,7 @@ export interface EmailBrand {
 export interface NotificationContext {
   kind: NotificationKind;
   brand: EmailBrand;
-  projectName: string;
+  companyName: string;
   /** The site the review is about, as the portal shows it ("Site 1"). */
   siteLabel: string;
   /** The version the review is about. */
@@ -105,7 +105,7 @@ const WORDS: Record<
     subject: "Version {v} approved",
     heading: "The changes were approved",
     line: "{actor} approved {site} (Version {v}){of}.",
-    button: "Open the project",
+    button: "Open the company",
   },
   changes_requested: {
     subject: "Version {v} changes requested",
@@ -122,12 +122,12 @@ export function renderNotification(
 ): RenderedEmail {
   const words = WORDS[context.kind];
   const agency = singleLine(context.brand.agencyName);
-  const project = singleLine(context.projectName);
+  const company = singleLine(context.companyName);
   const actor = singleLine(context.actorLabel);
   const site = singleLine(context.siteLabel);
   const version = String(context.version);
   // When the client is named by its company, do not say the company twice.
-  const of = actor === project ? "" : ` of ${project}`;
+  const of = actor === company ? "" : ` of ${company}`;
   // One pass, so a name that looks like a placeholder is never filled in again.
   const fill = (template: string, escape: (text: string) => string) =>
     template.replace(/\{(actor|site|v|of)\}/g, (_, key: string) =>
@@ -152,7 +152,7 @@ export function renderNotification(
 
   const subject = shorten(
     singleLine(
-      `${fill(words.subject, (text) => text)}: ${project}, ${site} (${agency})`,
+      `${fill(words.subject, (text) => text)}: ${company}, ${site} (${agency})`,
     ),
     200,
   );
@@ -162,12 +162,12 @@ export function renderNotification(
     : "";
   const button = link
     ? `<p style="margin:24px 0;"><a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 20px;background:#1a1a1a;color:#ffffff;text-decoration:none;border-radius:4px;">${escapeHtml(words.button)}</a></p>`
-    : `<p style="margin:24px 0;">Sign in to ${escapeHtml(agency)} to open the project.</p>`;
+    : `<p style="margin:24px 0;">Sign in to ${escapeHtml(agency)} to open the company.</p>`;
   const logoHtml = logo
     ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(agency)}" height="40" style="display:block;height:40px;max-width:200px;margin-bottom:16px;">`
     : `<p style="margin:0 0 16px;font-size:18px;font-weight:bold;">${escapeHtml(agency)}</p>`;
   const footerHtml = [
-    `Sent by ${escapeHtml(agency)} about the project ${escapeHtml(project)}.`,
+    `Sent by ${escapeHtml(agency)} about the company ${escapeHtml(company)}.`,
     support
       ? `Questions? Write to <a href="mailto:${escapeHtml(support)}">${escapeHtml(support)}</a>.`
       : null,
@@ -198,10 +198,10 @@ ${button}
     excerpt ? `\n> ${excerpt.replace(/\n/g, "\n> ")}\n` : null,
     link
       ? `${words.button}: ${link}`
-      : `Sign in to ${agency} to open the project.`,
+      : `Sign in to ${agency} to open the company.`,
     "",
     "--",
-    `Sent by ${agency} about the project ${project}.`,
+    `Sent by ${agency} about the company ${company}.`,
     support ? `Questions? Write to ${support}.` : null,
   ]
     .filter((line) => line !== null)

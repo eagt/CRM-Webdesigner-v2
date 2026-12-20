@@ -36,23 +36,23 @@ export async function findMembership(
 }
 
 /**
- * The project new sites go into: the organisation's oldest live (not archived) one. There is no
- * project picker yet (project assignment is P5.2, the project screens come
+ * The company new sites go into: the organisation's oldest live (not archived) one. There is no
+ * company picker yet (company assignment is P5.2, the company screens come
  * with the CRM tasks), so this is deliberately simple. `null` when the
- * organisation has no project.
+ * organisation has no company.
  */
-export async function findDefaultProject(
+export async function findDefaultCompany(
   db: SupabaseClient<Database>,
   organisationId: string,
 ): Promise<string | null> {
   const { data, error } = await db
-    .from("projects")
+    .from("companies")
     .select("id")
     .eq("organisation_id", organisationId)
     .is("archived_at", null)
     .order("created_at", { ascending: true })
     .order("id", { ascending: true })
     .limit(1);
-  if (error) throw new Error(`projects read failed: ${error.code}`);
+  if (error) throw new Error(`companies read failed: ${error.code}`);
   return data?.[0]?.id ?? null;
 }

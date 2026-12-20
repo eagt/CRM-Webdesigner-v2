@@ -58,7 +58,7 @@ function panel(
     decide,
     ...render(
       <ReviewStatusPanel
-        projectId={P}
+        companyId={P}
         siteId={S}
         status={status(state, opts.steps)}
         shownVersion={opts.shown ?? 3}
@@ -126,7 +126,7 @@ describe("ReviewStatusPanel", () => {
       fireEvent.click(screen.getByRole("button", { name: "Ask for a Review" }));
     });
     expect(request).toHaveBeenCalledWith({
-      projectId: P,
+      companyId: P,
       siteId: S,
       version: 3,
       note: "Please check the menu",
@@ -154,7 +154,7 @@ describe("ReviewStatusPanel", () => {
       );
     });
     expect(decide).toHaveBeenCalledWith({
-      projectId: P,
+      companyId: P,
       siteId: S,
       version: 3,
       decision: "approved",
@@ -201,15 +201,15 @@ describe("ReviewStatusPanel", () => {
       fireEvent.click(screen.getByRole("button", { name: "Send for Changes" }));
     });
     expect(decide).toHaveBeenCalledWith({
-      projectId: P,
+      companyId: P,
       siteId: S,
       version: 3,
       decision: "changes_requested",
-      note: "Changes asked for. See the comments on the page and the project notes.",
+      note: "Changes asked for. See the comments on the page and the company notes.",
     });
   });
 
-  it("requested: Extra Comments takes the person to the project notes box", () => {
+  it("requested: Extra Comments takes the person to the company notes box", () => {
     const notes = document.createElement("textarea");
     notes.id = NOTES_BOX_ID;
     document.body.appendChild(notes);

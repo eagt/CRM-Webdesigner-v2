@@ -18,12 +18,12 @@ import { validSpec } from "../spec/helpers";
 
 const fixtures = new SiteFixtures();
 const db = serviceDb();
-let project: string;
+let company: string;
 let author: string;
 let otherOrg: string;
 
 beforeAll(async () => {
-  project = await fixtures.project();
+  company = await fixtures.company();
   author = await fixtures.author();
   // A save and a restore need a role (P5.5): the actor is an administrator.
   await fixtures.member(AGENCY_ID, author, "admin");
@@ -34,7 +34,7 @@ afterAll(() => fixtures.cleanup());
 const actor = (organisationId = AGENCY_ID): GenerationActor => ({
   db,
   organisationId,
-  projectId: project,
+  companyId: company,
   authorId: author,
 });
 
@@ -42,7 +42,7 @@ const actor = (organisationId = AGENCY_ID): GenerationActor => ({
 async function siteWith(versions: number) {
   const site = await createSite(db, {
     organisationId: AGENCY_ID,
-    projectId: project,
+    companyId: company,
     spec: validSpec(),
     authorId: author,
     changeSummary: "Created",

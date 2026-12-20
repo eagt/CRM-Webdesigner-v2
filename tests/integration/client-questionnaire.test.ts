@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { assignToProject } from "@/crm/access";
+import { assignToCompany } from "@/crm/access";
 import { archiveSite } from "@/crm/archive";
 import { createInvite } from "@/crm/auth/invite";
 import { submitClientAnswers } from "@/crm/client-questionnaire";
@@ -11,8 +11,8 @@ import { getSite } from "@/crm/site-repository";
 import { SiteFixtures } from "../helpers/site-fixtures";
 import { serviceClient, serviceDb, withPg } from "../helpers/supabase";
 
-// P5.9: a client sends the questionnaire answers as version 1 of the project's
-// first site, and the invitation that puts them on the project. Real database
+// P5.9: a client sends the questionnaire answers as version 1 of the company's
+// first site, and the invitation that puts them on the company. Real database
 // and Auth admin API; no AI exists in this path (and the usage log proves it).
 
 const fixtures = new SiteFixtures();
@@ -27,8 +27,8 @@ const answers: unknown = JSON.parse(
 
 let org: string;
 let otherOrg: string;
-let project: string;
-let projectB: string;
+let company: string;
+let companyB: string;
 let admin: string;
 let client: string;
 let stranger: string;
@@ -49,11 +49,11 @@ beforeAll(async () => {
   await fixtures.member(org, admin, "admin");
   await fixtures.member(org, client, "client");
   await fixtures.member(org, stranger, "client");
-  project = await fixtures.project(org);
-  projectB = await fixtures.project(org);
-  await assignToProject(db, {
+  company = await fixtures.company(org);
+  companyB = await fixtures.company(org);
+  await assignToCompany(db, {
     organisationId: org,
-    projectId: project,
+    companyId: company,
     userId: client,
   });
 });
@@ -75,7 +75,7 @@ const usage = async () =>
 describe("submitClientAnswers", () => {
   it("saves the answers as version 1, authored by the client, and calls no AI", async () => {
     const out = await submitClientAnswers(actor(client), {
-      projectId: project,
+      companyId: company,
       answers,
     });
     expect(out.ok).toBe(true);
@@ -103,59 +103,59 @@ describe("submitClientAnswers", () => {
   it("answers `already_done` the second time, and writes nothing more", async () => {
     const before = await withPg((pg) =>
       pg.query(
-        "select count(*)::int as n from public.sites where project_id = $1",
-        [project],
+        "select count(*)::int as n from public.sites where company_id = $1",
+        [company],
       ),
     );
     const out = await submitClientAnswers(actor(client), {
-      projectId: project,
+      companyId: company,
       answers,
     });
     expect(out).toEqual({ ok: false, code: "already_done" });
     const after = await withPg((pg) =>
       pg.query(
-        "select count(*)::int as n from public.sites where project_id = $1",
-        [project],
+        "select count(*)::int as n from public.sites where company_id = $1",
+        [company],
       ),
     );
     expect(after.rows[0].n).toBe(before.rows[0].n);
   });
 
-  it("an archived site does not count: the project can be done again", async () => {
+  it("an archived site does not count: the company can be done again", async () => {
     const sites = await withPg((pg) =>
-      pg.query("select id from public.sites where project_id = $1", [project]),
+      pg.query("select id from public.sites where company_id = $1", [company]),
     );
     await archiveSite(db, { organisationId: org, siteId: sites.rows[0].id });
     const out = await submitClientAnswers(actor(client), {
-      projectId: project,
+      companyId: company,
       answers,
     });
     expect(out.ok).toBe(true);
   });
 
-  it("refuses a client who is not on the project, and another organisation's project", async () => {
+  it("refuses a client who is not on the company, and another organisation's company", async () => {
     expect(
       await submitClientAnswers(actor(stranger), {
-        projectId: projectB,
+        companyId: companyB,
         answers,
       }),
     ).toEqual({
       ok: false,
       code: "not_allowed",
     });
-    const foreign = await fixtures.project(otherOrg);
+    const foreign = await fixtures.company(otherOrg);
     expect(
-      await submitClientAnswers(actor(client), { projectId: foreign, answers }),
+      await submitClientAnswers(actor(client), { companyId: foreign, answers }),
     ).toEqual({
       ok: false,
       code: "not_found",
     });
-    // A person of another organisation using this organisation's project id.
+    // A person of another organisation using this organisation's company id.
     const outsider = await fixtures.author();
     await fixtures.member(otherOrg, outsider, "client");
     expect(
       await submitClientAnswers(actor(outsider, otherOrg), {
-        projectId: projectB,
+        companyId: companyB,
         answers,
       }),
     ).toEqual({
@@ -164,8 +164,8 @@ describe("submitClientAnswers", () => {
     });
     const none = await withPg((pg) =>
       pg.query(
-        "select count(*)::int as n from public.sites where project_id = any($1::uuid[])",
-        [[projectB, foreign]],
+        "select count(*)::int as n from public.sites where company_id = any($1::uuid[])",
+        [[companyB, foreign]],
       ),
     );
     expect(none.rows[0].n).toBe(0);
@@ -175,15 +175,15 @@ describe("submitClientAnswers", () => {
     expect(
       (
         await submitClientAnswers(actor(admin), {
-          projectId: projectB,
+          companyId: companyB,
           answers,
         })
       ).ok,
     ).toBe(true);
     for (const bad of [
-      { projectId: "nope", answers },
-      { projectId: project, answers: { business: {} } },
-      { projectId: project },
+      { companyId: "nope", answers },
+      { companyId: company, answers: { business: {} } },
+      { companyId: company },
       null,
     ]) {
       expect(await submitClientAnswers(actor(client), bad)).toEqual({
@@ -195,7 +195,7 @@ describe("submitClientAnswers", () => {
   });
 });
 
-describe("an invitation that carries a project", () => {
+describe("an invitation that carries a company", () => {
   const inviter = () => ({ id: admin, email: "boss@example.test" });
   const email = () => `p59-${randomUUID().slice(0, 8)}@example.test`;
 
@@ -204,32 +204,32 @@ describe("an invitation that carries a project", () => {
     return data.users.find((u) => u.email === address);
   }
 
-  it("puts a client on the project and sends the link to its questionnaire", async () => {
+  it("puts a client on the company and sends the link to its questionnaire", async () => {
     const address = email();
-    const project2 = await fixtures.project(org);
+    const company2 = await fixtures.company(org);
     const out = await createInvite(db, inviter(), {
       email: address,
       role: "client",
-      projectId: project2,
+      companyId: company2,
     });
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     const query = new URL(out.path, "http://localhost").searchParams;
     expect(query.get("type")).toBe("invite");
-    expect(query.get("next")).toBe(`/projects/${project2}/questionnaire`);
+    expect(query.get("next")).toBe(`/companies/${company2}/questionnaire`);
     const account = await accountOf(address);
     made.push(account!.id);
     const rows = await withPg((pg) =>
       pg.query(
-        "select a.user_id, m.role, a.assigned_by from public.project_assignments a join public.memberships m on m.user_id = a.user_id and m.organisation_id = a.organisation_id where a.project_id = $1",
-        [project2],
+        "select a.user_id, m.role, a.assigned_by from public.company_assignments a join public.memberships m on m.user_id = a.user_id and m.organisation_id = a.organisation_id where a.company_id = $1",
+        [company2],
       ),
     );
     expect(rows.rows).toEqual([
       { user_id: account!.id, role: "client", assigned_by: admin },
     ]);
     await withPg((pg) =>
-      pg.query("delete from public.project_assignments where user_id = $1", [
+      pg.query("delete from public.company_assignments where user_id = $1", [
         account!.id,
       ]),
     );
@@ -240,29 +240,29 @@ describe("an invitation that carries a project", () => {
     );
   });
 
-  it("reissuing a waiting invitation gives a new link for the same project", async () => {
+  it("reissuing a waiting invitation gives a new link for the same company", async () => {
     const address = email();
-    const project3 = await fixtures.project(org);
+    const company3 = await fixtures.company(org);
     const first = await createInvite(db, inviter(), {
       email: address,
       role: "client",
-      projectId: project3,
+      companyId: company3,
     });
     expect(first.ok).toBe(true);
     const again = await createInvite(db, inviter(), {
       email: address,
       role: "client",
-      projectId: project3,
+      companyId: company3,
     });
     expect(again).toMatchObject({ ok: true, reissued: true });
     if (again.ok)
       expect(again.path).toContain(
-        encodeURIComponent(`/projects/${project3}/questionnaire`),
+        encodeURIComponent(`/companies/${company3}/questionnaire`),
       );
     const account = await accountOf(address);
     made.push(account!.id);
     await withPg((pg) =>
-      pg.query("delete from public.project_assignments where user_id = $1", [
+      pg.query("delete from public.company_assignments where user_id = $1", [
         account!.id,
       ]),
     );
@@ -273,12 +273,12 @@ describe("an invitation that carries a project", () => {
     );
   });
 
-  it("without a project nothing changes: no assignment, no next", async () => {
+  it("without a company nothing changes: no assignment, no next", async () => {
     const address = email();
     const out = await createInvite(db, inviter(), {
       email: address,
       role: "client",
-      projectId: "",
+      companyId: "",
     });
     expect(out.ok).toBe(true);
     if (out.ok)
@@ -294,21 +294,22 @@ describe("an invitation that carries a project", () => {
     );
   });
 
-  it("refuses a project for anyone but a client, a project that is not this organisation's, and an archived one, leaving no account behind", async () => {
+  it("refuses a company for anyone but a client, a company that is not this organisation's, and an archived one, leaving no account behind", async () => {
     const before = (await auth.auth.admin.listUsers({ perPage: 200 })).data
       .users.length;
-    const foreign = await fixtures.project(otherOrg);
-    const archived = await fixtures.project(org);
+    const foreign = await fixtures.company(otherOrg);
+    const archived = await fixtures.company(org);
     await withPg((pg) =>
-      pg.query("update public.projects set archived_at = now() where id = $1", [
-        archived,
-      ]),
+      pg.query(
+        "update public.companies set archived_at = now() where id = $1",
+        [archived],
+      ),
     );
     const attempts = [
-      { role: "team", projectId: project },
-      { role: "client", projectId: foreign },
-      { role: "client", projectId: archived },
-      { role: "client", projectId: randomUUID() },
+      { role: "team", companyId: company },
+      { role: "client", companyId: foreign },
+      { role: "client", companyId: archived },
+      { role: "client", companyId: randomUUID() },
     ];
     for (const attempt of attempts) {
       const out = await createInvite(db, inviter(), {

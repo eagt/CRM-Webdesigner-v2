@@ -25,7 +25,7 @@ const studio: Record<string, unknown> = JSON.parse(
 );
 
 let org: string;
-let project: string;
+let company: string;
 let admin: string;
 let team: string;
 let client: string;
@@ -42,7 +42,7 @@ beforeAll(async () => {
   await fixtures.member(org, team, "team");
   await fixtures.member(org, client, "client");
   await fixtures.member(org2, other, "client");
-  project = await fixtures.project(org);
+  company = await fixtures.company(org);
 });
 afterAll(() => fixtures.cleanup());
 
@@ -56,7 +56,7 @@ const specOf = (site: { current: { spec: unknown } }): Spec =>
 async function newSite() {
   return createSite(db, {
     organisationId: org,
-    projectId: project,
+    companyId: company,
     spec: structuredClone(studio),
     authorId: admin,
     changeSummary: "start",
@@ -168,7 +168,7 @@ describe("what the trigger counts, kind by kind (raw rows, no schema in between)
   async function siteWith(spec: unknown): Promise<string> {
     return fixtures.rawSite({
       organisationId: org,
-      projectId: project,
+      companyId: company,
       authorId: admin,
       versions: [{ version: 1, spec }],
     });
@@ -210,7 +210,7 @@ describe("what the trigger counts, kind by kind (raw rows, no schema in between)
     // A first version has nothing before it.
     const fresh = await fixtures.rawSite({
       organisationId: org,
-      projectId: project,
+      companyId: company,
       authorId: admin,
       versions: [],
     });
@@ -257,15 +257,15 @@ describe("a client never holds the delete capability", () => {
   async function assigned(user: string) {
     await withPg((pg) =>
       pg.query(
-        "insert into public.project_assignments (organisation_id, project_id, user_id) values ($1, $2, $3) on conflict do nothing",
-        [org, project, user],
+        "insert into public.company_assignments (organisation_id, company_id, user_id) values ($1, $2, $3) on conflict do nothing",
+        [org, company, user],
       ),
     );
   }
   const grant = (user: string, capability: string) =>
     db.from("capability_grants").insert({
       organisation_id: org,
-      project_id: project,
+      company_id: company,
       user_id: user,
       capability,
     });

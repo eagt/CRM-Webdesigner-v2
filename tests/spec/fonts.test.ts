@@ -395,7 +395,7 @@ describe("the font request address", () => {
   });
 });
 
-describe("the rest of the project uses the list consistently", () => {
+describe("the rest of the company uses the list consistently", () => {
   it("DEFAULT_TOKENS' fonts are in the list, and its request address is clean", () => {
     expect(isCuratedFamily(DEFAULT_TOKENS.fonts.heading.family)).toBe(true);
     expect(isCuratedFamily(DEFAULT_TOKENS.fonts.body.family)).toBe(true);

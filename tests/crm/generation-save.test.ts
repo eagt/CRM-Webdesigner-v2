@@ -36,7 +36,7 @@ const untouchedDb = new Proxy(
 const actor = {
   db: untouchedDb,
   organisationId: "00000000-0000-4000-8000-000000000001",
-  projectId: "00000000-0000-4000-8000-0000000000aa",
+  companyId: "00000000-0000-4000-8000-0000000000aa",
   authorId: "00000000-0000-4000-8000-0000000000bb",
 };
 const SITE_ID = "6f1f4c0e-2b1d-4c53-9d1e-0a1b2c3d4e5f";
@@ -61,7 +61,7 @@ describe("the save request", () => {
         .success,
     ).toBe(true);
     for (const extra of [
-      { projectId: actor.projectId },
+      { companyId: actor.companyId },
       { siteId: SITE_ID },
       { baseVersion: 1 },
     ]) {
@@ -97,10 +97,10 @@ describe("runGeneration: save", () => {
       site: { siteId: SITE_ID, version: 1 },
     });
     expect(repo.create).toHaveBeenCalledTimes(1);
-    // The organisation, project and author are the actor's, never the request's.
+    // The organisation, company and author are the actor's, never the request's.
     expect(repo.create.mock.calls[0]?.[1]).toMatchObject({
       organisationId: actor.organisationId,
-      projectId: actor.projectId,
+      companyId: actor.companyId,
       authorId: actor.authorId,
     });
   });

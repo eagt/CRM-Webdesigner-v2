@@ -37,11 +37,11 @@ import { at } from "../spec/helpers";
 const fixtures = new SiteFixtures();
 const db = serviceDb();
 
-let project: string;
+let company: string;
 let author: string;
 
 beforeAll(async () => {
-  project = await fixtures.project();
+  company = await fixtures.company();
   author = await fixtures.author();
 });
 afterAll(() => fixtures.cleanup());
@@ -79,8 +79,8 @@ async function versionNumbers(siteId: string): Promise<number[]> {
 async function siteCount(): Promise<number> {
   const { rows } = await withPg((pg) =>
     pg.query(
-      "select count(*)::int as n from public.sites where project_id = $1",
-      [project],
+      "select count(*)::int as n from public.sites where company_id = $1",
+      [company],
     ),
   );
   return rows[0].n as number;
@@ -98,7 +98,7 @@ describe.each(validFixtureNames())("%s through the repository", (name) => {
     const original = migrateSpec(validFixture(name));
     const created = await createSite(db, {
       ...ids,
-      projectId: project,
+      companyId: company,
       spec: validFixture(name),
       authorId: author,
       changeSummary: "First draft",
@@ -231,7 +231,7 @@ describe.each(validFixtureNames())("%s through the repository", (name) => {
   it("refuses a save from a stale version and writes nothing", async () => {
     const created = await createSite(db, {
       ...ids,
-      projectId: project,
+      companyId: company,
       spec: validFixture(name),
       authorId: author,
     });
@@ -269,7 +269,7 @@ describe.each(Object.entries(invalidCases))("invalid: %s", (name, expected) => {
       () =>
         createSite(db, {
           ...ids,
-          projectId: project,
+          companyId: company,
           spec: invalidFixture(name),
           authorId: author,
         }),
@@ -282,7 +282,7 @@ describe.each(Object.entries(invalidCases))("invalid: %s", (name, expected) => {
   it("is rejected by saveSite as invalid, with the issue paths, and no version is written", async () => {
     const site = await createSite(db, {
       ...ids,
-      projectId: project,
+      companyId: company,
       spec: validFixture("valid-small"),
       authorId: author,
     });
@@ -309,7 +309,7 @@ describe.each(Object.entries(invalidCases))("invalid: %s", (name, expected) => {
     it("cannot even be stored: the database requires a numeric schemaVersion", async () => {
       await expect(
         fixtures.rawSite({
-          projectId: project,
+          companyId: company,
           authorId: author,
           versions: [{ version: 1, spec: invalidFixture(name) }],
         }),
@@ -321,7 +321,7 @@ describe.each(Object.entries(invalidCases))("invalid: %s", (name, expected) => {
   } else {
     it(`is unreadable (${expected.migration}) when it is found in storage, not a crash`, async () => {
       const siteId = await fixtures.rawSite({
-        projectId: project,
+        companyId: company,
         authorId: author,
         versions: [{ version: 1, spec: invalidFixture(name) }],
       });
@@ -348,7 +348,7 @@ describe.each(oldVersionFixtureNames())(
       const stored = oldVersionFixture(name);
       expect(stored.schemaVersion).toBeLessThan(CURRENT_SCHEMA_VERSION);
       const siteId = await fixtures.rawSite({
-        projectId: project,
+        companyId: company,
         authorId: author,
         versions: [{ version: 1, spec: stored }],
       });
@@ -375,7 +375,7 @@ describe.each(oldVersionFixtureNames())(
     it("can be saved on top of: version 2 is written in the current schema, version 1 is untouched", async () => {
       const stored = oldVersionFixture(name);
       const siteId = await fixtures.rawSite({
-        projectId: project,
+        companyId: company,
         authorId: author,
         versions: [{ version: 1, spec: stored }],
       });

@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ProjectList } from "@/crm/portal/ProjectList";
-import { ProjectScreen } from "@/crm/portal/ProjectScreen";
+import { CompanyList } from "@/crm/portal/CompanyList";
+import { CompanyScreen } from "@/crm/portal/CompanyScreen";
 import {
   portalSlugOfHref,
   renderPortalDocument,
 } from "@/crm/portal/preview-document";
-import { projectHref } from "@/crm/portal/links";
-import type { ProjectViewOutcome } from "@/crm/portal/projects";
+import { companyHref } from "@/crm/portal/links";
+import type { CompanyViewOutcome } from "@/crm/portal/companies";
 import { fixtureSpec } from "../renderer/helpers";
 import { expectNoA11yViolations } from "../helpers/axe";
 
@@ -17,19 +17,19 @@ import { expectNoA11yViolations } from "../helpers/axe";
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
-const PROJECT = "11111111-1111-4111-8111-111111111111";
+const COMPANY = "11111111-1111-4111-8111-111111111111";
 const SITE = "22222222-2222-4222-8222-222222222222";
 const studio = fixtureSpec("valid-studio");
 
 function view(
-  overrides: Partial<Extract<ProjectViewOutcome, { ok: true }>> = {},
+  overrides: Partial<Extract<CompanyViewOutcome, { ok: true }>> = {},
   site: Partial<
-    NonNullable<Extract<ProjectViewOutcome, { ok: true }>["site"]>
+    NonNullable<Extract<CompanyViewOutcome, { ok: true }>["site"]>
   > = {},
-): ProjectViewOutcome {
+): CompanyViewOutcome {
   return {
     ok: true,
-    project: { id: PROJECT, name: "Bakery" },
+    company: { id: COMPANY, name: "Bakery" },
     sites: [{ id: SITE }],
     versionMissing: false,
     site: {
@@ -51,40 +51,40 @@ function view(
 
 beforeEach(() => replace.mockClear());
 
-describe("ProjectList", () => {
-  it("lists the projects as links to their screens, accessibly", async () => {
+describe("CompanyList", () => {
+  it("lists the companies as links to their screens, accessibly", async () => {
     const { container } = render(
-      <ProjectList
+      <CompanyList
         outcome={{
           ok: true,
-          projects: [
-            { id: PROJECT, name: "Bakery" },
+          companies: [
+            { id: COMPANY, name: "Bakery" },
             { id: SITE, name: "Florist" },
           ],
         }}
       />,
     );
     const link = screen.getByRole("link", { name: "Open Bakery" });
-    expect(link.getAttribute("href")).toBe(`/projects/${PROJECT}`);
+    expect(link.getAttribute("href")).toBe(`/companies/${COMPANY}`);
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     await expectNoA11yViolations(container);
   });
 
   it("says plainly when there are none, and when the read failed", async () => {
     const { container, rerender } = render(
-      <ProjectList outcome={{ ok: true, projects: [] }} />,
+      <CompanyList outcome={{ ok: true, companies: [] }} />,
     );
     expect(screen.getByText(/no companies yet/i)).toBeTruthy();
     await expectNoA11yViolations(container);
-    rerender(<ProjectList outcome={{ ok: false, code: "failed" }} />);
+    rerender(<CompanyList outcome={{ ok: false, code: "failed" }} />);
     expect(screen.getByRole("alert").textContent).toMatch(/could not be read/);
   });
 });
 
-describe("ProjectScreen", () => {
+describe("CompanyScreen", () => {
   it("shows the preview frame, the page links and the history, with no read-only notice", async () => {
     const { container } = render(
-      <ProjectScreen outcome={view()} page="" sectionCss={[]} />,
+      <CompanyScreen outcome={view()} page="" sectionCss={[]} />,
     );
     const frame = screen.getByTitle(/Preview of the page/) as HTMLIFrameElement;
     expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
@@ -108,10 +108,10 @@ describe("ProjectScreen", () => {
   });
 
   it("links each version, keeping the page, and the shown one has no link", () => {
-    render(<ProjectScreen outcome={view()} page="services" sectionCss={[]} />);
+    render(<CompanyScreen outcome={view()} page="services" sectionCss={[]} />);
     const one = screen.getByRole("link", { name: "Look at version 1" });
     expect(one.getAttribute("href")).toBe(
-      `/projects/${PROJECT}?version=1&page=services`,
+      `/companies/${COMPANY}?version=1&page=services`,
     );
     expect(
       screen.queryByRole("link", { name: "Look at version 3" }),
@@ -121,7 +121,7 @@ describe("ProjectScreen", () => {
 
   it("says when an older version is shown, and links back to the latest", async () => {
     const { container } = render(
-      <ProjectScreen
+      <CompanyScreen
         outcome={view({}, { shownVersion: 1 })}
         page=""
         sectionCss={[]}
@@ -133,13 +133,13 @@ describe("ProjectScreen", () => {
       within(note)
         .getByRole("link", { name: "Back to the latest version" })
         .getAttribute("href"),
-    ).toBe(`/projects/${PROJECT}`);
+    ).toBe(`/companies/${COMPANY}`);
     await expectNoA11yViolations(container, { iframes: false });
   });
 
   it("tells the person when the asked-for version did not exist", () => {
     render(
-      <ProjectScreen
+      <CompanyScreen
         outcome={view({ versionMissing: true })}
         page=""
         sectionCss={[]}
@@ -148,13 +148,13 @@ describe("ProjectScreen", () => {
     expect(screen.getByRole("status").textContent).toMatch(/does not exist/);
   });
 
-  it("a project with no site yet says so and offers the questionnaire", async () => {
+  it("a company with no site yet says so and offers the questionnaire", async () => {
     const { container } = render(
-      <ProjectScreen
-        outcome={{ ...view(), site: null, sites: [] } as ProjectViewOutcome}
+      <CompanyScreen
+        outcome={{ ...view(), site: null, sites: [] } as CompanyViewOutcome}
         page=""
         sectionCss={[]}
-        questionnaireHref={`/projects/${PROJECT}/questionnaire`}
+        questionnaireHref={`/companies/${COMPANY}/questionnaire`}
       />,
     );
     expect(screen.getByText(/no site to look at yet/)).toBeTruthy();
@@ -164,9 +164,9 @@ describe("ProjectScreen", () => {
     await expectNoA11yViolations(container);
   });
 
-  it("a refusal and a failure are alerts, and the refusal does not say whether the project exists", () => {
+  it("a refusal and a failure are alerts, and the refusal does not say whether the company exists", () => {
     const { rerender } = render(
-      <ProjectScreen
+      <CompanyScreen
         outcome={{ ok: false, code: "not_found" }}
         page=""
         sectionCss={[]}
@@ -176,7 +176,7 @@ describe("ProjectScreen", () => {
       /not available to you/,
     );
     rerender(
-      <ProjectScreen
+      <CompanyScreen
         outcome={{ ok: false, code: "failed" }}
         page=""
         sectionCss={[]}
@@ -187,8 +187,8 @@ describe("ProjectScreen", () => {
 
   it("offers a choice between several sites", () => {
     render(
-      <ProjectScreen
-        outcome={view({ sites: [{ id: SITE }, { id: PROJECT }] })}
+      <CompanyScreen
+        outcome={view({ sites: [{ id: SITE }, { id: COMPANY }] })}
         page=""
         sectionCss={[]}
       />,
@@ -205,7 +205,7 @@ describe("ProjectScreen", () => {
   });
 
   it("follows a link to another page of the site inside the frame, and ignores any other link", async () => {
-    render(<ProjectScreen outcome={view()} page="" sectionCss={[]} />);
+    render(<CompanyScreen outcome={view()} page="" sectionCss={[]} />);
     const frame = screen.getByTitle(/Preview of the page/) as HTMLIFrameElement;
     const doc = frame.contentDocument;
     if (!doc) throw new Error("no frame document");
@@ -228,9 +228,12 @@ describe("ProjectScreen", () => {
     expect(click("out")).toBe(true); // nothing leaves the preview
     expect(replace).not.toHaveBeenCalled();
     expect(click("in")).toBe(true);
-    expect(replace).toHaveBeenCalledWith(`/projects/${PROJECT}?page=services`, {
-      scroll: false,
-    });
+    expect(replace).toHaveBeenCalledWith(
+      `/companies/${COMPANY}?page=services`,
+      {
+        scroll: false,
+      },
+    );
   });
 });
 
@@ -264,15 +267,15 @@ describe("preview document", () => {
     expect(portalSlugOfHref(null)).toBeNull();
   });
 
-  it("builds project addresses that keep only what was chosen", () => {
-    expect(projectHref(PROJECT)).toBe(`/projects/${PROJECT}`);
-    expect(projectHref(PROJECT, { version: 2, page: "a b" })).toBe(
-      `/projects/${PROJECT}?version=2&page=a+b`,
+  it("builds company addresses that keep only what was chosen", () => {
+    expect(companyHref(COMPANY)).toBe(`/companies/${COMPANY}`);
+    expect(companyHref(COMPANY, { version: 2, page: "a b" })).toBe(
+      `/companies/${COMPANY}?version=2&page=a+b`,
     );
   });
 });
 
-describe("ProjectScreen: the company page layout (X.25)", () => {
+describe("CompanyScreen: the company page layout (X.25)", () => {
   const OTHER = "33333333-3333-4333-8333-333333333333";
   const answersOnly = () => ({
     ...studio,
@@ -281,7 +284,7 @@ describe("ProjectScreen: the company page layout (X.25)", () => {
   type Who = "admin" | "team" | "client";
   const show = (role: Who, outcome = view()) =>
     render(
-      <ProjectScreen outcome={outcome} page="" sectionCss={[]} role={role} />,
+      <CompanyScreen outcome={outcome} page="" sectionCss={[]} role={role} />,
     );
   const href = (name: string) =>
     screen.getByRole("link", { name }).getAttribute("href");
@@ -298,7 +301,7 @@ describe("ProjectScreen: the company page layout (X.25)", () => {
       ).toBeTruthy();
       expect(
         header.getByRole("link", { name: "Import Site" }).getAttribute("href"),
-      ).toBe(`/projects/${PROJECT}/import`);
+      ).toBe(`/companies/${COMPANY}/import`);
       expect(header.queryByRole("link", { name: "New Site" })).toBeNull();
     });
 
@@ -311,7 +314,7 @@ describe("ProjectScreen: the company page layout (X.25)", () => {
       // One child, or the flex button drops the space after the plus.
       expect(links[1].childNodes).toHaveLength(1);
       expect(links[1].getAttribute("href")).toBe(
-        `/projects/${PROJECT}/new-site`,
+        `/companies/${COMPANY}/new-site`,
       );
     });
 
@@ -328,7 +331,7 @@ describe("ProjectScreen: the company page layout (X.25)", () => {
       expect(links[0].getAttribute("aria-current")).toBeNull();
       expect(links[1].getAttribute("aria-current")).toBe("page");
       expect(links[0].getAttribute("href")).toBe(
-        `/projects/${PROJECT}?site=${OTHER}`,
+        `/companies/${COMPANY}?site=${OTHER}`,
       );
     });
 
@@ -385,9 +388,9 @@ describe("ProjectScreen: the company page layout (X.25)", () => {
         ...view(),
         site: null,
         sites: [],
-      } as ProjectViewOutcome);
-      expect(href("New Site")).toBe(`/projects/${PROJECT}/new-site`);
-      expect(href("Import Site")).toBe(`/projects/${PROJECT}/import`);
+      } as CompanyViewOutcome);
+      expect(href("New Site")).toBe(`/companies/${COMPANY}/new-site`);
+      expect(href("Import Site")).toBe(`/companies/${COMPANY}/import`);
       expect(screen.queryByRole("link", { name: "Export Site" })).toBeNull();
       expect(tools()).toBeNull();
     });
@@ -406,7 +409,7 @@ describe("ProjectScreen: the company page layout (X.25)", () => {
       { name: "Export Site" },
     );
     expect(link.getAttribute("href")).toBe(
-      `/projects/${PROJECT}/export?site=${SITE}`,
+      `/companies/${COMPANY}/export?site=${SITE}`,
     );
     expect(link.className).toContain("outlineButton");
   });
@@ -448,7 +451,7 @@ describe("ProjectScreen: the company page layout (X.25)", () => {
         ...view(),
         site: null,
         sites: [],
-      } as ProjectViewOutcome);
+      } as CompanyViewOutcome);
       expect(
         screen.queryByRole("navigation", { name: "Sites in this company" }),
       ).toBeNull();

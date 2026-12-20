@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { assignToProject, setSectionGrants } from "@/crm/access";
+import { assignToCompany, setSectionGrants } from "@/crm/access";
 import { readAnswersFor, saveAnswersFor } from "@/crm/edit-answers";
 import type { GenerationActor } from "@/crm/generation/actor";
 import { createSiteFromAnswers } from "@/crm/questionnaire-repository";
@@ -30,14 +30,14 @@ type Person =
 
 let org: string;
 let otherOrg: string;
-let project: string;
-let otherProject: string;
+let company: string;
+let otherCompany: string;
 const people = {} as Record<Person, string>;
 
 const actor = (who: Person): GenerationActor => ({
   db,
   organisationId: who === "outsider" ? otherOrg : org,
-  projectId: project,
+  companyId: company,
   authorId: people[who],
 });
 
@@ -64,18 +64,18 @@ beforeAll(async () => {
     await fixtures.member(org, people[who], "client");
   }
   await fixtures.member(otherOrg, people.outsider, "admin");
-  project = await fixtures.project(org);
-  otherProject = await fixtures.project(org);
+  company = await fixtures.company(org);
+  otherCompany = await fixtures.company(org);
   for (const who of ["team", "limited", "client"] as const) {
-    await assignToProject(db, {
+    await assignToCompany(db, {
       organisationId: org,
-      projectId: project,
+      companyId: company,
       userId: people[who],
     });
   }
-  await assignToProject(db, {
+  await assignToCompany(db, {
     organisationId: org,
-    projectId: otherProject,
+    companyId: otherCompany,
     userId: people.otherClient,
   });
 });
@@ -84,7 +84,7 @@ afterAll(() => fixtures.cleanup());
 const newSite = () =>
   createSiteFromAnswers(db, {
     organisationId: org,
-    projectId: project,
+    companyId: company,
     authorId: people.admin,
     answers: bakery(),
   });
@@ -168,7 +168,7 @@ describe("saveAnswersFor", () => {
     });
     await setSectionGrants(db, {
       organisationId: org,
-      projectId: project,
+      companyId: company,
       siteId: site.id,
       userId: people.limited,
       sectionIds: [withSections.pages[0].sections[0].id],

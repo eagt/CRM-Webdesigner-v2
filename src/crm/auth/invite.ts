@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/types/database.types";
-import { assignToProject } from "../access";
+import { assignToCompany } from "../access";
 import { findMembership, type Role } from "./membership";
 import type { SignedInUser } from "./session";
 
@@ -10,22 +10,23 @@ export const inviteRequestSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
   role: z.enum(["admin", "team", "client"]),
   /**
-   * For a client (P5.9): the project to put them on, whose questionnaire the
+   * For a client (P5.9): the company to put them on, whose questionnaire the
    * link opens once they have chosen a password. An empty string is "none"
    * (a form with the choice left alone).
    */
-  projectId: z
+  companyId: z
     .union([z.uuid(), z.literal("")])
     .optional()
     .transform((v) => (v ? v : undefined)),
 });
 
-/** Where a client lands after accepting: the questionnaire of one project (P5.9). */
-export const questionnairePath = (projectId: string) =>
-  `/projects/${projectId}/questionnaire`;
+/** Where a client lands after accepting: the questionnaire of one company (P5.9). */
+export const questionnairePath = (companyId: string) =>
+  `/companies/${companyId}/questionnaire`;
 
-/** The only `next` the invitation flow carries: that questionnaire path, for a project id. */
-export const QUESTIONNAIRE_NEXT = /^\/projects\/[0-9a-f-]{36}\/questionnaire$/i;
+/** The only `next` the invitation flow carries: that questionnaire path, for a company id. */
+export const QUESTIONNAIRE_NEXT =
+  /^\/companies\/[0-9a-f-]{36}\/questionnaire$/i;
 
 export type InviteFailure =
   "not_signed_in" | "not_allowed" | "invalid" | "exists" | "failed";
@@ -50,7 +51,7 @@ export const ACCEPT_PATH = "/auth/accept";
  * the request).
  *
  * No email is sent: Supabase's built-in email service only reaches the
- * project's own team members, at 2 messages an hour, and a real one needs an
+ * company's own team members, at 2 messages an hour, and a real one needs an
  * SMTP provider and an account (https://supabase.com/docs/guides/auth/auth-smtp),
  * which is not set up. Instead the server creates the person's account and a
  * one-use link (`auth.admin.generateLink`, type `invite`), and the
@@ -71,9 +72,9 @@ export async function createInvite(
   if (!inviter) return { ok: false, code: "not_signed_in" };
   const parsed = inviteRequestSchema.safeParse(request);
   if (!parsed.success) return { ok: false, code: "invalid" };
-  const { email, projectId } = parsed.data;
+  const { email, companyId } = parsed.data;
   let { role } = parsed.data;
-  if (projectId && role !== "client") return { ok: false, code: "invalid" };
+  if (companyId && role !== "client") return { ok: false, code: "invalid" };
 
   let organisationId: string;
   try {
@@ -123,24 +124,24 @@ export async function createInvite(
     role = existing.role;
   }
 
-  if (projectId) {
-    // The project must be this organisation's own, and live. The person is put
+  if (companyId) {
+    // The company must be this organisation's own, and live. The person is put
     // on it so the questionnaire page is theirs (and only theirs) to open.
     try {
-      const { data: project, error: projectError } = await db
-        .from("projects")
+      const { data: company, error: companyError } = await db
+        .from("companies")
         .select("id")
-        .eq("id", projectId)
+        .eq("id", companyId)
         .eq("organisation_id", organisationId)
         .is("archived_at", null)
         .maybeSingle();
-      if (projectError || !project) {
+      if (companyError || !company) {
         await undoInvite(db, data.user.id, reissued);
         return { ok: false, code: "invalid" };
       }
-      await assignToProject(db, {
+      await assignToCompany(db, {
         organisationId,
-        projectId,
+        companyId,
         userId: data.user.id,
         assignedBy: inviter.id,
       });
@@ -154,7 +155,7 @@ export async function createInvite(
     token_hash: data.properties.hashed_token,
     type: "invite",
   });
-  if (projectId) query.set("next", questionnairePath(projectId));
+  if (companyId) query.set("next", questionnairePath(companyId));
   return {
     ok: true,
     email,
@@ -165,7 +166,7 @@ export async function createInvite(
 }
 
 /**
- * A failed project step must not leave a half-made invitation: a new account
+ * A failed company step must not leave a half-made invitation: a new account
  * and membership made a moment ago are removed again, so the invite can be
  * repeated. A reissued invitation is left as it was (the person already existed).
  */

@@ -14,7 +14,7 @@ import type { Database } from "../src/types/database.types";
 import {
   E2E_AUTHOR_ID,
   E2E_ORGANISATION_ID,
-  E2E_PROJECT_ID,
+  E2E_COMPANY_ID,
   removeTestOrganisation,
   requireLocalStack,
   seedTestOrganisation,
@@ -40,7 +40,7 @@ const CLIENT_STATE = "test-results/e2e-state-export-client.json";
 const TEAM_EMAIL = "e2e-export-team@e2e.invalid";
 const TEAM_PASSWORD = "e2e-team-password-1";
 const TEAM_STATE = "test-results/e2e-state-export-team.json";
-const EXPORT_URL = `/projects/${E2E_PROJECT_ID}/export`;
+const EXPORT_URL = `/companies/${E2E_COMPANY_ID}/export`;
 
 test.describe.configure({ mode: "serial" });
 
@@ -67,9 +67,9 @@ async function makeMember(
     role,
   });
   if (member.error) throw member.error;
-  const assigned = await service.from("project_assignments").insert({
+  const assigned = await service.from("company_assignments").insert({
     organisation_id: E2E_ORGANISATION_ID,
-    project_id: E2E_PROJECT_ID,
+    company_id: E2E_COMPANY_ID,
     user_id: id,
   });
   if (assigned.error) throw assigned.error;
@@ -118,7 +118,7 @@ test.beforeAll(async ({ browser }) => {
   );
   const site = await createSite(service, {
     organisationId: E2E_ORGANISATION_ID,
-    projectId: E2E_PROJECT_ID,
+    companyId: E2E_COMPANY_ID,
     authorId: E2E_AUTHOR_ID,
     spec,
     changeSummary: "First draft",
@@ -183,14 +183,14 @@ test.describe("the administrator", () => {
     page,
   }) => {
     await blockOtherHosts(page);
-    await page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await page.goto(`/companies/${E2E_COMPANY_ID}`);
     await page.getByRole("link", { name: "Export Site" }).click();
     await expect(page).toHaveURL(`${SERVER}${EXPORT_URL}?site=${siteId}`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Export" }),
     ).toBeVisible();
     await expect(
-      page.getByText("You can export any site of this project at any time."),
+      page.getByText("You can export any site of this company at any time."),
     ).toBeVisible();
     await expect(
       page.getByText("Nothing has been exported or requested yet."),
@@ -262,7 +262,7 @@ test.describe("the client", () => {
 
     // Straight at the route: refused, sent back with the reason, nothing sent.
     const direct = await page.request.post(`${SERVER}/api/export/download`, {
-      form: { projectId: E2E_PROJECT_ID, siteId },
+      form: { companyId: E2E_COMPANY_ID, siteId },
       maxRedirects: 0,
     });
     expect(direct.status()).toBe(303);
@@ -360,7 +360,7 @@ test.describe("the administrator takes it back", () => {
     });
     const refused = await context.request.post(
       `${SERVER}/api/export/download`,
-      { form: { projectId: E2E_PROJECT_ID, siteId }, maxRedirects: 0 },
+      { form: { companyId: E2E_COMPANY_ID, siteId }, maxRedirects: 0 },
     );
     expect(refused.status()).toBe(303);
     expect(refused.headers()["location"]).toContain("failed=not_allowed");
@@ -373,7 +373,7 @@ test.describe("a team member", () => {
 
   test("has no way to export", async ({ page }) => {
     await blockOtherHosts(page);
-    await page.goto(`/projects/${E2E_PROJECT_ID}`);
+    await page.goto(`/companies/${E2E_COMPANY_ID}`);
     await expect(page.getByRole("link", { name: "Export Site" })).toHaveCount(
       0,
     );
@@ -386,7 +386,7 @@ test.describe("a team member", () => {
     await expect(page.locator("main").getByRole("button")).toHaveCount(0);
     await expect(page.getByRole("table")).toHaveCount(0);
     const direct = await page.request.post(`${SERVER}/api/export/download`, {
-      form: { projectId: E2E_PROJECT_ID, siteId },
+      form: { companyId: E2E_COMPANY_ID, siteId },
       maxRedirects: 0,
     });
     expect(direct.status()).toBe(303);

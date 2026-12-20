@@ -31,7 +31,7 @@ export function backoffSeconds(attempts: number): number {
 
 export interface OutboxEmail {
   organisationId: string;
-  projectId: string;
+  companyId: string;
   kind: NotificationKind;
   /** The review step or comment that caused it. */
   sourceId: string;
@@ -56,7 +56,7 @@ export async function enqueueEmail(
     .upsert(
       {
         organisation_id: email.organisationId,
-        project_id: email.projectId,
+        company_id: email.companyId,
         kind: email.kind,
         source_id: email.sourceId,
         recipient_user_id: email.recipientUserId,

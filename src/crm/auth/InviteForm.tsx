@@ -28,11 +28,11 @@ const ROLES = [
  */
 export function InviteForm({
   action = inviteAction,
-  projects = [],
+  companies = [],
 }: {
   action?: (previous: InviteState, data: FormData) => Promise<InviteState>;
-  /** The organisation's live projects: a client can be put on one and sent to its questionnaire (P5.9). */
-  projects?: { id: string; name: string }[];
+  /** The organisation's live companies: a client can be put on one and sent to its questionnaire (P5.9). */
+  companies?: { id: string; name: string }[];
 }) {
   const [role, setRole] = useState<string>("team");
   const [state, run, pending] = useActionState(action, INITIAL);
@@ -88,27 +88,27 @@ export function InviteForm({
             ))}
           </select>
         </div>
-        {role === "client" && projects.length > 0 ? (
+        {role === "client" && companies.length > 0 ? (
           <div className={styles.field}>
-            <label htmlFor="invite-project" className={styles.label}>
-              Project whose questionnaire they open
+            <label htmlFor="invite-company" className={styles.label}>
+              Company whose questionnaire they open
             </label>
-            <p id="invite-project-hint" className={styles.hint}>
-              They are put on this project, and after choosing a password they
+            <p id="invite-company-hint" className={styles.hint}>
+              They are put on this company, and after choosing a password they
               land on its questionnaire. Leave it empty to invite them without a
-              project.
+              company.
             </p>
             <select
-              id="invite-project"
-              name="projectId"
+              id="invite-company"
+              name="companyId"
               defaultValue=""
-              aria-describedby="invite-project-hint"
+              aria-describedby="invite-company-hint"
               className={styles.control}
             >
-              <option value="">No project yet</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
+              <option value="">No company yet</option>
+              {companies.map((company) => (
+                <option key={company.id} value={company.id}>
+                  {company.name}
                 </option>
               ))}
             </select>

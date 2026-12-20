@@ -10,7 +10,7 @@ import { UI } from "@/crm/site-import/strings";
 /**
  * Import a site from its address (P7.10): `/import`. For administrators and
  * the team (the actions refuse anyone else); the site goes into the person's
- * project, as a questionnaire site does. Kept out of search engines.
+ * company, as a questionnaire site does. Kept out of search engines.
  */
 export const metadata: Metadata = {
   title: "Import a site | Webdesigner CRM",

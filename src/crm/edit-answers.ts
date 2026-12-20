@@ -29,7 +29,7 @@ import { SiteRepositoryError } from "./sites";
  *
  * Both check the person first (X.3a), with the rights a save from the editor
  * is checked against: reading is for an administrator or anyone assigned to
- * the site's project; saving is for whoever may change the site's site-wide
+ * the site's company; saving is for whoever may change the site's site-wide
  * content, because the answers are part of it (so never a client, and not a
  * team member limited to some sections). A refusal is `not-found`, decided
  * before the version is compared, so it says nothing about the site.

@@ -60,7 +60,7 @@ async function shotBox(page: Page, name: string) {
   });
 }
 
-test("the list of projects, and an empty one", async ({ page }) => {
+test("the list of companies, and an empty one", async ({ page }) => {
   const attempts = await open(page, "list");
   await shot(page, "list");
   await open(page, "list-empty");
@@ -68,11 +68,11 @@ test("the list of projects, and an empty one", async ({ page }) => {
   expect(attempts).toEqual([]);
 });
 
-test("a project: the preview, the pages and the versions", async ({ page }) => {
-  const attempts = await open(page, "project");
+test("a company: the preview, the pages and the versions", async ({ page }) => {
+  const attempts = await open(page, "company");
   await expect(page.frameLocator("iframe").locator("main")).toBeVisible();
   await settled(page);
-  await shot(page, "project");
+  await shot(page, "company");
   // The fixture site names its own images and icon (`*.example`), and the
   // site's page asks for its fonts; nothing of the CRM's own goes elsewhere.
   expect(
@@ -83,10 +83,10 @@ test("a project: the preview, the pages and the versions", async ({ page }) => {
   ).toEqual([]);
 });
 
-test("the same project for a team member and for a client", async ({
+test("the same company for a team member and for a client", async ({
   page,
 }) => {
-  for (const state of ["project-team", "project-client"]) {
+  for (const state of ["company-team", "company-client"]) {
     await open(page, state);
     await expect(page.frameLocator("iframe").locator("main")).toBeVisible();
     await settled(page);
@@ -94,17 +94,17 @@ test("the same project for a team member and for a client", async ({
   }
 });
 
-test("an older version, a project with no site, and a refusal", async ({
+test("an older version, a company with no site, and a refusal", async ({
   page,
 }) => {
-  await open(page, "project-old-version");
+  await open(page, "company-old-version");
   await expect(page.frameLocator("iframe").locator("main")).toBeVisible();
   await settled(page);
-  await shot(page, "project-old-version");
-  await open(page, "project-no-site");
-  await shot(page, "project-no-site");
-  await open(page, "project-refused");
-  await shot(page, "project-refused");
+  await shot(page, "company-old-version");
+  await open(page, "company-no-site");
+  await shot(page, "company-no-site");
+  await open(page, "company-refused");
+  await shot(page, "company-refused");
 });
 
 test("comments: the threads, a pinned comment being written, and a refusal", async ({
@@ -137,7 +137,7 @@ test("comments: the threads, a pinned comment being written, and a refusal", asy
   await shotPanel(page, "review-failed");
 });
 
-test("project notes, and a refusal", async ({ page }) => {
+test("company notes, and a refusal", async ({ page }) => {
   await open(page, "notes");
   await shot(page, "notes");
   await open(page, "notes-failed");

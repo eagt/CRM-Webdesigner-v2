@@ -4,7 +4,7 @@ import { ExportFormsError, type FormProblem } from "@/export/forms";
 import { httpMediaFetcher } from "@/export/media-fetch";
 import type { MediaFetcher } from "@/export/media";
 import { buildExportPackage, type ExportPackage } from "@/export/package";
-import { mayViewProject } from "../portal/projects";
+import { mayViewCompany } from "../portal/companies";
 import type { Viewer } from "../portal/viewer";
 import { getSite } from "../site-repository";
 import { exportStatus } from "./export-access";
@@ -49,7 +49,7 @@ export interface BuildDeps {
   build?: typeof buildExportPackage;
 }
 
-const request = z.strictObject({ projectId: z.uuid(), siteId: z.uuid() });
+const request = z.strictObject({ companyId: z.uuid(), siteId: z.uuid() });
 
 export async function buildSiteExport(
   viewer: Viewer,
@@ -58,12 +58,12 @@ export async function buildSiteExport(
 ): Promise<BuildOutcome> {
   const parsed = request.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid" };
-  const { projectId, siteId } = parsed.data;
+  const { companyId, siteId } = parsed.data;
   try {
-    if (!(await mayViewProject(viewer, projectId))) {
+    if (!(await mayViewCompany(viewer, companyId))) {
       return { ok: false, code: "not_found" };
     }
-    const status = await exportStatus(viewer, { projectId });
+    const status = await exportStatus(viewer, { companyId });
     if (!status.ok) {
       return {
         ok: false,
@@ -76,7 +76,7 @@ export async function buildSiteExport(
       .from("sites")
       .select("id")
       .eq("id", siteId)
-      .eq("project_id", projectId)
+      .eq("company_id", companyId)
       .eq("organisation_id", viewer.organisationId)
       .is("archived_at", null)
       .maybeSingle();

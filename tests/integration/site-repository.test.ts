@@ -25,16 +25,16 @@ import { at, brokenSpec, validSpec } from "../spec/helpers";
 const fixtures = new SiteFixtures();
 const db = serviceDb();
 
-let project: string;
+let company: string;
 let author: string;
 let otherOrg: string;
-let otherProject: string;
+let otherCompany: string;
 
 beforeAll(async () => {
-  project = await fixtures.project();
+  company = await fixtures.company();
   author = await fixtures.author();
   otherOrg = await fixtures.organisation();
-  otherProject = await fixtures.project(otherOrg);
+  otherCompany = await fixtures.company(otherOrg);
 });
 afterAll(() => fixtures.cleanup());
 
@@ -53,11 +53,11 @@ async function rejection(
   return error as SiteRepositoryError;
 }
 
-/** A new site in the agency's project, with version 1 saved. */
+/** A new site in the agency's company, with version 1 saved. */
 function newSite(overrides: { spec?: unknown; changeSummary?: string } = {}) {
   return createSite(db, {
     organisationId: AGENCY_ID,
-    projectId: project,
+    companyId: company,
     spec: overrides.spec ?? validSpec(),
     authorId: author,
     changeSummary: overrides.changeSummary,
@@ -90,11 +90,11 @@ async function rawRows(siteId: string) {
   return rows;
 }
 
-async function siteCount(projectId: string) {
+async function siteCount(companyId: string) {
   const { rows } = await withPg((pg) =>
     pg.query(
-      "select count(*)::int as n from public.sites where project_id = $1",
-      [projectId],
+      "select count(*)::int as n from public.sites where company_id = $1",
+      [companyId],
     ),
   );
   return rows[0].n as number;
@@ -118,7 +118,7 @@ describe("createSite", () => {
     expect(read).toMatchObject({
       id: created.id,
       organisationId: AGENCY_ID,
-      projectId: project,
+      companyId: company,
       current: { version: 1, authorId: author, changeSummary: "First draft" },
     });
     expect(read.current.spec).toEqual(created.current.spec);
@@ -137,7 +137,7 @@ describe("createSite", () => {
   });
 
   it("rejects an invalid spec and writes nothing", async () => {
-    const before = await siteCount(project);
+    const before = await siteCount(company);
     const error = await rejection(
       () =>
         newSite({
@@ -148,7 +148,7 @@ describe("createSite", () => {
       "invalid",
     );
     expect(error.issues.length).toBeGreaterThan(0);
-    expect(await siteCount(project)).toBe(before);
+    expect(await siteCount(company)).toBe(before);
   });
 
   it("leaves no site behind when version 1 is refused (one transaction)", async () => {
@@ -172,51 +172,51 @@ describe("createSite", () => {
         settings: { postsPerPage: 10, categories: [] },
       };
     });
-    const before = await siteCount(project);
+    const before = await siteCount(company);
     await rejection(() => newSite({ spec: huge }), "invalid");
-    expect(await siteCount(project)).toBe(before);
+    expect(await siteCount(company)).toBe(before);
   });
 
   it("is not_found, and writes nothing, for an author that is not a user", async () => {
-    const before = await siteCount(project);
+    const before = await siteCount(company);
     const error = await rejection(
       () =>
         createSite(db, {
           organisationId: AGENCY_ID,
-          projectId: project,
+          companyId: company,
           spec: validSpec(),
           authorId: randomUUID(),
         }),
       "not_found",
     );
     expect(error.message).toMatch(/author/);
-    expect(await siteCount(project)).toBe(before);
+    expect(await siteCount(company)).toBe(before);
   });
 
-  it("is not_found for a project that does not exist, or belongs to another organisation", async () => {
-    for (const projectId of [randomUUID(), otherProject]) {
+  it("is not_found for a company that does not exist, or belongs to another organisation", async () => {
+    for (const companyId of [randomUUID(), otherCompany]) {
       await rejection(
         () =>
           createSite(db, {
             organisationId: AGENCY_ID,
-            projectId,
+            companyId,
             spec: validSpec(),
             authorId: author,
           }),
         "not_found",
       );
     }
-    expect(await siteCount(otherProject)).toBe(0);
+    expect(await siteCount(otherCompany)).toBe(0);
   });
 
   it("the database function itself is atomic: a refused version 1 rolls the site back", async () => {
     await inRolledBackTx(async (pg) => {
-      const projectId = randomUUID();
+      const companyId = randomUUID();
       const userId = randomUUID();
       await pg.query("insert into auth.users (id) values ($1)", [userId]);
       await pg.query(
-        "insert into public.projects (id, organisation_id, name) values ($1, $2, 'P')",
-        [projectId, AGENCY_ID],
+        "insert into public.companies (id, organisation_id, name) values ($1, $2, 'P')",
+        [companyId, AGENCY_ID],
       );
       const siteId = randomUUID();
       // meta.version is 2, but the function writes version 1.
@@ -224,7 +224,7 @@ describe("createSite", () => {
       const error = await failure(
         pg,
         "select public.create_site($1, $2, $3, $4::jsonb, $5, '')",
-        [AGENCY_ID, projectId, siteId, spec, userId],
+        [AGENCY_ID, companyId, siteId, spec, userId],
       );
       expect(error.code).toBe("23514");
       const { rows } = await pg.query(
@@ -441,7 +441,7 @@ describe("saveSite", () => {
 describe("reading a stored spec", () => {
   it("opens a stored version of the current schema", async () => {
     const id = await fixtures.rawSite({
-      projectId: project,
+      companyId: company,
       authorId: author,
       versions: [{ version: 1, spec: validSpec() }],
     });
@@ -455,7 +455,7 @@ describe("reading a stored spec", () => {
 
   it("is unreadable, not a crash, when the spec does not match the schema", async () => {
     const id = await fixtures.rawSite({
-      projectId: project,
+      companyId: company,
       authorId: author,
       // Passes the database's checks (an object, schemaVersion, meta.version).
       versions: [
@@ -479,7 +479,7 @@ describe("reading a stored spec", () => {
 
   it("is unreadable when the spec is from a newer schema than this code", async () => {
     const id = await fixtures.rawSite({
-      projectId: project,
+      companyId: company,
       authorId: author,
       versions: [
         { version: 1, spec: { schemaVersion: 99, meta: { version: 1 } } },
@@ -497,7 +497,7 @@ describe("reading a stored spec", () => {
       at(s, "meta").version = 2;
     });
     const id = await fixtures.rawSite({
-      projectId: project,
+      companyId: company,
       authorId: author,
       versions: [
         { version: 1, spec: { schemaVersion: 99, meta: { version: 1 } } },
@@ -649,7 +649,7 @@ describe("restoreVersion", () => {
 
   it("is unreadable, and writes nothing, for a version that cannot be opened", async () => {
     const id = await fixtures.rawSite({
-      projectId: project,
+      companyId: company,
       authorId: author,
       versions: [
         { version: 1, spec: { schemaVersion: 99, meta: { version: 1 } } },
@@ -676,7 +676,7 @@ describe("another organisation's data is refused", () => {
     foreign = (
       await createSite(db, {
         organisationId: otherOrg,
-        projectId: otherProject,
+        companyId: otherCompany,
         spec: validSpec(),
         authorId: author,
       })
@@ -721,7 +721,7 @@ describe("the create_site function is for service_role only", () => {
 
   const args = () => ({
     p_organisation_id: AGENCY_ID,
-    p_project_id: randomUUID(),
+    p_company_id: randomUUID(),
     p_site_id: randomUUID(),
     p_spec: { schemaVersion: 1, meta: { version: 1 } },
     p_author_id: randomUUID(),

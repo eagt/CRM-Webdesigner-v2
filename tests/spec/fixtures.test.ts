@@ -29,7 +29,7 @@ import {
 // revision stamp. The database side is in tests/integration/spec-fixtures.test.ts.
 
 const ORG = "00000000-0000-4000-8000-000000000001";
-const PROJECT = "22222222-2222-4222-8222-222222222222";
+const COMPANY = "22222222-2222-4222-8222-222222222222";
 const SITE = "11111111-1111-4111-8111-111111111111";
 const AUTHOR = "33333333-3333-4333-8333-333333333333";
 
@@ -336,7 +336,7 @@ describe.each(Object.entries(invalidCases))("invalid: %s", (name, expected) => {
     const { db, calls } = fakeSupabase({});
     const error = await createSite(db, {
       organisationId: ORG,
-      projectId: PROJECT,
+      companyId: COMPANY,
       spec: invalidFixture(name),
       authorId: AUTHOR,
     }).then(

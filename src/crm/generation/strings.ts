@@ -21,7 +21,7 @@ export const UI = {
   openEditor: "Open the Editor",
   /** The panel after the answers were saved, before any text is written (P3.15). */
   savedBody:
-    "Your answers are saved in this project, so you can come back to them later. Next the AI can write the text of your site. This usually takes under a minute.",
+    "Your answers are saved in this company, so you can come back to them later. Next the AI can write the text of your site. This usually takes under a minute.",
 
   workingStatus: {
     save: "Saving your answers…",
@@ -107,7 +107,7 @@ export const FAILURE: Record<FailureCode, { title: string; body: string }> = {
   },
   not_allowed: {
     title: "You may not write this site",
-    body: "Writing a site with the AI is for the team and administrators on this project. Nothing was sent and nothing was saved. Ask an administrator.",
+    body: "Writing a site with the AI is for the team and administrators on this company. Nothing was sent and nothing was saved. Ask an administrator.",
   },
   ai_not_set_up: {
     title: "The AI is not set up yet",
@@ -127,7 +127,7 @@ export const FAILURE: Record<FailureCode, { title: string; body: string }> = {
   },
   no_answers: {
     title: "This site has no saved answers",
-    body: "It was imported from an existing site, not made from the questionnaire, so there are no answers to write it from. Nothing was changed. To write it again from the old site, use Import Again on the project page.",
+    body: "It was imported from an existing site, not made from the questionnaire, so there are no answers to write it from. Nothing was changed. To write it again from the old site, use Import Again on the company page.",
   },
   conflict: {
     title: "Someone saved a newer version",

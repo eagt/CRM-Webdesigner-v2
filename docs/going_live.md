@@ -53,5 +53,5 @@ If a client wants their own domain, they do not need their own hosting. If a cli
 ## Not needed for launch
 
 - Plans and billing inside the app (X.4). Can come later.
-- Client text edits as a paid feature. They start as opt-in per project (P11.5, P11.6).
+- Client text edits as a paid feature. They start as opt-in per company (P11.5, P11.6).
 - Multiple agencies (D.1 to D.5).

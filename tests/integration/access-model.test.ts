@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccessError,
-  assignToProject,
-  getProjectAccess,
-  listAssignedProjects,
-  removeFromProject,
+  assignToCompany,
+  getCompanyAccess,
+  listAssignedCompanies,
+  removeFromCompany,
   setCapabilities,
   setSectionGrants,
 } from "@/crm/access";
@@ -22,9 +22,9 @@ const db = serviceDb();
 
 let orgA: string;
 let orgB: string;
-let projectA1: string;
-let projectA2: string;
-let projectB: string;
+let companyA1: string;
+let companyA2: string;
+let companyB: string;
 let siteA1: string;
 let siteA2: string;
 let admin: string;
@@ -45,22 +45,22 @@ beforeAll(async () => {
   await fixtures.member(orgA, team, "team");
   await fixtures.member(orgA, client, "client");
   await fixtures.member(orgB, outsider, "team");
-  projectA1 = await fixtures.project(orgA);
-  projectA2 = await fixtures.project(orgA);
-  projectB = await fixtures.project(orgB);
-  const site = (organisationId: string, projectId: string) =>
+  companyA1 = await fixtures.company(orgA);
+  companyA2 = await fixtures.company(orgA);
+  companyB = await fixtures.company(orgB);
+  const site = (organisationId: string, companyId: string) =>
     fixtures.rawSite({
       organisationId,
-      projectId,
+      companyId,
       authorId: admin,
       versions: [{ version: 1, spec: spec1 }],
     });
-  siteA1 = await site(orgA, projectA1);
-  siteA2 = await site(orgA, projectA2);
+  siteA1 = await site(orgA, companyA1);
+  siteA2 = await site(orgA, companyA2);
 });
 afterAll(() => fixtures.cleanup());
 
-const TABLES = ["project_assignments", "capability_grants", "section_grants"];
+const TABLES = ["company_assignments", "capability_grants", "section_grants"];
 
 describe("the tables and their grants", () => {
   it("have row level security on and only the admin policies of P5.3", async () => {
@@ -81,9 +81,9 @@ describe("the tables and their grants", () => {
         "capability_grants DELETE",
         "capability_grants INSERT",
         "capability_grants SELECT",
-        "project_assignments DELETE",
-        "project_assignments INSERT",
-        "project_assignments SELECT",
+        "company_assignments DELETE",
+        "company_assignments INSERT",
+        "company_assignments SELECT",
         "section_grants DELETE",
         "section_grants INSERT",
         "section_grants SELECT",
@@ -125,23 +125,23 @@ describe("the tables and their grants", () => {
 
 describe("constraints", () => {
   const ASSIGN =
-    "insert into public.project_assignments (organisation_id, project_id, user_id) values ($1, $2, $3)";
-  const assign = (org: string, project: string, user: string) =>
-    [ASSIGN, [org, project, user]] as [string, string[]];
+    "insert into public.company_assignments (organisation_id, company_id, user_id) values ($1, $2, $3)";
+  const assign = (org: string, company: string, user: string) =>
+    [ASSIGN, [org, company, user]] as [string, string[]];
 
-  it("an assignment needs a member of that organisation and a project of it", async () => {
+  it("an assignment needs a member of that organisation and a company of it", async () => {
     await inRolledBackTx(async (pg) => {
-      await pg.query(...assign(orgA, projectA1, team));
+      await pg.query(...assign(orgA, companyA1, team));
       // Not a member of orgA.
       expect(
-        (await failure(pg, ...assign(orgA, projectA1, outsider))).code,
+        (await failure(pg, ...assign(orgA, companyA1, outsider))).code,
       ).toBe("23503");
-      // A project of another organisation.
-      expect((await failure(pg, ...assign(orgA, projectB, team))).code).toBe(
+      // A company of another organisation.
+      expect((await failure(pg, ...assign(orgA, companyB, team))).code).toBe(
         "23503",
       );
-      // The same person twice on one project.
-      expect((await failure(pg, ...assign(orgA, projectA1, team))).code).toBe(
+      // The same person twice on one company.
+      expect((await failure(pg, ...assign(orgA, companyA1, team))).code).toBe(
         "23505",
       );
     });
@@ -152,60 +152,60 @@ describe("constraints", () => {
       const cap = (user: string, capability: string) =>
         failure(
           pg,
-          "insert into public.capability_grants (organisation_id, project_id, user_id, capability) values ($1, $2, $3, $4)",
-          [orgA, projectA1, user, capability],
+          "insert into public.capability_grants (organisation_id, company_id, user_id, capability) values ($1, $2, $3, $4)",
+          [orgA, companyA1, user, capability],
         );
       // Not assigned yet.
       expect((await cap(team, "publish")).code).toBe("23503");
-      await pg.query(...assign(orgA, projectA1, team));
+      await pg.query(...assign(orgA, companyA1, team));
       expect((await cap(team, "everything")).code).toBe("23514");
       await pg.query(
-        "insert into public.capability_grants (organisation_id, project_id, user_id, capability) values ($1, $2, $3, 'publish')",
-        [orgA, projectA1, team],
+        "insert into public.capability_grants (organisation_id, company_id, user_id, capability) values ($1, $2, $3, 'publish')",
+        [orgA, companyA1, team],
       );
       expect((await cap(team, "publish")).code).toBe("23505");
     });
   });
 
-  it("a section grant needs an assignment, the project's own site and a valid section id", async () => {
+  it("a section grant needs an assignment, the company's own site and a valid section id", async () => {
     await inRolledBackTx(async (pg) => {
       const grant = (site: string, section: string) =>
         failure(
           pg,
-          "insert into public.section_grants (organisation_id, project_id, site_id, user_id, section_id) values ($1, $2, $3, $4, $5)",
-          [orgA, projectA1, site, team, section],
+          "insert into public.section_grants (organisation_id, company_id, site_id, user_id, section_id) values ($1, $2, $3, $4, $5)",
+          [orgA, companyA1, site, team, section],
         );
       expect((await grant(siteA1, "hero-1")).code).toBe("23503");
-      await pg.query(...assign(orgA, projectA1, team));
-      // A site of another project of the same organisation.
+      await pg.query(...assign(orgA, companyA1, team));
+      // A site of another company of the same organisation.
       expect((await grant(siteA2, "hero-1")).code).toBe("23503");
       for (const bad of ["", "has space", "a/b", "x".repeat(65)]) {
         expect((await grant(siteA1, bad)).code, bad).toBe("23514");
       }
       await pg.query(
-        "insert into public.section_grants (organisation_id, project_id, site_id, user_id, section_id) values ($1, $2, $3, $4, 'hero-1')",
-        [orgA, projectA1, siteA1, team],
+        "insert into public.section_grants (organisation_id, company_id, site_id, user_id, section_id) values ($1, $2, $3, $4, 'hero-1')",
+        [orgA, companyA1, siteA1, team],
       );
     });
   });
 
-  it("an assignment with grants cannot be deleted; memberships and projects are protected", async () => {
+  it("an assignment with grants cannot be deleted; memberships and companies are protected", async () => {
     await inRolledBackTx(async (pg) => {
-      await pg.query(...assign(orgA, projectA1, team));
+      await pg.query(...assign(orgA, companyA1, team));
       await pg.query(
-        "insert into public.capability_grants (organisation_id, project_id, user_id, capability) values ($1, $2, $3, 'restore')",
-        [orgA, projectA1, team],
+        "insert into public.capability_grants (organisation_id, company_id, user_id, capability) values ($1, $2, $3, 'restore')",
+        [orgA, companyA1, team],
       );
       await pg.query(
-        "insert into public.section_grants (organisation_id, project_id, site_id, user_id, section_id) values ($1, $2, $3, $4, 's1')",
-        [orgA, projectA1, siteA1, team],
+        "insert into public.section_grants (organisation_id, company_id, site_id, user_id, section_id) values ($1, $2, $3, $4, 's1')",
+        [orgA, companyA1, siteA1, team],
       );
       const refused = (text: string, params: unknown[]) =>
         failure(pg, text, params).then((e) => e.code);
       // No cascade anywhere: each of these must be taken apart in order.
       expect(
         await refused(
-          "delete from public.project_assignments where user_id = $1",
+          "delete from public.company_assignments where user_id = $1",
           [team],
         ),
       ).toBe("23503");
@@ -216,7 +216,9 @@ describe("constraints", () => {
         ),
       ).toBe("23503");
       expect(
-        await refused("delete from public.projects where id = $1", [projectA1]),
+        await refused("delete from public.companies where id = $1", [
+          companyA1,
+        ]),
       ).toBe("23503");
       await pg.query("delete from public.section_grants where user_id = $1", [
         team,
@@ -226,7 +228,7 @@ describe("constraints", () => {
         [team],
       );
       await pg.query(
-        "delete from public.project_assignments where user_id = $1",
+        "delete from public.company_assignments where user_id = $1",
         [team],
       );
     });
@@ -236,56 +238,56 @@ describe("constraints", () => {
 const base = () => ({ organisationId: orgA });
 
 describe("the repository", () => {
-  it("assigns a member, once, and lists the projects", async () => {
-    await assignToProject(db, {
+  it("assigns a member, once, and lists the companies", async () => {
+    await assignToCompany(db, {
       ...base(),
-      projectId: projectA1,
+      companyId: companyA1,
       userId: team,
       assignedBy: admin,
     });
-    await assignToProject(db, {
+    await assignToCompany(db, {
       ...base(),
-      projectId: projectA1,
+      companyId: companyA1,
       userId: team,
     });
-    await assignToProject(db, {
+    await assignToCompany(db, {
       ...base(),
-      projectId: projectA2,
+      companyId: companyA2,
       userId: team,
     });
-    const listed = await listAssignedProjects(db, { ...base(), userId: team });
-    expect([...listed].sort()).toEqual([projectA1, projectA2].sort());
+    const listed = await listAssignedCompanies(db, { ...base(), userId: team });
+    expect([...listed].sort()).toEqual([companyA1, companyA2].sort());
     const { rows } = await withPg((pg) =>
       pg.query(
-        "select assigned_by from public.project_assignments where project_id = $1 and user_id = $2",
-        [projectA1, team],
+        "select assigned_by from public.company_assignments where company_id = $1 and user_id = $2",
+        [companyA1, team],
       ),
     );
     // The repeat did not overwrite who gave the access.
     expect(rows[0].assigned_by).toBe(admin);
   });
 
-  it("refuses a person from another organisation, and a project that is not the organisation's", async () => {
+  it("refuses a person from another organisation, and a company that is not the organisation's", async () => {
     await expect(
-      assignToProject(db, {
+      assignToCompany(db, {
         ...base(),
-        projectId: projectA1,
+        companyId: companyA1,
         userId: outsider,
       }),
     ).rejects.toMatchObject({ code: "not_a_member" });
     await expect(
-      assignToProject(db, { ...base(), projectId: projectB, userId: team }),
-    ).rejects.toMatchObject({ code: "wrong_project" });
+      assignToCompany(db, { ...base(), companyId: companyB, userId: team }),
+    ).rejects.toMatchObject({ code: "wrong_company" });
   });
 
   it("refuses malformed input before the database", async () => {
     await expect(
-      assignToProject(db, { ...base(), projectId: "nope", userId: team }),
+      assignToCompany(db, { ...base(), companyId: "nope", userId: team }),
     ).rejects.toBeInstanceOf(AccessError);
     await expect(
       setCapabilities(db, {
         ...base(),
-        projectId: projectA1,
+        companyId: companyA1,
         userId: team,
         capabilities: ["root" as never],
       }),
@@ -293,7 +295,7 @@ describe("the repository", () => {
     await expect(
       setSectionGrants(db, {
         ...base(),
-        projectId: projectA1,
+        companyId: companyA1,
         siteId: siteA1,
         userId: team,
         sectionIds: ["a,b)"],
@@ -305,14 +307,14 @@ describe("the repository", () => {
     const set = (capabilities: ("publish" | "restore" | "delete")[]) =>
       setCapabilities(db, {
         ...base(),
-        projectId: projectA1,
+        companyId: companyA1,
         userId: team,
         capabilities,
       });
     const read = async () =>
-      (await getProjectAccess(db, {
+      (await getCompanyAccess(db, {
         ...base(),
-        projectId: projectA1,
+        companyId: companyA1,
         userId: team,
       }))!.capabilities;
     await set(["publish", "restore"]);
@@ -324,22 +326,22 @@ describe("the repository", () => {
   });
 
   it("never grants a client the right to delete, and grants nothing without an assignment", async () => {
-    await assignToProject(db, {
+    await assignToCompany(db, {
       ...base(),
-      projectId: projectA1,
+      companyId: companyA1,
       userId: client,
     });
     await expect(
       setCapabilities(db, {
         ...base(),
-        projectId: projectA1,
+        companyId: companyA1,
         userId: client,
         capabilities: ["delete"],
       }),
     ).rejects.toMatchObject({ code: "client_cannot_delete" });
-    const none = await getProjectAccess(db, {
+    const none = await getCompanyAccess(db, {
       ...base(),
-      projectId: projectA1,
+      companyId: companyA1,
       userId: client,
     });
     expect(none?.capabilities).toEqual([]);
@@ -347,7 +349,7 @@ describe("the repository", () => {
     await expect(
       setCapabilities(db, {
         ...base(),
-        projectId: projectA1,
+        companyId: companyA1,
         userId: admin,
         capabilities: ["publish"],
       }),
@@ -358,24 +360,24 @@ describe("the repository", () => {
     const set = (sectionIds: string[], siteId = siteA1) =>
       setSectionGrants(db, {
         ...base(),
-        projectId: projectA1,
+        companyId: companyA1,
         siteId,
         userId: team,
         sectionIds,
       });
     const read = async () =>
-      (await getProjectAccess(db, {
+      (await getCompanyAccess(db, {
         ...base(),
-        projectId: projectA1,
+        companyId: companyA1,
         userId: team,
       }))!.sectionGrants;
     await set(["hero-1", "about_1"]);
     expect(await read()).toEqual({ [siteA1]: ["about_1", "hero-1"] });
     await set(["about_1", "faq"]);
     expect(await read()).toEqual({ [siteA1]: ["about_1", "faq"] });
-    // A site of another project is refused and changes nothing.
+    // A site of another company is refused and changes nothing.
     await expect(set(["x"], siteA2)).rejects.toMatchObject({
-      code: "wrong_project",
+      code: "wrong_company",
     });
     expect(await read()).toEqual({ [siteA1]: ["about_1", "faq"] });
     await set([]);
@@ -385,33 +387,33 @@ describe("the repository", () => {
   it("a refused section write leaves the existing limit in place", async () => {
     await setSectionGrants(db, {
       ...base(),
-      projectId: projectA1,
+      companyId: companyA1,
       siteId: siteA1,
       userId: team,
       sectionIds: ["only-this"],
     });
-    // Not assigned to projectA2's... use a person who is not assigned at all.
+    // Not assigned to companyA2's... use a person who is not assigned at all.
     await expect(
       setSectionGrants(db, {
         ...base(),
-        projectId: projectA1,
+        companyId: companyA1,
         siteId: siteA1,
         userId: randomUUID(),
         sectionIds: ["x"],
       }),
     ).rejects.toBeInstanceOf(AccessError);
-    const a = await getProjectAccess(db, {
+    const a = await getCompanyAccess(db, {
       ...base(),
-      projectId: projectA1,
+      companyId: companyA1,
       userId: team,
     });
     expect(a?.sectionGrants).toEqual({ [siteA1]: ["only-this"] });
   });
 
   it("reports role, assignment and grants; null for a person who is not a member", async () => {
-    const a = await getProjectAccess(db, {
+    const a = await getCompanyAccess(db, {
       ...base(),
-      projectId: projectA2,
+      companyId: companyA2,
       userId: team,
     });
     expect(a).toEqual({
@@ -420,40 +422,40 @@ describe("the repository", () => {
       capabilities: [],
       sectionGrants: {},
     });
-    const adm = await getProjectAccess(db, {
+    const adm = await getCompanyAccess(db, {
       ...base(),
-      projectId: projectA1,
+      companyId: companyA1,
       userId: admin,
     });
     expect(adm).toMatchObject({ role: "admin", assigned: false });
     expect(
-      await getProjectAccess(db, {
+      await getCompanyAccess(db, {
         ...base(),
-        projectId: projectA1,
+        companyId: companyA1,
         userId: outsider,
       }),
     ).toBeNull();
     // Another organisation's person is not read as a member of this one.
     expect(
-      await listAssignedProjects(db, { organisationId: orgB, userId: team }),
+      await listAssignedCompanies(db, { organisationId: orgB, userId: team }),
     ).toEqual([]);
   });
 
-  it("taking a person off a project takes their grants with it", async () => {
+  it("taking a person off a company takes their grants with it", async () => {
     await setCapabilities(db, {
       ...base(),
-      projectId: projectA1,
+      companyId: companyA1,
       userId: team,
       capabilities: ["publish"],
     });
     await setSectionGrants(db, {
       ...base(),
-      projectId: projectA1,
+      companyId: companyA1,
       siteId: siteA1,
       userId: team,
       sectionIds: ["s1"],
     });
-    await removeFromProject(db, { projectId: projectA1, userId: team });
+    await removeFromCompany(db, { companyId: companyA1, userId: team });
     const left = await withPg((pg) =>
       pg.query(
         `select (select count(*) from public.capability_grants where user_id = $1)::int
@@ -462,9 +464,9 @@ describe("the repository", () => {
       ),
     );
     expect(left.rows[0].n).toBe(0);
-    const a = await getProjectAccess(db, {
+    const a = await getCompanyAccess(db, {
       ...base(),
-      projectId: projectA1,
+      companyId: companyA1,
       userId: team,
     });
     expect(a).toEqual({

@@ -90,7 +90,7 @@ export async function getSite(
   const { data, error } = await db
     .from("sites")
     .select(
-      `id, organisation_id, project_id, created_at, site_versions(${VERSION_COLUMNS})`,
+      `id, organisation_id, company_id, created_at, site_versions(${VERSION_COLUMNS})`,
     )
     .eq("id", siteId)
     .eq("organisation_id", organisationId)
@@ -111,7 +111,7 @@ export async function getSite(
   return {
     id: data.id,
     organisationId: data.organisation_id,
-    projectId: data.project_id,
+    companyId: data.company_id,
     createdAt: data.created_at,
     current: toSiteVersion(row, `Version ${row.version} of site ${siteId}`),
   };
@@ -226,7 +226,7 @@ async function latestVersionNumber(
  *
  * The site id is generated here and written into `spec.meta.id`; the
  * repository also sets `meta.version` (1), `updatedAt` and `updatedBy`.
- * `projectId` must belong to `organisationId` and `authorId` must be an auth
+ * `companyId` must belong to `organisationId` and `authorId` must be an auth
  * user (otherwise `not_found`). An invalid spec is `invalid` and nothing is
  * written. Returns the site as `getSite` would.
  */
@@ -234,19 +234,19 @@ export async function createSite(
   db: Db,
   input: {
     organisationId: string;
-    projectId: string;
+    companyId: string;
     /** A complete site spec. `meta.id`, `version`, `updatedAt` and `updatedBy` are replaced. */
     spec: unknown;
     authorId: string;
     changeSummary?: string;
   },
 ): Promise<Site> {
-  const { organisationId, projectId, authorId } = input;
+  const { organisationId, companyId, authorId } = input;
   const changeSummary = checkChangeSummary(input.changeSummary ?? "");
-  if (isNotUuid(organisationId) || isNotUuid(projectId)) {
+  if (isNotUuid(organisationId) || isNotUuid(companyId)) {
     throw new SiteRepositoryError(
       "not_found",
-      `Project ${projectId} does not exist in this organisation`,
+      `Company ${companyId} does not exist in this organisation`,
     );
   }
   checkAuthorId(authorId);
@@ -265,20 +265,20 @@ export async function createSite(
 
   const { data, error } = await db.rpc("create_site", {
     p_organisation_id: organisationId,
-    p_project_id: projectId,
+    p_company_id: companyId,
     p_site_id: siteId,
     p_spec: toJson(spec),
     p_author_id: authorId,
     p_change_summary: changeSummary,
   });
   if (error)
-    throw fromDbError(error, `Creating a site in project ${projectId}`);
+    throw fromDbError(error, `Creating a site in company ${companyId}`);
 
   // Both rows were inserted in one transaction, so they share this timestamp.
   return {
     id: siteId,
     organisationId,
-    projectId,
+    companyId,
     createdAt: data,
     current: {
       version: 1,

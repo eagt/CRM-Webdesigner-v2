@@ -24,7 +24,7 @@ describe("edit-answers actions", () => {
     const { saveAnswersFor } = await import("@/crm/edit-answers");
     const outcome = await saveAnswersFor(
       // A database that is never reached: the request is refused first.
-      { db: {} as never, organisationId: "o", projectId: "p", authorId: "a" },
+      { db: {} as never, organisationId: "o", companyId: "p", authorId: "a" },
       { nope: true },
     );
     expect(outcome).toEqual({ ok: false, reason: "invalid" });

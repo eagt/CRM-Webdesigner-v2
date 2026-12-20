@@ -39,14 +39,14 @@ import { publicResolver, routeFetch, type FakeRoute } from "../scrape/net";
 // team set, the pictures, the redirects), leaves every earlier version as it
 // was, and logs one request of kind `all` on the site. A stale base version
 // is a conflict and saves nothing. Who may, for every role: an administrator
-// and an assigned team member may; a team member not on the site's project
+// and an assigned team member may; a team member not on the site's company
 // and a client may not, and another organisation does not find the site.
 
 const A = ORG_IDS.A;
 const B = ORG_IDS.B;
 const fixtures = new SiteFixtures();
 const db = serviceClient() as unknown as SupabaseClient<Database>;
-let project: string;
+let company: string;
 let unassigned: string;
 
 const WWW = "https://www.fennel.example";
@@ -83,7 +83,7 @@ async function depsFor(
     actor: {
       db,
       organisationId: org,
-      projectId: project,
+      companyId: company,
       authorId: userId(who),
     },
     personDb: (await signInAs(who)) as unknown as SupabaseClient<Database>,
@@ -134,13 +134,13 @@ beforeAll(async () => {
       );
     }
   });
-  project = await fixtures.project(A);
-  unassigned = await fixtures.project(A);
+  company = await fixtures.company(A);
+  unassigned = await fixtures.company(A);
   await withPg(async (pg) => {
     for (const who of ["team", "client"] as const) {
       await pg.query(
-        "insert into public.project_assignments (organisation_id, project_id, user_id) values ($1, $2, $3)",
-        [A, project, userId(who)],
+        "insert into public.company_assignments (organisation_id, company_id, user_id) values ($1, $2, $3)",
+        [A, company, userId(who)],
       );
     }
   });
@@ -263,14 +263,14 @@ describe("Import Again against the real database", () => {
     expect(await versionsOf()).toEqual(before);
   });
 
-  it("refuses a team member who is not on the site's project, and a client: nothing read, saved or counted", async () => {
+  it("refuses a team member who is not on the site's company, and a client: nothing read, saved or counted", async () => {
     await withPg(async (pg) => {
       await pg.query(
-        "delete from public.project_assignments where project_id = $1 and user_id = $2",
-        [project, userId("team")],
+        "delete from public.company_assignments where company_id = $1 and user_id = $2",
+        [company, userId("team")],
       );
       await pg.query(
-        "insert into public.project_assignments (organisation_id, project_id, user_id) values ($1, $2, $3)",
+        "insert into public.company_assignments (organisation_id, company_id, user_id) values ($1, $2, $3)",
         [A, unassigned, userId("team")],
       );
     });
@@ -294,8 +294,8 @@ describe("Import Again against the real database", () => {
     } finally {
       await withPg(async (pg) => {
         await pg.query(
-          "insert into public.project_assignments (organisation_id, project_id, user_id) values ($1, $2, $3) on conflict do nothing",
-          [A, project, userId("team")],
+          "insert into public.company_assignments (organisation_id, company_id, user_id) values ($1, $2, $3) on conflict do nothing",
+          [A, company, userId("team")],
         );
       });
     }

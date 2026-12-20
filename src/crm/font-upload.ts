@@ -7,7 +7,7 @@ import { z } from "zod";
 import { getOrganisationSettings } from "./organisation-settings-repository";
 import { FREE_STORAGE_BYTES, uploadLimitBytes } from "./media/limits";
 import { orgStorageUsage } from "./media/uploads";
-import { MEDIA_BUCKET, projectPrefix, publicUrl } from "./media/paths";
+import { MEDIA_BUCKET, companyPrefix, publicUrl } from "./media/paths";
 import type { FontSlot, SiteSpec } from "@/spec";
 
 /** Check every font reference, including hidden sections, against the tenant and storage origin. */
@@ -104,7 +104,7 @@ export async function uploadFontFor(
       return { ok: false };
     const used = await orgStorageUsage(actor.db, actor.organisationId);
     if (used + input.bytes.length > FREE_STORAGE_BYTES) return { ok: false };
-    const prefix = projectPrefix(actor.organisationId, loaded.projectId);
+    const prefix = companyPrefix(actor.organisationId, loaded.companyId);
     if (!prefix) return { ok: false };
     const path = `${prefix}${randomUUID()}/font.woff2`;
     const { error } = await actor.db.storage

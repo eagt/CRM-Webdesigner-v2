@@ -16,7 +16,7 @@ import { argsOf, fakeSupabase } from "../helpers/fake-supabase";
 // database itself enforces is tested in tests/integration/ai-usage.test.ts.
 
 const ORG = "00000000-0000-4000-8000-000000000001";
-const PROJECT = "00000000-0000-4000-8000-0000000000aa";
+const COMPANY = "00000000-0000-4000-8000-0000000000aa";
 const SITE = "6f1f4c0e-2b1d-4c53-9d1e-0a1b2c3d4e5f";
 const USER = "00000000-0000-4000-8000-0000000000bb";
 const ROW = "11111111-1111-4111-8111-111111111111";
@@ -24,7 +24,7 @@ const NOW = new Date("2026-11-27T10:15:30.000Z");
 
 const input = (changes: Partial<ReserveInput> = {}): ReserveInput => ({
   organisationId: ORG,
-  projectId: PROJECT,
+  companyId: COMPANY,
   siteId: SITE,
   authorId: USER,
   kind: "all",
@@ -86,7 +86,7 @@ describe("reserveAiCall", () => {
     // What is written: who, where, when, and the estimate. Nothing else.
     expect(argsOf(insert!, "insert")[0]).toEqual({
       organisation_id: ORG,
-      project_id: PROJECT,
+      company_id: COMPANY,
       site_id: SITE,
       author_id: USER,
       kind: "all",
@@ -162,7 +162,7 @@ describe("reserveAiCall", () => {
     });
   });
 
-  it("says a project, site or author that is not in the organisation is not found", async () => {
+  it("says a company, site or author that is not in the organisation is not found", async () => {
     const fake = fakeSupabase({
       "rpc:ai_usage_snapshot": [snap()],
       ai_usage: [fail("violates foreign key constraint", "23503")],
@@ -287,13 +287,13 @@ describe("getUsageTotals", () => {
     to: new Date(NOW.getTime() + 1),
   };
 
-  it("splits the organisation row (no project) from the project rows", async () => {
+  it("splits the organisation row (no company) from the company rows", async () => {
     const other = "00000000-0000-4000-8000-0000000000cc";
     const fake = fakeSupabase({
       "rpc:ai_usage_totals": [
         ok([
           {
-            project_id: PROJECT,
+            company_id: COMPANY,
             requests: "3",
             calls: 4,
             input_tokens: 1000,
@@ -301,7 +301,7 @@ describe("getUsageTotals", () => {
             unfinished: 1,
           },
           {
-            project_id: other,
+            company_id: other,
             requests: 1,
             calls: 1,
             input_tokens: 10,
@@ -309,7 +309,7 @@ describe("getUsageTotals", () => {
             unfinished: 0,
           },
           {
-            project_id: null,
+            company_id: null,
             requests: 4,
             calls: 5,
             input_tokens: 1010,
@@ -327,14 +327,14 @@ describe("getUsageTotals", () => {
       outputTokens: 505,
       unfinished: 1,
     });
-    expect(summary.projects[PROJECT]).toEqual({
+    expect(summary.companies[COMPANY]).toEqual({
       requests: 3,
       calls: 4,
       inputTokens: 1000,
       outputTokens: 500,
       unfinished: 1,
     });
-    expect(Object.keys(summary.projects)).toHaveLength(2);
+    expect(Object.keys(summary.companies)).toHaveLength(2);
     expect(argsOf(fake.calls[0]!, "rpc")[0]).toEqual({
       p_organisation_id: ORG,
       p_from: range.from.toISOString(),
@@ -352,7 +352,7 @@ describe("getUsageTotals", () => {
         outputTokens: 0,
         unfinished: 0,
       },
-      projects: {},
+      companies: {},
     });
     const broken = fakeSupabase({ "rpc:ai_usage_totals": [fail("down")] });
     await expect(getUsageTotals(broken.db, range)).rejects.toMatchObject({

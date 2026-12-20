@@ -62,13 +62,13 @@ export const REVIEW = {
   resolvedBy: (who: string) => `Resolved by ${who}`,
   failure: {
     invalid: "That comment could not be sent. Check it and try again.",
-    not_found: "This project or site is no longer available to you.",
+    not_found: "This company or site is no longer available to you.",
     failed: "That did not work. Try again.",
   } satisfies Record<CommentFailure, string>,
   notes: {
-    heading: "Project notes",
+    heading: "Company notes",
     intro:
-      "Notes about the project as a whole. Everyone on the project reads them, and a note cannot be changed afterwards.",
+      "Notes about the company as a whole. Everyone on the company reads them, and a note cannot be changed afterwards.",
     label: "Your note",
     send: "Add Note",
     sending: "Adding…",
@@ -76,14 +76,14 @@ export const REVIEW = {
     none: "No notes yet.",
     failure: {
       invalid: "That note could not be added. Check it and try again.",
-      not_found: "This project is no longer available to you.",
+      not_found: "This company is no longer available to you.",
       failed: "That did not work. Try again.",
     },
   },
   feed: {
     heading: "Activity",
     show: "See Activity History",
-    intro: "Changes made to this project, newest first.",
+    intro: "Changes made to this company, newest first.",
     none: "Nothing has happened yet.",
     onVersion: (v: number) => `Version ${v}`,
     kind: {
@@ -115,7 +115,7 @@ export const REVIEW = {
     sendChanges: "Send for Changes",
     extraComments: "Extra Comments",
     changesNote:
-      "Changes asked for. See the comments on the page and the project notes.",
+      "Changes asked for. See the comments on the page and the company notes.",
     changesLabel: "What needs to change?",
     changesHint: "Required. The team reads this first.",
     changes_button: "Ask for Changes",
@@ -131,7 +131,7 @@ export const REVIEW = {
     onVersion: (v: number) => `version ${v}`,
     failure: {
       invalid: "That could not be sent. Check it and try again.",
-      not_found: "This project is no longer available to you.",
+      not_found: "This company is no longer available to you.",
       not_allowed: "Only the team can ask for a review.",
       stale:
         "The site has a newer version now, so this review is out of date. Reload the page.",
@@ -148,5 +148,5 @@ export const ROLE_LABEL: Record<Role, string> = {
   client: "Client",
 };
 
-/** The project notes box, which the review box's Extra Comments button takes the person to. */
-export const NOTES_BOX_ID = "project-notes-body";
+/** The company notes box, which the review box's Extra Comments button takes the person to. */
+export const NOTES_BOX_ID = "company-notes-body";

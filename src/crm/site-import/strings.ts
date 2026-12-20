@@ -103,7 +103,7 @@ export const UI = {
   },
   noResponse: {
     title: "The server did not answer",
-    body: "The connection may have dropped, or the import took too long. Nothing may have been saved; look at the project before you try again.",
+    body: "The connection may have dropped, or the import took too long. Nothing may have been saved; look at the company before you try again.",
   },
   tryAgain: "Try Again",
   startAgain: "Start Again",
@@ -124,7 +124,7 @@ export const UI = {
     replaced:
       "The pages' text and the menu are written again, so changes made to the text by hand are replaced.",
     submit: "Import Again",
-    back: "Back to the Project",
+    back: "Back to the Company",
     done: {
       title: "The site is imported again",
       body: (version: number) =>
@@ -227,7 +227,7 @@ export const FAILURE: Record<
   },
   not_allowed: {
     title: "You may not import a site here",
-    body: "Importing a site is for administrators and the team on this project. Nothing was read or saved. Ask an administrator.",
+    body: "Importing a site is for administrators and the team on this company. Nothing was read or saved. Ask an administrator.",
   },
   ai_not_set_up: {
     title: "The AI is not set up yet",

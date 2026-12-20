@@ -5,7 +5,7 @@ describe("titleCaseFix", () => {
   it.each([
     "New Site",
     "Sign Out",
-    "Back to Projects",
+    "Back to Companies",
     "Save Access to Bakery",
     "Go Back and Change an Answer",
     "Request Changes",
@@ -25,7 +25,7 @@ describe("titleCaseFix", () => {
   it.each([
     ["New site", "New Site"],
     ["Sign out", "Sign Out"],
-    ["Back To Projects", "Back to Projects"],
+    ["Back To Companies", "Back to Companies"],
     ["save role", "Save Role"],
     ["Go back and change an answer", "Go Back and Change an Answer"],
     ["Of course", "Of Course"],

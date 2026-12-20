@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createInvite } from "@/crm/auth/invite";
-import { findDefaultProject, findMembership } from "@/crm/auth/membership";
+import { findDefaultCompany, findMembership } from "@/crm/auth/membership";
 import { actorFor, noCompanyFor } from "@/crm/auth/resolve-actor";
 import {
   anonClient,
@@ -16,8 +16,8 @@ import {
 const ORG_A = "00000000-0000-4000-8000-0000000a5101";
 const ORG_B = "00000000-0000-4000-8000-0000000b5101";
 const ORG_EMPTY = "00000000-0000-4000-8000-0000000c5101";
-const PROJECT_A = "00000000-0000-4000-8000-0000000a5102";
-const PROJECT_B = "00000000-0000-4000-8000-0000000b5102";
+const COMPANY_A = "00000000-0000-4000-8000-0000000a5102";
+const COMPANY_B = "00000000-0000-4000-8000-0000000b5102";
 const PASSWORD = "integration-password-1";
 const email = (name: string) => `p51-${name}@example.test`;
 
@@ -46,8 +46,8 @@ async function cleanup() {
       "delete from public.memberships where organisation_id = any($1)",
       [[ORG_A, ORG_B, ORG_EMPTY]],
     );
-    await db.query("delete from public.projects where id = any($1)", [
-      [PROJECT_A, PROJECT_B],
+    await db.query("delete from public.companies where id = any($1)", [
+      [COMPANY_A, COMPANY_B],
     ]);
     await db.query("delete from public.organisations where id = any($1)", [
       [ORG_A, ORG_B, ORG_EMPTY],
@@ -67,7 +67,7 @@ beforeAll(async () => {
     for (const [id, name] of [
       [ORG_A, "P5.1 A"],
       [ORG_B, "P5.1 B"],
-      [ORG_EMPTY, "P5.1 no project"],
+      [ORG_EMPTY, "P5.1 no company"],
     ]) {
       await db.query(
         "insert into public.organisations (id, name) values ($1, $2)",
@@ -75,12 +75,12 @@ beforeAll(async () => {
       );
     }
     await db.query(
-      "insert into public.projects (id, organisation_id, name, created_at) values ($1, $2, 'A project', now() - interval '1 day'), ($3, $2, 'A newer project', now()), ($4, $5, 'B project', now())",
+      "insert into public.companies (id, organisation_id, name, created_at) values ($1, $2, 'A company', now() - interval '1 day'), ($3, $2, 'A newer company', now()), ($4, $5, 'B company', now())",
       [
-        PROJECT_A,
+        COMPANY_A,
         ORG_A,
         "00000000-0000-4000-8000-0000000a5103",
-        PROJECT_B,
+        COMPANY_B,
         ORG_B,
       ],
     );
@@ -99,10 +99,10 @@ afterAll(async () => {
   await db_cleanup();
 });
 async function db_cleanup() {
-  // Projects created for the second project row are removed by organisation.
+  // Companies created for the second company row are removed by organisation.
   await withPg(async (db) => {
     await db.query(
-      "delete from public.projects where organisation_id = any($1)",
+      "delete from public.companies where organisation_id = any($1)",
       [[ORG_A, ORG_B]],
     );
   });
@@ -304,7 +304,7 @@ describe("createInvite (real Auth server)", () => {
 });
 
 describe("actorFor (real database)", () => {
-  it("is the person's organisation and its oldest project, with the person as author", async () => {
+  it("is the person's organisation and its oldest company, with the person as author", async () => {
     const boss = await makeUser("boss");
     await withPg((db) =>
       db.query(
@@ -315,36 +315,36 @@ describe("actorFor (real database)", () => {
     const actor = await actorFor(serviceDb(), boss);
     expect(actor).toMatchObject({
       organisationId: ORG_A,
-      projectId: PROJECT_A,
+      companyId: COMPANY_A,
       authorId: boss.id,
     });
   });
 
-  it("a team member's project is one they are assigned to, and with none there is no actor (P5.10)", async () => {
-    // `teamMember` is on no project: nothing to write into.
+  it("a team member's company is one they are assigned to, and with none there is no actor (P5.10)", async () => {
+    // `teamMember` is on no company: nothing to write into.
     expect(await actorFor(serviceDb(), teamMember)).toBeNull();
     await withPg((db) =>
       db.query(
-        "insert into public.project_assignments (organisation_id, project_id, user_id) values ($1, $2, $3)",
-        [ORG_A, PROJECT_A, teamMember.id],
+        "insert into public.company_assignments (organisation_id, company_id, user_id) values ($1, $2, $3)",
+        [ORG_A, COMPANY_A, teamMember.id],
       ),
     );
     try {
       expect(await actorFor(serviceDb(), teamMember)).toMatchObject({
         organisationId: ORG_A,
-        projectId: PROJECT_A,
+        companyId: COMPANY_A,
         authorId: teamMember.id,
       });
     } finally {
       await withPg((db) =>
-        db.query("delete from public.project_assignments where user_id = $1", [
+        db.query("delete from public.company_assignments where user_id = $1", [
           teamMember.id,
         ]),
       );
     }
   });
 
-  it("never gives another organisation's project", async () => {
+  it("never gives another organisation's company", async () => {
     const outsider = await makeUser("outsider");
     await withPg((db) =>
       db.query(
@@ -354,8 +354,8 @@ describe("actorFor (real database)", () => {
     );
     const actor = await actorFor(serviceDb(), outsider);
     expect(actor?.organisationId).toBe(ORG_B);
-    expect(actor?.projectId).toBe(PROJECT_B);
-    expect(await findDefaultProject(serviceDb(), ORG_B)).toBe(PROJECT_B);
+    expect(actor?.companyId).toBe(COMPANY_B);
+    expect(await findDefaultCompany(serviceDb(), ORG_B)).toBe(COMPANY_B);
   });
 
   it("is null for an account with no membership", async () => {
@@ -363,8 +363,8 @@ describe("actorFor (real database)", () => {
     expect(await actorFor(serviceDb(), loner)).toBeNull();
   });
 
-  it("is null for an organisation with no project", async () => {
-    const lonely = await makeUser("noproject");
+  it("is null for an organisation with no company", async () => {
+    const lonely = await makeUser("nocompany");
     await withPg((db) =>
       db.query(
         "insert into public.memberships (organisation_id, user_id, role) values ($1, $2, 'admin')",

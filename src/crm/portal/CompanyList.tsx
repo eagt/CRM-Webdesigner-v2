@@ -1,19 +1,19 @@
 import Link from "next/link";
 import authStyles from "../auth/auth.module.css";
 import styles from "./portal.module.css";
-import { projectHref } from "./links";
-import type { ProjectListOutcome } from "./projects";
+import { companyHref } from "./links";
+import type { CompanyListOutcome } from "./companies";
 import { PORTAL } from "./strings";
 
 /**
- * The projects a person may look at (P6.1), with links to start a new site
+ * The companies a person may look at (P6.1), with links to start a new site
  * from the questionnaire or import one from its address (P7.10) for anyone
  * who may (`canCreate`: the team, never a client).
  */
-export function ProjectList({
+export function CompanyList({
   outcome,
 }: {
-  outcome: ProjectListOutcome;
+  outcome: CompanyListOutcome;
   canCreate?: boolean;
 }) {
   if (!outcome.ok) {
@@ -23,7 +23,7 @@ export function ProjectList({
       </p>
     );
   }
-  if (outcome.projects.length === 0) {
+  if (outcome.companies.length === 0) {
     return (
       <>
         <p className={authStyles.intro}>{PORTAL.listEmpty}</p>
@@ -32,15 +32,15 @@ export function ProjectList({
   }
   return (
     <>
-      <ul className={styles.projectList}>
-        {outcome.projects.map((project) => (
-          <li key={project.id} className={styles.projectItem}>
+      <ul className={styles.companyList}>
+        {outcome.companies.map((company) => (
+          <li key={company.id} className={styles.companyItem}>
             <Link
-              href={projectHref(project.id)}
+              href={companyHref(company.id)}
               className={authStyles.link}
-              aria-label={PORTAL.open(project.name)}
+              aria-label={PORTAL.open(company.name)}
             >
-              {project.name}
+              {company.name}
             </Link>
           </li>
         ))}
