@@ -38,7 +38,7 @@ export const FIRST_PARTY_DOMAINS: readonly string[] = ["supabase.co"];
  * - `crm-webdesigner.vercel.app`: production alias.
  * - `crm-webdesigner-<hash>-<team>.vercel.app` and
  *   `crm-webdesigner-git-<branch>-<team>.vercel.app`: per-deployment and
- *   per-branch previews. Matching the company-name prefix also blocks a
+ *   per-branch previews. Matching the project-name prefix also blocks a
  *   stranger's `crm-webdesigner-foo.vercel.app`; that false positive is
  *   accepted.
  * - `*-tonys-projects-2334a993.vercel.app`: any other project of the same

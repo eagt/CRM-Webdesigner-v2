@@ -21,7 +21,7 @@ const ALLOWED: RegExp[] = [
   /form-and-project-settings/,
   /project-brief/,
   /Project Authors|is the project bar|Tell us about the project/,
-  /\bproject root\b|project of our Vercel team/,
+  /\bproject root\b|project of our Vercel team|project-name prefix/,
   /Gravity_Projects|tonys-projects/,
 ];
 
@@ -32,6 +32,7 @@ const SKIP_FILES = [
   /^tests\/setup\/integration-global\.ts$/, // Vitest's TestProject
   /^tests\/tools\/deploy\.test\.ts$/, // a Supabase project id
   /^tests\/fixtures\/spec\//, // sample site copy (a design studio's projects)
+  /^src\/app\/\(site\)\/dev\/site\/variants\.ts$/, // sample site copy
   /^tools\/deploy\//, // a Supabase project id
   /^supabase\/seed\.sql$/, // "the hosted\n-- project"
   /^supabase\/migrations/,
