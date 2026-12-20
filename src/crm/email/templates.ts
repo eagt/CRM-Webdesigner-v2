@@ -27,7 +27,11 @@ export interface NotificationContext {
   kind: NotificationKind;
   brand: EmailBrand;
   projectName: string;
-  /** Who acted, as a role word ("your agency", "the client"), never a name. */
+  /** The site the review is about, as the portal shows it ("Site 1"). */
+  siteLabel: string;
+  /** The version the review is about. */
+  version: number;
+  /** Who acted by name: the agency's name, or the client's company name. */
   actorLabel: string;
   /** The page to open, or `null` when the app's address is not configured. */
   link: string | null;
@@ -86,27 +90,27 @@ const WORDS: Record<
   { subject: string; heading: string; line: string; button: string }
 > = {
   review_requested: {
-    subject: "Please review",
+    subject: "Version {v} review requested",
     heading: "A review is waiting for you",
-    line: "{actor} asked you to review the latest version of {project}.",
+    line: "{actor} has sent you a review request for {site} (Version {v}){of}.",
     button: "Open the review",
   },
   comment_added: {
-    subject: "New comment",
+    subject: "Version {v} has a new comment",
     heading: "There is a new comment",
-    line: "{actor} left a comment on {project}.",
+    line: "{actor} left a comment on {site} (Version {v}){of}.",
     button: "Read the comment",
   },
   review_approved: {
-    subject: "Changes approved",
+    subject: "Version {v} approved",
     heading: "The changes were approved",
-    line: "{actor} approved the latest version of {project}.",
+    line: "{actor} approved {site} (Version {v}){of}.",
     button: "Open the project",
   },
   changes_requested: {
-    subject: "Changes requested",
+    subject: "Version {v} changes requested",
     heading: "Changes were requested",
-    line: "{actor} asked for changes to {project}.",
+    line: "{actor} has sent changes for {site} (Version {v}){of}, for your review and implementation.",
     button: "See what is asked",
   },
 };
@@ -120,10 +124,25 @@ export function renderNotification(
   const agency = singleLine(context.brand.agencyName);
   const project = singleLine(context.projectName);
   const actor = singleLine(context.actorLabel);
+  const site = singleLine(context.siteLabel);
+  const version = String(context.version);
+  // When the client is named by its company, do not say the company twice.
+  const of = actor === project ? "" : ` of ${project}`;
+  // One pass, so a name that looks like a placeholder is never filled in again.
+  const fill = (template: string, escape: (text: string) => string) =>
+    template.replace(/\{(actor|site|v|of)\}/g, (_, key: string) =>
+      escape(
+        key === "actor"
+          ? actor
+          : key === "site"
+            ? site
+            : key === "v"
+              ? version
+              : of,
+      ),
+    );
   const sentence = (escape: (text: string) => string) =>
-    words.line
-      .replace("{actor}", escape(actor))
-      .replace("{project}", escape(project));
+    fill(words.line, escape);
   const link = safeUrl(context.link);
   const logo = safeUrl(context.brand.logoUrl);
   const support = context.brand.supportEmail;
@@ -132,7 +151,9 @@ export function renderNotification(
     : null;
 
   const subject = shorten(
-    singleLine(`${words.subject}: ${project} (${agency})`),
+    singleLine(
+      `${fill(words.subject, (text) => text)}: ${project}, ${site} (${agency})`,
+    ),
     200,
   );
 

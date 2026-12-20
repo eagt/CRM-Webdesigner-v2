@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { devPreviewsEnabled } from "@/app/dev-previews";
 import { loadFixture } from "@/app/(site)/dev/site/fixtures";
 import authStyles from "@/crm/auth/auth.module.css";
+import portalStyles from "@/crm/portal/portal.module.css";
 import { ProjectList } from "@/crm/portal/ProjectList";
 import { ProjectScreen } from "@/crm/portal/ProjectScreen";
 import type { ProjectViewOutcome } from "@/crm/portal/projects";
@@ -22,6 +23,14 @@ import { readSectionCss } from "@/renderer/section-css";
  * and no session is needed. It exists only when `ENABLE_DEV_PREVIEWS=true`;
  * otherwise every address here is a 404 and nothing is prerendered.
  */
+/**
+ * A blocking route on purpose: the state in the address decides whether the
+ * page exists at all (404 when previews are off), so the status must be known
+ * before anything streams. Next's "instant navigation" check would otherwise
+ * ask for a Suspense boundary around `params`.
+ */
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Portal preview | Webdesigner CRM",
   robots: { index: false, follow: false },
@@ -81,7 +90,10 @@ export default async function PortalPreviewPage({
   if (!devPreviewsEnabled() || !isState(state)) notFound();
   if (state === "list" || state === "list-empty") {
     return (
-      <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+      <main
+        id="main"
+        className={`${authStyles.page} ${portalStyles.projectPage}`}
+      >
         <h1 className={authStyles.title}>{PORTAL.listTitle}</h1>
         <p className={authStyles.intro}>{PORTAL.listIntro}</p>
         <ProjectList
@@ -109,11 +121,18 @@ export default async function PortalPreviewPage({
       "state-changes": "changes_requested",
     } as const;
     return (
-      <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+      <main
+        id="main"
+        className={`${authStyles.page} ${portalStyles.projectPage}`}
+      >
         <h1 className={authStyles.title}>Fennel &amp; Flour Bakery</h1>
         <ReviewStatePreview
           state={kind[state as keyof typeof kind]}
-          canRequest={state !== "state-none-client"}
+          // The buttons to decide a review are the client's, so those previews are the client's view.
+          canRequest={
+            state !== "state-none-client" &&
+            !state.startsWith("state-requested")
+          }
           failing={state === "state-requested-failed"}
         />
       </main>
@@ -121,7 +140,10 @@ export default async function PortalPreviewPage({
   }
   if (state === "notes" || state === "notes-failed") {
     return (
-      <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+      <main
+        id="main"
+        className={`${authStyles.page} ${portalStyles.projectPage}`}
+      >
         <h1 className={authStyles.title}>Fennel &amp; Flour Bakery</h1>
         <NotesPreview failing={state === "notes-failed"} />
       </main>
@@ -131,7 +153,10 @@ export default async function PortalPreviewPage({
     const spec = loadFixture("valid-studio");
     if (!spec) throw new Error("The valid-studio fixture is missing");
     return (
-      <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+      <main
+        id="main"
+        className={`${authStyles.page} ${portalStyles.projectPage}`}
+      >
         <h1 className={authStyles.title}>Fennel &amp; Flour Bakery</h1>
         <ReviewPreview
           spec={spec}
@@ -143,7 +168,10 @@ export default async function PortalPreviewPage({
   }
   const outcome = outcomeFor(state);
   return (
-    <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+    <main
+      id="main"
+      className={`${authStyles.page} ${portalStyles.projectPage}`}
+    >
       {outcome.ok ? null : (
         <h1 className={authStyles.title}>{PORTAL.listTitle}</h1>
       )}

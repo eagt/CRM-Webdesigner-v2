@@ -15,6 +15,8 @@ const base: NotificationContext = {
   },
   projectName: "Bakery site",
   actorLabel: "Acme Studio",
+  siteLabel: "Site 1",
+  version: 4,
   link: "https://app.example.test/projects/abc",
   excerpt: null,
 };
@@ -24,6 +26,45 @@ const kinds: NotificationKind[] = [
   "review_approved",
   "changes_requested",
 ];
+
+describe("renderNotification: who, which site, which version", () => {
+  it("a review request names the agency, the site and the version", () => {
+    const out = renderNotification({ ...base, kind: "review_requested" });
+    expect(out.subject).toBe(
+      "Version 4 review requested: Bakery site, Site 1 (Acme Studio)",
+    );
+    expect(out.text).toContain(
+      "Acme Studio has sent you a review request for Site 1 (Version 4) of Bakery site.",
+    );
+  });
+
+  it("changes sent by the client name the company, the site and the version", () => {
+    const out = renderNotification({
+      ...base,
+      kind: "changes_requested",
+      actorLabel: "Bakery site",
+    });
+    expect(out.subject).toBe(
+      "Version 4 changes requested: Bakery site, Site 1 (Acme Studio)",
+    );
+    expect(out.text).toContain(
+      "Bakery site has sent changes for Site 1 (Version 4), for your review and implementation.",
+    );
+    // The company is not said twice.
+    expect(
+      out.text.match(/Bakery site has sent changes[^\n]*/)![0],
+    ).not.toMatch(/of Bakery site/);
+  });
+
+  it.each(["comment_added", "review_approved"] as const)(
+    "%s also says the site and the version",
+    (kind) => {
+      const out = renderNotification({ ...base, kind });
+      expect(out.text).toContain("Site 1 (Version 4)");
+      expect(out.subject).toContain("Site 1");
+    },
+  );
+});
 
 describe("renderNotification", () => {
   it.each(kinds)(

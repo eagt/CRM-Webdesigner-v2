@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import authStyles from "@/crm/auth/auth.module.css";
+import portalStyles from "@/crm/portal/portal.module.css";
 import { ProjectScreen } from "@/crm/portal/ProjectScreen";
 import { loadProjectView } from "@/crm/portal/projects";
 import { PORTAL } from "@/crm/portal/strings";
@@ -140,7 +141,10 @@ export default function ProjectPage({
   searchParams,
 }: PageProps<"/projects/[projectId]">) {
   return (
-    <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+    <main
+      id="main"
+      className={`${authStyles.page} ${portalStyles.projectPage}`}
+    >
       <Suspense fallback={<p role="status">Loading…</p>}>
         <Body params={params} searchParams={searchParams} />
       </Suspense>

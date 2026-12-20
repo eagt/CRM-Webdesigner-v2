@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition, useCallback } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import authStyles from "../auth/auth.module.css";
 import type { AddOutcome, CommentThread, ResolveOutcome } from "./comments";
+import type { ReviewMode } from "../portal/review-modes";
 import { MAX_COMMENT_LENGTH } from "./comments-limits";
+import { CardHead } from "./CardHead";
 import { REVIEW, ROLE_LABEL } from "./strings";
-import { FormMessage, type FormMessageState } from "./FormMessage";
+import { FormMessage, useFormMessage } from "./FormMessage";
 import styles from "./review.module.css";
 
 export interface SectionChoice {
@@ -31,14 +33,21 @@ export interface CommentsPanelProps {
   sections: SectionChoice[];
   viewerId: string;
   actions: ReviewActions;
-  selectedSectionId: string | null;
-  point: { x: number; y: number } | null;
-  onSelectSection: (sectionId: string | null) => void;
-  onClearPoint: () => void;
+  /** Check UI shows the whole-site button; Check Functionality does not (X.25 Part B). */
+  mode?: ReviewMode;
+  /** Open the box for a comment about the whole site. */
+  onWholeSite?: () => void;
   /** Open the thread's place on the page. */
   onShow: (thread: CommentThread) => void;
   /** Pin numbers of the open threads that have a point, by thread id. */
   pinNumbers: ReadonlyMap<string, number>;
+  /** The comment opened from the page (a click on its number): marked and brought into view. */
+  openThreadId?: string | null;
+  /**
+   * Bring the opened card into view (default). Off after Show on the Page:
+   * the page has just been scrolled up to the place, and must stay there.
+   */
+  scrollOpenCard?: boolean;
 }
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
@@ -57,24 +66,17 @@ function who(
   return authorId === viewerId ? `${label} (${REVIEW.you})` : label;
 }
 
-/** The comment form and the threads (P6.2). */
+/** The threads (P6.2). Writing a comment is the box beside the preview (`CommentBox`). */
 export function CommentsPanel(props: CommentsPanelProps) {
   const {
     projectId,
-    siteId,
     shownVersion,
     threads,
     sections,
     viewerId,
     actions,
-    selectedSectionId,
-    point,
+    mode = "ui",
   } = props;
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [body, setBody] = useState("");
-  const [message, setMessage] = useState<FormMessageState | null>(null);
-  const closeMessage = useCallback(() => setMessage(null), []);
   const ids = useId();
 
   const sectionLabel = (thread: CommentThread): string => {
@@ -85,99 +87,26 @@ export function CommentsPanel(props: CommentsPanelProps) {
     );
   };
 
-  function send(event: React.FormEvent) {
-    event.preventDefault();
-    start(async () => {
-      const out = await actions.add({
-        projectId,
-        siteId,
-        version: shownVersion,
-        sectionId: selectedSectionId,
-        point: selectedSectionId ? point : null,
-        body,
-      });
-      if (out.ok) {
-        setBody("");
-        props.onClearPoint();
-        setMessage({ kind: "status", text: REVIEW.sent, id: Date.now() });
-        router.refresh();
-      } else {
-        setMessage({
-          kind: "error",
-          text: REVIEW.failure[out.code],
-          id: Date.now(),
-        });
-      }
-    });
-  }
-
   const open = threads.filter((t) => t.resolvedAt === null);
   const done = threads.filter((t) => t.resolvedAt !== null);
 
   return (
     <section aria-labelledby={`${ids}-h`} className={styles.panel}>
-      <h2 id={`${ids}-h`} className={styles.heading}>
-        {REVIEW.heading}
-      </h2>
-      <p className={authStyles.hint}>{REVIEW.intro}</p>
-      <form onSubmit={send} className={authStyles.form}>
-        <div className={authStyles.field}>
-          <label htmlFor={`${ids}-about`} className={authStyles.label}>
-            {REVIEW.aboutLabel}
-          </label>
-          <select
-            id={`${ids}-about`}
-            className={authStyles.control}
-            value={selectedSectionId ?? ""}
-            onChange={(e) => props.onSelectSection(e.target.value || null)}
+      <div className={styles.panelHead}>
+        <h2 id={`${ids}-h`} className={styles.heading}>
+          {REVIEW.heading}
+        </h2>
+        {mode === "ui" && props.onWholeSite ? (
+          <button
+            type="button"
+            className={authStyles.secondaryButton}
+            onClick={props.onWholeSite}
           >
-            <option value="">{REVIEW.wholeSite}</option>
-            {sections.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        {point && selectedSectionId ? (
-          <p className={styles.pinNote}>
-            {REVIEW.pinned}{" "}
-            <button
-              type="button"
-              className={styles.textButton}
-              onClick={props.onClearPoint}
-            >
-              {REVIEW.removePin}
-            </button>
-          </p>
+            {REVIEW.wholeSiteButton}
+          </button>
         ) : null}
-        <div className={authStyles.field}>
-          <label htmlFor={`${ids}-body`} className={authStyles.label}>
-            {REVIEW.bodyLabel}
-          </label>
-          <textarea
-            id={`${ids}-body`}
-            className={authStyles.control}
-            rows={4}
-            maxLength={MAX_COMMENT_LENGTH}
-            required
-            value={body}
-            aria-describedby={`${ids}-hint`}
-            onChange={(e) => setBody(e.target.value)}
-          />
-          <p id={`${ids}-hint`} className={authStyles.hint}>
-            {REVIEW.bodyHint(MAX_COMMENT_LENGTH)}
-          </p>
-        </div>
-        <button
-          type="submit"
-          className={authStyles.primaryButton}
-          disabled={pending || body.trim() === ""}
-        >
-          {pending ? REVIEW.sending : REVIEW.send}
-        </button>
-      </form>
-      <FormMessage message={message} onClose={closeMessage} />
+      </div>
+      <p className={authStyles.hint}>{REVIEW.intro}</p>
 
       {threads.length === 0 ? (
         <p className={authStyles.hint}>{REVIEW.noComments}</p>
@@ -195,6 +124,8 @@ export function CommentsPanel(props: CommentsPanelProps) {
                 shownVersion={shownVersion}
                 place={sectionLabel(thread)}
                 pin={props.pinNumbers.get(thread.id)}
+                isOpen={props.openThreadId === thread.id}
+                scrollOpen={props.scrollOpenCard ?? true}
                 actions={actions}
                 onShow={props.onShow}
                 canShow={
@@ -240,6 +171,8 @@ function Thread({
   actions,
   onShow,
   canShow,
+  isOpen = false,
+  scrollOpen = true,
 }: {
   thread: CommentThread;
   viewerId: string;
@@ -250,42 +183,58 @@ function Thread({
   actions: ReviewActions;
   onShow: (thread: CommentThread) => void;
   canShow: boolean;
+  isOpen?: boolean;
+  scrollOpen?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [reply, setReply] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const { message, show, close } = useFormMessage();
   const id = useId();
   const isResolved = thread.resolvedAt !== null;
+  const card = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (isOpen && scrollOpen) {
+      card.current?.scrollIntoView({ block: "nearest" });
+    }
+    // Only a change of the open card moves the page, not the flag alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   function run(job: () => Promise<{ ok: boolean; code?: string }>) {
     start(async () => {
       const out = await job();
       if (out.ok) {
-        setError(null);
+        close();
         setReply("");
         router.refresh();
       } else {
         const code = (out.code ?? "failed") as keyof typeof REVIEW.failure;
-        setError(REVIEW.failure[code] ?? REVIEW.failure.failed);
+        show("error", REVIEW.failure[code] ?? REVIEW.failure.failed);
       }
     });
   }
 
   return (
-    <li className={styles.thread} data-resolved={isResolved || undefined}>
-      <p className={styles.meta}>
-        <strong>{who(thread.authorId, thread.authorRole, viewerId)}</strong>
-        {" · "}
-        <time dateTime={thread.createdAt}>{when(thread.createdAt)}</time>
-      </p>
+    <li
+      ref={card}
+      className={styles.thread}
+      data-resolved={isResolved || undefined}
+      aria-current={isOpen ? "true" : undefined}
+    >
+      <CardHead
+        createdAt={thread.createdAt}
+        version={thread.version}
+        label={REVIEW.cardLabel.comment}
+        who={who(thread.authorId, thread.authorRole, viewerId)}
+      />
       <p className={styles.place}>
         {pin !== undefined ? <span>{REVIEW.pin(pin)}: </span> : null}
         {place}
-        {thread.version !== shownVersion
-          ? ` (${REVIEW.onVersion(thread.version)})`
-          : ""}
       </p>
+      {thread.quote ? (
+        <blockquote className={styles.quote}>“{thread.quote}”</blockquote>
+      ) : null}
       <p className={styles.body}>{thread.body}</p>
       {thread.replies.length > 0 ? (
         <ul
@@ -294,11 +243,11 @@ function Thread({
         >
           {thread.replies.map((r) => (
             <li key={r.id}>
-              <p className={styles.meta}>
-                <strong>{who(r.authorId, r.authorRole, viewerId)}</strong>
-                {" · "}
-                <time dateTime={r.createdAt}>{when(r.createdAt)}</time>
-              </p>
+              <CardHead
+                createdAt={r.createdAt}
+                label={REVIEW.cardLabel.reply}
+                who={who(r.authorId, r.authorRole, viewerId)}
+              />
               <p className={styles.body}>{r.body}</p>
             </li>
           ))}
@@ -376,11 +325,7 @@ function Thread({
           </button>
         </form>
       </details>
-      {error ? (
-        <p role="alert" className={authStyles.error}>
-          {error}
-        </p>
-      ) : null}
+      <FormMessage message={message} onClose={close} />
     </li>
   );
 }

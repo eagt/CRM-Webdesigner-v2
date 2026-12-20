@@ -32,9 +32,11 @@ export async function SignedInShell({ children }: { children: ReactNode }) {
           <Link href="/account" className={styles.link}>
             Account
           </Link>
-          <Link href="/projects" className={styles.link}>
-            Companies
-          </Link>
+          {membership?.role === "client" ? null : (
+            <Link href="/projects" className={styles.link}>
+              Companies
+            </Link>
+          )}
           {membership?.role === "admin" ? (
             <>
               <Link href="/admin" className={styles.link}>

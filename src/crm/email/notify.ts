@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import type { Role } from "../auth/membership";
+import { listSites } from "../archive";
 import { getOrganisationSettings } from "../organisation-settings-repository";
 import { drainOutbox, enqueueEmail } from "./outbox";
 import { senderFromEnv } from "./registry";
@@ -52,6 +53,8 @@ interface Loaded {
   kind: NotificationKind;
   organisationId: string;
   projectId: string;
+  siteId: string;
+  version: number;
   actorId: string;
   excerpt: string | null;
 }
@@ -63,7 +66,9 @@ async function load(
   if (source.type === "review_event") {
     const { data } = await db
       .from("review_events")
-      .select("kind, organisation_id, project_id, actor_id, note")
+      .select(
+        "kind, organisation_id, project_id, site_id, version, actor_id, note",
+      )
       .eq("id", source.id)
       .maybeSingle();
     if (!data) return null;
@@ -77,13 +82,15 @@ async function load(
       kind,
       organisationId: data.organisation_id,
       projectId: data.project_id,
+      siteId: data.site_id,
+      version: data.version,
       actorId: data.actor_id,
       excerpt: data.note,
     };
   }
   const { data } = await db
     .from("review_comments")
-    .select("organisation_id, project_id, author_id, body")
+    .select("organisation_id, project_id, site_id, version, author_id, body")
     .eq("id", source.id)
     .maybeSingle();
   if (!data) return null;
@@ -91,6 +98,8 @@ async function load(
     kind: "comment_added",
     organisationId: data.organisation_id,
     projectId: data.project_id,
+    siteId: data.site_id,
+    version: data.version,
     actorId: data.author_id,
     excerpt: data.body,
   };
@@ -155,7 +164,7 @@ export async function notify(
     const loaded = await load(db, source);
     if (!loaded) return { status: "skipped", reason: "not_found" };
 
-    const [settings, project, people] = await Promise.all([
+    const [settings, project, people, sites] = await Promise.all([
       getOrganisationSettings(db, loaded.organisationId),
       db
         .from("projects")
@@ -164,6 +173,10 @@ export async function notify(
         .eq("organisation_id", loaded.organisationId)
         .maybeSingle(),
       peopleOnProject(db, loaded.organisationId, loaded.projectId),
+      listSites(db, {
+        organisationId: loaded.organisationId,
+        projectId: loaded.projectId,
+      }),
     ]);
     if (!settings.emailSenderAddress) {
       return { status: "skipped", reason: "not_configured" };
@@ -190,7 +203,16 @@ export async function notify(
       kind: loaded.kind,
       brand,
       projectName: project.data.name,
-      actorLabel: actorIsClient ? "The client" : settings.agencyName,
+      // Sites have no name; the portal shows them as Site 1, Site 2, oldest first.
+      siteLabel: `Site ${
+        Math.max(
+          sites.findIndex((s) => s.id === loaded.siteId),
+          0,
+        ) + 1
+      }`,
+      version: loaded.version,
+      // The client is named by its company, the agency by its name.
+      actorLabel: actorIsClient ? project.data.name : settings.agencyName,
       link: projectLink(env, loaded.projectId),
       excerpt: loaded.excerpt,
     });

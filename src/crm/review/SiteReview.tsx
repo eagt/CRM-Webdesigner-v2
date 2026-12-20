@@ -1,13 +1,22 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { sectionEntries } from "@/editor/outline";
 import type { SiteSpec } from "@/spec";
 import { renderPortalDocument } from "../portal/preview-document";
+import type { ReviewMode } from "../portal/review-modes";
 import type { Pin } from "../portal/preview-dom";
+import { CHOOSE_WIDTH, placeBox } from "./box-place";
+import type { Anchor, Reveal } from "../portal/PortalPreview";
 import { SitePreview, type PreviewPage } from "../portal/SitePreview";
+import authStyles from "../auth/auth.module.css";
 import type { CommentThread } from "./comments";
+import { MAX_QUOTE_LENGTH, SITE_HEADER_ID } from "./comments-limits";
+import { REVIEW } from "./strings";
+import { FormMessage, useFormMessage } from "./FormMessage";
+import styles from "./review.module.css";
+import { CommentBox } from "./CommentBox";
 import {
   CommentsPanel,
   type ReviewActions,
@@ -27,36 +36,76 @@ export interface SiteReviewProps {
   actions: ReviewActions;
 }
 
+/** Where a comment goes: a section (and a point on it, or words), or nothing (the whole site). */
+interface Target {
+  sectionId: string | null;
+  point: { x: number; y: number } | null;
+  quote: string | null;
+  /** What was clicked, for the box's heading. */
+  what: string | null;
+  /**
+   * `choose`: words were highlighted (or a picture clicked), and Comment and Delete This are offered;
+   * `write`: the comment box is open; `none`: only the section is outlined.
+   */
+  stage: "choose" | "write" | "none";
+  /** Where the box or the two buttons go, from the top left of the preview area. */
+  place: { left: number; top: number } | null;
+}
+
+const NO_TARGET = { point: null, quote: null, what: null, place: null };
+
 /** Every section of the site, named so a person can tell two of a kind apart. */
 function sectionChoices(spec: SiteSpec): SectionChoice[] {
-  return spec.pages.flatMap((page) =>
-    sectionEntries(spec, page.id)
-      .filter((entry) => entry.visible && entry.drawn)
-      .map((entry) => ({
-        id: entry.id,
-        pageSlug: page.slug,
-        label: `${page.title || "Home"}: ${entry.label}${
-          entry.hint ? `, “${entry.hint}”` : ""
-        }`,
-      })),
-  );
+  const header: SectionChoice = {
+    id: SITE_HEADER_ID,
+    pageSlug: "",
+    label: REVIEW.headerLabel,
+  };
+  return [
+    header,
+    ...spec.pages.flatMap((page) =>
+      sectionEntries(spec, page.id)
+        .filter((entry) => entry.visible && entry.drawn)
+        .map((entry) => ({
+          id: entry.id,
+          pageSlug: page.slug,
+          label: `${page.title || "Home"}: ${entry.label}${
+            entry.hint ? `, “${entry.hint}”` : ""
+          }`,
+        })),
+    ),
+  ];
 }
 
 /**
- * The preview and the comments, sharing one choice of section: clicking the
- * page chooses a section (and a point on it), choosing a section in the form
- * outlines it on the page.
+ * The preview and the comments, sharing one choice of place (X.25 Part B).
+ * Check UI (the default): a click is a comment, Mark Up underlines words;
+ * Check Functionality: the preview works like the site, and no comment box
+ * shows. A phone shows the comment box as a sheet at the bottom, after a tap.
  */
 export function SiteReview(props: SiteReviewProps) {
   const router = useRouter();
-  const [selected, setSelected] = useState<string | null>(null);
-  const [point, setPoint] = useState<{ x: number; y: number } | null>(null);
+  const [mode, setMode] = useState<ReviewMode>("ui");
+  const [target, setTarget] = useState<Target | null>(null);
+  const {
+    message: notice,
+    show: showMessage,
+    close: closeMessage,
+  } = useFormMessage();
+  const [deleting, setDeleting] = useState(false);
+  /** The comment a click on a number (or on underlined words) opened. */
+  const [openThreadId, setOpenThreadId] = useState<string | null>(null);
+  /** "Show on the Page": where to go in the preview. */
+  const [scrollCard, setScrollCard] = useState(true);
+  const [reveal, setReveal] = useState<Reveal | null>(null);
+  const area = useRef<HTMLDivElement>(null);
   const sections = useMemo(() => sectionChoices(props.spec), [props.spec]);
   const shownSlug = renderPortalDocument(
     props.spec,
     props.slug,
     props.sectionCss,
   ).slug;
+  const selected = target?.sectionId ?? null;
 
   // Numbers run through the open threads that have a point, in order.
   const numbered = props.threads.filter(
@@ -64,28 +113,225 @@ export function SiteReview(props: SiteReviewProps) {
   );
   const pinNumbers = new Map(numbered.map((t, i) => [t.id, i + 1]));
   const pins: Pin[] = numbered
-    .filter((t) => t.pageSlug === shownSlug)
+    .filter((t) => t.sectionId === SITE_HEADER_ID || t.pageSlug === shownSlug)
     .map((t) => ({
       number: pinNumbers.get(t.id)!,
       sectionId: t.sectionId!,
       x: t.point!.x,
       y: t.point!.y,
+      quote: t.quote,
+      active: t.id === openThreadId,
     }));
 
+  /** Beside where something happened in the frame, kept inside the preview area. */
+  function placeAt(anchor?: Anchor, width?: number): Target["place"] {
+    const box = area.current;
+    const frame = box?.querySelector("iframe");
+    if (!box || !frame || !anchor) return null;
+    const a = box.getBoundingClientRect();
+    const f = frame.getBoundingClientRect();
+    return placeBox(
+      anchor,
+      { left: f.left - a.left, top: f.top - a.top, bottom: f.bottom - a.top },
+      { width: a.width },
+      width,
+    );
+  }
+
+  function chooseMode(next: ReviewMode) {
+    setMode(next);
+    closeMessage();
+    setTarget(null);
+  }
+
+  function close() {
+    setTarget(null);
+  }
+
+  /** Delete This: a comment goes at once, with the words quoted (or about the picture). */
+  async function deleteThis() {
+    if (!target?.sectionId || deleting) return;
+    if (!target.quote && !target.what) return;
+    setDeleting(true);
+    const out = await props.actions.add({
+      projectId: props.projectId,
+      siteId: props.siteId,
+      version: props.shownVersion,
+      sectionId: target.sectionId,
+      point: target.point,
+      ...(target.quote ? { quote: target.quote } : {}),
+      body: target.quote
+        ? REVIEW.selection.deleteBody
+        : REVIEW.selection.deletePictureBody,
+    });
+    setDeleting(false);
+    setTarget(null);
+    if (out.ok) {
+      showMessage("status", REVIEW.selection.deleteSent);
+      router.refresh();
+    } else {
+      showMessage("error", REVIEW.failure[out.code]);
+    }
+  }
+
+  const title = target?.what
+    ? REVIEW.commentOn(target.what)
+    : target?.sectionId
+      ? REVIEW.commentOn(
+          sections.find((s) => s.id === target.sectionId)?.label ??
+            REVIEW.sectionGone,
+        )
+      : REVIEW.box.sectionTitle;
+
   return (
-    <>
-      <SitePreview
-        spec={props.spec}
-        slug={props.slug}
-        pages={props.pages}
-        sectionCss={props.sectionCss}
-        selectedSectionId={selected}
-        onSelectSection={(sectionId, where) => {
-          setSelected(sectionId);
-          setPoint(where);
-        }}
-        pins={pins}
-      />
+    <div className={styles.reviewLayout}>
+      <div className={styles.previewColumn}>
+        <fieldset className={styles.modes}>
+          <legend className={styles.modesLegend}>{REVIEW.modes.legend}</legend>
+          <label className={styles.mode}>
+            <input
+              type="radio"
+              name={`${props.siteId}-mode`}
+              value="ui"
+              checked={mode === "ui"}
+              onChange={() => chooseMode("ui")}
+            />
+            <span>
+              <strong>{REVIEW.modes.ui}</strong>
+              <span className={styles.modeHint}>{REVIEW.modes.uiHint}</span>
+            </span>
+          </label>
+          <label className={styles.mode}>
+            <input
+              type="radio"
+              name={`${props.siteId}-mode`}
+              value="function"
+              checked={mode === "function"}
+              onChange={() => chooseMode("function")}
+            />
+            <span>
+              <strong>{REVIEW.modes.functionality}</strong>
+              <span className={styles.modeHint}>
+                {REVIEW.modes.functionalityHint}
+              </span>
+            </span>
+          </label>
+        </fieldset>
+        <FormMessage message={notice} onClose={closeMessage} />
+        <div className={styles.previewArea} data-preview-area ref={area}>
+          <SitePreview
+            spec={props.spec}
+            slug={props.slug}
+            pages={props.pages}
+            sectionCss={props.sectionCss}
+            mode={mode}
+            markup={mode === "ui"}
+            selectedSectionId={selected}
+            reveal={reveal}
+            // A plain click opens nothing (owner, 2026-12-19): words are
+            // highlighted, or a section is chosen with the button on the right.
+            // The exception is a picture (owner, 2026-12-19): it has no words,
+            // so a click on it offers the same two buttons.
+            onSelectSection={(sectionId, where, what, anchor) => {
+              if (!what?.startsWith("Picture")) return;
+              closeMessage();
+              setTarget({
+                sectionId,
+                point: where,
+                quote: null,
+                what,
+                stage: "choose",
+                place: placeAt(anchor, CHOOSE_WIDTH),
+              });
+            }}
+            onQuote={(sectionId, where, quote, anchor) => {
+              closeMessage();
+              setTarget({
+                sectionId,
+                point: where,
+                quote,
+                what: null,
+                stage: "choose",
+                place: placeAt(anchor, CHOOSE_WIDTH),
+              });
+            }}
+            onPress={() => setTarget((t) => (t?.stage === "choose" ? null : t))}
+            onFormSent={() => showMessage("warning", REVIEW.modes.notSent)}
+            onQuoteRefused={() =>
+              showMessage(
+                "warning",
+                REVIEW.modes.quoteTooLong(MAX_QUOTE_LENGTH),
+              )
+            }
+            onOpenPin={(number) => {
+              const id = numbered.find(
+                (t) => pinNumbers.get(t.id) === number,
+              )?.id;
+              if (id) {
+                setScrollCard(true);
+                setOpenThreadId(id);
+              }
+            }}
+            quoting={target?.quote != null}
+            pins={pins}
+          />
+          {mode === "ui" && target?.stage === "choose" ? (
+            <div
+              role="group"
+              aria-label={REVIEW.selection.legend}
+              className={`${styles.floating} ${styles.choose}`}
+              data-actions
+              style={boxPosition(target.place)}
+            >
+              <div className={styles.chooseActions}>
+                <button
+                  type="button"
+                  className={authStyles.primaryButton}
+                  onClick={() =>
+                    setTarget((t) => (t ? { ...t, stage: "write" } : t))
+                  }
+                >
+                  {REVIEW.selection.comment}
+                </button>
+                <button
+                  type="button"
+                  className={authStyles.secondaryButton}
+                  disabled={deleting}
+                  onClick={deleteThis}
+                >
+                  {REVIEW.selection.deleteThis}
+                </button>
+              </div>
+            </div>
+          ) : null}
+          {mode === "ui" && target?.stage === "write" ? (
+            <CommentBox
+              key={`${target.sectionId}-${target.quote}-${target.point?.x}-${target.point?.y}`}
+              title={title}
+              place={{
+                sectionId: target.sectionId,
+                point: target.point,
+                quote: target.quote,
+              }}
+              projectId={props.projectId}
+              siteId={props.siteId}
+              shownVersion={props.shownVersion}
+              actions={props.actions}
+              position={target.place}
+              choices={
+                target.quote === null && target.sectionId === null
+                  ? sections.map((c) => ({ id: c.id, label: c.label }))
+                  : undefined
+              }
+              onSent={() => {
+                close();
+                showMessage("status", REVIEW.sent);
+              }}
+              onCancel={close}
+            />
+          ) : null}
+        </div>
+      </div>
       <CommentsPanel
         projectId={props.projectId}
         siteId={props.siteId}
@@ -94,23 +340,48 @@ export function SiteReview(props: SiteReviewProps) {
         sections={sections}
         viewerId={props.viewerId}
         actions={props.actions}
-        selectedSectionId={selected}
-        point={point}
+        mode={mode}
         pinNumbers={pinNumbers}
-        onSelectSection={(id) => {
-          setSelected(id);
-          setPoint(null);
+        openThreadId={openThreadId}
+        scrollOpenCard={scrollCard}
+        onWholeSite={() => {
+          closeMessage();
+          setTarget({
+            sectionId: null,
+            ...NO_TARGET,
+            stage: "write",
+            // At the top left of the frame, so the page links stay uncovered.
+            place: placeAt({ x: 12, y: 4 }),
+          });
         }}
-        onClearPoint={() => setPoint(null)}
         onShow={(thread) => {
           const page = props.pages.find((p) => p.slug === thread.pageSlug);
           if (page && page.slug !== shownSlug) {
             router.replace(page.href, { scroll: false });
           }
-          setSelected(thread.sectionId);
-          setPoint(null);
+          setScrollCard(false);
+          setOpenThreadId(thread.id);
+          setReveal((r) => ({
+            key: (r?.key ?? 0) + 1,
+            number: pinNumbers.get(thread.id) ?? null,
+            sectionId: thread.sectionId,
+          }));
+          setTarget({
+            sectionId: thread.sectionId,
+            ...NO_TARGET,
+            stage: "none",
+          });
         }}
       />
-    </>
+    </div>
   );
+}
+
+function boxPosition(place: Target["place"]): React.CSSProperties | undefined {
+  return place
+    ? ({
+        "--box-left": `${place.left}px`,
+        "--box-top": `${place.top}px`,
+      } as React.CSSProperties)
+    : undefined;
 }

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FeedPanel } from "@/crm/review/FeedPanel";
 import type { FeedItem } from "@/crm/review/feed";
@@ -42,17 +42,69 @@ describe("FeedPanel", () => {
         ]}
       />,
     );
+    fireEvent.click(
+      screen.getByRole("button", { name: "See Activity History" }),
+    );
     const rows = screen.getAllByRole("listitem");
-    expect(within(rows[0]).getByText("Team member (you)")).toBeTruthy();
-    expect(rows[0].textContent).toContain("approved the site · version 2");
-    expect(within(rows[1]).getByText("Client")).toBeTruthy();
+    expect(rows[0].textContent).toContain("Team member (you)");
+    expect(rows[0].textContent).toContain("Version 2");
+    expect(rows[0].textContent).toContain("Approved the site");
+    expect(rows[1].textContent).toContain("Client");
     expect(screen.getByText("We close on Mondays")).toBeTruthy();
-    expect(within(rows[2]).getByText("Someone")).toBeTruthy();
+    expect(rows[2].textContent).toContain("Someone");
     await expectNoA11yViolations(container);
+  });
+
+  it("hides the history until the button is pressed, and the button can hide it again", () => {
+    render(<FeedPanel viewerId={ME} items={[item()]} />);
+    expect(screen.queryByText("We close on Mondays")).toBeNull();
+    const button = screen.getByRole("button", { name: "See Activity History" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(button);
+    expect(screen.getByText("We close on Mondays")).toBeTruthy();
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(button);
+    expect(screen.queryByText("We close on Mondays")).toBeNull();
+  });
+
+  it("each card has three lines: the day and version; what and who; the text", () => {
+    render(
+      <FeedPanel
+        viewerId={ME}
+        items={[
+          item({
+            kind: "comment",
+            version: 4,
+            createdAt: "2026-12-19T19:15:00Z",
+          }),
+        ]}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "See Activity History" }),
+    );
+    const lines = Array.from(
+      screen.getByRole("listitem").querySelectorAll("p"),
+    ).map((p) => p.textContent);
+    expect(lines).toEqual([
+      "19 Dec 2026 · Version 4",
+      "Commented: Client",
+      "We close on Mondays",
+    ]);
+  });
+
+  it("says the list is the changes made to the project, newest first", () => {
+    render(<FeedPanel viewerId={ME} items={[item()]} />);
+    expect(
+      screen.getByText("Changes made to this project, newest first."),
+    ).toBeTruthy();
   });
 
   it("says plainly when nothing has happened", () => {
     render(<FeedPanel viewerId={ME} items={[]} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "See Activity History" }),
+    );
     expect(screen.getByText("Nothing has happened yet.")).toBeTruthy();
   });
 });

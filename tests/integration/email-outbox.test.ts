@@ -295,7 +295,7 @@ describe("who is told", () => {
       from_name: "Acme Team",
       from_address: "hello@acme.test",
     });
-    expect(row.subject).toContain("New comment");
+    expect(row.subject).toContain("has a new comment");
     expect(row.html).toContain("&lt;b&gt;bigger&lt;/b&gt;");
     expect(row.html).toContain(
       `https://app.example.test/projects/${f.project}`,

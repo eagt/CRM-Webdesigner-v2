@@ -3,6 +3,11 @@
 import { useMemo } from "react";
 import { prepareMediaUploadAction } from "@/crm/media/actions";
 import { latestVersionAction } from "@/crm/latest-version-action";
+import {
+  replyToCommentAction,
+  setCommentResolvedAction,
+} from "@/crm/review/actions";
+import type { CommentThread } from "@/crm/review/comments";
 import { saveVersionAction } from "@/crm/save-version-action";
 import {
   compareVersionAction,
@@ -16,8 +21,17 @@ import type { SaveHost } from "./save-types";
 
 export interface EditorWithUploadsProps extends Omit<
   EditorShellProps,
-  "mediaHost"
+  "mediaHost" | "comments"
 > {
+  /**
+   * The open comments of the review for this site (agency only; the host never
+   * reads them for a client). The actions that resolve and reply are wired here.
+   */
+  comments?: {
+    threads: CommentThread[];
+    projectId: string;
+    shownVersion: number;
+  } | null;
   /**
    * The stored site being edited (P4.7): with it the editor can save versions
    * (a server action) and keep drafts on this device. Without it (a fixed
@@ -39,6 +53,7 @@ export function EditorWithUploads({
   maxUploadBytes,
   usedBytes,
   site,
+  comments,
   ...shell
 }: EditorWithUploadsProps) {
   const siteId = site?.siteId;
@@ -106,6 +121,17 @@ export function EditorWithUploads({
       mediaHost={mediaHost}
       saveHost={saveHost}
       fontUpload={fontUpload}
+      comments={
+        comments
+          ? {
+              ...comments,
+              actions: {
+                resolve: setCommentResolvedAction,
+                reply: replyToCommentAction,
+              },
+            }
+          : null
+      }
     />
   );
 }

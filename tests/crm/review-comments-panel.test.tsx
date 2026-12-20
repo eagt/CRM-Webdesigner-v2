@@ -34,6 +34,7 @@ const thread = (over: Partial<CommentThread> = {}): CommentThread => ({
   sectionId: "sec_hero",
   pageSlug: "",
   point: null,
+  quote: null,
   resolvedAt: null,
   resolvedByRole: null,
   replies: [],
@@ -64,10 +65,6 @@ function panel(over: Partial<CommentsPanelProps> = {}) {
     ],
     viewerId: ME,
     actions: a,
-    selectedSectionId: null,
-    point: null,
-    onSelectSection: vi.fn(),
-    onClearPoint: vi.fn(),
     onShow: vi.fn(),
     pinNumbers: new Map(),
     ...over,
@@ -76,96 +73,9 @@ function panel(over: Partial<CommentsPanelProps> = {}) {
 }
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   refresh.mockClear();
   replace.mockClear();
-});
-
-describe("the comment form", () => {
-  it("is accessible, and sends the section, the point and the version, then refreshes", async () => {
-    const { container, a } = panel({
-      selectedSectionId: "sec_hero",
-      point: { x: 0.2, y: 0.4 },
-    });
-    expect(screen.getByText(/Pinned to a point/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Your comment"), {
-      target: { value: "  Make it bigger  " },
-    });
-    await expectNoA11yViolations(container);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send Comment" }));
-    });
-    expect(a.add).toHaveBeenCalledWith({
-      projectId: PROJECT,
-      siteId: SITE,
-      version: 2,
-      sectionId: "sec_hero",
-      point: { x: 0.2, y: 0.4 },
-      body: "  Make it bigger  ",
-    });
-    expect(refresh).toHaveBeenCalled();
-    expect(screen.getByRole("status").textContent).toContain(
-      "Your comment is sent.",
-    );
-    expect(
-      (screen.getByLabelText("Your comment") as HTMLTextAreaElement).value,
-    ).toBe("");
-  });
-
-  it("sends a comment about the whole site with no section and no point", async () => {
-    const { a } = panel({ point: { x: 0.5, y: 0.5 } });
-    fireEvent.change(screen.getByLabelText("Your comment"), {
-      target: { value: "Love it" },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send Comment" }));
-    });
-    expect(a.add.mock.calls[0][0]).toMatchObject({
-      sectionId: null,
-      point: null,
-    });
-  });
-
-  it("will not send an empty comment, and choosing a section reports the choice", () => {
-    const { props } = panel();
-    expect(
-      (
-        screen.getByRole("button", {
-          name: "Send Comment",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
-    fireEvent.change(screen.getByLabelText("What is your comment about?"), {
-      target: { value: "sec_about" },
-    });
-    expect(props.onSelectSection).toHaveBeenCalledWith("sec_about");
-  });
-
-  it("says a refusal in an alert and keeps the text", async () => {
-    const a = actions();
-    a.add.mockResolvedValue({ ok: false, code: "failed" });
-    const { container } = panel({ actions: a });
-    fireEvent.change(screen.getByLabelText("Your comment"), {
-      target: { value: "Keep me" },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send Comment" }));
-    });
-    expect(screen.getByRole("alert").textContent).toMatch(/did not work/);
-    expect(
-      (screen.getByLabelText("Your comment") as HTMLTextAreaElement).value,
-    ).toBe("Keep me");
-    expect(refresh).not.toHaveBeenCalled();
-    await expectNoA11yViolations(container);
-  });
-
-  it("lets the person remove the pin", () => {
-    const { props } = panel({
-      selectedSectionId: "sec_hero",
-      point: { x: 0.2, y: 0.4 },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Remove the Pin" }));
-    expect(props.onClearPoint).toHaveBeenCalled();
-  });
 });
 
 describe("the threads", () => {
@@ -194,14 +104,14 @@ describe("the threads", () => {
       .getAllByRole("listitem")
       .filter((li) => li.className.includes("thread"));
     const first = within(items[0]);
-    expect(first.getByText("Team member (you)")).toBeTruthy();
+    expect(first.getByText("Comment")).toBeTruthy();
+    expect(first.getByText(/Team member \(you\)/)).toBeTruthy();
     expect(first.getByText(/Pin 1:/)).toBeTruthy();
     expect(first.getByText(/Top banner/)).toBeTruthy();
     expect(first.getByText("Thanks!")).toBeTruthy();
-    expect(first.queryByText(/on version/)).toBeNull(); // the version being viewed
     const second = within(items[1]);
     expect(second.getByText(/no longer on the site/)).toBeTruthy();
-    expect(second.getByText(/on version 1/)).toBeTruthy();
+    expect(second.getByText(/Version 1/)).toBeTruthy();
     expect(within(items[2]).getByText(/The whole site/)).toBeTruthy();
     await expectNoA11yViolations(container);
   });
@@ -212,6 +122,7 @@ describe("the threads", () => {
         thread(),
         thread({
           id: "c9",
+          quote: null,
           resolvedAt: "2026-11-29T12:00:00Z",
           resolvedByRole: "admin",
         }),
@@ -270,6 +181,21 @@ describe("the threads", () => {
     );
   });
 
+  it("brings an opened card into view only when asked (a click on a pin), not after Show on the Page", () => {
+    const open = thread({ id: "t1" });
+    const view = Element.prototype.scrollIntoView as ReturnType<typeof vi.fn>;
+    const first = panel({ threads: [open], openThreadId: "t1" });
+    expect(view).toHaveBeenCalledTimes(1);
+    first.unmount();
+    view.mockClear();
+    panel({
+      threads: [open],
+      openThreadId: "t1",
+      scrollOpenCard: false,
+    });
+    expect(view).not.toHaveBeenCalled();
+  });
+
   it("says plainly when there are no comments", () => {
     panel();
     expect(screen.getByText("No comments yet.")).toBeTruthy();
@@ -278,9 +204,9 @@ describe("the threads", () => {
 
 describe("SiteReview", () => {
   const studio = fixtureSpec("valid-studio");
-  const heroId = studio.pages[0].sections.find((s) => s.type === "hero")!.id;
 
-  it("offers every section of the site by name, grouped by page title", () => {
+  it("names a thread's place by page title and section", () => {
+    const sectionId = studio.pages[0].sections[0].id;
     render(
       <SiteReview
         projectId={PROJECT}
@@ -294,23 +220,65 @@ describe("SiteReview", () => {
         }))}
         sectionCss={[]}
         shownVersion={1}
-        threads={[]}
+        threads={[
+          thread({ sectionId, pageSlug: studio.pages[0].slug, version: 1 }),
+        ]}
         viewerId={ME}
         actions={actions()}
       />,
     );
-    const select = screen.getByLabelText("What is your comment about?");
-    const labels = within(select)
-      .getAllByRole("option")
-      .map((o) => o.textContent);
-    expect(labels[0]).toBe("The whole site");
-    expect(labels.some((l) => l?.includes("Top banner"))).toBe(true);
-    // Choosing a section in the form reaches the comment that is sent.
-    fireEvent.change(select, { target: { value: heroId } });
-    expect((select as HTMLSelectElement).value).toBe(heroId);
+    expect(screen.getByText(/Top banner/)).toBeTruthy();
+    expect(screen.queryByText(/no longer on the site/)).toBeNull();
   });
 
-  it("opens the page a thread is on, and chooses its section", () => {
+  it("marks the comment whose Show on the Page was pressed, and only that one", () => {
+    const onPage = studio.pages[0];
+    const sectionId = onPage.sections[0].id;
+    render(
+      <SiteReview
+        projectId={PROJECT}
+        siteId={SITE}
+        spec={studio}
+        slug=""
+        pages={studio.pages.map((p) => ({
+          slug: p.slug,
+          title: p.title,
+          href: `/projects/${PROJECT}?page=${p.slug}`,
+        }))}
+        sectionCss={[]}
+        shownVersion={1}
+        threads={[
+          thread({
+            id: "a",
+            body: "First one",
+            sectionId,
+            pageSlug: onPage.slug,
+            version: 1,
+          }),
+          thread({
+            id: "b",
+            body: "Second one",
+            sectionId,
+            pageSlug: onPage.slug,
+            version: 1,
+          }),
+        ]}
+        viewerId={ME}
+        actions={actions()}
+      />,
+    );
+    const card = (text: string) => screen.getByText(text).closest("li")!;
+    expect(card("Second one").getAttribute("aria-current")).toBeNull();
+    fireEvent.click(
+      within(card("Second one")).getByRole("button", {
+        name: "Show on the Page",
+      }),
+    );
+    expect(card("Second one").getAttribute("aria-current")).toBe("true");
+    expect(card("First one").getAttribute("aria-current")).toBeNull();
+  });
+
+  it("opens the page a thread is on", () => {
     const pages = studio.pages.map((p) => ({
       slug: p.slug,
       title: p.title,
@@ -339,12 +307,5 @@ describe("SiteReview", () => {
         scroll: false,
       },
     );
-    expect(
-      (
-        screen.getByLabelText(
-          "What is your comment about?",
-        ) as HTMLSelectElement
-      ).value,
-    ).toBe(sectionId);
   });
 });

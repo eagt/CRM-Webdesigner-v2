@@ -251,6 +251,7 @@
   .note,
   .saveBar,
   .saveArea,
+  .commentsStrip,
   .siteLinks,
   .newerNotice,
   .draftPrompt {
@@ -990,4 +991,128 @@
 
 .designMdFile::file-selector-button {
   min-height: var(--crm-target);
+}
+
+/* The comments strip: the open comments of the review, handled in the editor. */
+.commentsStrip {
+  display: grid;
+  gap: var(--crm-space-3);
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-primary);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+}
+
+.commentsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--crm-space-3);
+}
+
+.commentsCount {
+  padding: 0 var(--crm-space-2);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-primary);
+  color: var(--crm-color-on);
+  font-weight: 700;
+}
+
+.commentsNumbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commentNumber {
+  min-width: var(--crm-target);
+  min-height: var(--crm-target);
+  border: 1px solid var(--crm-color-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+  color: var(--crm-color-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.commentNumber[aria-pressed="true"] {
+  border: 2px solid var(--crm-color-primary);
+  background: color-mix(
+    in srgb,
+    var(--crm-color-primary) 12%,
+    var(--crm-color-surface)
+  );
+}
+
+/* The chosen comment, in a small box held on the preview just below the text
+   block it is about (CommentAnchor sets left and top). */
+.commentAnchor {
+  position: absolute;
+  z-index: 5;
+  top: var(--crm-space-2);
+  left: var(--crm-space-2);
+  width: min(20rem, calc(100% - 2 * var(--crm-space-2)));
+}
+
+.commentCard {
+  position: relative;
+  display: grid;
+  gap: var(--crm-space-2);
+  padding: var(--crm-space-3);
+  border: 2px solid var(--crm-color-primary);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-surface);
+  color: var(--crm-color-text);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 25%);
+  overflow-wrap: anywhere;
+}
+
+/* The little arrow pointing up at the text. */
+.commentCard::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: var(--arrow-left, 24px);
+  width: 12px;
+  height: 12px;
+  border-block-start: 2px solid var(--crm-color-primary);
+  border-inline-start: 2px solid var(--crm-color-primary);
+  background: var(--crm-color-surface);
+  transform: rotate(45deg);
+}
+
+.commentMeta,
+.commentBody,
+.commentHint {
+  margin: 0;
+}
+
+.commentBody {
+  font-weight: 600;
+}
+
+.commentHint {
+  color: var(--crm-color-muted);
+}
+
+.commentQuote {
+  margin: 0;
+  padding: var(--crm-space-1) var(--crm-space-3);
+  border-inline-start: 4px solid var(--crm-color-primary);
+  background: var(--crm-color-subtle);
+}
+
+.commentReplies {
+  margin: 0;
+  padding-inline-start: var(--crm-space-4);
+}
+
+.commentActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-space-2);
 }

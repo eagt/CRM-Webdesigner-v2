@@ -71,6 +71,15 @@
   color: var(--crm-color-success);
 }
 
+.warning {
+  margin: 0;
+  padding: var(--crm-space-2) var(--crm-space-3);
+  border: 2px solid var(--crm-color-warning);
+  border-radius: var(--crm-radius);
+  background: var(--crm-color-warning-bg);
+  color: var(--crm-color-warning);
+}
+
 .primaryButton,
 .secondaryButton {
   justify-self: start;

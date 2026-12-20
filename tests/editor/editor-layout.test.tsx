@@ -34,6 +34,14 @@ describe("the editor layout", () => {
     ).toBeTruthy();
   });
 
+  it("lets the comments strip span every column, like the save row", () => {
+    const css = readFileSync("src/editor/editor.module.css", "utf8");
+    const rule = css.match(/\{[^}]*grid-column:\s*1 \/ -1;/g) ?? [];
+    const selectors = css.match(/[^{}]*\{[^}]*grid-column:\s*1 \/ -1;/g) ?? [];
+    expect(rule.length).toBeGreaterThan(0);
+    expect(selectors.some((s) => s.includes(".commentsStrip"))).toBe(true);
+  });
+
   it("is not capped in width, and has three columns from laptop width", () => {
     const css = readFileSync("src/editor/editor.module.css", "utf8");
     expect(css).not.toMatch(/max-width:\s*var\(--crm-editor-max-width\)/);

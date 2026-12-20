@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import authStyles from "../auth/auth.module.css";
 import type { ReviewOutcome, ReviewStatus } from "./review-state";
 import { MAX_REVIEW_NOTE } from "./review-state-limits";
-import { REVIEW, ROLE_LABEL } from "./strings";
+import { NOTES_BOX_ID, REVIEW, ROLE_LABEL } from "./strings";
+import { CardHead } from "./CardHead";
+import { FormMessage, useFormMessage } from "./FormMessage";
 import styles from "./review.module.css";
 
 const T = REVIEW.states;
@@ -15,11 +17,8 @@ export interface ReviewStateActions {
   decide: (request: unknown) => Promise<ReviewOutcome>;
 }
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+/** How often an open page asks the server whether the review moved (the other side may have decided). */
+const LIVE_REFRESH_MS = 5000;
 
 /** Where the review of the latest version stands, what the person may do about it, and the steps so far (P6.4). */
 export function ReviewStatusPanel({
@@ -42,21 +41,37 @@ export function ReviewStatusPanel({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [askNote, setAskNote] = useState("");
-  const [changes, setChanges] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const { message, show, close } = useFormMessage();
   const id = useId();
   const { state, latestVersion: latest } = status;
+
+  // A decision is told once, as a message that closes by itself, whenever the
+  // state changes (the pill keeps saying where the review stands). The team is
+  // not told about the changes it was just sent: the client asked for them.
+  useEffect(() => {
+    if (state === "approved") show("status", T.approved(latest));
+    else if (state === "changes_requested" && !canRequest)
+      show("status", T.changes(latest));
+  }, [state, latest, canRequest, show]);
+
+  // The other side decides on its own screen. Ask the server again every few
+  // seconds while this tab is showing, so the new state appears without a reload.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, LIVE_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [router]);
 
   function run(job: () => Promise<ReviewOutcome>) {
     start(async () => {
       const out = await job();
       if (out.ok) {
-        setError(null);
+        close();
         setAskNote("");
-        setChanges("");
         router.refresh();
       } else {
-        setError(T.failure[out.code]);
+        show("error", T.failure[out.code]);
       }
     });
   }
@@ -64,20 +79,25 @@ export function ReviewStatusPanel({
 
   return (
     <section aria-labelledby={`${id}-h`} className={styles.panel}>
-      <h2 id={`${id}-h`} className={styles.heading}>
-        {T.heading}
-      </h2>
-      <p className={styles.stateLine} data-state={state}>
-        <strong>
-          {state === "none"
-            ? T.none(latest)
-            : state === "requested"
-              ? T.requested(latest)
+      <div className={styles.headWithPill}>
+        <h2 id={`${id}-h`} className={styles.heading}>
+          {T.heading}
+        </h2>
+        {state === "none" ? null : (
+          <span className={styles.pill} data-state={state}>
+            {state === "requested"
+              ? T.pill(latest)
               : state === "approved"
-                ? T.approved(latest)
-                : T.changes(latest)}
-        </strong>
-      </p>
+                ? T.pillApproved(latest)
+                : T.pillChanges(latest)}
+          </span>
+        )}
+      </div>
+      {state === "none" && canRequest ? (
+        <p className={styles.stateLine} data-state={state} data-tone="neutral">
+          <strong>{T.none(latest)}</strong>
+        </p>
+      ) : null}
       {shownVersion !== latest ? (
         <p className={authStyles.hint}>{T.notLatest(shownVersion, latest)}</p>
       ) : null}
@@ -114,12 +134,8 @@ export function ReviewStatusPanel({
           </button>
         </form>
       ) : null}
-      {state === "none" && !canRequest ? (
-        <p className={authStyles.hint}>{T.wait}</p>
-      ) : null}
-
-      {state === "requested" ? (
-        <div className={styles.decide}>
+      {state === "requested" && !canRequest ? (
+        <div className={styles.decideRow}>
           <button
             type="button"
             className={authStyles.primaryButton}
@@ -130,53 +146,37 @@ export function ReviewStatusPanel({
           >
             {T.approve}
           </button>
-          <form
-            className={authStyles.form}
-            onSubmit={(event) => {
-              event.preventDefault();
+          <button
+            type="button"
+            className={authStyles.secondaryButton}
+            disabled={pending}
+            onClick={() =>
               run(() =>
                 actions.decide({
                   ...base,
                   decision: "changes_requested",
-                  note: changes,
+                  note: T.changesNote,
                 }),
-              );
+              )
+            }
+          >
+            {T.sendChanges}
+          </button>
+          <button
+            type="button"
+            className={authStyles.secondaryButton}
+            onClick={() => {
+              const box = document.getElementById(NOTES_BOX_ID);
+              box?.scrollIntoView?.({ block: "center" });
+              box?.focus();
             }}
           >
-            <div className={authStyles.field}>
-              <label htmlFor={`${id}-changes`} className={authStyles.label}>
-                {T.changesLabel}
-              </label>
-              <textarea
-                id={`${id}-changes`}
-                className={authStyles.control}
-                rows={3}
-                maxLength={MAX_REVIEW_NOTE}
-                required
-                aria-describedby={`${id}-hint`}
-                value={changes}
-                onChange={(e) => setChanges(e.target.value)}
-              />
-              <p id={`${id}-hint`} className={authStyles.hint}>
-                {T.changesHint}
-              </p>
-            </div>
-            <button
-              type="submit"
-              className={authStyles.secondaryButton}
-              disabled={pending || changes.trim() === ""}
-            >
-              {T.changes_button}
-            </button>
-          </form>
+            {T.extraComments}
+          </button>
         </div>
       ) : null}
 
-      {error ? (
-        <p role="alert" className={authStyles.error}>
-          {error}
-        </p>
-      ) : null}
+      <FormMessage message={message} onClose={close} />
 
       <h3 className={styles.subheading}>{T.history}</h3>
       {status.steps.length === 0 ? (
@@ -189,17 +189,14 @@ export function ReviewStatusPanel({
               : "Someone";
             return (
               <li key={step.id} className={styles.thread}>
-                <p className={styles.meta}>
-                  <strong>{T.kind[step.kind]}</strong>
-                  {" · "}
-                  {step.actorId === viewerId ? `${role} (${REVIEW.you})` : role}
-                  {" · "}
-                  {T.onVersion(step.version)}
-                  {" · "}
-                  <time dateTime={step.createdAt}>
-                    {dateFormat.format(new Date(step.createdAt))} UTC
-                  </time>
-                </p>
+                <CardHead
+                  createdAt={step.createdAt}
+                  version={step.version}
+                  label={T.kind[step.kind]}
+                  who={
+                    step.actorId === viewerId ? `${role} (${REVIEW.you})` : role
+                  }
+                />
                 {step.note ? <p className={styles.body}>{step.note}</p> : null}
               </li>
             );

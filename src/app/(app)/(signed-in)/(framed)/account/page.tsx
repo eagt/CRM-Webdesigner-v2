@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import styles from "@/crm/auth/auth.module.css";
 import { listAssignedProjects } from "@/crm/access";
-import { listProjects } from "@/crm/archive";
+import { listProjects, listSites } from "@/crm/archive";
 import { findMembership } from "@/crm/auth/membership";
 import { createServiceClient } from "@/crm/auth/service-client";
 import { getSignedInUser } from "@/crm/auth/session";
@@ -28,7 +28,11 @@ async function Details({
   const membership =
     user && db ? await findMembership(db, user.id).catch(() => null) : null;
   // A client opens their questionnaire from here (P5.9).
-  let projects: { id: string; name: string }[] = [];
+  let projects: {
+    id: string;
+    name: string;
+    sites: { id: string; label: string }[];
+  }[] = [];
   if (user && db && membership?.role === "client") {
     const assigned: string[] = await listAssignedProjects(db, {
       organisationId: membership.organisationId,
@@ -37,10 +41,27 @@ async function Details({
     const live = await listProjects(db, {
       organisationId: membership.organisationId,
     }).catch(() => []);
-    projects = live.filter((p) => assigned.includes(p.id));
+    projects = await Promise.all(
+      live
+        .filter((p) => assigned.includes(p.id))
+        .map(async (p) => ({
+          id: p.id,
+          name: p.name,
+          // Sites have no name; the client sees them as Site 1, Site 2, oldest first.
+          sites: (
+            await listSites(db, {
+              organisationId: membership.organisationId,
+              projectId: p.id,
+            }).catch(() => [])
+          ).map((s, i) => ({ id: s.id, label: `Site ${i + 1}` })),
+        })),
+    );
   }
+  // A client sees their company's name as the heading (P5.9).
+  const title = projects.length === 1 ? projects[0].name : "Your account";
   return (
     <>
+      <h1 className={styles.title}>{title}</h1>
       {password === "saved" ? (
         <p role="status" className={styles.success}>
           Your password is saved.
@@ -62,10 +83,18 @@ async function Details({
           <ul>
             {projects.map((project) => (
               <li key={project.id}>
-                <Link href={`/projects/${project.id}`} className={styles.link}>
-                  {project.name}
-                </Link>
-                {": "}
+                {projects.length > 1 ? `${project.name}: ` : null}
+                {project.sites.map((site) => (
+                  <span key={site.id}>
+                    <Link
+                      href={`/projects/${project.id}?site=${site.id}`}
+                      className={styles.link}
+                    >
+                      {site.label}
+                    </Link>
+                    {", "}
+                  </span>
+                ))}
                 <Link
                   href={`/projects/${project.id}/questionnaire`}
                   className={styles.link}
@@ -87,7 +116,6 @@ async function Details({
 export default function AccountPage({ searchParams }: PageProps<"/account">) {
   return (
     <main id="main" className={styles.page}>
-      <h1 className={styles.title}>Your account</h1>
       <Suspense fallback={<p role="status">Loading…</p>}>
         <Details searchParams={searchParams} />
       </Suspense>
