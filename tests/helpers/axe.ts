@@ -1,6 +1,6 @@
 import axe, { type AxeResults, type RunOptions } from "axe-core";
 
-// WCAG 2.2 AA is the company bar (CLAUDE.md).
+// WCAG 2.2 AA is the project bar (CLAUDE.md).
 export const WCAG_22_AA_TAGS = [
   "wcag2a",
   "wcag2aa",

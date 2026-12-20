@@ -168,10 +168,10 @@
           "type": "cta",
           "variant": "banner",
           "content": {
-            "heading": "Have a company in mind?",
+            "heading": "Have a project in mind?",
             "body": "Tell us about it. We reply within one working day.",
             "primaryButton": {
-              "label": "Start a company",
+              "label": "Start a project",
               "target": {
                 "kind": "page",
                 "pageId": "page_contact"
@@ -321,7 +321,7 @@
             "heading": "Questions",
             "items": [
               {
-                "question": "How long does a brand company take?",
+                "question": "How long does a brand project take?",
                 "answer": "Usually six to eight weeks."
               },
               {
@@ -598,7 +598,7 @@
         {
           "id": "brief",
           "type": "textarea",
-          "label": "Tell us about the company",
+          "label": "Tell us about the project",
           "required": true
         },
         {
