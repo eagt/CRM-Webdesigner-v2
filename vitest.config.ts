@@ -9,6 +9,8 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   test: {
+    // Keep concurrent accessibility checks within this machine's capacity.
+    maxWorkers: 2,
     projects: [
       {
         extends: true,
