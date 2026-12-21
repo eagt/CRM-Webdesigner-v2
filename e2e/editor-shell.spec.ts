@@ -1327,7 +1327,6 @@ test("navigation and search: edit a link and a page's SEO, see the preview follo
   expect(await axeViolations(page), "axe with the new panels").toEqual([]);
 
   // Save a version.
-  await saveGroup(page).getByRole("button", { name: "Save Version" }).click();
   await page
     .getByRole("textbox", { name: /^What changed/ })
     .fill("Edited navigation and search text");
@@ -1720,7 +1719,6 @@ test("a section's own look: click its headline, change it, save a version, and i
   );
   expect(await axeViolations(page), "axe with the style box").toEqual([]);
 
-  await saveGroup(page).getByRole("button", { name: "Save Version" }).click();
   await page
     .getByRole("textbox", { name: /^What changed/ })
     .fill("Made the headline bigger and red");
