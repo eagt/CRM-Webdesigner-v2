@@ -75,6 +75,23 @@ describe("saveVersionFor", () => {
     expect(current.current.spec.meta.version).toBe(2);
   });
 
+  it("saves a version without a note", async () => {
+    const site = await newSite();
+    expect(
+      await saveVersionFor(actor(), {
+        siteId: site.id,
+        baseVersion: 1,
+        summary: "",
+        spec: renamed(site.current.spec, "Updated"),
+      }),
+    ).toEqual({ ok: true, version: 2 });
+    const versions = await listVersions(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.id,
+    });
+    expect(versions[0].changeSummary).toBe("");
+  });
+
   it("refuses a stale base with the current version, and writes nothing", async () => {
     const site = await newSite();
     const first = await saveVersionFor(actor(), {

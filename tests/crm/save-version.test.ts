@@ -45,7 +45,6 @@ describe("saveVersionFor: the request", () => {
   it.each([
     ["not an object", null],
     ["no summary", { ...good, summary: undefined }],
-    ["a blank summary", { ...good, summary: "   " }],
     ["a summary over 500 characters", { ...good, summary: "x".repeat(501) }],
     ["a site id that is not a UUID", { ...good, siteId: "../etc" }],
     ["a base version of 0", { ...good, baseVersion: 0 }],
@@ -55,6 +54,13 @@ describe("saveVersionFor: the request", () => {
     expect(await saveVersionFor(actor, request)).toEqual({
       ok: false,
       reason: "invalid",
+    });
+  });
+
+  it("accepts a blank summary", async () => {
+    expect(await saveVersionFor(actor, { ...good, summary: "   " })).toEqual({
+      ok: false,
+      reason: "failed",
     });
   });
 

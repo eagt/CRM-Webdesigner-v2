@@ -117,7 +117,7 @@ it("saves the applied design as a new version", async () => {
   expect(calls).toHaveLength(0);
   fireEvent.change(
     screen.getByRole("textbox", {
-      name: "What changed (required, up to 500 characters)",
+      name: "What changed (optional, up to 500 characters)",
     }),
     {
       target: { value: "Apply design" },

@@ -4,12 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CommentAnchor } from "@/editor/CommentAnchor";
 import { HEADER_SELECTION } from "@/editor/preview-dom";
 
-// The comment box sits just below the words it is about. jsdom has no layout,
-// so the edges are faked: the paragraph ends at `bottom`, the section around
-// it is much taller (a box placed by the section's top would sit at 106, not
-// under the paragraph at 110). The page can move the words, or the person can
-// delete them, with no scroll or resize event: the box must still be below
-// the paragraph, never on top of the text.
+// The box follows the highlighted words; if those are removed, it stays
+// below the remembered paragraph. jsdom has no layout, so edges are faked.
 
 let frames: FrameRequestCallback[] = [];
 beforeEach(() => {
@@ -90,6 +86,25 @@ function mount(ctx: ReturnType<typeof setup>) {
 }
 
 describe("CommentAnchor", () => {
+  it("positions the box below the highlighted words, not the start of their paragraph", () => {
+    const ctx = setup();
+    const win = ctx.doc.defaultView!;
+    const lastLine = {
+      left: 280,
+      right: 360,
+      top: 40,
+      bottom: 60,
+      width: 80,
+      height: 20,
+    } as DOMRect;
+    win.Range.prototype.getClientRects = () =>
+      [lastLine] as unknown as DOMRectList;
+    const holder = mount(ctx);
+    nextFrames(2);
+    expect(parseFloat(holder.style.left)).toBe(280);
+    expect(parseFloat(holder.style.top)).toBe(70);
+  });
+
   it("follows the words when they move without a scroll or a resize", () => {
     const ctx = setup();
     const holder = mount(ctx);

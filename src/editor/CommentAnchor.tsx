@@ -25,9 +25,9 @@ const GAP = 10;
 const BOX_ROOM = 160;
 
 /**
- * Holds the comment box on the preview, just below the whole text block the
- * comment is about (the paragraph or heading, however many lines it has), so
- * it never covers what is being edited. With no words, it sits under the top of
+ * Holds the comment box on the preview, just below the last highlighted line.
+ * If the words are removed, it follows their former paragraph. With no words,
+ * it sits under the top of
  * the section. It follows the page when the frame scrolls, is resized or the
  * text changes height, stays inside the pane's width, and has a small arrow
  * pointing up at the text. A comment about the whole site sits at the top of
@@ -83,8 +83,18 @@ export function CommentAnchor({
       // The paragraph is gone too: keep the box where it was.
       if (!block && placed.current) return;
     }
-    const target = block ?? range ?? section;
-    const box_ = target ? target.getBoundingClientRect() : null;
+    // A paragraph can span the whole preview width. Anchor to the final
+    // highlighted line, not to the paragraph's left edge or bottom.
+    const quoteRects = range?.getClientRects?.();
+    const quoteRect = quoteRects?.length
+      ? quoteRects[quoteRects.length - 1]
+      : null;
+    const target = quoteRect ?? block ?? section;
+    const box_ = target
+      ? "getBoundingClientRect" in target
+        ? target.getBoundingClientRect()
+        : target
+      : null;
     const width = holder.offsetWidth;
     const room = viewport.clientWidth - width - EDGE;
     let left = EDGE;
@@ -93,8 +103,8 @@ export function CommentAnchor({
     if (box_) {
       const wanted = outer.left - pane.left + viewport.scrollLeft + box_.left;
       left = Math.max(EDGE, Math.min(wanted, room + viewport.scrollLeft));
-      // Below the last line of the block; for a whole section, under its
-      // first lines.
+      // Below the highlighted line, or below the remembered block; for a
+      // whole section, under its first lines.
       const below =
         block || range ? box_.bottom : box_.top + Math.min(box_.height, 96);
       top = outer.top - pane.top + viewport.scrollTop + below + GAP;

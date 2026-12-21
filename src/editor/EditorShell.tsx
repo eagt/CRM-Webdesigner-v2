@@ -683,11 +683,6 @@ export function EditorShell({
       return;
     }
     const text = summary.trim();
-    if (!text) {
-      setSummaryProblem(UI.save.summaryRequired);
-      summaryRef.current?.focus();
-      return;
-    }
     const snapshot = spec;
     setSummaryProblem(null);
     setSaving(true);

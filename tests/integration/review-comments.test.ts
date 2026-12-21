@@ -552,3 +552,51 @@ describe("quoted words (X.25 Part B)", () => {
     ).rejects.toThrow(/cannot be changed/);
   });
 });
+
+describe("permanent comment numbers", () => {
+  it("keeps numbers across roles, resolution, versions, and concurrent comments", async () => {
+    const first = await addComment(f.viewers.client, {
+      ...base(),
+      version: 1,
+      body: "numbering first",
+    });
+    if (!first.ok) throw new Error("first comment failed");
+    const before = await listCommentThreads(f.viewers.admin, {
+      companyId: f.company,
+      siteId: f.site,
+    });
+    if (!before.ok) throw new Error("list failed");
+    const number = before.threads.find((t) => t.id === first.id)!.pinNumber;
+    expect(
+      (
+        await setCommentResolved(f.viewers.team, {
+          companyId: f.company,
+          commentId: first.id,
+          resolved: true,
+        })
+      ).ok,
+    ).toBe(true);
+    const added = await Promise.all(
+      ["admin", "team", "client"].map((who) =>
+        addComment(f.viewers[who as "admin" | "team" | "client"], {
+          ...base(),
+          body: `numbering ${who}`,
+        }),
+      ),
+    );
+    expect(added.every((out) => out.ok)).toBe(true);
+    const after = await listCommentThreads(f.viewers.client, {
+      companyId: f.company,
+      siteId: f.site,
+    });
+    if (!after.ok) throw new Error("list failed");
+    expect(after.threads.find((t) => t.id === first.id)?.pinNumber).toBe(
+      number,
+    );
+    const numbers = after.threads
+      .filter((t) => added.some((out) => out.ok && out.id === t.id))
+      .map((t) => t.pinNumber);
+    expect(new Set(numbers).size).toBe(3);
+    expect(numbers.every((n) => n > number)).toBe(true);
+  });
+});

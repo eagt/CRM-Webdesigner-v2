@@ -287,24 +287,20 @@ describe("saving a version", () => {
     expect(calls).toEqual([]);
   });
 
-  it("asks what changed first: a problem tied to the field, focus on it, nothing written", () => {
+  it("saves with an optional empty note", async () => {
     const { host, calls } = fakeHost();
     shell({ saveHost: host });
     addAbout();
+    expect(
+      screen
+        .getByRole("textbox", {
+          name: "What changed (optional, up to 500 characters)",
+        })
+        .getAttribute("aria-required"),
+    ).toBeNull();
     fireEvent.click(button(UI.save.saveVersion));
-    expect(calls).toEqual([]);
-    expect(screen.getByText(UI.save.summaryRequired)).toBeTruthy();
-    expect(summaryBox().getAttribute("aria-invalid")).toBe("true");
-    expect(summaryBox().getAttribute("aria-describedby")).toContain(
-      screen.getByText(UI.save.summaryRequired).id,
-    );
-    expect(document.activeElement).toBe(summaryBox());
-    type(summaryBox(), "   ");
-    fireEvent.click(button(UI.save.saveVersion));
-    expect(screen.getByText(UI.save.summaryRequired)).toBeTruthy();
-    // Typing clears the problem.
-    type(summaryBox(), "x");
-    expect(screen.queryByText(UI.save.summaryRequired)).toBeNull();
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].summary).toBe("");
   });
 
   it("limits the summary to 500 characters in the field", () => {
@@ -678,13 +674,11 @@ describe("a draft found when the editor opens", () => {
 });
 
 describe("accessibility of the save controls", () => {
-  it("passes axe at rest, with a problem showing and after a save", async () => {
+  it("passes axe at rest, with the save form and after a save", async () => {
     const { host } = fakeHost();
     const { container } = shell({ saveHost: host });
     await expectNoA11yViolations(container, { page: true, iframes: false });
     addAbout();
-    fireEvent.click(button(UI.save.saveVersion));
-    expect(screen.getByText(UI.save.summaryRequired)).toBeTruthy();
     await expectNoA11yViolations(container, { page: true, iframes: false });
     type(summaryBox(), "Done");
     fireEvent.click(button(UI.save.saveVersion));
@@ -702,7 +696,7 @@ describe("accessibility of the save controls", () => {
       .map((b) => b.textContent);
     // Undo and Redo moved beside the preview size buttons.
     expect(controls).toEqual([UI.save.saveVersion]);
-    expect(summaryBox().getAttribute("aria-required")).toBe("true");
+    expect(summaryBox().getAttribute("aria-required")).toBeNull();
     // Native controls only: nothing with a positive tabindex.
     expect(group.querySelector("[tabindex]:not([tabindex='0'])")).toBeNull();
   });

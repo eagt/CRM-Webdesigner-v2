@@ -19,16 +19,8 @@ describe("placeBox", () => {
     expect(placeBox({ x: 700, y: 40 }, frame, area).left).toBe(480);
   });
 
-  it("opens above the point when there is no room below inside the frame", () => {
-    const place = placeBox({ x: 50, y: 580 }, frame, area);
-    expect(place.top + 280).toBeLessThanOrEqual(frame.top + 580);
-  });
-
-  it("never goes above the top of the frame", () => {
-    const small = { left: 10, top: 100, bottom: 200 };
-    expect(placeBox({ x: 50, y: 90 }, small, area).top).toBeGreaterThanOrEqual(
-      100,
-    );
+  it("places the controls just below text at the bottom of the frame", () => {
+    expect(placeBox({ x: 50, y: 580 }, frame, area).top).toBe(688);
   });
 
   it("keeps a wider box inside the area too", () => {

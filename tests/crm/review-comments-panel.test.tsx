@@ -26,6 +26,7 @@ const OTHER = "44444444-4444-4444-8444-444444444444";
 
 const thread = (over: Partial<CommentThread> = {}): CommentThread => ({
   id: "c1",
+  pinNumber: 1,
   authorId: OTHER,
   authorRole: "client",
   body: "The heading is too small",

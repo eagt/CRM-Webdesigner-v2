@@ -25,6 +25,10 @@
   list-style: none;
 }
 
+.commentThreads {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+
 .thread {
   display: grid;
   gap: var(--crm-space-2);

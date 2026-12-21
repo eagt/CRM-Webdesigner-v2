@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { sectionEntries } from "@/editor/outline";
 import type { SiteSpec } from "@/spec";
 import { renderPortalDocument } from "../portal/preview-document";
 import type { ReviewMode } from "../portal/review-modes";
 import type { Pin } from "../portal/preview-dom";
 import { CHOOSE_WIDTH, placeBox } from "./box-place";
+import { numberThreads } from "./numbering";
 import type { Anchor, Reveal } from "../portal/PortalPreview";
 import { SitePreview, type PreviewPage } from "../portal/SitePreview";
 import authStyles from "../auth/auth.module.css";
@@ -107,11 +108,22 @@ export function SiteReview(props: SiteReviewProps) {
   ).slug;
   const selected = target?.sectionId ?? null;
 
-  // Numbers run through the open threads that have a point, in order.
+  // Keep the selected words and the controls close together, including at the
+  // bottom of the viewport where the controls may initially fall out of view.
+  useEffect(() => {
+    if (!target?.place || !window.matchMedia("(min-width: 48rem)").matches)
+      return;
+    const floating = area.current?.querySelector<HTMLElement>(
+      "[data-actions], [role=dialog]",
+    );
+    floating?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [target]);
+
+  // Keep the stored numbers even when earlier comments have been resolved.
   const numbered = props.threads.filter(
     (t) => t.resolvedAt === null && t.sectionId !== null && t.point !== null,
   );
-  const pinNumbers = new Map(numbered.map((t, i) => [t.id, i + 1]));
+  const pinNumbers = numberThreads(props.threads);
   const pins: Pin[] = numbered
     .filter((t) => t.sectionId === SITE_HEADER_ID || t.pageSlug === shownSlug)
     .map((t) => ({

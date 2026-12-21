@@ -4,6 +4,7 @@ import type { CommentThread } from "@/crm/review/comments";
 
 const t = (id: string, over: Partial<CommentThread> = {}): CommentThread => ({
   id,
+  pinNumber: 1,
   authorId: "a",
   authorRole: "client",
   body: "b",
@@ -20,16 +21,18 @@ const t = (id: string, over: Partial<CommentThread> = {}): CommentThread => ({
 });
 
 describe("numberThreads", () => {
-  it("numbers the open threads with a point like the pins on the review page, then the rest", () => {
+  it("keeps stored numbers across resolved comments, versions and whole-site comments", () => {
     const numbers = numberThreads([
-      t("whole", { sectionId: null, point: null }),
-      t("a"),
-      t("done", { resolvedAt: "2026-12-19T11:00:00Z" }),
-      t("b"),
+      t("first", {
+        pinNumber: 1,
+        version: 1,
+        resolvedAt: "2026-12-19T11:00:00Z",
+      }),
+      t("whole", { pinNumber: 2, sectionId: null, point: null }),
+      t("later", { pinNumber: 3, version: 2 }),
     ]);
-    expect(numbers.get("a")).toBe(1);
-    expect(numbers.get("b")).toBe(2);
-    expect(numbers.get("whole")).toBe(3);
-    expect(numbers.has("done")).toBe(false);
+    expect(numbers.get("first")).toBe(1);
+    expect(numbers.get("whole")).toBe(2);
+    expect(numbers.get("later")).toBe(3);
   });
 });
