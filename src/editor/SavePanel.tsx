@@ -161,7 +161,6 @@ export function SavePanel({
             rows={3}
             value={summary}
             maxLength={MAX_SUMMARY}
-            aria-required="true"
             aria-invalid={summaryProblem ? true : undefined}
             aria-describedby={summaryProblem ? `${helpId} ${errorId}` : helpId}
             onChange={(event) => onSummary(event.target.value)}

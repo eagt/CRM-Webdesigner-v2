@@ -252,6 +252,8 @@ export interface CommentView {
 }
 
 export interface CommentThread extends CommentView {
+  /** Permanent site-wide number, retained when resolved. */
+  pinNumber: number;
   version: number;
   sectionId: string | null;
   pageSlug: string | null;
@@ -287,7 +289,7 @@ export async function listCommentThreads(
     const rows = await viewer.db
       .from("review_comments")
       .select(
-        "id, parent_id, version, section_id, page_slug, point_x, point_y, quote, author_id, body, created_at, resolved_at, resolved_by",
+        "id, parent_id, pin_number, version, section_id, page_slug, point_x, point_y, quote, author_id, body, created_at, resolved_at, resolved_by",
       )
       .eq("site_id", input.siteId)
       .eq("company_id", input.companyId)
@@ -316,7 +318,9 @@ export async function listCommentThreads(
     const threads = new Map<string, CommentThread>();
     for (const row of rows.data) {
       if (row.parent_id !== null) continue;
+      if (row.pin_number === null) return { ok: false, code: "failed" };
       threads.set(row.id, {
+        pinNumber: row.pin_number,
         id: row.id,
         authorId: row.author_id,
         authorRole: roles.get(row.author_id) ?? null,

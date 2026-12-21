@@ -329,8 +329,15 @@ test.describe("comments (P6.2)", () => {
     await expect(
       regionOfComments.getByText("This part needs a photo"),
     ).toBeVisible();
-    await expect(frame.locator("[data-portal-pin='1']")).toBeAttached();
-    await expect(page.getByText(/Pin 1:/)).toBeVisible();
+    const pinned = regionOfComments
+      .getByText("This part needs a photo")
+      .locator("..");
+    const pinLabel = await pinned.getByText(/^Pin \d+:/).textContent();
+    const pinNumber = pinLabel?.match(/Pin (\d+):/)?.[1];
+    expect(pinNumber).toBeTruthy();
+    await expect(
+      frame.locator(`[data-portal-pin='${pinNumber}']`),
+    ).toBeAttached();
 
     // 3. The whole site: the drop-down starts on it.
     await page.getByRole("button", { name: "Comment on a Section" }).click();
@@ -597,6 +604,38 @@ test.describe("review states (P6.4)", () => {
 });
 
 test.describe("review modes (X.25 Part B)", () => {
+  test("footer selection keeps the comment controls below the words and in view", async ({
+    browser,
+  }) => {
+    const client = await asPerson(browser, CLIENT_STATE);
+    const page = client.page;
+    await page.goto(`/companies/${E2E_COMPANY_ID}`);
+    const words = page.frameLocator("iframe").locator("footer p").first();
+    await words.scrollIntoViewIfNeeded();
+    const box = await words.boundingBox();
+    if (!box) throw new Error("No footer text to select");
+    await page.mouse.move(box.x + 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await words.evaluate((p: HTMLElement) => {
+      const range = p.ownerDocument.createRange();
+      range.selectNodeContents(p);
+      const selection = p.ownerDocument.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    });
+    await page.mouse.up();
+    const controls = page.getByRole("group", {
+      name: "What to do with the words you picked",
+    });
+    await expect(controls).toBeInViewport();
+    const controlsBox = await controls.boundingBox();
+    const selectedBox = await words.boundingBox();
+    expect(controlsBox!.y).toBeGreaterThanOrEqual(
+      selectedBox!.y + selectedBox!.height,
+    );
+    await client.context.close();
+  });
+
   test("Check UI: a click on a link follows nothing and opens nothing, highlighted words offer Comment and Delete This and the comment keeps them; Check Functionality follows the link and takes the box away", async ({
     browser,
   }) => {
@@ -655,7 +694,15 @@ test.describe("review modes (X.25 Part B)", () => {
         .getByRole("region", { name: "Comments", exact: true })
         .getByText("Could these words be bolder?"),
     ).toBeVisible();
-    await expect(frame.locator("[data-portal-pin='1']")).toBeAttached();
+    const quoteCard = page
+      .getByText("Could these words be bolder?")
+      .locator("..");
+    const quoteLabel = await quoteCard.getByText(/^Pin \d+:/).textContent();
+    const quoteNumber = quoteLabel?.match(/Pin (\d+):/)?.[1];
+    expect(quoteNumber).toBeTruthy();
+    await expect(
+      frame.locator(`[data-portal-pin='${quoteNumber}']`),
+    ).toBeAttached();
     expect(await axeViolations(page), "axe with a quote").toEqual([]);
 
     const stored = await service
@@ -692,4 +739,169 @@ test("a visitor who is not signed in is sent to sign-in", async ({
   await page.goto(`/companies/${E2E_COMPANY_ID}`);
   await expect(page).toHaveURL(/\/sign-in\?next=/);
   await context.close();
+});
+
+test("four comments share a row when the available width fits them", async ({
+  browser,
+}) => {
+  const spec: unknown = JSON.parse(
+    readFileSync(
+      join(process.cwd(), "tests/fixtures/spec/valid-studio.json"),
+      "utf8",
+    ),
+  );
+  const gridSite = await createSite(service, {
+    organisationId: E2E_ORGANISATION_ID,
+    companyId: E2E_COMPANY_ID,
+    authorId: E2E_AUTHOR_ID,
+    spec,
+  });
+  const inserted = await service.from("review_comments").insert(
+    Array.from({ length: 4 }, (_, i) => ({
+      organisation_id: E2E_ORGANISATION_ID,
+      company_id: E2E_COMPANY_ID,
+      site_id: gridSite.id,
+      author_id: E2E_AUTHOR_ID,
+      version: 1,
+      body: `Grid comment ${i + 1}`,
+    })),
+  );
+  expect(inserted.error).toBeNull();
+  const client = await asPerson(browser, CLIENT_STATE);
+  const page = client.page;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/companies/${E2E_COMPANY_ID}?site=${gridSite.id}`);
+  const cards = page
+    .getByRole("region", { name: "Comments", exact: true })
+    .locator("ol > li");
+  await expect(cards).toHaveCount(4);
+  const boxes = await Promise.all(
+    (await cards.all()).map((card) => card.boundingBox()),
+  );
+  expect(boxes[3]!.y).toBe(boxes[0]!.y);
+  expect(boxes[3]!.x).toBeGreaterThan(boxes[2]!.x);
+  await client.context.close();
+});
+
+test("client and agency keep the same pin numbers across resolved comments and versions", async ({
+  browser,
+}) => {
+  const spec: unknown = JSON.parse(
+    readFileSync(
+      join(process.cwd(), "tests/fixtures/spec/valid-studio.json"),
+      "utf8",
+    ),
+  );
+  const numberedSite = await createSite(service, {
+    organisationId: E2E_ORGANISATION_ID,
+    companyId: E2E_COMPANY_ID,
+    authorId: E2E_AUTHOR_ID,
+    spec,
+  });
+  await saveSite(service, {
+    organisationId: E2E_ORGANISATION_ID,
+    siteId: numberedSite.id,
+    baseVersion: 1,
+    spec: numberedSite.current.spec,
+    authorId: E2E_AUTHOR_ID,
+  });
+  const comment = {
+    organisation_id: E2E_ORGANISATION_ID,
+    company_id: E2E_COMPANY_ID,
+    site_id: numberedSite.id,
+    author_id: E2E_AUTHOR_ID,
+    section_id: "sec_home_hero",
+    page_slug: "",
+    point_x: 0.2,
+    point_y: 0.3,
+  };
+  const first = await service
+    .from("review_comments")
+    .insert({ ...comment, version: 1, body: "Earlier comment" })
+    .select("id, pin_number")
+    .single();
+  if (first.error) throw first.error;
+  expect(first.data.pin_number).toBe(1);
+  const resolved = await service
+    .from("review_comments")
+    .update({
+      resolved_at: new Date().toISOString(),
+      resolved_by: E2E_AUTHOR_ID,
+    })
+    .eq("id", first.data.id);
+  if (resolved.error) throw resolved.error;
+  const next = await service
+    .from("review_comments")
+    .insert({
+      ...comment,
+      version: 2,
+      body: "Later comment",
+      quote: "packaging",
+    })
+    .select("pin_number")
+    .single();
+  if (next.error) throw next.error;
+  expect(next.data.pin_number).toBe(2);
+  const concurrent = await Promise.all(
+    ["third", "fourth", "fifth"].map((body) =>
+      service
+        .from("review_comments")
+        .insert({ ...comment, version: 2, body })
+        .select("pin_number")
+        .single(),
+    ),
+  );
+  for (const result of concurrent) if (result.error) throw result.error;
+  expect(concurrent.map((result) => result.data!.pin_number).sort()).toEqual([
+    3, 4, 5,
+  ]);
+
+  const client = await asPerson(browser, CLIENT_STATE);
+  await client.page.goto(
+    `/companies/${E2E_COMPANY_ID}?site=${numberedSite.id}`,
+  );
+  await expect(client.page.getByText(/^Pin 2:/)).toBeVisible();
+  await expect(
+    client.page.frameLocator("iframe").locator("[data-portal-pin='2']"),
+  ).toBeAttached();
+  await client.context.close();
+
+  const team = await asPerson(browser, TEAM_STATE);
+  await team.page.goto(`/sites/${numberedSite.id}/editor`);
+  const strip = team.page.getByRole("region", { name: "Comments to Handle" });
+  await expect(
+    strip.getByRole("button", { name: "2", exact: true }),
+  ).toBeVisible();
+  await expect(
+    strip.getByRole("button", { name: "1", exact: true }),
+  ).toHaveCount(0);
+  await strip.getByRole("button", { name: "2", exact: true }).click();
+  const card = team.page.getByRole("dialog", { name: "Comment 2" });
+  await expect(card.getByText("Pin 2", { exact: true })).toBeVisible();
+  const quote = team.page
+    .frameLocator("iframe")
+    .getByText("Identity, web and packaging for ambitious teams.");
+  await expect
+    .poll(async () => {
+      const word = await quote.evaluate((element) => {
+        const node = element.firstChild!;
+        const range = element.ownerDocument.createRange();
+        const start = node.textContent!.indexOf("packaging");
+        range.setStart(node, start);
+        range.setEnd(node, start + "packaging".length);
+        const rect = range.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, bottom: rect.bottom };
+      });
+      const frame = await team.page.locator("iframe").boundingBox();
+      const box = await card.boundingBox();
+      if (!frame || !box) return false;
+      const x = frame.x + (word.left + word.right) / 2;
+      return (
+        x >= box.x &&
+        x <= box.x + box.width &&
+        Math.abs(box.y - (frame.y + word.bottom + 10)) < 3
+      );
+    })
+    .toBe(true);
+  await team.context.close();
 });

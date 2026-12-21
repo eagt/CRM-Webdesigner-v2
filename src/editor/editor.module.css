@@ -741,9 +741,6 @@
 .saveBar {
   display: grid;
   gap: var(--crm-space-2);
-  padding: var(--crm-space-3);
-  border: 1px solid var(--crm-color-border);
-  border-radius: var(--crm-radius);
 }
 
 .saveSummary {
@@ -1048,8 +1045,7 @@
   );
 }
 
-/* The chosen comment, in a small box held on the preview just below the text
-   block it is about (CommentAnchor sets left and top). */
+/* The chosen comment, held just below its highlighted words. */
 .commentAnchor {
   position: absolute;
   z-index: 5;

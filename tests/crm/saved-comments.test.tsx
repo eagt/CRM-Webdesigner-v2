@@ -27,6 +27,7 @@ const quote = wordsOfSecondSection();
 
 const thread: CommentThread = {
   id: "t1",
+  pinNumber: 1,
   authorId: "a1",
   authorRole: "client",
   body: "Please change these words",
@@ -44,6 +45,7 @@ const thread: CommentThread = {
 const other: CommentThread = {
   ...thread,
   id: "t2",
+  pinNumber: 2,
   body: "A second one",
   quote: null,
   point: { x: 0.5, y: 0.5 },
@@ -116,7 +118,7 @@ describe("a sent comment with underlined words", () => {
 
   it("a click on the number opens that comment, and starts no new one", async () => {
     const doc = await open([other, thread]);
-    const pin = doc.querySelector("[data-portal-pin='2']")!;
+    const pin = doc.querySelector("[data-portal-pin='1']")!;
     pin.dispatchEvent(
       new doc.defaultView!.MouseEvent("click", {
         bubbles: true,
@@ -129,6 +131,16 @@ describe("a sent comment with underlined words", () => {
       .closest("li") as HTMLElement;
     expect(card.getAttribute("aria-current")).toBe("true");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("retains the stored pin number after an earlier comment is resolved", async () => {
+    const doc = await open([
+      { ...other, pinNumber: 2, resolvedAt: "2026-12-20T10:00:00Z" },
+      { ...thread, pinNumber: 5, version: 2 },
+    ]);
+    expect(doc.querySelector("[data-portal-pin='5']")).not.toBeNull();
+    expect(screen.getByText(/^Pin 5:/)).toBeTruthy();
+    expect(doc.querySelector("[data-portal-pin='2']")).toBeNull();
   });
 
   it("a click on the underlined words opens that comment too", async () => {

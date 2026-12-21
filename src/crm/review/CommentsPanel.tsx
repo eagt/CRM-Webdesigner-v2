@@ -114,7 +114,7 @@ export function CommentsPanel(props: CommentsPanelProps) {
       {open.length > 0 ? (
         <>
           <h3 className={styles.subheading}>{REVIEW.openHeading}</h3>
-          <ol className={styles.threads}>
+          <ol className={`${styles.threads} ${styles.commentThreads}`}>
             {open.map((thread) => (
               <Thread
                 key={thread.id}
@@ -140,7 +140,7 @@ export function CommentsPanel(props: CommentsPanelProps) {
       {done.length > 0 ? (
         <details className={styles.resolvedBlock}>
           <summary>{REVIEW.resolvedHeading(done.length)}</summary>
-          <ol className={styles.threads}>
+          <ol className={`${styles.threads} ${styles.commentThreads}`}>
             {done.map((thread) => (
               <Thread
                 key={thread.id}
@@ -149,6 +149,7 @@ export function CommentsPanel(props: CommentsPanelProps) {
                 companyId={companyId}
                 shownVersion={shownVersion}
                 place={sectionLabel(thread)}
+                pin={props.pinNumbers.get(thread.id)}
                 actions={actions}
                 onShow={props.onShow}
                 canShow={false}

@@ -1025,15 +1025,12 @@ test("undo, redo, a draft kept across a reload, and a saved version with its sum
     1,
   ]);
 
-  // "Save Version" asks what changed first.
+  // The version note is optional.
   const save = saveGroup(page).getByRole("button", { name: "Save Version" });
-  await save.click();
-  await expect(
-    page.getByText("Say what changed, in a few words."),
-  ).toBeVisible();
-  const summary = page.getByRole("textbox", { name: /^What changed/ });
-  await expect(summary).toBeFocused();
-  expect(await axeViolations(page), "axe with the problem").toEqual([]);
+  const summary = page.getByRole("textbox", {
+    name: "What changed (optional, up to 500 characters)",
+  });
+  expect(await axeViolations(page), "axe with the save form").toEqual([]);
   await summary.fill("Added an About section and a heading");
   await save.focus();
   await page.keyboard.press("Enter");

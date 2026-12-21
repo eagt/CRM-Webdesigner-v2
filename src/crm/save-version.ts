@@ -36,7 +36,7 @@ export const MAX_SUMMARY_LENGTH = 500;
 const requestSchema = z.object({
   siteId: z.uuid(),
   baseVersion: z.number().int().min(1),
-  summary: z.string().trim().min(1).max(MAX_SUMMARY_LENGTH),
+  summary: z.string().trim().max(MAX_SUMMARY_LENGTH),
   spec: z.unknown(),
 });
 
