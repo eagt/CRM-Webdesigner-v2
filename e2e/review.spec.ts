@@ -611,7 +611,11 @@ test.describe("review modes (X.25 Part B)", () => {
     const page = client.page;
     await page.goto(`/companies/${E2E_COMPANY_ID}`);
     const words = page.frameLocator("iframe").locator("footer p").first();
-    await words.scrollIntoViewIfNeeded();
+    // Review-state refresh can replace the frame while it first loads.
+    await expect(async () => {
+      await words.scrollIntoViewIfNeeded({ timeout: 3000 });
+      await expect(words).toBeVisible();
+    }).toPass({ timeout: 10000 });
     const box = await words.boundingBox();
     if (!box) throw new Error("No footer text to select");
     await page.mouse.move(box.x + 2, box.y + box.height / 2);
