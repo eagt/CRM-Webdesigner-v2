@@ -1,5 +1,12 @@
 @import "@ui-sdk/core/layer.css";
 
+/*
+ * Layer order, lowest first. `crm-restore` (end of this file) sits above
+ * Tailwind's reset and below its components and utilities. Our own unlayered
+ * CSS beats every layer.
+ */
+@layer theme, base, crm-restore, components, utilities;
+
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -201,5 +208,141 @@ body {
   }
   html {
     @apply font-sans;
+  }
+}
+
+/*
+ * UI1.3: give back what Tailwind's reset takes from the browser. The CRM's
+ * screens were built on the browser's defaults (heading weight and margins,
+ * list bullets, form-control fonts, link colour). `revert` returns each
+ * property to the browser default, but only where no CRM rule sets it, since
+ * our unlayered CSS always wins. Tailwind's own components and utilities sit
+ * in later layers, so they still win here. Shadcn components (`data-slot`)
+ * keep Tailwind's reset, which they are written for.
+ * Tested in `e2e/css-reset.spec.ts`.
+ */
+@layer crm-restore {
+  :where(:not([data-slot], [data-slot] *)) {
+    border: revert;
+    outline-color: revert;
+  }
+
+  :where(
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    p,
+    blockquote,
+    dl,
+    dd,
+    figure,
+    pre,
+    fieldset,
+    legend,
+    hr,
+    ul,
+    ol,
+    menu
+  ):not([data-slot], [data-slot] *) {
+    margin: revert;
+    padding: revert;
+  }
+
+  :where(h1, h2, h3, h4, h5, h6):not([data-slot], [data-slot] *) {
+    font-size: revert;
+    font-weight: revert;
+  }
+
+  :where(ul, ol, menu):not([data-slot], [data-slot] *) {
+    list-style: revert;
+  }
+
+  :where(hr):not([data-slot], [data-slot] *) {
+    height: revert;
+    color: revert;
+  }
+
+  :where(a):not([data-slot], [data-slot] *) {
+    color: revert;
+    text-decoration: revert;
+  }
+
+  :where(b, strong):not([data-slot], [data-slot] *) {
+    font-weight: revert;
+  }
+
+  :where(code, kbd, samp, pre):not([data-slot], [data-slot] *) {
+    font-family: revert;
+    font-size: revert;
+  }
+
+  :where(small, sub, sup):not([data-slot], [data-slot] *) {
+    font-size: revert;
+    line-height: revert;
+    position: revert;
+    vertical-align: revert;
+  }
+
+  :where(table):not([data-slot], [data-slot] *) {
+    border-collapse: revert;
+    text-indent: revert;
+  }
+
+  :where(img, svg, video, canvas, audio, iframe, embed, object):not(
+    [data-slot],
+    [data-slot] *
+  ) {
+    display: revert;
+    vertical-align: revert;
+  }
+
+  :where(img, video):not([data-slot], [data-slot] *) {
+    max-width: revert;
+    height: revert;
+  }
+
+  :where(button, input, select, optgroup, textarea):not(
+    [data-slot],
+    [data-slot] *
+  ),
+  :where(button, input, select, optgroup, textarea):not(
+      [data-slot],
+      [data-slot] *
+    )::file-selector-button {
+    font: revert;
+    font-feature-settings: revert;
+    font-variation-settings: revert;
+    letter-spacing: revert;
+    color: revert;
+    border-radius: revert;
+    background-color: revert;
+    opacity: revert;
+  }
+
+  :where(button, input, select, optgroup, textarea):not(
+    [data-slot],
+    [data-slot] *
+  ) {
+    margin: revert;
+    padding: revert;
+  }
+
+  :where(input):not([data-slot], [data-slot] *)::file-selector-button {
+    margin: revert;
+    padding: revert;
+    border: revert;
+    appearance: revert;
+  }
+
+  :where(textarea):not([data-slot], [data-slot] *) {
+    resize: revert;
+  }
+
+  :where(input, textarea):not([data-slot], [data-slot] *)::placeholder {
+    color: revert;
+    opacity: revert;
   }
 }
