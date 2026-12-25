@@ -9,15 +9,40 @@ import designLint from "./tools/design-lint/eslint-plugin.mjs";
 // Only the imports we can match by text are covered: the "@/" alias and
 // relative paths that climb ("../crm"). Tested in tests/lint/.
 export const importBoundaries = {
-  spec: ["sections", "renderer", "editor", "crm", "ai", "export", "scrape"],
-  sections: ["renderer", "editor", "crm", "ai", "export", "scrape"],
-  renderer: ["editor", "crm", "ai", "export", "scrape"],
+  spec: [
+    "sections",
+    "renderer",
+    "editor",
+    "crm",
+    "ai",
+    "export",
+    "scrape",
+    "components/ui",
+  ],
+  sections: [
+    "renderer",
+    "editor",
+    "crm",
+    "ai",
+    "export",
+    "scrape",
+    "components/ui",
+  ],
+  renderer: ["editor", "crm", "ai", "export", "scrape", "components/ui"],
   editor: [],
   crm: [],
-  ai: ["sections", "renderer", "editor", "crm", "export"],
-  export: ["editor", "crm", "ai", "scrape"],
+  ai: ["sections", "renderer", "editor", "crm", "export", "components/ui"],
+  export: ["editor", "crm", "ai", "scrape", "components/ui"],
   // P7.1: reads other sites on our servers; knows the spec at most.
-  scrape: ["sections", "renderer", "editor", "crm", "ai", "export"],
+  scrape: [
+    "sections",
+    "renderer",
+    "editor",
+    "crm",
+    "ai",
+    "export",
+    "components/ui",
+  ],
 };
 
 const boundaryConfigs = Object.entries(importBoundaries)
@@ -62,6 +87,8 @@ const eslintConfig = defineConfig([
   ...boundaryConfigs,
   designValueConfig,
   globalIgnores([
+    ".claude/skills/**",
+    "skills-lock.json",
     ".next/**",
     "out/**",
     "build/**",

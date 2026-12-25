@@ -27,6 +27,18 @@ async function boundaryMessages(
 }
 
 const forbidden: [string, string][] = [
+  ...["spec", "sections", "renderer", "export", "ai", "scrape"].flatMap(
+    (folder): [string, string][] => [
+      [
+        `src/${folder}/nested/a.ts`,
+        `import { x } from "@/components/ui/button";`,
+      ],
+      [
+        `src/${folder}/nested/a.ts`,
+        `import { x } from "../../components/ui/button";`,
+      ],
+    ],
+  ),
   ["src/spec/a.ts", `import { x } from "@/sections/hero";`],
   ["src/spec/a.ts", `import { x } from "../crm/companies";`],
   ["src/spec/nested/a.ts", `import type { X } from "../../ai/client";`],
@@ -50,6 +62,10 @@ const forbidden: [string, string][] = [
 ];
 
 const allowed: [string, string][] = [
+  ...["crm", "editor", "app"].map((folder): [string, string] => [
+    `src/${folder}/a.ts`,
+    `import { x } from "@/components/ui/button";`,
+  ]),
   ["src/spec/a.ts", `import { x } from "./other";`],
   ["src/spec/a.ts", `import { z } from "zod";`],
   ["src/sections/hero/Hero.tsx", `import type { Spec } from "@/spec";`],
@@ -68,6 +84,11 @@ const allowed: [string, string][] = [
 ];
 
 describe("src import boundaries", () => {
+  it("ignores copied skills and their lock file", async () => {
+    expect(await eslint.isPathIgnored(".claude/skills/example.ts")).toBe(true);
+    expect(await eslint.isPathIgnored("skills-lock.json")).toBe(true);
+  });
+
   it.each(forbidden)("%s rejects %s", async (filePath, code) => {
     const found = await boundaryMessages(filePath, code);
     expect(found).toHaveLength(1);

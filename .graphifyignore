@@ -20,3 +20,7 @@ screenshots/
 supabase/
 public/
 .github/
+
+# Vendored agent skills (UI1.1): instructions for AI agents, not project architecture.
+.claude/
+skills-lock.json
