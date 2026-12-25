@@ -19,7 +19,7 @@ Run only one Playwright invocation at a time on this machine.
 
 ### The /dev preview pages and `ENABLE_DEV_PREVIEWS` (P3.8)
 
-`/dev/generation/<state>`, `/dev/site-import/<state>` (P7.5) and `/dev/site/<fixture>/<page>` are fixed-data views for the screenshot and e2e tests, not part of the product. They are served only when `ENABLE_DEV_PREVIEWS=true`; without it every `/dev/*` address is a 404 (a Vercel preview, production, a plain `pnpm build && pnpm start`).
+`/dev/generation/<state>`, `/dev/site-import/<state>` (P7.5), `/dev/site/<fixture>/<page>` and `/dev/ui-button` (UI1.4, the shadcn Button in every variant) are fixed-data views for the screenshot and e2e tests, not part of the product. They are served only when `ENABLE_DEV_PREVIEWS=true`; without it every `/dev/*` address is a 404 (a Vercel preview, production, a plain `pnpm build && pnpm start`).
 
 - **It must hold at build time and at serve time.** The pages are generated at `pnpm build` (`generateStaticParams`). Built without the flag, nothing is prerendered (the build lists only `/dev/generation/off` and `/dev/site/off`, placeholders that render as a 404, because Cache Components needs at least one param). Built with the flag and served without it, `src/proxy.ts` still answers 404, because it reads the flag on every request.
 - `playwright.config.ts` sets it for the build and the server; `pnpm run deploy` sets it for its build step and its Playwright steps. `.env.example` has it commented out. Never set it on Vercel.

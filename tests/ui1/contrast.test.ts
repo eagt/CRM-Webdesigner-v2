@@ -66,3 +66,26 @@ describe("preset contrast", () => {
     });
   }
 });
+
+// UI1.4: the Button's destructive variant paints its text on a tint of the
+// same colour (`bg-destructive/10`, `hover:bg-destructive/20`). The token met
+// 4.5:1 on the page background alone; on its own tint it did not (measured in
+// a browser: 3.97:1 at rest, 3.31:1 on hover). The worst case is the hover
+// tint.
+describe("destructive text on its own tint", () => {
+  for (const [mode, selector] of [
+    ["light", ":root"],
+    ["dark", "\\.dark"],
+  ]) {
+    for (const tint of [0.1, 0.2]) {
+      it(`${mode}: destructive on ${tint * 100}% destructive meets 4.5:1`, () => {
+        const t = variables(selector);
+        const bg = painted(t.background, "#ffffff");
+        const under = painted(t.destructive, bg, tint);
+        expect(
+          contrastRatio(painted(t.destructive, under), under),
+        ).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
