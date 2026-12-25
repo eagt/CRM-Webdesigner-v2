@@ -65,6 +65,10 @@ Code lives in `src/`. Each folder has a short `README.md` saying what belongs th
 - Never commit secrets. Use `.env` files and keep `.env` in `.gitignore`.
 - Small commits with clear messages. Work in the order of the build order in the brief (section 8).
 
+## Finish the current task before moving on
+
+Owner instruction, 2026-12-25: carry each authorized task through to completion. Investigate and fix errors, failed checks, missing coverage and unmet requirements at every level; do not treat a passing subset as completion. Do not tick or merge an incomplete task or offer the next-task prompt until the current task is fully complete. If a required process step was missed, record it honestly and correct what can be corrected; never imply that later tests ran before implementation. Stop only for the owner-only decisions or other explicit stop conditions stated in the current instructions.
+
 ## Task tracking
 
 The task list is `docs/tasks.md`. It follows the brief's build order.

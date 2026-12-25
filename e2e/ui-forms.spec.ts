@@ -128,3 +128,85 @@ test("painted placeholder, border, error and focus meet contrast", async ({
     expect((await measure(selector)).border).toBeGreaterThanOrEqual(3);
   }
 });
+
+test("keyboard focus is distinguishable on an invalid field", async ({
+  page,
+}) => {
+  await page.goto("/dev/ui-forms");
+  await page.addStyleTag({ content: "*{transition:none!important}" });
+  const indicator = async (selector: string) =>
+    page.locator(selector).evaluate((el) => {
+      const style = getComputedStyle(el);
+      const context = document
+        .createElement("canvas")
+        .getContext("2d", { willReadFrequently: true })!;
+      const paint = (color: string) => {
+        context.fillStyle = "white";
+        context.fillRect(0, 0, 1, 1);
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3);
+      };
+      const lum = (rgb: number[]) =>
+        rgb
+          .map((v) => {
+            const x = v / 255;
+            return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+          })
+          .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const ratio = (a: number[], b: number[]) => {
+        const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+      };
+      const color =
+        /((?:oklab|oklch|rgba?|color)\([^)]*\))\s+0px 0px 0px 3px/.exec(
+          style.boxShadow,
+        );
+      return {
+        border: paint(style.borderTopColor),
+        ring: color ? ratio(paint(color[1]), paint("white")) : 0,
+      };
+    });
+  await page.keyboard.press("Tab");
+  for (const selector of [
+    "#name",
+    "#notes",
+    "#email",
+    "#agree",
+    "#radio-phone",
+    "#colour",
+  ]) {
+    const field = page.locator(selector);
+    await field.evaluate((el) => el.setAttribute("aria-invalid", "true"));
+    await field.focus();
+    await expect(field).toBeFocused();
+    expect(await field.evaluate((el) => el.matches(":focus-visible"))).toBe(
+      true,
+    );
+    expect((await indicator(selector)).ring, selector).toBeGreaterThanOrEqual(
+      3,
+    );
+  }
+  await page.locator("#agree").focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator("#agree")).toBeChecked();
+  expect((await indicator("#agree")).ring).toBeGreaterThanOrEqual(3);
+  const checkedRadio = page.locator("#radio-email");
+  await checkedRadio.evaluate((el) => el.setAttribute("aria-invalid", "true"));
+  await checkedRadio.focus();
+  await expect(checkedRadio).toBeChecked();
+  expect((await indicator("#radio-email")).ring).toBeGreaterThanOrEqual(3);
+  await page.addScriptTag({ path: require.resolve("axe-core") });
+  const violations = await page.evaluate(async () => {
+    const axe = (window as unknown as { axe: typeof import("axe-core") }).axe;
+    return (
+      await axe.run(document, {
+        runOnly: {
+          type: "tag",
+          values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+        },
+      })
+    ).violations.map((violation) => violation.id);
+  });
+  expect(violations).toEqual([]);
+});
