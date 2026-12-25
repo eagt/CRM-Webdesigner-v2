@@ -100,7 +100,10 @@ Done when: Tailwind and the preset are installed, every existing screen looks th
 
 Done when: every component the screens need is in `src/components/ui`, each with axe and keyboard tests.
 
-- [ ] **UI2.1** Form controls: Input, Label, Textarea, Select, Checkbox, Radio Group, Field.
+- [x] **UI2.1** Form controls: Input, Label, Textarea, Select, Checkbox, Radio Group, Field.
+  - Done 2026-12-25: added the ui-sdk-maia primitives and a gated `/dev/ui-forms` preview. The CLI also added Separator because Field imports it; no package dependency changed. UI2.3 retains its broader Separator work.
+  - The generated controls used `border-input` (1.26:1 against the page); changed their edges to the existing `border-border` token. No UI1 token or file changed.
+  - Tests: component name, slot, state, focus and axe checks; real keyboard, axe and painted placeholder, border, error and focus checks; seven new Darwin preview screenshots. The first component test failed before installation on the missing Input module; further state and browser tests were added during implementation.
 - [ ] **UI2.2** Feedback and overlays: Alert, Badge, Dialog, Tooltip, Skeleton, Toast (`ui-sdk` has no Sonner; see UI0.1 findings).
 - [ ] **UI2.3** Navigation and data: Tabs, Table, Dropdown Menu, Card, Separator, Sidebar.
 - [ ] **UI2.4** Button labels: check that `tests/lint/button-labels.test.ts` also sees the shadcn Button, and extend it if not. Labels stay in the `strings.ts` files in Title Case.
