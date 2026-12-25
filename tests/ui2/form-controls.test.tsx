@@ -44,8 +44,18 @@ it("names form controls and retains their slots", async () => {
       </Field>
     </div>,
   );
-  for (const name of ["Name", "Notes", "Agree", "One", "Colour", "Email"])
-    expect(screen.getByLabelText(name).dataset.slot).toBeTruthy();
+  for (const [name, slot] of [
+    ["Name", "input"],
+    ["Notes", "textarea"],
+    ["Agree", "checkbox"],
+    ["One", "radio"],
+    ["Colour", "select-trigger"],
+    ["Email", "input"],
+  ])
+    expect(screen.getByLabelText(name).dataset.slot).toBe(slot);
+  expect(screen.getByText("Name").dataset.slot).toBe("label");
+  expect(screen.getByText("Email").dataset.slot).toBe("field-label");
+  expect(screen.getByText("Required").dataset.slot).toBe("field-error");
   await expectNoA11yViolations(container);
 });
 
