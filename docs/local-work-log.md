@@ -1,5 +1,7 @@
 # Local work log (move to the new repo, 2026-11-29)
 
+**UI2.2 (2026-12-25):** six feedback and overlay primitives and a gated preview, from freshly fetched main at `97ce92ef`. No new dependency. Test-first limitations, painted contrast, browser keyboard and screenshot evidence are recorded under UI2.2 in `docs/plans/shadcn-ui-migration.md`. No production deploy.
+
 The local-only period ended on 2026-11-29 (rule replaced by "Repository and GitHub" in `CLAUDE.md`). The stack was merged into `main` on 2026-11-29 (pull requests #1 to #12, each squash-merged after green CI). Keep this file for the decisions, the flake note and the open items; delete it when they are no longer needed.
 
 ## Stack (merged)

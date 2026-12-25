@@ -24,6 +24,7 @@ const PREVIEWS = [
   "/dev/site-import/suggested",
   "/dev/import-screen/done",
   "/dev/ui-button",
+  "/dev/ui-feedback",
 ];
 
 test.describe("with the flag on", () => {
