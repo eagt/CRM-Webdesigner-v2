@@ -1,0 +1,260 @@
+# Plan: move the CRM UI to shadcn/ui
+
+Status: **conditional go for UI1, approved by the owner on 2026-12-25.** No migration ships until the contrast and seven-width screenshot gates pass (section 8, UI0.5). Written 2026-12-24.
+
+## 1. Goal and scope
+
+Replace the look of the CRM, the editor and the client portal with shadcn/ui, taken as it comes: its components, colours, typography, radius and spacing. We do not keep our own `--crm-*` colours, fonts or spacing.
+
+**In scope:** `src/app` (CRM routes), `src/crm`, `src/editor`.
+
+**Out of scope, and stays as it is:**
+
+- `src/sections`, `src/renderer`, `src/export` and every generated or exported site. A site's look comes from its own spec tokens. The editor shows sites inside an iframe (`PreviewPane`, `srcDoc`), so shadcn's CSS cannot leak into them.
+- The spec and its design tokens (`src/spec`).
+- The `design-lint` check on `src/sections` and its test.
+
+## 2. Where we are today
+
+- Next.js 16 App Router, React 19. No Tailwind, no component library, no icon library, no form library.
+- Styling is plain CSS and 10 CSS-module files (about 3,300 lines in `src/crm`, `src/editor` and the global file), all built on `--crm-*` tokens in `src/app/(app)/globals.css`.
+- 18 files use `--crm-*`, including two layout tests: `tests/crm/review-layout.test.ts` and `tests/editor/editor-layout.test.tsx`.
+- Every screen has axe checks, Playwright screenshots at seven widths (macOS baselines only) and, for flows, e2e tests. Button labels live in `strings.ts` files and follow Title Case (`tests/lint/button-labels.test.ts`).
+- The CRM has no dark mode today.
+
+## 3. What shadcn/ui gives us
+
+Facts below come from the official docs (read 2026-12-24).
+
+- Components are **copied into our repo** and owned by us. It is not a runtime library. The CLI installs the packages they need (Radix UI or Base UI, and so on).
+- It needs **Tailwind v4**. Theme values are CSS variables (`--primary`, `--background`, `--radius`, `--sidebar-*`, `--chart-*`).
+- A preset from the `/create` page sets style, base colour, theme, icon library, fonts and radius. `shadcn init --preset <code>` applies it. Later, `shadcn apply <code> --only theme` or `--only font` swaps the theme without touching components.
+- Fixed at `init`: component `style`, `baseColor`, and whether CSS variables are used. Changing these means reinstalling components.
+- Useful parts for us: Sidebar, Dialog, Table (with TanStack Table), Field components for forms with React Hook Form and Zod, Sonner toasts, Tabs, Select.
+
+**Not yet verified (must be settled in step 0):**
+
+- What `base=ui-sdk` in the `/create` link means. The docs list only `base`, `radix` and `aria`.
+- That every package the CLI adds is free and open source, from each vendor's official page (cost rule).
+
+## 4. Decisions (answered, see section 8)
+
+| #   | Decision                                | My suggestion                                                                                                                                                             |
+| --- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The preset code                         | You pick it on `/create`. I decode it with `shadcn preset decode` and check contrast before we start.                                                                     |
+| 2   | Base library | UI SDK (beta), chosen by the owner. Fallback if the spike fails: Base UI. |
+| 3   | Touch target size                       | Today we use 44px (`--crm-target`). shadcn buttons are shorter. WCAG 2.2 AA needs only 24px. Keep 44px on touch screens, or accept shadcn's sizes? Your call.            |
+| 4   | Dark mode                               | Not now. The preset ships dark tokens, so it can be switched on later as its own task.                                                                                    |
+| 5   | Icons                                   | The preset's icon library (usually Lucide).                                                                                                                               |
+| 6   | Rules that must change                  | `CLAUDE.md` ("tokens only", "no hard-coded colours"), `src/crm/README.md`, the two layout tests. They are updated in the last step, not before.                           |
+
+## 5. Steps and tasks
+
+### How we work through it
+
+- **Branches and pull requests:** one branch and one pull request per step, except step 4 (one per screen group) and step 0 (the spike branch is thrown away).
+- **Commits:** one commit per task, with the task ID (for example `feat(UI1.2): cascade layers for Tailwind`). The task's checkbox below is ticked in that same commit. Never tick a task whose tests are missing or failing; if it is only partly done, leave it unticked and add a short note under it.
+- **Order:** tasks go in the order listed. Each is started fresh: re-read `CLAUDE.md`, this plan and the READMEs of the folders it touches.
+- **After each task**, I give you a ready-to-paste prompt for the next one. At the end of a step I push, open the pull request, run the checks and, after your look at the result locally, squash-merge.
+- **Deploy:** only when you say so. Merging deploys nothing.
+- **Tests:** written first, scoped checks before each commit (see `CLAUDE.md`). Step 0 writes no merged code.
+
+### Step 0. Spike (throwaway branch `ui0-spike`, never merged)
+
+Done when: the go or no-go and the findings are written under "Decisions" (section 8).
+
+- [x] **UI0.1** Check the preset `bbVL8a0` and the packages. Decode the preset (`shadcn preset decode`). Confirm from each vendor's official page that Tailwind, shadcn/ui, `@ui-sdk/core`, `@ui-sdk/react` and every package the CLI adds are free, with no account or key. Note what `npx skills add` writes and where.
+  - Done 2026-12-24: all packages free, no account or key. Findings in section 8. UI0.2 diffs `package.json` against that table.
+- [x] **UI0.2** On `ui0-spike`: run `pnpm dlx shadcn@latest apply --preset bbVL8a0` (and `init` first if it asks). Note exactly what changed, and whether `components.json` says `ui-sdk`.
+- [x] **UI0.3** Test the three risks: (a) Tailwind's reset against our existing CSS, with cascade layers; (b) one UI SDK component under Vitest and jsdom, with axe; (c) the new components with `cacheComponents` on a real page.
+- [x] **UI0.4** Run the existing contrast and axe tests against the preset's colours, and measure bundle size before and after.
+  - Input for UI0.5: four preset contrast pairs fail; see UI0.4 findings.
+- [x] **UI0.5** Write the findings and the go or no-go under "Decisions". If UI SDK (beta) fails a risk, say so and give the fallback (Base UI). This is a docs-only commit on branch `ui0-findings`, from `main`.
+
+### Step 1. Foundation (branch `ui1-foundation`)
+
+Done when: Tailwind and the preset are installed, every existing screen looks the same as before (no baseline changes), and the boundary test passes.
+
+- [ ] **UI1.1** Boundary first: add `src/components/ui` with a `README.md`. Add it to the `CLAUDE.md` folder table. Update `importBoundaries` and `tests/lint/import-boundaries.test.ts` so `spec`, `sections`, `renderer`, `export`, `ai` and `scrape` cannot import it. Write the failing test first. Add `.claude/skills/` and `skills-lock.json` to `.prettierignore`, retain both in git, and verify ESLint ignores them.
+- [ ] **UI1.2** Install Tailwind v4 with PostCSS, `components.json`, the `cn()` helper and the preset's CSS variables. The Tailwind import goes only in `src/app/(app)/globals.css`, never in the site routes. Correct the four failing token pairs and verify their thresholds; check painted contrast, including opacity and focus states, in a browser before using the theme.
+- [ ] **UI1.3** Cascade layers so Tailwind's reset sits below our unlayered CSS. Restore heading weight, form-control typography and icon-button padding explicitly from our tokens; existing screenshots at all seven widths are the gate.
+- [ ] **UI1.4** One component (Button) with a smoke test and axe, to prove the setup, including `cacheComponents`.
+- [ ] **UI1.5** Full check: `pnpm run deploy -- --check` (this step touches `package.json`, config and global CSS).
+
+### Step 2. Primitives (branch `ui2-primitives`)
+
+Done when: every component the screens need is in `src/components/ui`, each with axe and keyboard tests.
+
+- [ ] **UI2.1** Form controls: Input, Label, Textarea, Select, Checkbox, Radio Group, Field.
+- [ ] **UI2.2** Feedback and overlays: Alert, Badge, Dialog, Tooltip, Skeleton, Toast (`ui-sdk` has no Sonner; see UI0.1 findings).
+- [ ] **UI2.3** Navigation and data: Tabs, Table, Dropdown Menu, Card, Separator, Sidebar.
+- [ ] **UI2.4** Button labels: check that `tests/lint/button-labels.test.ts` also sees the shadcn Button, and extend it if not. Labels stay in the `strings.ts` files in Title Case.
+- [ ] **UI2.5** Decide the form pattern: shadcn Field components with our server actions and Zod. Add React Hook Form only if a screen needs it (new dependency, free check first). Write the decision here.
+
+### Step 3. App shell (branch `ui3-shell`)
+
+Done when: every signed-in screen sits in the new shell, and the skip link, focus order and keyboard tests pass.
+
+- [ ] **UI3.1** `SignedInShell`, header and navigation on the Sidebar. The editor keeps its own frame (`SignedInGate`, no account header).
+- [ ] **UI3.2** Account menu on the Dropdown Menu, with Sign Out. Keep the skip link and focus rules.
+- [ ] **UI3.3** Screenshots and e2e for the shell at all seven widths. Update only the baselines of the files this step changed.
+
+### Step 4. Screens, simplest first (one branch and pull request per task)
+
+For each task: rewrite the component tests first, keep axe clean, update only the baselines of files that changed, run the affected e2e specs. Old and new styles live side by side until each group is done.
+
+- [ ] **UI4.1** Auth: sign-in, invite, set password. Branch `ui4-1-auth`.
+- [ ] **UI4.2** Portal: companies list, company screen, site tabs. Branch `ui4-2-portal`.
+- [ ] **UI4.3** Account and admin: roles, access, AI provider settings, test email. Branch `ui4-3-admin`.
+- [ ] **UI4.4** Questionnaire, edit answers, site import, generation flow. Branch `ui4-4-questionnaire`.
+- [ ] **UI4.5** Export panel. Branch `ui4-5-export`.
+- [ ] **UI4.6** Review: comments, notes, status panels. Branch `ui4-6-review`.
+- [ ] **UI4.7** Editor, last because it is the biggest: shell, panels, forms, version history. The three-column layout and the preview frame keep their current behaviour. This may be split into several tasks once we get there. Branch `ui4-7-editor`.
+
+### Step 5. Clean-up and rules (branch `ui5-cleanup`)
+
+Done when: no `--crm-*` is left in the repo, every CRM screen uses the shadcn components and tokens, axe and all screenshot and e2e tests pass, and the exported site is unchanged in the export tests.
+
+- [ ] **UI5.1** Delete the `--crm-*` tokens, the 10 module CSS files and any unused CSS. Remove the layer workaround if it is no longer needed.
+- [ ] **UI5.2** Update `CLAUDE.md` (coding rules and folder table), `src/crm/README.md`, `src/editor/README.md`, `docs/testing.md` and the two layout tests (`tests/crm/review-layout.test.ts`, `tests/editor/editor-layout.test.tsx`). Run `/graphify . --update` before committing.
+- [ ] **UI5.3** Full checks with `pnpm run deploy -- --check` and the full e2e set. Tag `ui-migration-done` and push the tag. Deploy only when you say so.
+
+## 6. Risks
+
+- **Contrast.** A preset can fail WCAG AA (the tweakcn theme we looked at did). Checked in step 0 and again whenever the theme changes.
+- **Screenshot churn.** Every migrated screen needs new baselines at seven widths. Doing them per group keeps each pull request reviewable.
+- **Bundle size and speed.** Tailwind and the component packages add weight. Measure it in the spike.
+- **Two styling systems for a while.** Accepted, and limited by the layer approach and the group order.
+- **Theme changes later.** Cheap for colours and fonts (`apply --only theme`). Expensive for `style` and `baseColor`, so choose those carefully in step 0.
+
+## 7. Cost
+
+Everything named here is open source and has no account or plan: Tailwind, shadcn/ui and its CLI, and the component packages. Each licence is confirmed from the official page in step 0 before anything is installed. tweakcn is not used.
+
+## 8. Decisions
+
+Owner's answers, 2026-12-24:
+
+1. **Preset:** `bbVL8a0`, with `--base ui-sdk --template next`. The owner's prompt also installs the shadcn/ui and UI SDK skills (`npx skills add shadcn/ui`, `npx skills add vercel-labs/ui --skill ui-sdk`).
+2. **Base:** `ui-sdk` (replaces the Radix or Base UI question). It is a beta library of unstyled behaviours (`@ui-sdk/core`, `@ui-sdk/react`), Apache-2.0, React 19 or newer. The shadcn CLI docs we read list only `base`, `radix` and `aria`, so step 0 must confirm that this CLI version accepts `ui-sdk`.
+3. **Touch targets:** follow shadcn's settings, not our 44px.
+4. **Dark mode:** not now.
+5. **Icons:** follow shadcn's settings.
+6. **Rules:** change `CLAUDE.md` and the READMEs to match (done in step 5).
+
+Still to settle in step 0: that the preset decodes and passes contrast, that `ui-sdk` has no account, key or cost, and where `npx skills add` writes its files.
+
+
+### UI0.1 findings (2026-12-24)
+
+Research only. Nothing was installed or changed in the repo. Checked with shadcn CLI 4.24.1 (`pnpm dlx`, read-only commands), the public registry and each vendor's repository and npm page.
+
+**Decoded preset** (`pnpm dlx shadcn@latest preset decode bbVL8a0`, preset version `b`):
+
+| Setting | Value |
+| --- | --- |
+| Style | maia |
+| Base colour / theme / chart colour | neutral / neutral / neutral |
+| Icon library | remixicon |
+| Font / heading font | manrope / inherit |
+| Radius | small |
+| Menu accent / menu colour | subtle / default |
+
+The code does not carry the base. The base comes from `--base ui-sdk`.
+
+**`ui-sdk` is a real base.** `shadcn init --help` lists `--base <base>` with `base, radix, aria, ui-sdk`. The [registry source](https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/bases.ts) defines it with dependencies `@ui-sdk/react` and `@ui-sdk/core` and an empty `@layer ui-sdk` in the CSS. The published [CLI docs](https://ui.shadcn.com/docs/cli) lag behind and still list only three bases. A `shadcn add button --dry-run` in a scratch folder outside the repo, with `style: "ui-sdk-maia"`, resolved and imported `@ui-sdk/react/button`, `class-variance-authority` and `cn`. The registry answers with no key or login. `init` and `apply` themselves are not run yet (UI0.2).
+
+**Package check.** Every package below is open source or a free licence, and none needs an account, key or paid plan. Licences are read from the vendor's repository and npm page. Versions are the latest on 2026-12-24.
+
+| Package | Version | Licence | Free? | Official source |
+| --- | --- | --- | --- | --- |
+| `tailwindcss` | 4.3.5 | MIT | Yes | [Next.js guide](https://tailwindcss.com/docs/installation/framework-guides/nextjs), [LICENSE](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| `@tailwindcss/postcss`, `postcss` | 4.3.5, 8.5.35 | MIT | Yes | same guide; [npm](https://www.npmjs.com/package/@tailwindcss/postcss), [npm](https://www.npmjs.com/package/postcss) |
+| `shadcn` (CLI and `shadcn/tailwind.css`) | 4.24.1 | MIT | Yes | [LICENSE](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md), [manual install](https://ui.shadcn.com/docs/installation/manual) |
+| `cn` | 0.5.2 | MIT | Yes | [repo](https://github.com/shadcn-ui/cn), [npm](https://www.npmjs.com/package/cn) |
+| `class-variance-authority` (+ `clsx`, MIT) | 0.7.1 | Apache-2.0 | Yes | [npm](https://www.npmjs.com/package/class-variance-authority) |
+| `tw-animate-css` | 1.5.0 | MIT | Yes | [npm](https://www.npmjs.com/package/tw-animate-css) |
+| `@ui-sdk/react`, `@ui-sdk/core` | 0.1.0-beta.26 | Apache-2.0 | Yes | [README](https://github.com/vercel-labs/ui/blob/main/README.md), [LICENSE](https://github.com/vercel-labs/ui/blob/main/LICENSE) |
+| `@remixicon/react` | 4.9.0 | Remix Icon License v1.0 | Yes, with limits (below) | [licence text](https://github.com/Remix-Design/RemixIcon/blob/master/License), [npm](https://www.npmjs.com/package/@remixicon/react) |
+| `@fontsource-variable/manrope` (Manrope) | 5.3.2 | OFL-1.1 | Yes | [npm](https://www.npmjs.com/package/@fontsource-variable/manrope), [OFL](https://github.com/google/fonts/blob/main/ofl/manrope/OFL.txt) |
+| `skills` CLI (`npx skills`), run once | 1.12.2 | MIT | Yes | [repo](https://github.com/vercel-labs/skills) |
+
+- **Where the list comes from:** `shadcn`, `class-variance-authority`, `cn` and `tw-animate-css` are the packages in the official [manual install](https://ui.shadcn.com/docs/installation/manual) (it names `lucide-react` too, which this preset replaces with `@remixicon/react`). The ui-sdk packages come from the base. Remix Icon comes from the icon registry (`@remixicon/react`). Manrope's `@fontsource-variable/manrope` comes from the font registry. The Tailwind packages come from the Tailwind Next.js guide.
+- **Not added by this preset:** `lucide-react`, Radix UI, Base UI, `sonner`.
+- **Second-level packages:** the direct dependencies of `shadcn` and `@tailwindcss/postcss` (about 38) are all MIT, ISC, BSD or Apache-2.0 (one is `MIT OR CC0-1.0`).
+- **Remix Icon limits:** free for commercial and client work. It forbids selling the icons as an icon pack, building a competing icon set and using an icon as a logo or brand mark. The CRM does none of these. The licence file is a custom licence, not an OSI one; the `remixicon` npm package says Apache-2.0, which is looser.
+- **UI0.2 must compare:** diff `package.json` after the preset runs against this table. Any package not in it needs the same check before it stays.
+
+**Things the owner should know**
+
+1. **UI SDK is beta** (`0.1.0-beta.26`). Its [README](https://github.com/vercel-labs/ui/blob/main/README.md) says APIs and behaviour may change before general availability. Pin the exact version, with no `^`.
+2. **No Sonner for `ui-sdk`.** `https://ui.shadcn.com/r/styles/ui-sdk-maia/sonner.json` returns 404. A `toast` component exists for this base. UI2.2 uses `toast` instead of Sonner.
+3. **Every other planned component exists for `ui-sdk-maia`:** button, input, label, textarea, select, checkbox, radio-group, field, alert, badge, dialog, tooltip, skeleton, tabs, table, dropdown-menu, card, separator, sidebar, sheet (all HTTP 200).
+4. **Button heights follow the preset:** default 36px, small 32px, large 40px, extra-small 24px (24px is the WCAG 2.2 AA minimum). This is what decision 3 accepts.
+5. **Peer dependencies:** `@ui-sdk/react` needs React and React DOM 19 or newer (we have 19.3.0) and `@types/react` 19.2.10 or newer. Our `package.json` has `^19`; check the resolved version in UI0.2.
+6. **pnpm 11 blocks install scripts by default.** If a Tailwind package needs one, UI0.2 will see it.
+
+**What the two skills installs write.** From the [skills CLI docs](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) (not run):
+
+- A project install puts each skill in `.agents/skills/<name>/`, links or copies it into the selected agents' folders (for Claude Code, `.claude/skills/`) and records it in `skills-lock.json` at the repo root. `-g` installs to the user's home instead. `--copy` copies instead of linking.
+- `npx skills add shadcn/ui`: the [shadcn docs](https://ui.shadcn.com/docs/skills) give this command. The repo holds two skills, `shadcn` and `migrate-radix-to-base`, so expect a prompt.
+- `npx skills@latest add vercel-labs/ui --skill ui-sdk`: the command is from the UI SDK README. The `ui-sdk` skill lives at `packages/core/skills/ui-sdk/SKILL.md`, which is outside the standard discovery folders. The repo's own `.agents/skills` hold four skills marked internal. Whether `--skill ui-sdk` finds it is **not confirmed**. UI0.2 should run `--list` first.
+- The skills CLI sends anonymous usage data. `DISABLE_TELEMETRY=1` turns it off ([docs](https://github.com/vercel-labs/skills/blob/main/docs/troubleshooting.md)).
+- Installed skills are instructions for AI agents, not app code. Read each `SKILL.md` before keeping it. The project would also grow new folders (`.agents/`, `skills-lock.json`), so whether to keep them in git is a UI0.5 decision.
+
+**Result:** nothing costs money, needs an account or needs a key. UI0.1 is done.
+
+
+### UI0.2 findings (2026-12-24)
+
+On local `ui0-spike`, branched from freshly fetched `origin/main`; nothing committed or pushed. Initial status: only untracked `docs/plans/`.
+
+- `init --help` confirms `--base ui-sdk`. First init found Next.js and the alias but failed because Tailwind was missing. Installed `tailwindcss`, `@tailwindcss/postcss`, `postcss`, created `postcss.config.mjs` and added the Tailwind import, then repeated init successfully. No questions were asked. No new project or folder was proposed.
+- `components.json` has `style: ui-sdk-maia`, no separate `base` field, and preserves `@/` aliases and `src/app/(app)/globals.css`. The style and button import establish the ui-sdk base. `apply` was unnecessary. Init created `src/components/ui/button.tsx` and `src/lib/utils.ts`; `add button` skipped the existing file. Button imports `@ui-sdk/react/button`.
+- Tracked edits: `package.json`, `pnpm-lock.yaml`, `src/app/(app)/globals.css`. New: `components.json`, `postcss.config.mjs`, button and utils. `git diff --stat` (excluding untracked files): 3 files, 1836 insertions, 72 deletions; lockfile accounts for 1761 changed lines. CSS adds Tailwind, animation and shadcn imports, `@layer ui-sdk`, neutral light/dark tokens, theme mappings and base rules, retaining CRM CSS. No layout edits or Manrope package were produced; CSS maps font variables but the existing CRM font remains.
+- Added runtime dependencies: `@remixicon/react`, `@ui-sdk/core`, `@ui-sdk/react`, `class-variance-authority`, `cn`, `shadcn`, `tw-animate-css`; dev dependencies: `tailwindcss`, `@tailwindcss/postcss`, `postcss`. All appear in the UI0.1 table; UI SDK is pinned to `0.1.0-beta.26`. Resolved `@types/react` is 19.3.0.
+- Skills listing found `ui-sdk`. Both `shadcn` and `ui-sdk` installed with `--copy -a claude-code`, telemetry disabled; read both SKILL.md files. Files were copied under `.claude/skills/shadcn/` (including rules, assets, scripts and documentation) and `.claude/skills/ui-sdk/` (including references), plus `skills-lock.json`; no `.agents/` directory was written. The ui-sdk skill calls for importing `@ui-sdk/core/layer.css`, whereas init emitted only `@layer ui-sdk;`; investigate in UI0.3.
+- `pnpm typecheck`: passed. `pnpm build`: passed with cache components enabled. No screenshots, e2e, or new tests run. The build does not establish that an actual UI SDK component works on a page.
+
+
+### UI0.3 findings (2026-12-25)
+
+Local spike only. The risks were tested; this is not a finding that the existing UI is visually unchanged.
+
+- **Reset and cascade: risk confirmed.** Chromium at 390px on `/dev/auth/sign-in`, with the compiled Tailwind base layer removed via CSSOM for comparison, showed the heading weight change from 400 with the reset to 700 without it; inputs changed from 16px/24px inherited typography to 13.3333px/normal and black, and an icon button's padding and typography changed. This comparison removes the entire compiled base layer, including the preset's base rules, not just preflight. The existing unlayered body still computed to CRM text `rgb(27, 31, 36)` and system font. A separate layered red versus unlayered blue rule computed blue. Layers protect explicitly declared normal styles, not unspecified user-agent defaults; UI1.3 needs explicit remedies and screenshots at all widths. No baselines were updated.
+- **Layer import:** init's `@layer ui-sdk;` reserves first priority only. The installed `@ui-sdk/core/layer.css` also declares that layer and supplies pre-hydration rules for hidden slots, mirrored elements, slider and OTP internals. Replaced the declaration with the skill's import before Tailwind. Chromium confirmed the imported rules appear in the compiled stylesheet. The shadcn skill describes runtime styles, but its declaration does not include these additional stylesheet rules. Other components and their pre-hydration behaviour were not tested.
+- **Vitest/jsdom:** `pnpm exec vitest run --project component tests/ui0/button.test.tsx --reporter=dot` passed (1 test): accessible name, native button type, click callback and WCAG-tagged axe check. The shared axe helper excludes colour contrast because jsdom cannot paint; contrast remains UI0.4.
+- **Next page:** added temporary spike route `/ui0-spike` using the generated button. With `cacheComponents: true` and `partialPrefetching: true`, `pnpm build` passed and reported it as statically prerendered. Chromium on a local Next dev server returned 200, rendered a 36px button, accepted a click and focus, and reported no page errors. This does not test a stateful client handler or navigation caching; other components remain unverified.
+- `pnpm typecheck` passed. Browser probes used Playwright Chromium, not agent-browser. The helpers and local server were stopped. Full screenshot regression and preset contrast are not verified here.
+- `pnpm lint` initially failed on the two temporary CommonJS browser probes (`no-require-imports`); after removing them it passed with 16 warnings. `pnpm format:check` failed on 26 files, including copied skills, existing spike files and those temporary probes; it was not rerun after their removal. The dev server also logged an existing `/dev/auth/[state]` diagnostic about params outside Suspense during the comparison, although the page returned 200.
+### Decisions from the UI0.3 review (2026-12-25)
+
+1. **Prettier:** Add `.claude/skills/` and `skills-lock.json` to `.prettierignore`, keep both in git, and check ESLint ignores them. Apply in UI0.5 (or UI1.1 if UI0.5 stays docs-only). Reason: vendor-written instructions should not be reformatted, and committing them keeps every clone's agent in step.
+2. **Route params diagnostic:** Check `/dev/auth/[state]` on clean `main` first. If it predates the spike, log separate task X.31; UI0.5 adds it to `docs/tasks.md`. If the spike causes it, fix it in UI1. Reason: mixing an old bug into the migration would hide what the migration changed.
+3. **Tailwind reset:** Restore heading weight, form-control typography and icon-button padding explicitly from tokens in UI1.3, gated by existing screenshots at all seven widths. Reason: a visual change no test catches would reach production unseen.
+
+
+### UI0.4 findings (2026-12-25)
+
+- Spike tests pass: the existing button smoke test and the new variant/size matrix, disabled and focus checks pass WCAG-tagged axe. The jsdom helper excludes colour contrast; token measurements cover the requested pairs. Typecheck and lint pass (16 warnings). Format check, screenshots and e2e were not run as instructed.
+- The contrast test reads the light and dark CSS tokens, converts OKLCH to 8-bit sRGB using the project's gamut mapping, composites the dark translucent border over the background in sRGB, and calls `contrastRatio`. It records the current failures rather than pretending the preset passes: light muted foreground on muted **4.35:1** (needs 4.5), light border on background **1.26:1** (needs 3), light ring on background **2.58:1** (needs 3), dark border on background **1.26:1** (needs 3). Other requested token pairs passed. Destructive was measured as text at 4.5:1. Threshold comparisons use unrounded computed ratios; displayed numbers are rounded.
+- Both production builds succeeded once. Next 16/Turbopack does not report First Load JS. The following are uncompressed artifact sizes, not transfer sizes or Next's First Load JS. Shared means the sum of `rootMainFiles` in the build manifest; CSS means all compiled static CSS files. The baseline had no `.env.local` and generated only the `off` auth fixture, while the spike build loaded `.env.local` and generated sign-in. Thus route comparison is unavailable and the builds are not fully equivalent.
+
+| Metric (raw bytes) | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Shared `rootMainFiles` JS | 445,912 | 445,920 | +8 |
+| `/dev/auth/sign-in` First Load JS | unavailable | unavailable | unavailable |
+| All compiled CSS | 53,943 | 97,718 | +43,775 |
+
+- Unverified: actual painted component contrast, including opacity, backgrounds, hover and focus-ring mixtures (the button uses `ring/50`); browser gamut mapping may differ from the 8-bit approximation. The shared JS proxy is not First Load JS, and the route's before/after JS remains unmeasured. No browser or visual regression was run. The route-params diagnostic is tracked separately as X.31 after reproducing it on clean main.
+
+
+### UI0.5 go/no-go (2026-12-25)
+
+**Conditional go for the foundation spike follow-up; no-go for shipping the preset unchanged.** The button smoke and axe checks and a statically prerendered page passed, but four token pairs fail their thresholds and the reset changes existing styles. UI1.2 must correct and retest the token pairs and verify painted contrast, including opacity and focus states; UI1.3 must restore reset-affected styles and pass the existing screenshots at 320, 360, 390, 430, 768, 1024 and 1280px. No migration should ship until these gates pass.
+
+UI SDK is beta and only the button and a limited page interaction were exercised. Its other components, pre-hydration behaviour, stateful client handlers and navigation caching remain unverified. If UI SDK fails a risk that cannot be resolved, stop and reassess the base; Base UI is the fallback and needs its own compatibility, accessibility and cost checks before adoption. Pin the tested beta version. Import `@ui-sdk/core/layer.css` before Tailwind as found in UI0.3.
+
+The raw shared JS and CSS figures above are proxies, not route First Load JS or transfer sizes; the builds were not equivalent, and route JS, painted contrast and visual regression remain unverified. Re-measure comparable builds with the same fixture configuration if a bundle decision is needed.
+
+UI0.5 is docs-only. UI1.1 owns the Prettier and ESLint ignore checks and retains the copied skills and lock file in git. On clean main at `f7e8784a`, with `ENABLE_DEV_PREVIEWS=true`, `/dev/auth/sign-in` returned 200 and Next logged the same params-outside-Suspense diagnostic at `AuthPreviewPage`; this predates the spike and is tracked as X.31.
