@@ -11,6 +11,14 @@ import { PREVIEW_STATES } from "../states";
  * `ENABLE_DEV_PREVIEWS=true` (`src/app/dev-previews.ts`); otherwise every
  * address here is a 404 and nothing is prerendered.
  */
+/**
+ * A blocking route on purpose (X.31): the page itself decides whether the
+ * preview exists (404 when previews are off or the state is unknown), so the
+ * status must be known before anything streams. Next's instant-navigation
+ * check would otherwise ask for a Suspense boundary around `params`.
+ */
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Generation screen preview | Webdesigner CRM",
   robots: { index: false, follow: false },

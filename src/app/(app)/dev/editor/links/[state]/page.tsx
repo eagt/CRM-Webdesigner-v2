@@ -12,6 +12,14 @@ import { LinksPreview, type LinksState } from "./LinksPreview";
  * nothing and calls no server. The fixed editor itself
  * (`/dev/editor/fixture/<name>`) has no links and is unchanged.
  */
+/**
+ * A blocking route on purpose (X.31): the page itself decides whether the
+ * preview exists (404 when previews are off or the state is unknown), so the
+ * status must be known before anything streams. Next's instant-navigation
+ * check would otherwise ask for a Suspense boundary around `params`.
+ */
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Editor links preview | Webdesigner CRM",
   robots: { index: false, follow: false },

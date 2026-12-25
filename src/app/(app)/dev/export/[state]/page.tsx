@@ -14,6 +14,14 @@ import {
  * from a database and no session is needed. It exists only when
  * `ENABLE_DEV_PREVIEWS=true`; otherwise every address here is a 404.
  */
+/**
+ * A blocking route on purpose (X.31): the page itself decides whether the
+ * preview exists (404 when previews are off or the state is unknown), so the
+ * status must be known before anything streams. Next's instant-navigation
+ * check would otherwise ask for a Suspense boundary around `params`.
+ */
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Export preview | Webdesigner CRM",
   robots: { index: false, follow: false },
