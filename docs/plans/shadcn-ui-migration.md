@@ -1,6 +1,6 @@
 # Plan: move the CRM UI to shadcn/ui
 
-Status: **draft for the owner to read. Nothing is built or ticked.** Written 2026-12-24.
+Status: **conditional go for UI1, approved by the owner on 2026-12-25.** No migration ships until the contrast and seven-width screenshot gates pass (section 8, UI0.5). Written 2026-12-24.
 
 ## 1. Goal and scope
 
