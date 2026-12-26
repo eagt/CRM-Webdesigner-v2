@@ -204,12 +204,47 @@ function buttonText(
   return { texts, unresolved };
 }
 
+// Components from `src/components/ui` that render a button. Their label is
+// their children.
+const BUTTON_COMPONENTS = new Set([
+  "Button",
+  "DialogTrigger",
+  "DialogClose",
+  "SheetTrigger",
+  "SheetClose",
+  "DropdownMenuTrigger",
+  "DropdownMenuItem",
+  "DropdownMenuCheckboxItem",
+  "DropdownMenuRadioItem",
+  "SidebarTrigger",
+  "SidebarMenuButton",
+  "TabsTrigger",
+  "ToastAction",
+  "ToastClose",
+]);
+
+/** The `render={<... />}` prop of a Base UI primitive, as source text. */
+function renderProp(el: ts.JsxOpeningElement): string | undefined {
+  for (const attr of el.attributes.properties) {
+    if (ts.isJsxAttribute(attr) && attr.name.getText() === "render") {
+      return attr.initializer?.getText();
+    }
+  }
+  return undefined;
+}
+
 function isButtonLike(el: ts.JsxOpeningElement): boolean {
   const tag = el.tagName.getText();
   const attrs = el.attributes.getText();
-  if (tag === "button") return true;
+  if (tag === "button" || BUTTON_COMPONENTS.has(tag)) return true;
   if (tag === "Link" || tag === "a") return /[bB]utton/.test(attrs);
-  return false;
+  // `render={<Button />}` or a link-button, `render={<a className="button" />}`.
+  const render = renderProp(el);
+  if (!render) return false;
+  return (
+    /^\{\s*<(Button|button)\b/.test(render) ||
+    /^\{\s*<(a|Link)\b[^]*[bB]utton/.test(render)
+  );
 }
 
 export function findButtonLabels(): {
@@ -219,7 +254,21 @@ export function findButtonLabels(): {
   const labels: ButtonLabel[] = [];
   const unresolved: string[] = [];
   for (const file of walk(SRC)) {
-    const source = readFileSync(file, "utf8");
+    const found = scanSource(file, readFileSync(file, "utf8"));
+    labels.push(...found.labels);
+    unresolved.push(...found.unresolved);
+  }
+  return { labels, unresolved };
+}
+
+/** Scans one source text as if it were `file` (a path under `src/`). */
+export function scanSource(
+  file: string,
+  source: string,
+): { labels: ButtonLabel[]; unresolved: string[] } {
+  const labels: ButtonLabel[] = [];
+  const unresolved: string[] = [];
+  {
     const sf = ts.createSourceFile(
       file,
       source,
