@@ -38,6 +38,7 @@ Code lives in `src/`. Each folder has a short `README.md` saying what belongs th
 | Folder              | Holds                                                         | Must not import from                                                     |
 | ------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `src/lib`           | Shared application UI utilities                               | —                                                                        |
+| `src/hooks`         | Shared React hooks for the application UI                     | —                                                                        |
 | `src/spec`          | Zod schemas, inferred types, migrations, diffing              | any other `src/` folder                                                  |
 | `src/sections`      | Section components and variants (tokens only)                 | `renderer`, `editor`, `crm`, `ai`, `export`, `scrape`, `components/ui`   |
 | `src/renderer`      | Spec → pages → sections; renders statically                   | `editor`, `crm`, `ai`, `export`, `scrape`, `components/ui`               |
