@@ -218,16 +218,13 @@ test("the shell and the site in its preview meet WCAG 2.2 AA (axe, with contrast
     .getByRole("region", { name: /^Sections on/ })
     .getByRole("button", { name: /^Contact/ })
     .click();
-  // The page has scrolled: the preview size buttons stay in view below the
-  // sticky account header, never under it.
-  const headerBox = await page.locator("body header").boundingBox();
+  // The page has scrolled, and the preview size buttons are in view (the
+  // editor has no account header above them).
   const devices = await page
     .getByRole("group", { name: "Preview size" })
     .boundingBox();
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  expect(devices!.y).toBeGreaterThanOrEqual(
-    headerBox!.y + headerBox!.height - 1,
-  );
+  expect(devices!.y).toBeGreaterThanOrEqual(0);
   expect(await axeViolations(page), "axe on the editor, contact").toEqual([]);
 });
 
@@ -237,12 +234,8 @@ test("a keyboard alone reaches the preview, a page and a section", async ({
   await openEditor(page);
   const preview = page.frameLocator('iframe[title^="Preview of the"]');
 
-  // The skip link is the editor's first stop, right after the account header
-  // (its last stop is Sign out), and it moves focus to the preview.
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Sign Out" })
-    .focus();
+  // The skip link is the editor's first stop (it has no account header
+  // before it), and it moves focus to the preview.
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to the preview" });
   await expect(skip).toBeFocused();
@@ -1537,21 +1530,20 @@ test("the fixed example can undo and redo but cannot save, and says so", async (
   await context.close();
 });
 
-// P5.1a: the links in the editor. The account header of every signed-in
-// screen is on the editor too: Account, Companies and Sign out are there, and
-// the editor keeps only its own link to the answers.
+// UI3.1: the editor keeps its own frame (`SignedInGate`). The account
+// navigation is on the Sidebar of the other signed-in screens, not here; the
+// editor has only its own link to the answers.
 
 const siteLinks = (page: Page) =>
   page.getByRole("navigation", { name: "This site" });
-const accountHeader = (page: Page) => page.getByRole("banner");
 
-test("the account header is on the editor, before the skip link and the editor's own link", async ({
+test("the editor has no account header: the skip link comes first, then the editor's own link", async ({
   page,
 }) => {
   await openEditor(page);
-  await expect(
-    accountHeader(page).getByRole("link", { name: "Companies" }),
-  ).toBeVisible();
+  await expect(page.getByRole("banner")).toHaveCount(0);
+  await expect(page.locator("[data-slot=sidebar]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign Out" })).toHaveCount(0);
   await expect(siteLinks(page).getByRole("link")).toHaveCount(1);
   await expect(siteLinks(page).getByRole("button")).toHaveCount(0);
   await page.getByRole("link", { name: "Skip to the preview" }).focus();
@@ -1559,10 +1551,10 @@ test("the account header is on the editor, before the skip link and the editor's
   await expect(
     siteLinks(page).getByRole("link", { name: "Edit Answers" }),
   ).toBeFocused();
-  expect(await axeViolations(page), "axe with the header").toEqual([]);
+  expect(await axeViolations(page), "axe on the editor frame").toEqual([]);
 });
 
-test("the account header stays at the top of the editor, and the side columns stay below it", async ({
+test("the side columns stay in view when the page has scrolled", async ({
   page,
 }) => {
   // The side columns are sticky from 80rem (1280px) up.
@@ -1571,15 +1563,10 @@ test("the account header stays at the top of the editor, and the side columns st
   await page.mouse.wheel(0, 3000);
   await expect
     .poll(() => page.evaluate(() => window.scrollY))
-    .toBeGreaterThan(200);
-  const header = accountHeader(page);
-  await expect(header).toBeInViewport();
-  const box = await header.boundingBox();
-  expect(box?.y).toBe(0);
-  const pages = await page
-    .getByRole("navigation", { name: "Pages" })
-    .boundingBox();
-  expect(pages!.y).toBeGreaterThanOrEqual(box!.y + box!.height);
+    .toBeGreaterThan(100);
+  const nav = page.getByRole("navigation", { name: "Pages" });
+  await expect(nav).toBeInViewport();
+  expect((await nav.boundingBox())!.y).toBeGreaterThanOrEqual(0);
 });
 
 // 1280px: a 12-inch laptop. 1440px: a 13-inch MacBook. The Desktop preview
@@ -1616,7 +1603,7 @@ for (const [width, pane] of [
   });
 }
 
-test("the links reach the answers screen and the account", async ({ page }) => {
+test("the link reaches the answers screen", async ({ page }) => {
   await openEditor(page);
   await siteLinks(page).getByRole("link", { name: "Edit Answers" }).click();
   await expect(page).toHaveURL(`${EDITOR_SERVER}/sites/${siteId}/answers`);
@@ -1624,12 +1611,6 @@ test("the links reach the answers screen and the account", async ({ page }) => {
     page.getByRole("heading", {
       name: "This site has no questionnaire answers",
     }),
-  ).toBeVisible();
-  await openEditor(page);
-  await accountHeader(page).getByRole("link", { name: "Account" }).click();
-  await expect(page).toHaveURL(`${EDITOR_SERVER}/account`);
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Your account" }),
   ).toBeVisible();
 });
 
@@ -1650,23 +1631,7 @@ test("leaving with an unsaved change keeps it as a draft, and the editor offers 
   ).toBeVisible();
 });
 
-test("leaving through the account header also keeps the draft", async ({
-  page,
-}) => {
-  await openEditor(page);
-  await sectionsRegion(page).getByRole("button", { name: "Add About" }).click();
-  // Straight away, before the autosave pause has passed.
-  await accountHeader(page).getByRole("link", { name: "Companies" }).click();
-  await expect(page).toHaveURL(`${EDITOR_SERVER}/companies`);
-  await openEditor(page);
-  await expect(
-    page.getByRole("group", { name: "Unsaved draft found" }),
-  ).toBeVisible();
-});
-
-test("Sign out works from the editor, and the editor is closed afterwards", async ({
-  browser,
-}) => {
+test("signing out on another screen closes the editor", async ({ browser }) => {
   const file = "test-results/e2e-state-editor-signout.json";
   await signInOnce(browser, EDITOR_SERVER, file);
   const context = await browser.newContext({
@@ -1675,8 +1640,8 @@ test("Sign out works from the editor, and the editor is closed afterwards", asyn
   });
   const page = await context.newPage();
   await blockOtherHosts(page);
-  await page.goto(`/sites/${siteId}/editor`);
-  await accountHeader(page).getByRole("button", { name: "Sign Out" }).click();
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Sign Out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto(`/sites/${siteId}/editor`);
   const url = new URL(page.url());

@@ -119,28 +119,24 @@ test("sign in, see the account, sign out, and the account is closed again", asyn
   ).toHaveCount(0);
 });
 
-test("the account header stays at the top while the page scrolls", async ({
+test("on a phone the Sidebar opens from the top bar and holds Sign Out", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 500 });
+  await page.setViewportSize({ width: 390, height: 600 });
   await page.goto("/sign-in?next=%2Fcompanies");
   await signIn(page, E2E_EMAIL, E2E_PASSWORD);
   await expect(page).toHaveURL(/\/companies$/);
-  // Make the page taller than the screen whatever the list holds.
-  await page.evaluate(() => {
-    const filler = document.createElement("div");
-    filler.style.height = "3000px";
-    document.body.append(filler);
-  });
-  await page.mouse.wheel(0, 2000);
-  await expect
-    .poll(() => page.evaluate(() => window.scrollY))
-    .toBeGreaterThan(1000);
-  const header = page.getByRole("banner");
-  await expect(header).toBeInViewport();
-  expect((await header.boundingBox())?.y).toBe(0);
-  await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
-  await page.getByRole("button", { name: "Sign Out" }).click();
+  // Closed: Sign Out is not on the page.
+  await expect(page.getByRole("button", { name: "Sign Out" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sidebar" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Companies" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await dialog.getByRole("button", { name: "Sign Out" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
 });
 
 test("after sign-in the person goes where they were going, and only to this site", async ({

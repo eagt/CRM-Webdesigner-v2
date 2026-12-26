@@ -115,7 +115,7 @@ function AccountMenu() {
 
 export function NavigationPreview() {
   return (
-    <SidebarProvider>
+    <SidebarProvider keyboardShortcut>
       <Sidebar>
         <SidebarHeader className="px-4 py-3 font-medium">
           Webdesigner
