@@ -85,8 +85,20 @@ test("axe includes colour contrast in the preview and open overlays", async ({
 }) => {
   await page.goto("/dev/ui-feedback");
   await page.addScriptTag({ path: require.resolve("axe-core") });
-  const check = () =>
-    page.evaluate(async () =>
+  // Overlays fade in with a CSS animation (not a transition), and axe measures
+  // the colour it finds: mid-fade the text is part transparent. Wait for every
+  // running animation that has an end to finish, so the settled state is the one that is checked.
+  const check = async () => {
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          // The skeleton's pulse never ends; only the ones that do are waited for.
+          .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+    );
+    return page.evaluate(async () =>
       (
         await (window as unknown as { axe: typeof import("axe-core") }).axe.run(
           document,
@@ -99,6 +111,7 @@ test("axe includes colour contrast in the preview and open overlays", async ({
         )
       ).violations.map((v) => v.id),
     );
+  };
   expect(await check()).toEqual([]);
   await page.getByRole("button", { name: "Open Dialog" }).click();
   expect(await check()).toEqual([]);
