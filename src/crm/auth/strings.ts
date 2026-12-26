@@ -64,6 +64,25 @@ export const authStrings = {
   },
 } as const;
 
+/** The words on the account page (P5.1, P5.9, UI4.3). Button labels are Title Case. */
+export const accountStrings = {
+  title: "Your account",
+  passwordSaved: "Your password is saved.",
+  email: "Email",
+  role: "Role",
+  noEmail: "none",
+  noOrganisation: "No organisation yet. Ask an administrator to invite you.",
+  roles: {
+    admin: "Administrator",
+    team: "Team member",
+    client: "Client",
+  },
+  companiesHeading: "Your companies",
+  openQuestionnaire: "Open the Questionnaire",
+  changePassword: "Change Your Password",
+  siteLabel: (n: number) => `Site ${n}`,
+} as const;
+
 /**
  * Why an invitation was not made. In this file, not in the client
  * `InviteForm`, because the server `/invite` page shows `not_allowed` too and

@@ -1,94 +1,57 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { listPeople } from "@/crm/admin/admin";
-import adminStyles from "@/crm/admin/admin.module.css";
 import { resolveAdminContext } from "@/crm/admin/context";
-import { ROLE_OPTIONS } from "@/crm/admin/roles";
+import { PeopleTable } from "@/crm/admin/PeopleTable";
+import { adminStrings } from "@/crm/admin/strings";
 import { TestEmailForm } from "@/crm/admin/TestEmailForm";
-import styles from "@/crm/auth/auth.module.css";
+import { PageFrame, PageTitle, SectionTitle } from "@/crm/PageFrame";
 
 export const metadata: Metadata = {
   title: "People and access | Webdesigner CRM",
   robots: { index: false, follow: false },
 };
 
-const ROLE_LABEL = Object.fromEntries(
-  ROLE_OPTIONS.map((o) => [o.value, o.label]),
-) as Record<string, string>;
+const t = adminStrings.people;
 
 async function People() {
   const ctx = await resolveAdminContext();
   if (!ctx) {
-    return (
-      <p role="alert" className={styles.error}>
-        Only an administrator can manage people and access.
-      </p>
-    );
+    return <Alert variant="destructive">{t.notAdmin}</Alert>;
   }
   const people = await listPeople(ctx).catch(() => null);
   if (!people) {
-    return (
-      <p role="alert" className={styles.error}>
-        The people could not be read. Try again.
-      </p>
-    );
+    return <Alert variant="destructive">{t.readFailed}</Alert>;
   }
   return (
     <>
-      <nav aria-label="Admin" className={adminStyles.actions}>
-        <Link href="/invite" className={styles.link}>
-          Invite a person
-        </Link>
-        <Link href="/admin/ai" className={styles.link}>
-          AI service
-        </Link>
+      <nav aria-label={t.navLabel} className="flex flex-wrap gap-2">
+        <Button variant="outline" render={<Link href="/invite" />}>
+          {t.invite}
+        </Button>
+        <Button variant="outline" render={<Link href="/admin/ai" />}>
+          {t.aiService}
+        </Button>
       </nav>
-      <table className={adminStyles.table}>
-        <caption className={styles.hint}>
-          Everyone in your organisation. Administrators have every company.
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Email</th>
-            <th scope="col">Role</th>
-            <th scope="col">Access</th>
-          </tr>
-        </thead>
-        <tbody>
-          {people.map((person) => {
-            const name = person.email ?? "a person without an email";
-            return (
-              <tr key={person.userId}>
-                <th scope="row">{name}</th>
-                <td>{ROLE_LABEL[person.role]}</td>
-                <td>
-                  <Link
-                    href={`/admin/people/${person.userId}`}
-                    className={styles.link}
-                    aria-label={`Manage ${name}`}
-                  >
-                    Manage
-                  </Link>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <h2 className={styles.title}>Email</h2>
-      <TestEmailForm />
+      <PeopleTable people={people} />
+      <div className="flex flex-col gap-3">
+        <SectionTitle>{t.emailHeading}</SectionTitle>
+        <TestEmailForm />
+      </div>
     </>
   );
 }
 
 export default function AdminPage() {
   return (
-    <main id="main" className={styles.page + " " + styles.wide}>
-      <h1 className={styles.title}>People and access</h1>
-      <Suspense fallback={<p role="status">Loading…</p>}>
+    <PageFrame width="wide">
+      <PageTitle>{t.title}</PageTitle>
+      <Suspense fallback={<p role="status">{adminStrings.loading}</p>}>
         <People />
       </Suspense>
-    </main>
+    </PageFrame>
   );
 }

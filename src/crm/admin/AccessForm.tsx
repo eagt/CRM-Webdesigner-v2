@@ -1,48 +1,73 @@
 "use client";
 
 import { useActionState, useId } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
 import { savePersonAccessAction } from "./actions";
 import { CopyLink } from "./CopyLink";
 import type { CompanyAccessView } from "./admin";
 import { IDLE, type AdminFormState } from "./form-state";
-import styles from "../auth/auth.module.css";
-import admin from "./admin.module.css";
-
-/** What each right allows, in the words the brief uses. */
-export const CAPABILITY_LABEL: Record<string, { label: string; hint: string }> =
-  {
-    design_tokens: {
-      label: "Change the design",
-      hint: "Colours, fonts and spacing.",
-    },
-    add_reorder: {
-      label: "Add and reorder sections",
-      hint: "And pages.",
-    },
-    delete: {
-      label: "Delete",
-      hint: "Remove sections, pages, media and links.",
-    },
-    publish: {
-      label: "Publish and unpublish",
-      hint: "Change whether the site is live.",
-    },
-    restore: {
-      label: "Restore an earlier version",
-      hint: "Copies an old version on top of the current one.",
-    },
-  };
+import { adminStrings } from "./strings";
 
 type Action = (
   previous: AdminFormState,
   data: FormData,
 ) => Promise<AdminFormState>;
 
+const t = adminStrings;
+
+/** A tick box with its label beside it, and an optional hint tied to it. */
+function Tick({
+  id,
+  name,
+  value,
+  checked,
+  label,
+  hint,
+}: {
+  id: string;
+  name: string;
+  value?: string;
+  checked: boolean;
+  label: string;
+  hint?: string;
+}) {
+  const hintId = `${id}-hint`;
+  return (
+    <Field orientation="horizontal">
+      <Checkbox
+        id={id}
+        name={name}
+        value={value}
+        defaultChecked={checked}
+        aria-describedby={hint ? hintId : undefined}
+      />
+      <FieldContent>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        {hint ? <FieldDescription id={hintId}>{hint}</FieldDescription> : null}
+      </FieldContent>
+    </Field>
+  );
+}
+
 /**
  * One person's access to one company (P5.6): on or off the company, the
  * rights of a team member, and which sections of each site a team member is
  * limited to. A client only chooses whether they are on the company. The
- * server applies the same rules whatever this form sends.
+ * server applies the same rules whatever this form sends. Each ticked box
+ * posts its own `name` and `value` through the Checkbox's hidden input, so the
+ * action reads the same form as before (UI4.3).
  */
 export function AccessForm({
   userId,
@@ -58,99 +83,105 @@ export function AccessForm({
   const [state, run, pending] = useActionState(action, IDLE);
   const id = useId();
   return (
-    <form action={run} className={styles.form}>
+    <form action={run} noValidate>
       <input type="hidden" name="userId" value={userId} />
       <input type="hidden" name="companyId" value={company.companyId} />
-      <fieldset className={admin.group}>
-        <legend>{company.companyName}</legend>
-        <label className={admin.check}>
-          <input
-            type="checkbox"
-            name="assigned"
-            defaultChecked={company.assigned}
-          />
-          <span>
-            {role === "client"
-              ? "Can see this company"
-              : "Works on this company"}
-          </span>
-        </label>
-
-        {role === "team" ? (
-          <>
-            <fieldset className={admin.subgroup}>
-              <legend>Rights on this company</legend>
-              <p className={styles.hint}>
-                Everyone on the company can edit text and media in the sections
-                they may change. Tick what else this person may do.
-              </p>
-              {Object.entries(CAPABILITY_LABEL).map(([value, text]) => (
-                <label key={value} className={admin.check}>
-                  <input
-                    type="checkbox"
-                    name="capability"
-                    value={value}
-                    defaultChecked={company.capabilities.includes(
-                      value as never,
-                    )}
-                  />
-                  <span>
-                    {text.label}
-                    <span className={styles.hint}> {text.hint}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-
-            {company.sites.map((site) => (
-              <fieldset key={site.siteId} className={admin.subgroup}>
-                <legend>Sections of {site.name}</legend>
-                <p className={styles.hint} id={`${id}-${site.siteId}`}>
-                  Tick sections to limit this person to them. With none ticked
-                  they may change every section.
-                </p>
-                {site.sections.map((section) => (
-                  <label key={section.id} className={admin.check}>
-                    <input
-                      type="checkbox"
-                      name={`limit:${site.siteId}`}
-                      value={section.id}
-                      defaultChecked={site.limit?.includes(section.id) ?? false}
-                    />
-                    <span>{section.label}</span>
-                  </label>
-                ))}
-              </fieldset>
-            ))}
-          </>
-        ) : (
-          <>
-            <p className={styles.hint}>
-              A client can see their company and leave feedback. They cannot
-              change the site.
-            </p>
-            {company.assigned ? (
-              <CopyLink
-                label="Link to this company's questionnaire"
-                path={`/companies/${company.companyId}/questionnaire`}
+      <Card>
+        <CardContent>
+          <FieldGroup className="gap-5">
+            <FieldSet className="gap-4">
+              <FieldLegend className="[overflow-wrap:anywhere]">
+                {company.companyName}
+              </FieldLegend>
+              <Tick
+                id={`${id}-assigned`}
+                name="assigned"
+                checked={company.assigned}
+                label={role === "client" ? t.access.sees : t.access.works}
               />
+
+              {role === "team" ? (
+                <>
+                  <FieldSet className="gap-3">
+                    <FieldLegend variant="label" className="mb-0">
+                      {t.access.rightsLegend}
+                    </FieldLegend>
+                    <FieldDescription>{t.access.rightsHint}</FieldDescription>
+                    <FieldGroup data-slot="checkbox-group">
+                      {Object.entries(t.access.capabilities).map(
+                        ([value, text]) => (
+                          <Tick
+                            key={value}
+                            id={`${id}-cap-${value}`}
+                            name="capability"
+                            value={value}
+                            checked={company.capabilities.includes(
+                              value as never,
+                            )}
+                            label={text.label}
+                            hint={text.hint}
+                          />
+                        ),
+                      )}
+                    </FieldGroup>
+                  </FieldSet>
+
+                  {company.sites.map((site) => (
+                    <FieldSet key={site.siteId} className="gap-3">
+                      <FieldLegend
+                        variant="label"
+                        className="mb-0 [overflow-wrap:anywhere]"
+                      >
+                        {t.access.sectionsLegend(site.name)}
+                      </FieldLegend>
+                      <FieldDescription>
+                        {t.access.sectionsHint}
+                      </FieldDescription>
+                      <FieldGroup data-slot="checkbox-group">
+                        {site.sections.map((section) => (
+                          <Tick
+                            key={section.id}
+                            id={`${id}-${site.siteId}-${section.id}`}
+                            name={`limit:${site.siteId}`}
+                            value={section.id}
+                            checked={site.limit?.includes(section.id) ?? false}
+                            label={section.label}
+                          />
+                        ))}
+                      </FieldGroup>
+                    </FieldSet>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <FieldDescription>{t.access.clientHint}</FieldDescription>
+                  {company.assigned ? (
+                    <CopyLink
+                      label={t.access.questionnaireLink}
+                      path={`/companies/${company.companyId}/questionnaire`}
+                    />
+                  ) : null}
+                </>
+              )}
+            </FieldSet>
+
+            {state.status === "error" ? (
+              <Alert variant="destructive">{state.message}</Alert>
             ) : null}
-          </>
-        )}
-      </fieldset>
-      {state.status === "error" ? (
-        <p role="alert" className={styles.error}>
-          {state.message}
-        </p>
-      ) : null}
-      {state.status === "saved" ? (
-        <p role="status" className={styles.success}>
-          {state.message}
-        </p>
-      ) : null}
-      <button type="submit" disabled={pending} className={styles.primaryButton}>
-        {pending ? "Saving…" : `Save Access to ${company.companyName}`}
-      </button>
+            {state.status === "saved" ? (
+              <Alert role="status">{state.message}</Alert>
+            ) : null}
+            <Button
+              type="submit"
+              size="lg"
+              disabled={pending}
+              className="h-auto min-h-10 self-start py-2 text-left whitespace-normal [overflow-wrap:anywhere]"
+            >
+              {pending ? t.saving : t.access.save(company.companyName)}
+            </Button>
+          </FieldGroup>
+        </CardContent>
+      </Card>
     </form>
   );
 }

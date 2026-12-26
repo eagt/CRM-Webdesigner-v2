@@ -1,23 +1,49 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { clearProviderAction, saveProviderAction } from "./actions";
 import type { ProviderScreen } from "./admin";
 import { IDLE, type AdminFormState } from "./form-state";
-import styles from "../auth/auth.module.css";
-import admin from "./admin.module.css";
+import { adminStrings } from "./strings";
 
 type Action = (
   previous: AdminFormState,
   data: FormData,
 ) => Promise<AdminFormState>;
 
+const t = adminStrings.provider;
+
+const KINDS = [
+  { value: "claude", label: t.kinds.claude },
+  { value: "openai_compatible", label: t.kinds.openai_compatible },
+];
+
 /**
  * The organisation's AI service (P5.6): which service, its address and model,
  * and its key. The key is never shown: a saved key appears only as "ending in
  * …" (when it is long enough) and typing a new one replaces it. Changing the
  * service or its address needs the key typed again; the server refuses
- * otherwise.
+ * otherwise. The Select posts `kind` through its own hidden input and the
+ * Checkbox posts `removeKey` through its own, so the action reads the same
+ * form as before (UI4.3).
  */
 export function ProviderForm({
   screen,
@@ -44,139 +70,129 @@ export function ProviderForm({
   const [model, setModel] = useState(current?.config.model ?? "");
   const id = useId();
   return (
-    <div className={styles.form}>
-      <p className={admin.notice}>{notice}</p>
-      <p>
-        {current === null
-          ? "Your organisation uses the server's own Claude key."
-          : "Your organisation uses its own AI service."}
+    <div className="flex flex-col gap-6">
+      <Alert role="note">{notice}</Alert>
+      <p className="m-0">
+        {current === null ? t.usesServerKey : t.usesOwnService}
       </p>
-      <form action={save} className={styles.form}>
-        <div className={styles.field}>
-          <label htmlFor={`${id}-kind`} className={styles.label}>
-            Service
-          </label>
-          <select
-            id={`${id}-kind`}
-            name="kind"
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
-            className={styles.control}
-          >
-            <option value="claude">Claude (Anthropic)</option>
-            <option value="openai_compatible">
-              Another service that speaks the OpenAI format
-            </option>
-          </select>
-        </div>
-        {kind === "openai_compatible" ? (
-          <div className={styles.field}>
-            <label htmlFor={`${id}-url`} className={styles.label}>
-              Service address
-            </label>
-            <input
-              id={`${id}-url`}
-              name="baseUrl"
-              type="url"
-              autoComplete="off"
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.target.value)}
-              aria-describedby={`${id}-url-hint`}
-              className={styles.control}
-            />
-            <p id={`${id}-url-hint`} className={styles.hint}>
-              A web address that starts with https://.
-              {screen.localAllowed
-                ? " A service on this machine is allowed on this server."
-                : " A service on this machine is not allowed on this server."}
-            </p>
-          </div>
-        ) : null}
-        <div className={styles.field}>
-          <label htmlFor={`${id}-model`} className={styles.label}>
-            Model{kind === "claude" ? " (optional)" : ""}
-          </label>
-          <input
-            id={`${id}-model`}
-            name="model"
-            type="text"
-            autoComplete="off"
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            className={styles.control}
-          />
-        </div>
-        <div className={styles.field}>
-          <label htmlFor={`${id}-key`} className={styles.label}>
-            Key
-          </label>
-          <input
-            id={`${id}-key`}
-            name="apiKey"
-            type="password"
-            autoComplete="off"
-            aria-describedby={`${id}-key-hint`}
-            className={styles.control}
-          />
-          <p id={`${id}-key-hint`} className={styles.hint}>
-            {current?.hasKey
-              ? `A key is saved${current.keyHint ? `, ending in ${current.keyHint}` : ""}. Leave this empty to keep it. Type a new key to replace it.`
-              : "No key is saved."}{" "}
-            A saved key is never shown again, and changing the service or its
-            address means typing it again.
-          </p>
-        </div>
-        {current?.hasKey ? (
-          <label className={admin.check}>
-            <input type="checkbox" name="removeKey" />
-            <span>Remove the saved key</span>
-          </label>
-        ) : null}
-        {state.status === "error" ? (
-          <div role="alert" className={styles.error}>
-            <p>{state.message}</p>
-            {state.issues.length ? (
-              <ul className={admin.issues}>
-                {state.issues.map((issue) => (
-                  <li key={issue}>{issue}</li>
+      <form action={save} noValidate>
+        <FieldGroup className="gap-5">
+          <Field>
+            <FieldLabel htmlFor={`${id}-kind`}>{t.service}</FieldLabel>
+            <Select
+              name="kind"
+              items={KINDS}
+              value={kind}
+              onValueChange={(value) => setKind(String(value ?? "claude"))}
+            >
+              <SelectTrigger id={`${id}-kind`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {KINDS.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
                 ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
-        <button
-          type="submit"
-          disabled={saving}
-          className={styles.primaryButton}
-        >
-          {saving ? "Saving…" : "Save the AI Service"}
-        </button>
+              </SelectContent>
+            </Select>
+          </Field>
+          {kind === "openai_compatible" ? (
+            <Field>
+              <FieldLabel htmlFor={`${id}-url`}>{t.address}</FieldLabel>
+              <Input
+                id={`${id}-url`}
+                name="baseUrl"
+                type="url"
+                autoComplete="off"
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                aria-describedby={`${id}-url-hint`}
+              />
+              <FieldDescription id={`${id}-url-hint`}>
+                {t.addressHint}
+                {screen.localAllowed ? t.localAllowed : t.localNotAllowed}
+              </FieldDescription>
+            </Field>
+          ) : null}
+          <Field>
+            <FieldLabel htmlFor={`${id}-model`}>
+              {kind === "claude" ? t.modelOptional : t.model}
+            </FieldLabel>
+            <Input
+              id={`${id}-model`}
+              name="model"
+              type="text"
+              autoComplete="off"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-key`}>{t.key}</FieldLabel>
+            <Input
+              id={`${id}-key`}
+              name="apiKey"
+              type="password"
+              autoComplete="off"
+              aria-describedby={`${id}-key-hint`}
+            />
+            <FieldDescription id={`${id}-key-hint`}>
+              {current?.hasKey ? t.keySaved(current.keyHint) : t.noKey}{" "}
+              {t.keyNever}
+            </FieldDescription>
+          </Field>
+          {current?.hasKey ? (
+            <Field orientation="horizontal">
+              <Checkbox id={`${id}-remove`} name="removeKey" />
+              <FieldContent>
+                <FieldLabel htmlFor={`${id}-remove`}>{t.removeKey}</FieldLabel>
+              </FieldContent>
+            </Field>
+          ) : null}
+          {state.status === "error" ? (
+            <Alert variant="destructive">
+              <p className="m-0">{state.message}</p>
+              {state.issues.length ? (
+                <ul className="m-0 mt-1 list-disc ps-5">
+                  {state.issues.map((issue) => (
+                    <li key={issue}>{issue}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </Alert>
+          ) : null}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={saving}
+            className="self-start"
+          >
+            {saving ? adminStrings.saving : t.save}
+          </Button>
+        </FieldGroup>
       </form>
       {current ? (
-        <form action={clear} className={styles.form}>
-          <button
+        <form action={clear}>
+          <Button
             type="submit"
+            variant="outline"
+            size="lg"
             disabled={clearing}
-            className={styles.secondaryButton}
+            className="h-auto min-h-10 py-2 text-left whitespace-normal"
           >
-            {clearing ? "Removing…" : "Use the Server's Own Claude Key Again"}
-          </button>
+            {clearing ? t.removing : t.useServerKey}
+          </Button>
         </form>
       ) : null}
       {state.status === "saved" ? (
-        <p role="status" className={styles.success}>
-          {state.message}
-        </p>
+        <Alert role="status">{state.message}</Alert>
       ) : null}
       {cleared.status === "saved" ? (
-        <p role="status" className={styles.success}>
-          {cleared.message}
-        </p>
+        <Alert role="status">{cleared.message}</Alert>
       ) : null}
       {cleared.status === "error" ? (
-        <p role="alert" className={styles.error}>
-          {cleared.message}
-        </p>
+        <Alert variant="destructive">{cleared.message}</Alert>
       ) : null}
     </div>
   );

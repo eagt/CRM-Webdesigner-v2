@@ -17,6 +17,7 @@ import {
 import { chooseOption } from "./support/select";
 import { ANONYMOUS, signInOnce } from "./support/sign-in";
 import { STEP_FILLERS, blockOtherHosts, next } from "./support/questionnaire";
+import { SCREENSHOT_WIDTHS } from "../screenshots/widths";
 
 /**
  * P5.6: the admin screens in a real browser, against the real server and the
@@ -145,6 +146,83 @@ test("the administrator sees everyone, with a link to manage each, and the page 
   ).toBeVisible();
 });
 
+// UI4.3: the three admin screens at every width. They had no screenshots
+// before (they need a session and data); the seeded administrator and team
+// member give both. Nothing may overflow sideways, every button and link is at
+// least 24px, and the new baselines are macOS only.
+test("the admin screens fit at every width and keep their look", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await blockOtherHosts(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const screens = [
+    {
+      name: "people",
+      path: "/admin",
+      heading: "People and access",
+      ready: () => page.getByRole("table"),
+    },
+    {
+      name: "person",
+      path: `/admin/people/${teamId}`,
+      heading: TEAM_EMAIL,
+      ready: () => page.getByRole("button", { name: "Save Role" }),
+    },
+    {
+      name: "ai",
+      path: "/admin/ai",
+      heading: "AI service",
+      ready: () => page.getByRole("combobox", { name: "Service" }),
+    },
+  ];
+  for (const width of SCREENSHOT_WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const screen of screens) {
+      await page.goto(screen.path);
+      await expect(
+        page.getByRole("heading", { level: 1, name: screen.heading }),
+      ).toBeVisible();
+      await expect(screen.ready()).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `${screen.name} at ${width}px`,
+      ).toBeLessThanOrEqual(width);
+      // Tick boxes are 16px: the preset widens their hit area and the rows are
+      // spaced (WCAG 2.2 target size, spacing exception), so they are left out.
+      for (const target of await page
+        .locator(
+          "main a, main button:not([role='checkbox']), main [role='combobox']",
+        )
+        .all()) {
+        if (!(await target.isVisible())) continue;
+        const box = await target.boundingBox();
+        expect(box, `${screen.name} target at ${width}px`).not.toBeNull();
+        expect(box!.width).toBeGreaterThanOrEqual(24);
+        expect(box!.height).toBeGreaterThanOrEqual(24);
+      }
+      await expect(page).toHaveScreenshot(`${screen.name}-${width}.png`, {
+        fullPage: true,
+      });
+    }
+    // The AI form with another service chosen: the address field and its hint.
+    await page.goto("/admin/ai");
+    await chooseOption(
+      page,
+      "Service",
+      "Another service that speaks the OpenAI format",
+    );
+    await expect(page.getByLabel("Service address")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `ai (other service) at ${width}px`,
+    ).toBeLessThanOrEqual(width);
+    await expect(page).toHaveScreenshot(`ai-other-${width}.png`, {
+      fullPage: true,
+    });
+  }
+});
+
 test("put a team member on the company with a right and a section limit, and it is kept", async ({
   page,
 }) => {
@@ -199,11 +277,196 @@ test("put a team member on the company with a right and a section limit, and it 
   expect((await access()).sections).toEqual([]);
 });
 
+/**
+ * A team member of their own for one test, so the checks below never touch the
+ * shared one the other tests lean on. Everything is removed afterwards.
+ */
+async function withTeamMember(
+  email: string,
+  run: (person: {
+    id: string;
+    membership: {
+      organisation_id: string;
+      user_id: string;
+      role: "team";
+    };
+    access: () => Promise<{ assigned: boolean; capabilities: string[] }>;
+  }) => Promise<void>,
+) {
+  const made = await service.auth.admin.createUser({
+    email,
+    password: "e2e-throwaway-password-1",
+    email_confirm: true,
+  });
+  if (made.error) throw made.error;
+  const id = made.data.user.id;
+  const membership = {
+    organisation_id: E2E_ORGANISATION_ID,
+    user_id: id,
+    role: "team" as const,
+  };
+  await service.from("memberships").insert(membership);
+  try {
+    await run({
+      id,
+      membership,
+      access: async () => {
+        const [grants, assigned] = await Promise.all([
+          service
+            .from("capability_grants")
+            .select("capability")
+            .eq("user_id", id),
+          service
+            .from("company_assignments")
+            .select("user_id")
+            .eq("user_id", id),
+        ]);
+        return {
+          assigned: (assigned.data ?? []).length > 0,
+          capabilities: (grants.data ?? []).map((r) => r.capability).sort(),
+        };
+      },
+    });
+  } finally {
+    await service.from("capability_grants").delete().eq("user_id", id);
+    await service.from("company_assignments").delete().eq("user_id", id);
+    await service.from("memberships").delete().eq("user_id", id);
+    await service.auth.admin.deleteUser(id);
+  }
+}
+
+// UI4.3: the Select and the tick boxes post through hidden inputs, and React
+// resets a form after its action. What the screen shows after a refused save
+// must be what the next save sends, or a person would save something they
+// cannot see. A throwaway person is taken out of the organisation after the
+// page loads, so the first save is refused; then they are put back and the same
+// form is saved again without touching it.
+test("after a refused save, what the form shows is what the next save keeps", async ({
+  page,
+}) => {
+  await withTeamMember("e2e-refused@e2e.invalid", async (person) => {
+    await page.goto(`/admin/people/${person.id}`);
+    const works = page.getByRole("checkbox", { name: "Works on this company" });
+    const publish = page.getByRole("checkbox", {
+      name: "Publish and unpublish",
+    });
+    await works.check();
+    await publish.check();
+    await chooseOption(page, "Role", "Client");
+    await service.from("memberships").delete().eq("user_id", person.id);
+
+    await page.getByRole("button", { name: "Save Role" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "not in your organisation" }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Save Access to E2E company" })
+      .click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "not in your organisation" }),
+    ).toHaveCount(2);
+
+    // What the form shows now.
+    const shown = {
+      works: await works.isChecked(),
+      publish: await publish.isChecked(),
+      role: await page.getByRole("combobox", { name: "Role" }).innerText(),
+    };
+
+    // Put the person back as a team member and save each form untouched.
+    await service.from("memberships").insert(person.membership);
+    await page
+      .getByRole("button", { name: "Save Access to E2E company" })
+      .click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "The access is saved." }),
+    ).toBeVisible();
+    const stored = await person.access();
+    expect(stored.assigned, "assigned").toBe(shown.works);
+    expect(stored.capabilities.includes("publish"), "publish right").toBe(
+      shown.publish,
+    );
+
+    await page.getByRole("button", { name: "Save Role" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "The role is saved." }),
+    ).toBeVisible();
+    const role = await service
+      .from("memberships")
+      .select("role")
+      .eq("user_id", person.id)
+      .single();
+    expect(
+      { team: "Team member", client: "Client" }[role.data!.role as string],
+      "role",
+    ).toBe(shown.role);
+  });
+});
+
+// UI4.3: right after a save, nothing on the form moves, and saving again sends
+// what is shown (no reload in between). The stored rows are removed between the
+// two saves, so the second save is the only thing that can put them back. The
+// test waits for the page to settle after the first save (the saved message,
+// then the re-rendered form with the stored values as its defaults).
+test("the tick boxes keep their state after a save, and saving again sends what is shown", async ({
+  page,
+}) => {
+  await withTeamMember("e2e-ticks@e2e.invalid", async (person) => {
+    await page.goto(`/admin/people/${person.id}`);
+    const works = page.getByRole("checkbox", { name: "Works on this company" });
+    const remove = page.getByRole("checkbox", { name: "Delete" });
+    const save = page.getByRole("button", {
+      name: "Save Access to E2E company",
+    });
+    await works.check();
+    await remove.check();
+    await save.click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "The access is saved." }),
+    ).toBeVisible();
+    await expect(save).toBeEnabled();
+    // The re-rendered form carries the stored values as its defaults.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (document.querySelector("input[name=assigned]") as HTMLInputElement)
+              .defaultChecked,
+        ),
+      )
+      .toBe(true);
+    expect(await person.access()).toEqual({
+      assigned: true,
+      capabilities: ["delete"],
+    });
+    await expect(works).toBeChecked();
+    await expect(remove).toBeChecked();
+
+    await service.from("capability_grants").delete().eq("user_id", person.id);
+    await service.from("company_assignments").delete().eq("user_id", person.id);
+    expect((await person.access()).assigned).toBe(false);
+    await save.click();
+    await expect
+      .poll(person.access, { timeout: 10_000 })
+      .toEqual({ assigned: true, capabilities: ["delete"] });
+    // Let the second save's reset and refresh land before touching the form.
+    await expect(save).toBeEnabled();
+    await page.waitForLoadState("networkidle");
+
+    await works.uncheck();
+    await remove.uncheck();
+    await save.click();
+    await expect
+      .poll(person.access, { timeout: 10_000 })
+      .toEqual({ assigned: false, capabilities: [] });
+  });
+});
+
 test("change a role, and the last administrator cannot be changed away", async ({
   page,
 }) => {
   await page.goto(`/admin/people/${teamId}`);
-  await page.getByLabel("Role").selectOption("client");
+  await chooseOption(page, "Role", "Client");
   await page.getByRole("button", { name: "Save Role" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "The role is saved." }),
@@ -216,7 +479,7 @@ test("change a role, and the last administrator cannot be changed away", async (
   await expect(
     page.getByRole("checkbox", { name: /^Publish and unpublish/ }),
   ).toHaveCount(0);
-  await page.getByLabel("Role").selectOption("team");
+  await chooseOption(page, "Role", "Team member");
   await page.getByRole("button", { name: "Save Role" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "The role is saved." }),
@@ -227,13 +490,15 @@ test("change a role, and the last administrator cannot be changed away", async (
   await expect(
     page.getByText(/administrator has every company/i),
   ).toBeVisible();
-  await page.getByLabel("Role").selectOption("team");
+  await chooseOption(page, "Role", "Team member");
   await page.getByRole("button", { name: "Save Role" }).click();
   await expect(
     page
       .getByRole("alert")
       .filter({ hasText: "needs at least one administrator" }),
   ).toBeVisible();
+  // UI4.3: the refusal is an Alert; axe (with colour contrast) finds nothing.
+  expect(await axeViolations(page), "axe with a refusal showing").toEqual([]);
   const kept = await service
     .from("memberships")
     .select("role")
@@ -259,6 +524,7 @@ test("the AI service: another service without a key, a key the server cannot sto
     .getByRole("alert")
     .filter({ hasText: "Keys cannot be stored on this server yet" });
   await expect(alert).toBeVisible();
+  expect(await axeViolations(page), "axe with the key refusal").toEqual([]);
   // What was typed stays, except the key, which is cleared after every try.
   await expect(page.getByLabel("Service address")).toHaveValue(
     "https://api.example.com/v1",
@@ -270,6 +536,7 @@ test("the AI service: another service without a key, a key the server cannot sto
   await expect(
     page.getByRole("status").filter({ hasText: "The AI service is saved." }),
   ).toBeVisible();
+  expect(await axeViolations(page), "axe with the saved message").toEqual([]);
   await page.reload();
   await expect(page.getByLabel("Service address")).toHaveValue(
     "https://api.example.com/v1",
@@ -469,7 +736,7 @@ test("a team member sees no admin link, and the admin screens say only an admini
   for (const path of ["/admin", `/admin/people/${teamId}`, "/admin/ai"]) {
     await page.goto(path);
     // Next has an empty alert of its own for route changes: ask for the page's.
-    await expect(page.locator("p[role='alert']")).toContainText(
+    await expect(page.locator("main [role='alert']")).toContainText(
       "Only an administrator",
     );
     await expect(page.getByRole("button", { name: /^Save/ })).toHaveCount(0);
@@ -594,7 +861,7 @@ test("an administrator invites a client to a company; the client answers and the
   ).toHaveAttribute("href", `/companies/${companyId}/questionnaire`);
   // The client cannot open another company's questionnaire.
   await client.goto(`/companies/${E2E_COMPANY_ID}/questionnaire`);
-  await expect(client.locator("p[role='alert']")).toContainText(
+  await expect(client.locator("main [role='alert']")).toContainText(
     "not available to you",
   );
   await context.close();
