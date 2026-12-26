@@ -26,6 +26,7 @@ const PREVIEWS = [
   "/dev/ui-button",
   "/dev/ui-feedback",
   "/dev/ui-navigation",
+  "/dev/ui-form-pattern",
 ];
 
 test.describe("with the flag on", () => {
