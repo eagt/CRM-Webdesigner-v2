@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Alert } from "@/components/ui/alert";
 import authStyles from "@/crm/auth/auth.module.css";
 import portalStyles from "@/crm/portal/portal.module.css";
 import { CompanyScreen } from "@/crm/portal/CompanyScreen";
@@ -54,9 +55,7 @@ async function Body({
     return (
       <>
         <h1 className={authStyles.title}>{PORTAL.listTitle}</h1>
-        <p role="alert" className={authStyles.error}>
-          {PORTAL.notFound}
-        </p>
+        <Alert variant="destructive">{PORTAL.notFound}</Alert>
       </>
     );
   }

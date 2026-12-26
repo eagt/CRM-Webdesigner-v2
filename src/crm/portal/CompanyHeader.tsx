@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Role } from "@/crm/auth/membership";
 import { EXPORT } from "@/crm/export/strings";
-import styles from "./portal.module.css";
+import { Button } from "@/components/ui/button";
 import { PORTAL } from "./strings";
 
 /**
@@ -21,20 +21,33 @@ export function CompanyHeader({
 }) {
   const base = `/companies/${encodeURIComponent(company.id)}`;
   return (
-    <div className={styles.companyHeader} data-testid="company-header">
-      <h1 className={styles.companyName}>{company.name}</h1>
+    <div
+      className="mb-3 grid gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+      data-testid="company-header"
+    >
+      <h1 className="m-0 text-2xl leading-tight font-semibold break-words">
+        {company.name}
+      </h1>
       {role !== "client" ? (
-        <div className={styles.actionRow}>
-          <Link className={styles.dashedButton} href={`${base}/import`}>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="border-dashed"
+            render={<Link href={`${base}/import`} />}
+          >
             {PORTAL.importSite}
-          </Link>
+          </Button>
           {role === "admin" && siteId ? (
-            <Link
-              className={styles.outlineButton}
-              href={`${base}/export?site=${encodeURIComponent(siteId)}`}
+            <Button
+              variant="outline"
+              render={
+                <Link
+                  href={`${base}/export?site=${encodeURIComponent(siteId)}`}
+                />
+              }
             >
               {EXPORT.openLink}
-            </Link>
+            </Button>
           ) : null}
         </div>
       ) : null}

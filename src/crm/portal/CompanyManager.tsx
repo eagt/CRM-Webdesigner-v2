@@ -1,10 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import authStyles from "../auth/auth.module.css";
-import styles from "./portal.module.css";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { CompanyCard } from "./CompanyList";
 import { companyAction } from "./company-actions";
 import { companyHref } from "./links";
 import type { PortalCompany } from "./companies";
@@ -24,29 +33,21 @@ export function CompanyManager({
   deleted: PortalCompany[];
 }) {
   const router = useRouter();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const nameId = useId();
+  const errorId = `${nameId}-error`;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (dialog && dialogRef.current) {
-      dialogRef.current.showModal();
-      inputRef.current?.focus();
-    }
-  }, [dialog]);
   function open(value: Dialog) {
     setError("");
     setName(value.operation === "rename" ? value.company.name : "");
     setDialog(value);
   }
-  // Closing through the dialog lets the browser return focus to the button
-  // that opened it; unmounting an open modal would drop focus to the page.
+  // The Dialog returns focus to the button that opened it when it closes.
   function close() {
-    dialogRef.current?.close();
     setDialog(null);
   }
   async function submit() {
@@ -105,140 +106,138 @@ export function CompanyManager({
   }
   return (
     <>
-      <p role="status" aria-live="polite">
+      <p role="status" aria-live="polite" className="min-h-6 text-sm">
         {status}
       </p>
-      <button
-        className={authStyles.primaryButton}
-        onClick={() => open({ operation: "create" })}
+      <Button onClick={() => open({ operation: "create" })}>{T.create}</Button>
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        className="mt-5 mb-2 text-lg font-semibold"
       >
-        {T.create}
-      </button>
-      <h2 ref={headingRef} tabIndex={-1} className={styles.heading}>
         {PORTAL.listTitle}
       </h2>
       {companies.length === 0 ? (
         <p>{T.none}</p>
       ) : (
-        <ul className={styles.companyList}>
+        <ul className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0">
           {companies.map((company) => (
-            <li className={styles.companyItem} key={company.id}>
-              <Link
-                className={authStyles.link}
-                href={companyHref(company.id)}
-                aria-label={PORTAL.open(company.name)}
-              >
-                {company.name}
-              </Link>
-              <button
-                className={authStyles.secondaryButton}
-                aria-label={T.editLabel(company.name)}
-                onClick={() => open({ operation: "rename", company })}
-              >
-                {T.edit}
-              </button>
-              <button
-                className={authStyles.secondaryButton}
-                aria-label={T.deleteLabel(company.name)}
-                onClick={() => open({ operation: "delete", company })}
-              >
-                {T.delete}
-              </button>
+            <li key={company.id}>
+              <CompanyCard name={company.name} href={companyHref(company.id)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={T.editLabel(company.name)}
+                  onClick={() => open({ operation: "rename", company })}
+                >
+                  {T.edit}
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  aria-label={T.deleteLabel(company.name)}
+                  onClick={() => open({ operation: "delete", company })}
+                >
+                  {T.delete}
+                </Button>
+              </CompanyCard>
             </li>
           ))}
         </ul>
       )}
-      <h2 className={styles.heading}>{T.deletedHeading}</h2>
+      <h2 className="mt-5 mb-2 text-lg font-semibold">{T.deletedHeading}</h2>
       {deleted.length === 0 ? (
         <p>{T.noneDeleted}</p>
       ) : (
-        <ul className={styles.companyList}>
+        <ul className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0">
           {deleted.map((company) => (
-            <li className={styles.companyItem} key={company.id}>
-              <span>{company.name}</span>
-              <button
-                className={authStyles.secondaryButton}
-                disabled={busy}
-                aria-label={T.restoreLabel(company.name)}
-                onClick={() => restore(company)}
-              >
-                {T.restore}
-              </button>
+            <li key={company.id}>
+              <CompanyCard name={company.name}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={T.restoreLabel(company.name)}
+                  onClick={() => restore(company)}
+                >
+                  {T.restore}
+                </Button>
+              </CompanyCard>
             </li>
           ))}
         </ul>
       )}
-      {dialog && (
-        <dialog
-          ref={dialogRef}
-          aria-labelledby="company-dialog-title"
-          onCancel={(event) => {
-            if (busy) event.preventDefault();
-          }}
-          onClose={() => setDialog(null)}
-        >
-          <h2 id="company-dialog-title">
-            {dialog.operation === "create"
-              ? T.createTitle
-              : dialog.operation === "rename"
-                ? T.editTitle
-                : T.deleteTitle(dialog.company.name)}
-          </h2>
-          {dialog.operation === "delete" && <p>{T.deleteWarning}</p>}
-          <form
-            className={authStyles.form}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
-            <div className={authStyles.field}>
-              <label className={authStyles.label} htmlFor="company-name">
-                {T.nameLabel}
-              </label>
-              <input
-                ref={inputRef}
-                className={authStyles.control}
-                id="company-name"
-                value={name}
-                maxLength={120}
-                onChange={(event) => setName(event.target.value)}
-                aria-invalid={!!error}
-                aria-describedby={error ? "company-error" : undefined}
-              />
-            </div>
-            {error && (
-              <p id="company-error" role="alert" className={authStyles.error}>
-                {error}
-              </p>
-            )}
-            <div className={styles.companyButtons}>
-              <button
-                className={authStyles.primaryButton}
-                disabled={
-                  busy ||
-                  (dialog.operation === "delete" &&
-                    name !== dialog.company.name)
-                }
-              >
-                {busy
-                  ? T.saving
-                  : dialog.operation === "delete"
-                    ? T.confirmDelete
-                    : T.save}
-              </button>
-              <button
-                type="button"
-                className={authStyles.secondaryButton}
-                disabled={busy}
-                onClick={close}
-              >
-                {T.cancel}
-              </button>
-            </div>
-          </form>
-        </dialog>
-      )}
+      <Dialog
+        open={dialog !== null}
+        onOpenChange={(next) => {
+          // A save in progress cannot be cancelled.
+          if (!next && !busy) close();
+        }}
+      >
+        {dialog ? (
+          <DialogContent showCloseButton={false}>
+            <form
+              className="grid gap-6"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submit();
+              }}
+            >
+              <DialogHeader>
+                <DialogTitle>
+                  {dialog.operation === "create"
+                    ? T.createTitle
+                    : dialog.operation === "rename"
+                      ? T.editTitle
+                      : T.deleteTitle(dialog.company.name)}
+                </DialogTitle>
+                {dialog.operation === "delete" ? (
+                  <DialogDescription>{T.deleteWarning}</DialogDescription>
+                ) : null}
+              </DialogHeader>
+              <Field data-invalid={error ? "true" : undefined}>
+                <FieldLabel htmlFor={nameId}>{T.nameLabel}</FieldLabel>
+                <Input
+                  id={nameId}
+                  value={name}
+                  maxLength={120}
+                  onChange={(event) => setName(event.target.value)}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? errorId : undefined}
+                />
+                {error ? <FieldError id={errorId}>{error}</FieldError> : null}
+              </Field>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={close}
+                >
+                  {T.cancel}
+                </Button>
+                <Button
+                  type="submit"
+                  variant={
+                    dialog.operation === "delete" ? "destructive" : "default"
+                  }
+                  disabled={
+                    busy ||
+                    (dialog.operation === "delete" &&
+                      name !== dialog.company.name)
+                  }
+                >
+                  {busy
+                    ? T.saving
+                    : dialog.operation === "delete"
+                      ? T.confirmDelete
+                      : T.save}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        ) : null}
+      </Dialog>
     </>
   );
 }

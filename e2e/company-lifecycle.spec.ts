@@ -119,7 +119,9 @@ test("Escape closes a dialog and focus returns to the button that opened it", as
   // Focus stays inside the modal.
   for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
   expect(
-    await page.evaluate(() => !!document.activeElement?.closest("dialog")),
+    await page.evaluate(
+      () => !!document.activeElement?.closest("[role='dialog']"),
+    ),
   ).toBe(true);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

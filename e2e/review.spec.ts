@@ -225,9 +225,9 @@ test.describe("client portal (P6.1)", () => {
   }) => {
     await blockOtherHosts(page);
     await page.goto(`/companies/${secondCompanyId}`);
-    const refused = await page.locator("main p[role=alert]").innerText();
+    const refused = await page.locator("main [role='alert']").innerText();
     await page.goto("/companies/00000000-0000-4000-8000-0000000000ff");
-    expect(await page.locator("main p[role=alert]").innerText()).toBe(refused);
+    expect(await page.locator("main [role='alert']").innerText()).toBe(refused);
     await expect(page.locator("iframe")).toHaveCount(0);
   });
 });
@@ -243,7 +243,7 @@ test.describe("a client with no company (P6.1)", () => {
     await expect(page.getByText(/no companies yet/i)).toBeVisible();
     expect(await axeViolations(page), "axe on the empty list").toEqual([]);
     await page.goto(`/companies/${E2E_COMPANY_ID}`);
-    await expect(page.locator("main p[role=alert]")).toContainText(
+    await expect(page.locator("main [role='alert']")).toContainText(
       "not available to you",
     );
     await expect(page.locator("iframe")).toHaveCount(0);

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Alert } from "@/components/ui/alert";
 import authStyles from "@/crm/auth/auth.module.css";
 import { listAssignedCompanies } from "@/crm/access";
 import { listCompanies } from "@/crm/archive";
@@ -18,11 +19,7 @@ export const metadata: Metadata = {
 async function Companies() {
   const viewer = await resolveViewer();
   if (!viewer) {
-    return (
-      <p role="alert" className={authStyles.error}>
-        {PORTAL.listEmpty}
-      </p>
-    );
+    return <Alert variant="destructive">{PORTAL.listEmpty}</Alert>;
   }
   const outcome = await listViewableCompanies(viewer);
   if (viewer.role === "client" || !outcome.ok)
@@ -32,11 +29,7 @@ async function Companies() {
     includeArchived: true,
   }).catch(() => null);
   if (!archived)
-    return (
-      <p role="alert" className={authStyles.error}>
-        {PORTAL.listFailed}
-      </p>
-    );
+    return <Alert variant="destructive">{PORTAL.listFailed}</Alert>;
   // A team member finds, and may restore, only the deleted companies they are
   // assigned to; an administrator finds all of them.
   const mine =

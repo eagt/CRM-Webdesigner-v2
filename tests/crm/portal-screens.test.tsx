@@ -67,6 +67,10 @@ describe("CompanyList", () => {
     const link = screen.getByRole("link", { name: "Open Bakery" });
     expect(link.getAttribute("href")).toBe(`/companies/${COMPANY}`);
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    // UI4.2: each company is a Card, its link the shadcn link style.
+    expect(container.querySelectorAll('[data-slot="card"]')).toHaveLength(2);
+    expect(link.className).not.toMatch(/companyItem|link_/);
+    expect(link.className).toContain("underline-offset-4");
     await expectNoA11yViolations(container);
   });
 
@@ -77,7 +81,10 @@ describe("CompanyList", () => {
     expect(screen.getByText(/no companies yet/i)).toBeTruthy();
     await expectNoA11yViolations(container);
     rerender(<CompanyList outcome={{ ok: false, code: "failed" }} />);
-    expect(screen.getByRole("alert").textContent).toMatch(/could not be read/);
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toMatch(/could not be read/);
+    expect(alert.getAttribute("data-slot")).toBe("alert");
+    expect(alert.className).toContain("text-destructive");
   });
 });
 
@@ -100,6 +107,9 @@ describe("CompanyScreen", () => {
       screen.getByRole("navigation", { name: "Versions of the site" }),
     );
     expect(history.getAllByRole("listitem")).toHaveLength(3);
+    expect(
+      document.querySelectorAll('[data-slot="card"]').length,
+    ).toBeGreaterThanOrEqual(3);
     expect(history.getByText("Version 3 (latest)")).toBeTruthy();
     expect(history.getByText("No description")).toBeTruthy();
     // No control that writes anything.
@@ -128,6 +138,7 @@ describe("CompanyScreen", () => {
       />,
     );
     const note = screen.getByRole("status");
+    expect(note.getAttribute("data-slot")).toBe("alert");
     expect(note.textContent).toContain("looking at version 1");
     expect(
       within(note)
@@ -145,7 +156,9 @@ describe("CompanyScreen", () => {
         sectionCss={[]}
       />,
     );
-    expect(screen.getByRole("status").textContent).toMatch(/does not exist/);
+    const note = screen.getByRole("status");
+    expect(note.getAttribute("data-slot")).toBe("alert");
+    expect(note.textContent).toMatch(/does not exist/);
   });
 
   it("a company with no site yet says so and offers the questionnaire", async () => {
@@ -175,6 +188,7 @@ describe("CompanyScreen", () => {
     expect(screen.getByRole("alert").textContent).toMatch(
       /not available to you/,
     );
+    expect(screen.getByRole("alert").getAttribute("data-slot")).toBe("alert");
     rerender(
       <CompanyScreen
         outcome={{ ok: false, code: "failed" }}
@@ -367,9 +381,10 @@ describe("CompanyScreen: the company page layout (X.25)", () => {
 
     it("styles Open the Editor solid, and the other actions dashed but clickable", () => {
       show(role);
-      expect(
-        screen.getByRole("link", { name: "Open the Editor" }).className,
-      ).toContain("solidButton");
+      const solid = screen.getByRole("link", { name: "Open the Editor" });
+      expect(solid.getAttribute("data-slot")).toBe("button");
+      expect(solid.className).toContain("bg-primary");
+      expect(solid.className).not.toMatch(/solidButton|dashedButton/);
       for (const name of [
         "Import Site",
         "New Site",
@@ -377,10 +392,21 @@ describe("CompanyScreen: the company page layout (X.25)", () => {
         "Import Again",
       ]) {
         const link = screen.getByRole("link", { name });
-        expect(link.className, name).toContain("dashedButton");
+        expect(link.getAttribute("data-slot"), name).toBe("button");
+        expect(link.className, name).toContain("border-dashed");
+        expect(link.className, name).not.toMatch(/dashedButton/);
         expect(link.getAttribute("href"), name).toBeTruthy();
         expect(link.hasAttribute("aria-disabled"), name).toBe(false);
       }
+    });
+
+    it("draws the site tabs with the shadcn button styles, the current one marked", () => {
+      show(role);
+      const [first] = tabs().getAllByRole("link");
+      expect(first.className).not.toMatch(/tab_|_tab/);
+      expect(first.getAttribute("data-slot")).toBe("button");
+      expect(first.getAttribute("aria-current")).toBe("page");
+      expect(first.className).toContain("border-b-primary");
     });
 
     it("keeps New Site and Import Site for a company with no site yet", () => {
@@ -411,7 +437,9 @@ describe("CompanyScreen: the company page layout (X.25)", () => {
     expect(link.getAttribute("href")).toBe(
       `/companies/${COMPANY}/export?site=${SITE}`,
     );
-    expect(link.className).toContain("outlineButton");
+    expect(link.getAttribute("data-slot")).toBe("button");
+    expect(link.className).toContain("border-border");
+    expect(link.className).not.toContain("outlineButton");
   });
 
   it("does not give Export Site to a team member", () => {
