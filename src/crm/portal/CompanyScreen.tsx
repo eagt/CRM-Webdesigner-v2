@@ -1,6 +1,7 @@
 import Link from "next/link";
-import authStyles from "../auth/auth.module.css";
-import styles from "./portal.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { companyHref } from "./links";
 import type { CompanyViewOutcome } from "./companies";
 import { readSourceUrl } from "@/spec";
@@ -60,6 +61,15 @@ export interface CompanyScreenProps {
   children?: React.ReactNode;
 }
 
+/** A text link: the shadcn link style, underlined so it shows without colour. */
+const LINK = buttonVariants({
+  variant: "link",
+  className: "h-auto min-h-9 justify-start px-0 underline",
+});
+
+/** The heading of a block on the company page. */
+const HEADING = "mt-5 mb-2 text-lg font-semibold";
+
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -86,9 +96,9 @@ export function CompanyScreen({
 }: CompanyScreenProps) {
   if (!outcome.ok) {
     return (
-      <p role="alert" className={authStyles.error}>
+      <Alert variant="destructive">
         {outcome.code === "not_found" ? PORTAL.notFound : PORTAL.failed}
-      </p>
+      </Alert>
     );
   }
   const { company, site, sites } = outcome;
@@ -108,9 +118,9 @@ export function CompanyScreen({
       <>
         <CompanyHeader company={company} role={role} />
         <SiteTabs companyId={company.id} sites={sites} role={role} />
-        <p className={authStyles.intro}>{PORTAL.noSite}</p>
+        <p className="text-muted-foreground">{PORTAL.noSite}</p>
         {questionnaireHref ? (
-          <Link href={questionnaireHref} className={authStyles.link}>
+          <Link href={questionnaireHref} className={LINK}>
             {PORTAL.noSiteQuestionnaire}
           </Link>
         ) : null}
@@ -146,62 +156,58 @@ export function CompanyScreen({
         role={role}
       />
       {role !== "client" ? (
-        <section aria-label={PORTAL.tools.title} className={styles.tools}>
-          <h2 className={styles.siteHeading}>
+        <section aria-label={PORTAL.tools.title} className="mb-4 grid gap-3">
+          <h2 className="m-0 text-lg font-semibold">
             {siteIsWritten(site.spec)
               ? PORTAL.tools.written(siteNumber)
               : PORTAL.tools.noText(siteNumber)}
           </h2>
-          <div className={styles.actionRow}>
+          <div className="flex flex-wrap gap-2">
             {siteIsWritten(site.spec) ? null : (
-              <Link
-                href={`/sites/${site.id}/continue`}
-                className={styles.solidButton}
-              >
+              <Button render={<Link href={`/sites/${site.id}/continue`} />}>
                 {PORTAL.tools.writeSite}
-              </Link>
+              </Button>
             )}
-            <Link
-              href={`/sites/${site.id}/editor`}
-              className={styles.solidButton}
-            >
+            <Button render={<Link href={`/sites/${site.id}/editor`} />}>
               {PORTAL.tools.openEditor}
-            </Link>
-            <Link
-              href={`/sites/${site.id}/answers`}
-              className={styles.dashedButton}
+            </Button>
+            <Button
+              variant="outline"
+              className="border-dashed"
+              render={<Link href={`/sites/${site.id}/answers`} />}
             >
               {PORTAL.tools.editAnswers}
-            </Link>
+            </Button>
             {readSourceUrl(site.spec.source) ? (
-              <Link
-                href={`/sites/${site.id}/import-again`}
-                className={styles.dashedButton}
+              <Button
+                variant="outline"
+                className="border-dashed"
+                render={<Link href={`/sites/${site.id}/import-again`} />}
               >
                 {PORTAL.tools.importAgain}
-              </Link>
+              </Button>
             ) : null}
           </div>
         </section>
       ) : null}
       {outcome.versionMissing ? (
-        <p role="status" className={authStyles.hint}>
+        <Alert role="status" className="mb-3">
           {PORTAL.versionMissing}
-        </p>
+        </Alert>
       ) : null}
       {isOld ? (
-        <p role="status" className={styles.oldNotice}>
+        <Alert role="status" className="mb-3">
           {PORTAL.viewingOld(site.shownVersion, site.latestVersion)}{" "}
           <Link
             href={companyHref(company.id, {
               site: sites.length > 1 ? site.id : undefined,
               page: page || undefined,
             })}
-            className={authStyles.link}
+            className={LINK}
           >
             {PORTAL.backToLatest}
           </Link>
-        </p>
+        </Alert>
       ) : null}
       {reviewState ? (
         <ReviewStatusPanel
@@ -215,7 +221,7 @@ export function CompanyScreen({
         />
       ) : null}
       <section aria-labelledby="portal-site">
-        <h2 id="portal-site" className={styles.heading}>
+        <h2 id="portal-site" className={HEADING}>
           {PORTAL.previewHeading}
         </h2>
         {review ? (
@@ -244,51 +250,59 @@ export function CompanyScreen({
       {feedBlock}
       {children}
       <section aria-labelledby="portal-history">
-        <h2 id="portal-history" className={styles.heading}>
+        <h2 id="portal-history" className={HEADING}>
           {PORTAL.historyHeading}
         </h2>
-        <p className={authStyles.hint}>{PORTAL.historyIntro}</p>
+        <p className="mb-2 text-muted-foreground">{PORTAL.historyIntro}</p>
         <nav aria-label={PORTAL.historyNav}>
-          <ol className={styles.history}>
+          <ol className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0">
             {site.history.map((entry) => {
               const shown = entry.version === site.shownVersion;
               return (
-                <li key={entry.version} className={styles.historyItem}>
-                  <strong>
-                    {PORTAL.versionLabel(entry.version)}
-                    {entry.version === site.latestVersion
-                      ? ` (${PORTAL.latest})`
-                      : ""}
-                  </strong>
-                  <span>{entry.summary || PORTAL.noSummary}</span>
-                  <time dateTime={entry.createdAt}>
-                    {when(entry.createdAt)}
-                  </time>
-                  {shown ? (
-                    <span>{PORTAL.showing}</span>
-                  ) : (
-                    <Link
-                      href={companyHref(company.id, {
-                        site: sites.length > 1 ? site.id : undefined,
-                        version:
-                          entry.version === site.latestVersion
-                            ? undefined
-                            : entry.version,
-                        page: page || undefined,
-                      })}
-                      className={authStyles.link}
-                      aria-label={PORTAL.viewVersion(entry.version)}
+                <li key={entry.version}>
+                  <Card
+                    size="sm"
+                    className="gap-1 px-4 py-2 break-words [overflow-wrap:anywhere]"
+                  >
+                    <strong>
+                      {PORTAL.versionLabel(entry.version)}
+                      {entry.version === site.latestVersion
+                        ? ` (${PORTAL.latest})`
+                        : ""}
+                    </strong>
+                    <span>{entry.summary || PORTAL.noSummary}</span>
+                    <time
+                      dateTime={entry.createdAt}
+                      className="text-xs text-muted-foreground"
                     >
-                      {PORTAL.viewVersion(entry.version)}
-                    </Link>
-                  )}
+                      {when(entry.createdAt)}
+                    </time>
+                    {shown ? (
+                      <span>{PORTAL.showing}</span>
+                    ) : (
+                      <Link
+                        href={companyHref(company.id, {
+                          site: sites.length > 1 ? site.id : undefined,
+                          version:
+                            entry.version === site.latestVersion
+                              ? undefined
+                              : entry.version,
+                          page: page || undefined,
+                        })}
+                        className={LINK}
+                        aria-label={PORTAL.viewVersion(entry.version)}
+                      >
+                        {PORTAL.viewVersion(entry.version)}
+                      </Link>
+                    )}
+                  </Card>
                 </li>
               );
             })}
           </ol>
         </nav>
         {site.historyTruncated ? (
-          <p className={authStyles.hint}>
+          <p className="mt-2 text-muted-foreground">
             {PORTAL.historyTruncated(site.history.length)}
           </p>
         ) : null}
