@@ -165,6 +165,9 @@ describe("renderTestEmail", () => {
 });
 
 describe("TestEmailForm", () => {
+  const slot = (element: Element | null | undefined) =>
+    element instanceof HTMLElement ? element.dataset.slot : undefined;
+
   it("is accessible, shows the message, and calls the action on submit", async () => {
     const action = vi.fn(async (): Promise<AdminFormState> => ({
       status: "saved",
@@ -177,7 +180,9 @@ describe("TestEmailForm", () => {
       fireEvent.click(screen.getByRole("button", { name: "Send Test Email" }));
     });
     expect(action).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("status").textContent).toMatch(/was sent/);
+    const status = screen.getByRole("status");
+    expect(status.textContent).toMatch(/was sent/);
+    expect(slot(status)).toBe("alert");
     await expectNoA11yViolations(container);
   });
 
@@ -191,6 +196,40 @@ describe("TestEmailForm", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Send Test Email" }));
     });
-    expect(screen.getByRole("alert").textContent).toMatch(/switched off/);
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toMatch(/switched off/);
+    expect(slot(alert)).toBe("alert");
+    expect(alert.className).toContain("text-destructive");
+  });
+
+  it("draws the hint and the button with the shadcn components, tokens only", () => {
+    const { container } = render(<TestEmailForm action={vi.fn()} />);
+    const hint = screen.getByText(/Sends a test email to your own address/);
+    expect(slot(hint)).toBe("field-description");
+    expect(slot(screen.getByRole("button", { name: "Send Test Email" }))).toBe(
+      "button",
+    );
+    const old = [...container.querySelectorAll("[class]")].filter((node) =>
+      /(^|\s)_?(form|hint|error|success|primaryButton)_[\w-]+/.test(
+        node.getAttribute("class") ?? "",
+      ),
+    );
+    expect(old).toEqual([]);
+  });
+
+  it("says it is sending while the action runs", async () => {
+    let finish: (state: AdminFormState) => void = () => {};
+    const action = vi.fn(
+      () => new Promise<AdminFormState>((resolve) => (finish = resolve)),
+    );
+    render(<TestEmailForm action={action} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send Test Email" }));
+    });
+    const busy = screen.getByRole("button", { name: "Sending…" });
+    expect(busy.hasAttribute("disabled")).toBe(true);
+    await act(async () =>
+      finish({ status: "saved", message: "ok", issues: [] }),
+    );
   });
 });

@@ -1,7 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
-import styles from "../auth/auth.module.css";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { adminStrings } from "./strings";
 
 /**
  * A link on this site to show and copy (P5.9): built here from the page's own
@@ -14,20 +17,19 @@ export function CopyLink({ label, path }: { label: string; path: string }) {
   const link =
     typeof window === "undefined" ? path : `${window.location.origin}${path}`;
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
-        {label}
-      </label>
-      <input
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
         id={id}
         readOnly
         value={link}
-        className={styles.inviteLink}
+        className="font-mono text-sm"
         onFocus={(event) => event.currentTarget.select()}
       />
-      <button
+      <Button
         type="button"
-        className={styles.secondaryButton}
+        variant="outline"
+        className="self-start"
         onClick={() => {
           void navigator.clipboard
             .writeText(link)
@@ -35,8 +37,8 @@ export function CopyLink({ label, path }: { label: string; path: string }) {
             .catch(() => setCopied(false));
         }}
       >
-        {copied ? "Copied" : "Copy the Link"}
-      </button>
-    </div>
+        {copied ? adminStrings.copyLink.copied : adminStrings.copyLink.copy}
+      </Button>
+    </Field>
   );
 }

@@ -1,5 +1,7 @@
 # Local work log (move to the new repo, 2026-11-29)
 
+**UI4.3 (2026-12-26):** the account and admin screens (roles, access, AI service, test email) on the shadcn components, from main at `63499388`. No new dependency. Admin screens now have screenshots at seven widths (this replaces the P5.6 decision of none; the owner can say if they should go). Details under UI4.3 in `docs/plans/shadcn-ui-migration.md`. No production deploy.
+
 **UI4.1 (2026-12-26):** the sign-in, set-password and invitation screens on the shadcn components, from main at `2803ca9f`. No new dependency. Details under UI4.1 in `docs/plans/shadcn-ui-migration.md`. No production deploy.
 
 **UI2.2 (2026-12-25):** six feedback and overlay primitives and a gated preview, from freshly fetched main at `97ce92ef`. No new dependency. Test-first limitations, painted contrast, browser keyboard and screenshot evidence are recorded under UI2.2 in `docs/plans/shadcn-ui-migration.md`. No production deploy.
