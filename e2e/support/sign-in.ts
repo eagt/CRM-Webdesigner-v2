@@ -1,4 +1,9 @@
-import { expect, type Browser } from "@playwright/test";
+import {
+  expect,
+  type Browser,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { E2E_EMAIL, E2E_PASSWORD } from "./e2e-stack";
 
 /**
@@ -39,4 +44,13 @@ export async function signInOnce(
   await context.storageState({ path: file });
   await context.close();
   return file;
+}
+
+/**
+ * Sign Out from the account menu in the Sidebar footer: open it, choose Sign
+ * Out. `scope` is the Sidebar dialog on a phone (the footer is inside it).
+ */
+export async function signOutFromMenu(page: Page, scope?: Locator) {
+  await (scope ?? page).getByRole("button", { name: "Account Menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign Out" }).click();
 }
