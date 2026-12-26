@@ -11,8 +11,8 @@ import { shellStrings } from "./strings";
  * The frame of the account screens (P5.1, on the Sidebar since UI3.1): the
  * links for the signed-in person's role, who they are, and Sign Out. It is the
  * only place the navigation is built, so `/dev/*` previews keep their
- * screenshots. The editor is not in it; it sits in `SignedInGate` and draws
- * its own frame. Like `SignedInGate` it sends anyone who is not signed in to
+ * screenshots. The editor is not in it; it has its own account bar
+ * (`EditorAccountBar`) and keeps its three-column frame. Like `SignedInGate` it sends anyone who is not signed in to
  * sign-in.
  */
 export async function SignedInShell({ children }: { children: ReactNode }) {

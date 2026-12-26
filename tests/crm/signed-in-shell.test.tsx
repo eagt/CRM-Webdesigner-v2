@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoA11yViolations } from "../helpers/axe";
@@ -24,6 +24,7 @@ vi.mock("@/crm/auth/membership", () => ({
   findMembership: async () => ({ role }),
 }));
 
+import { EditorAccountBar } from "@/crm/auth/EditorAccountBar";
 import { SignedInShell } from "@/crm/auth/SignedInShell";
 
 beforeEach(() => {
@@ -154,9 +155,44 @@ describe("SignedInShell header", () => {
 });
 
 describe("the editor's frame", () => {
-  it("is outside the account shell: no account header on the editor", () => {
-    const base = "src/app/(app)/(signed-in)";
-    expect(existsSync(`${base}/sites/[siteId]/editor/page.tsx`)).toBe(true);
-    expect(existsSync(`${base}/(framed)/sites/[siteId]/editor`)).toBe(false);
+  const base = "src/app/(app)/(signed-in)";
+
+  it("is under a layout that draws the account bar, not the Sidebar", () => {
+    const layout = `${base}/(editor)/layout.tsx`;
+    expect(existsSync(layout)).toBe(true);
+    const source = readFileSync(layout, "utf8");
+    expect(source).toContain("EditorAccountBar");
+    expect(source).not.toContain("SignedInShell");
+    expect(existsSync(`${base}/(editor)/sites/[siteId]/editor/page.tsx`)).toBe(
+      true,
+    );
+  });
+
+  it("has an account bar with the links, the email and Sign Out, and no Sidebar", async () => {
+    role = "admin";
+    render(await EditorAccountBar());
+    const banner = screen.getByRole("banner");
+    expect(banner.closest("[data-slot=sidebar]")).toBeNull();
+    expect(document.querySelector("[data-slot=sidebar]")).toBeNull();
+    const nav = screen.getByRole("navigation", { name: "Account" });
+    expect(
+      Array.from(nav.querySelectorAll("a")).map((a) => a.textContent),
+    ).toEqual([
+      "Account",
+      "Companies",
+      "People and access",
+      "AI service",
+      "Invite",
+    ]);
+    expect(banner.textContent).toContain("a@local.test");
+    expect(banner.querySelector("button[type=submit]")?.textContent).toBe(
+      "Sign Out",
+    );
+  });
+
+  it("hides Companies from a client", async () => {
+    role = "client";
+    render(await EditorAccountBar());
+    expect(screen.queryByRole("link", { name: "Companies" })).toBeNull();
   });
 });
