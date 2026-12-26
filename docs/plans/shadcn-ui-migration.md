@@ -127,6 +127,7 @@ Done when: every component the screens need is in `src/components/ui`, each with
 Done when: every signed-in screen sits in the new shell, and the skip link, focus order and keyboard tests pass.
 
 - [ ] **UI3.1** `SignedInShell`, header and navigation on the Sidebar. The editor keeps its own frame (`SignedInGate`, no account header).
+  - **Sidebar defaults to settle first (owner agreed 2026-12-26, from the UI2.3 note):** (1) Control or Command + B is off unless a screen turns it on with a prop, and it ignores key events from inputs, textareas and editable text (the editor's text-style panel uses Control+B for bold, and the browser's own Control+B must not be hijacked). (2) `SidebarProvider` writes no `sidebar_state` cookie: nothing reads it (we do not use the server-side initial state), so it would only be sent with every request. Default open on desktop, toggled per visit; add persistence later only if asked, with its own test. Tests first: Control+B does nothing unless enabled and not inside an input; no cookie is written on toggle.
 - [ ] **UI3.2** Account menu on the Dropdown Menu, with Sign Out. Keep the skip link and focus rules.
 - [ ] **UI3.3** Screenshots and e2e for the shell at all seven widths. Update only the baselines of the files this step changed.
 
