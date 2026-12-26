@@ -14,6 +14,7 @@ import {
   seedTestOrganisation,
   type LocalStack,
 } from "./support/e2e-stack";
+import { chooseOption } from "./support/select";
 import { ANONYMOUS, signInOnce } from "./support/sign-in";
 import { STEP_FILLERS, blockOtherHosts, next } from "./support/questionnaire";
 
@@ -495,10 +496,12 @@ test("an administrator invites a client to a company; the client answers and the
 
   await page.goto("/invite");
   await page.getByLabel("Email of the person to invite").fill(email);
-  await page.getByLabel("Role").selectOption("client");
-  await page
-    .getByLabel(/^Company whose questionnaire they open/)
-    .selectOption({ label: "Client company" });
+  await chooseOption(page, "Role", "Client");
+  await chooseOption(
+    page,
+    /^Company whose questionnaire they open/,
+    "Client company",
+  );
   expect(await axeViolations(page), "axe on the invite form").toEqual([]);
   await page.getByRole("button", { name: "Make Invitation Link" }).click();
   const link = await page.getByLabel("Invitation link").inputValue();

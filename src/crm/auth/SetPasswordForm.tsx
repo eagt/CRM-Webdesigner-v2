@@ -1,10 +1,18 @@
 "use client";
 
 import { useActionState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { setPasswordAction, type FormState } from "./actions";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./password-rules";
-import styles from "./auth.module.css";
 import { PasswordInput } from "./PasswordInput";
+import { authStrings } from "./strings";
 
 const INITIAL: FormState = { error: null };
 
@@ -22,45 +30,42 @@ export function SetPasswordForm({
   maxLength?: number;
 }) {
   const [state, run, pending] = useActionState(action, INITIAL);
+  const t = authStrings.setPassword;
   return (
-    <form action={run} className={styles.form} noValidate>
-      {next ? <input type="hidden" name="next" value={next} /> : null}
-      {state.error ? (
-        <p role="alert" className={styles.error}>
-          {state.error}
-        </p>
-      ) : null}
-      <div className={styles.field}>
-        <label htmlFor="new-password" className={styles.label}>
-          New password
-        </label>
-        <p id="new-password-hint" className={styles.hint}>
-          {minLength} to {maxLength} characters. A few random words work well.
-        </p>
-        <PasswordInput
-          id="new-password"
-          name="password"
-          autoComplete="new-password"
-          aria-describedby="new-password-hint"
-          required
-          minLength={minLength}
-          maxLength={maxLength}
-        />
-      </div>
-      <div className={styles.field}>
-        <label htmlFor="confirm-password" className={styles.label}>
-          Type it again
-        </label>
-        <PasswordInput
-          id="confirm-password"
-          name="confirm"
-          autoComplete="new-password"
-          required
-        />
-      </div>
-      <button type="submit" disabled={pending} className={styles.primaryButton}>
-        {pending ? "Saving…" : "Save Password"}
-      </button>
+    <form action={run} noValidate>
+      <FieldGroup className="gap-5">
+        {next ? <input type="hidden" name="next" value={next} /> : null}
+        {state.error ? (
+          <Alert variant="destructive">{state.error}</Alert>
+        ) : null}
+        <Field>
+          <FieldLabel htmlFor="new-password">{t.password}</FieldLabel>
+          <PasswordInput
+            id="new-password"
+            name="password"
+            autoComplete="new-password"
+            aria-describedby="new-password-hint"
+            required
+            minLength={minLength}
+            maxLength={maxLength}
+          />
+          <FieldDescription id="new-password-hint">
+            {t.hint(minLength, maxLength)}
+          </FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="confirm-password">{t.confirm}</FieldLabel>
+          <PasswordInput
+            id="confirm-password"
+            name="confirm"
+            autoComplete="new-password"
+            required
+          />
+        </Field>
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? t.pending : t.submit}
+        </Button>
+      </FieldGroup>
     </form>
   );
 }

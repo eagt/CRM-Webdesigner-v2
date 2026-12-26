@@ -25,7 +25,7 @@ test("sign in, empty and refused", async ({ page }) => {
   await shot(page, "sign-in");
   await open(page, "sign-in-refused");
   await page.getByRole("button", { name: "Sign In" }).click();
-  await expect(page.locator("p[role='alert']")).toBeVisible();
+  await expect(page.locator("main [role='alert']")).toBeVisible();
   await shot(page, "sign-in-refused");
   expect(attempts).toEqual([]);
 });
@@ -35,7 +35,7 @@ test("choose a password, empty and refused", async ({ page }) => {
   await shot(page, "set-password");
   await open(page, "set-password-refused");
   await page.getByRole("button", { name: "Save Password" }).click();
-  await expect(page.locator("p[role='alert']")).toBeVisible();
+  await expect(page.locator("main [role='alert']")).toBeVisible();
   await shot(page, "set-password-refused");
   expect(attempts).toEqual([]);
 });

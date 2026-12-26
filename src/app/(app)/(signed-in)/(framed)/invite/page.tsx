@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import styles from "@/crm/auth/auth.module.css";
+import { Alert } from "@/components/ui/alert";
 import { AuthPage, INVITE_INTRO } from "@/crm/auth/AuthPage";
 import { InviteForm } from "@/crm/auth/InviteForm";
+import { INVITE_PROBLEM } from "@/crm/auth/strings";
 import { listCompanies } from "@/crm/archive";
 import { findMembership } from "@/crm/auth/membership";
 import { createServiceClient } from "@/crm/auth/service-client";
@@ -19,11 +20,7 @@ async function InviteScreen() {
   const membership =
     user && db ? await findMembership(db, user.id).catch(() => null) : null;
   if (membership?.role !== "admin") {
-    return (
-      <p role="alert" className={styles.error}>
-        Only an administrator can invite people.
-      </p>
-    );
+    return <Alert variant="destructive">{INVITE_PROBLEM.not_allowed}</Alert>;
   }
   const companies = await listCompanies(db!, {
     organisationId: membership.organisationId,

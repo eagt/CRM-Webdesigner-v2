@@ -1,30 +1,44 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { inviteAction, type InviteState } from "./actions";
-import type { InviteFailure } from "./invite";
-import styles from "./auth.module.css";
+import { authStrings, INVITE_PROBLEM } from "./strings";
 
 const INITIAL: InviteState = { outcome: null };
 
-export const INVITE_PROBLEM: Record<InviteFailure, string> = {
-  not_signed_in: "You are not signed in. Sign in and try again.",
-  not_allowed: "Only an administrator can invite people.",
-  invalid: "Enter a valid email address and choose a role.",
-  exists: "That email already has an account. Nothing was changed.",
-  failed: "The invitation could not be made. Try again.",
-};
+/** Kept in `strings.ts` so the server page can read it too (UI4.1). */
+export { INVITE_PROBLEM };
+
+const t = authStrings.invite;
 
 const ROLES = [
-  { value: "team", label: "Team member" },
-  { value: "client", label: "Client" },
-  { value: "admin", label: "Administrator" },
-] as const;
+  { value: "team", label: t.roles.team },
+  { value: "client", label: t.roles.client },
+  { value: "admin", label: t.roles.admin },
+];
 
 /**
  * Invite a person (P5.1). No email is sent: the result is a one-use link the
  * administrator passes on. The link is built here from the page's own origin,
- * so the server never has to trust a host header.
+ * so the server never has to trust a host header. The Selects post `role` and
+ * `companyId` through their own hidden inputs, so the server action reads the
+ * same form as before (UI4.1).
  */
 export function InviteForm({
   action = inviteAction,
@@ -44,108 +58,97 @@ export function InviteForm({
       : outcome?.ok
         ? outcome.path
         : "";
+  const companyItems = [
+    { value: "", label: t.noCompany },
+    ...companies.map((company) => ({ value: company.id, label: company.name })),
+  ];
   return (
-    <div className={styles.form}>
-      <form
-        action={run}
-        className={styles.form}
-        noValidate
-        onSubmit={() => setCopied(false)}
-      >
-        {outcome && !outcome.ok ? (
-          <p role="alert" className={styles.error}>
-            {INVITE_PROBLEM[outcome.code]}
-          </p>
-        ) : null}
-        <div className={styles.field}>
-          <label htmlFor="invite-email" className={styles.label}>
-            Email of the person to invite
-          </label>
-          <input
-            id="invite-email"
-            name="email"
-            type="email"
-            autoComplete="off"
-            required
-            className={styles.control}
-          />
-        </div>
-        <div className={styles.field}>
-          <label htmlFor="invite-role" className={styles.label}>
-            Role
-          </label>
-          <select
-            id="invite-role"
-            name="role"
-            value={role}
-            onChange={(event) => setRole(event.target.value)}
-            className={styles.control}
-          >
-            {ROLES.map((role) => (
-              <option key={role.value} value={role.value}>
-                {role.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        {role === "client" && companies.length > 0 ? (
-          <div className={styles.field}>
-            <label htmlFor="invite-company" className={styles.label}>
-              Company whose questionnaire they open
-            </label>
-            <p id="invite-company-hint" className={styles.hint}>
-              They are put on this company, and after choosing a password they
-              land on its questionnaire. Leave it empty to invite them without a
-              company.
-            </p>
-            <select
-              id="invite-company"
-              name="companyId"
-              defaultValue=""
-              aria-describedby="invite-company-hint"
-              className={styles.control}
+    <div className="flex flex-col gap-6">
+      <form action={run} noValidate onSubmit={() => setCopied(false)}>
+        <FieldGroup className="gap-5">
+          {outcome && !outcome.ok ? (
+            <Alert variant="destructive">{INVITE_PROBLEM[outcome.code]}</Alert>
+          ) : null}
+          <Field>
+            <FieldLabel htmlFor="invite-email">{t.email}</FieldLabel>
+            <Input
+              id="invite-email"
+              name="email"
+              type="email"
+              autoComplete="off"
+              required
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="invite-role">{t.role}</FieldLabel>
+            <Select
+              name="role"
+              items={ROLES}
+              value={role}
+              onValueChange={(value) => setRole(String(value ?? "team"))}
             >
-              <option value="">No company yet</option>
-              {companies.map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
-        <button
-          type="submit"
-          disabled={pending}
-          className={styles.primaryButton}
-        >
-          {pending ? "Making the Link…" : "Make Invitation Link"}
-        </button>
+              <SelectTrigger id="invite-role" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ROLES.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          {role === "client" && companies.length > 0 ? (
+            <Field>
+              <FieldLabel htmlFor="invite-company">{t.company}</FieldLabel>
+              <Select name="companyId" items={companyItems} defaultValue="">
+                <SelectTrigger
+                  id="invite-company"
+                  className="w-full"
+                  aria-describedby="invite-company-hint"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {companyItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldDescription id="invite-company-hint">
+                {t.companyHint}
+              </FieldDescription>
+            </Field>
+          ) : null}
+          <Button type="submit" size="lg" disabled={pending}>
+            {pending ? t.pending : t.submit}
+          </Button>
+        </FieldGroup>
       </form>
       {outcome?.ok ? (
-        <div role="status" className={styles.success}>
+        <Alert role="status" className="gap-3">
           <p>
-            <strong>Invitation ready for {outcome.email}.</strong>{" "}
-            {outcome.reissued
-              ? "They already had an invitation waiting: this link replaces the earlier one, and their role is unchanged. "
-              : ""}
-            No email was sent. Send them this link yourself. It works once and
-            expires in 24 hours. Anyone who has it can use it, so send it only
-            to them.
+            <strong>{t.ready(outcome.email)}</strong>{" "}
+            {outcome.reissued ? `${t.reissued} ` : ""}
+            {t.passOn}
           </p>
-          <label htmlFor="invite-link" className={styles.label}>
-            Invitation link
-          </label>
-          <input
-            id="invite-link"
-            readOnly
-            value={link}
-            className={styles.inviteLink}
-            onFocus={(event) => event.currentTarget.select()}
-          />
-          <button
+          <Field>
+            <FieldLabel htmlFor="invite-link">{t.link}</FieldLabel>
+            <Input
+              id="invite-link"
+              readOnly
+              value={link}
+              className="font-mono text-sm"
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </Field>
+          <Button
             type="button"
-            className={styles.secondaryButton}
+            variant="outline"
+            className="justify-self-start"
             onClick={() => {
               void navigator.clipboard
                 .writeText(link)
@@ -153,9 +156,9 @@ export function InviteForm({
                 .catch(() => setCopied(false));
             }}
           >
-            {copied ? "Copied" : "Copy the Link"}
-          </button>
-        </div>
+            {copied ? t.copied : t.copy}
+          </Button>
+        </Alert>
       ) : null}
     </div>
   );
