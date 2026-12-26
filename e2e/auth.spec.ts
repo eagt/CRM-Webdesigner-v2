@@ -9,6 +9,7 @@ import {
 } from "./support/e2e-stack";
 import { blockOtherHosts } from "./support/questionnaire";
 import { signOutFromMenu } from "./support/sign-in";
+import { SCREENSHOT_WIDTHS } from "../screenshots/widths";
 
 /**
  * P5.1: sign in, sign out, and an invitation, in a real browser against the
@@ -140,6 +141,64 @@ test("on a phone the Sidebar opens from the top bar and holds Sign Out", async (
   );
   await signOutFromMenu(page, dialog);
   await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("shell layout, keyboard and touch targets at every width", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.goto("/sign-in?next=%2Faccount");
+  await signIn(page, E2E_EMAIL, E2E_PASSWORD);
+  await expect(page).toHaveURL(/\/account$/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of SCREENSHOT_WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/account");
+    await expect(
+      page.getByRole("heading", { name: "Your account" }),
+    ).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("link", { name: "Skip to main content" }),
+    ).toBeFocused();
+    await page
+      .getByRole("link", { name: "Skip to main content" })
+      .evaluate((el) => el.blur());
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await expect(page).toHaveScreenshot(`shell-${width}.png`);
+    if (width < 768) {
+      await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+      await expect(page.getByRole("dialog", { name: "Sidebar" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`shell-sidebar-${width}.png`);
+    }
+    const nav = page.getByRole("navigation", { name: "Account" });
+    await expect(
+      nav.getByRole("link", { name: "Account", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+    for (const target of await page
+      .locator(
+        'header button, nav[aria-label="Account"] a, button:has-text("Account Menu")',
+      )
+      .all()) {
+      if (!(await target.isVisible())) continue;
+      const box = await target.boundingBox();
+      expect(box, `target at ${width}px`).not.toBeNull();
+      expect(box!.width).toBeGreaterThanOrEqual(24);
+      expect(box!.height).toBeGreaterThanOrEqual(24);
+    }
+    await page.getByRole("button", { name: "Account Menu" }).click();
+    await expect(page.getByRole("menu")).toContainText(E2E_EMAIL);
+    for (const item of await page.getByRole("menuitem").all()) {
+      const box = await item.boundingBox();
+      expect(box, `menu item at ${width}px`).not.toBeNull();
+      expect(box!.width).toBeGreaterThanOrEqual(24);
+      expect(box!.height).toBeGreaterThanOrEqual(24);
+    }
+    await expect(page).toHaveScreenshot(`shell-menu-${width}.png`);
+    await page.keyboard.press("Escape");
+  }
 });
 
 test("the account menu opens from the keyboard, Escape closes it and focus returns", async ({
