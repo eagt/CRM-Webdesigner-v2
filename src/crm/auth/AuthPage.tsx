@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
-import styles from "./auth.module.css";
 
 /**
  * The frame of the sign-in, set-password and invitation screens: the page's
  * `main`, its one `h1` and a line of introduction. One component, so the real
  * routes and the `/dev/auth/<state>` previews the screenshot tests open
- * cannot drift apart.
+ * cannot drift apart. Drawn with the design tokens only (UI4.1).
  */
 export function AuthPage({
   title,
@@ -17,9 +16,16 @@ export function AuthPage({
   children: ReactNode;
 }) {
   return (
-    <main id="main" className={styles.page}>
-      <h1 className={styles.title}>{title}</h1>
-      <p className={styles.intro}>{intro}</p>
+    <main
+      id="main"
+      className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 pt-10 pb-12"
+    >
+      <div className="flex flex-col gap-2">
+        <h1 className="m-0 font-heading text-2xl leading-tight font-semibold">
+          {title}
+        </h1>
+        <p className="m-0 text-muted-foreground">{intro}</p>
+      </div>
       {children}
     </main>
   );

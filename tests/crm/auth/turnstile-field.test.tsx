@@ -119,6 +119,8 @@ describe("SignInForm with a Turnstile site key", () => {
     await settle();
     act(() => fake.options?.["error-callback"]());
     expect(screen.getByRole("alert").textContent).toBe(CHECK_NOT_LOADED);
+    // UI4.1: a destructive shadcn Alert.
+    expect(screen.getByRole("alert").dataset.slot).toBe("alert");
     unmount();
 
     delete window.turnstile;

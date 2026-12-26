@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CHECK_NOT_LOADED } from "./turnstile-messages";
-import styles from "./auth.module.css";
+import { Alert } from "@/components/ui/alert";
 
 /** The part of Cloudflare's `window.turnstile` this field uses. */
 interface TurnstileApi {
@@ -114,14 +114,10 @@ export function TurnstileField({
   }, [resetSignal]);
 
   return (
-    <div className={styles.field}>
+    <div className="flex flex-col gap-2">
       <div ref={container} />
       <input type="hidden" name="captchaToken" value={token} />
-      {failed ? (
-        <p role="alert" className={styles.error}>
-          {CHECK_NOT_LOADED}
-        </p>
-      ) : null}
+      {failed ? <Alert variant="destructive">{CHECK_NOT_LOADED}</Alert> : null}
     </div>
   );
 }

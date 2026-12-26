@@ -8,6 +8,7 @@ import {
   type LocalStack,
 } from "./support/e2e-stack";
 import { blockOtherHosts } from "./support/questionnaire";
+import { chooseOption } from "./support/select";
 import { signOutFromMenu } from "./support/sign-in";
 import { SCREENSHOT_WIDTHS } from "../screenshots/widths";
 
@@ -56,8 +57,8 @@ async function axeViolations(page: Page) {
   });
 }
 
-/** The form's own message (Next.js has an empty alert of its own for route changes). */
-const alertOf = (page: Page) => page.locator("p[role='alert']");
+/** The page's own message (Next.js has an empty alert of its own for route changes). */
+const alertOf = (page: Page) => page.locator("main [role='alert']");
 
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel("Email").fill(email);
@@ -270,7 +271,7 @@ test("an administrator invites a client; the client accepts, chooses a password 
   expect(await axeViolations(admin)).toEqual([]);
 
   await admin.getByLabel("Email of the person to invite").fill(NEW_EMAIL);
-  await admin.getByLabel("Role").selectOption("client");
+  await chooseOption(admin, "Role", "Client");
   await admin.getByRole("button", { name: "Make Invitation Link" }).click();
   await expect(admin.getByRole("status")).toContainText(
     `Invitation ready for ${NEW_EMAIL}.`,
@@ -284,7 +285,7 @@ test("an administrator invites a client; the client accepts, chooses a password 
   // Inviting the same address again (a lost link) makes a new link that
   // replaces the first one, and keeps the role.
   await admin.getByLabel("Email of the person to invite").fill(NEW_EMAIL);
-  await admin.getByLabel("Role").selectOption("admin");
+  await chooseOption(admin, "Role", "Administrator");
   await admin.getByRole("button", { name: "Make Invitation Link" }).click();
   await expect(admin.getByRole("status")).toContainText(
     "this link replaces the earlier one, and their role is unchanged",
