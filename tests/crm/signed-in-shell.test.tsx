@@ -1,12 +1,18 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { existsSync } from "node:fs";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectNoA11yViolations } from "../helpers/axe";
 
 // The signed-in header no longer carries "New site": it lives on the
 // Companies page. Role by role, the links are the ones below.
 
 let role: "admin" | "client" | "editor" = "admin";
 
-vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+let pathname = "/companies";
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn(),
+  usePathname: () => pathname,
+}));
 vi.mock("@/crm/auth/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("@/crm/auth/session", () => ({
   getSignedInUser: async () => ({ id: "u1", email: "a@local.test" }),
@@ -19,6 +25,21 @@ vi.mock("@/crm/auth/membership", () => ({
 }));
 
 import { SignedInShell } from "@/crm/auth/SignedInShell";
+
+beforeEach(() => {
+  pathname = "/companies";
+  Object.defineProperty(window, "innerWidth", {
+    configurable: true,
+    value: 1280,
+  });
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+});
+afterEach(cleanup);
 
 async function header(r: typeof role) {
   role = r;
@@ -66,4 +87,76 @@ describe("SignedInShell header", () => {
       expect(nav.textContent).not.toMatch(/AI service/);
     },
   );
+
+  it("builds the navigation on the Sidebar", async () => {
+    const nav = await header("admin");
+    expect(nav.closest("[data-slot=sidebar]")).toBeTruthy();
+    expect(nav.querySelector("a")?.getAttribute("data-slot")).toBe(
+      "sidebar-menu-button",
+    );
+    expect(screen.getByRole("button", { name: "Toggle Sidebar" })).toBeTruthy();
+  });
+
+  it("marks the current page and no other", async () => {
+    pathname = "/admin/ai";
+    const nav = await header("admin");
+    const current = nav.querySelectorAll("[aria-current=page]");
+    expect(Array.from(current).map((a) => a.textContent)).toEqual([
+      "AI service",
+    ]);
+  });
+
+  it("keeps Companies marked inside a company", async () => {
+    pathname = "/companies/c1/export";
+    await header("admin");
+    expect(
+      screen
+        .getByRole("link", { name: "Companies" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+  });
+
+  it("puts the email and a Title Case Sign Out in the Sidebar footer", async () => {
+    await header("admin");
+    const footer = document.querySelector("[data-slot=sidebar-footer]")!;
+    expect(footer.textContent).toContain("a@local.test");
+    expect(footer.querySelector("button[type=submit]")?.textContent).toBe(
+      "Sign Out",
+    );
+  });
+
+  it("has a skip link as the first stop, and draws no <main> of its own", async () => {
+    await header("admin");
+    const skip = screen.getByRole("link", { name: "Skip to main content" });
+    expect(skip.getAttribute("href")).toBe("#main");
+    const first = document.querySelector("a[href], button, input");
+    expect(first).toBe(skip);
+    expect(document.querySelector("main")).toBeNull();
+  });
+
+  it("writes no cookie when the Sidebar is toggled", async () => {
+    await header("admin");
+    fireEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+    expect(document.cookie).toBe("");
+  });
+
+  it("has no Control+B shortcut (the editor uses it for bold)", async () => {
+    await header("admin");
+    const sidebar = document.querySelector("[data-slot=sidebar]")!;
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(sidebar.getAttribute("data-state")).toBe("expanded");
+  });
+
+  it("passes axe", async () => {
+    await header("admin");
+    await expectNoA11yViolations(document.body);
+  });
+});
+
+describe("the editor's frame", () => {
+  it("is outside the account shell: no account header on the editor", () => {
+    const base = "src/app/(app)/(signed-in)";
+    expect(existsSync(`${base}/sites/[siteId]/editor/page.tsx`)).toBe(true);
+    expect(existsSync(`${base}/(framed)/sites/[siteId]/editor`)).toBe(false);
+  });
 });

@@ -346,8 +346,8 @@ it("dropdown menu: a click on an item runs it and closes the menu", async () => 
   expect(screen.queryByRole("menu", { hidden: true })).toBeNull();
 });
 
-const SidebarExample = () => (
-  <SidebarProvider>
+const SidebarExample = ({ shortcut = false }: { shortcut?: boolean }) => (
+  <SidebarProvider keyboardShortcut={shortcut}>
     <Sidebar>
       <SidebarContent>
         <SidebarGroup>
@@ -422,14 +422,66 @@ it("sidebar: on a wide screen it is named, open, and toggles", async () => {
   expect(sidebar.getAttribute("data-state")).toBe("expanded");
 });
 
-it("sidebar: the keyboard shortcut toggles it", () => {
+it("sidebar: Control or Command + B does nothing unless a screen turns it on", () => {
   screenWidth(1280);
   const { container } = render(<SidebarExample />);
+  const sidebar = container.querySelector("[data-slot=sidebar]")!;
+  const control = new KeyboardEvent("keydown", {
+    key: "b",
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  window.dispatchEvent(control);
+  fireEvent.keyDown(window, { key: "b", metaKey: true });
+  expect(sidebar.getAttribute("data-state")).toBe("expanded");
+  // The browser's own shortcut is not taken either.
+  expect(control.defaultPrevented).toBe(false);
+});
+
+it("sidebar: with the prop on, the keyboard shortcut toggles it", () => {
+  screenWidth(1280);
+  const { container } = render(<SidebarExample shortcut />);
   const sidebar = container.querySelector("[data-slot=sidebar]")!;
   fireEvent.keyDown(window, { key: "b", ctrlKey: true });
   expect(sidebar.getAttribute("data-state")).toBe("collapsed");
   fireEvent.keyDown(window, { key: "b", metaKey: true });
   expect(sidebar.getAttribute("data-state")).toBe("expanded");
+});
+
+it("sidebar: the shortcut ignores inputs, textareas and editable text", () => {
+  screenWidth(1280);
+  const { container } = render(
+    <>
+      <SidebarExample shortcut />
+      <input aria-label="One line" />
+      <textarea aria-label="Many lines" />
+      <div contentEditable suppressContentEditableWarning data-testid="edit" />
+    </>,
+  );
+  const sidebar = container.querySelector("[data-slot=sidebar]")!;
+  for (const field of [
+    screen.getByLabelText("One line"),
+    screen.getByLabelText("Many lines"),
+    screen.getByTestId("edit"),
+  ]) {
+    const event = new KeyboardEvent("keydown", {
+      key: "b",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    field.dispatchEvent(event);
+    expect(sidebar.getAttribute("data-state")).toBe("expanded");
+    expect(event.defaultPrevented).toBe(false);
+  }
+});
+
+it("sidebar: toggling writes no cookie", () => {
+  screenWidth(1280);
+  render(<SidebarExample />);
+  fireEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+  expect(document.cookie).toBe("");
 });
 
 it("sidebar: when collapsed its links leave the tab order", () => {
