@@ -3,6 +3,7 @@ export const shellStrings = {
   skipToMain: "Skip to main content",
   navigationLabel: "Account",
   signOut: "Sign Out",
+  accountMenu: "Account Menu",
   noEmail: "an account without an email",
   links: {
     account: "Account",

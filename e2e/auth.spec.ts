@@ -8,6 +8,7 @@ import {
   type LocalStack,
 } from "./support/e2e-stack";
 import { blockOtherHosts } from "./support/questionnaire";
+import { signOutFromMenu } from "./support/sign-in";
 
 /**
  * P5.1: sign in, sign out, and an invitation, in a real browser against the
@@ -109,7 +110,7 @@ test("sign in, see the account, sign out, and the account is closed again", asyn
   await page.reload();
   await expect(page.getByText(E2E_EMAIL).first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign Out" }).click();
+  await signOutFromMenu(page);
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto("/account");
   await expect(page).toHaveURL(/\/sign-in\?next=%2Faccount$/);
@@ -126,8 +127,10 @@ test("on a phone the Sidebar opens from the top bar and holds Sign Out", async (
   await page.goto("/sign-in?next=%2Fcompanies");
   await signIn(page, E2E_EMAIL, E2E_PASSWORD);
   await expect(page).toHaveURL(/\/companies$/);
-  // Closed: Sign Out is not on the page.
-  await expect(page.getByRole("button", { name: "Sign Out" })).toHaveCount(0);
+  // Closed: the account menu is not on the page.
+  await expect(page.getByRole("button", { name: "Account Menu" })).toHaveCount(
+    0,
+  );
   await page.getByRole("button", { name: "Toggle Sidebar" }).click();
   const dialog = page.getByRole("dialog", { name: "Sidebar" });
   await expect(dialog).toBeVisible();
@@ -135,7 +138,41 @@ test("on a phone the Sidebar opens from the top bar and holds Sign Out", async (
     "aria-current",
     "page",
   );
-  await dialog.getByRole("button", { name: "Sign Out" }).click();
+  await signOutFromMenu(page, dialog);
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("the account menu opens from the keyboard, Escape closes it and focus returns", async ({
+  page,
+}) => {
+  await page.goto("/sign-in?next=%2Faccount");
+  await signIn(page, E2E_EMAIL, E2E_PASSWORD);
+  await expect(page).toHaveURL(/\/account$/);
+  // A fresh load: the skip link is still the first stop.
+  await page.goto("/account");
+  await expect(
+    page.getByRole("button", { name: "Account Menu" }),
+  ).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Skip to main content" }),
+  ).toBeFocused();
+  const trigger = page.getByRole("button", { name: "Account Menu" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await expect(menu).toContainText(E2E_EMAIL);
+  await expect(menu.getByRole("menuitem", { name: "Account" })).toBeFocused();
+  expect(await axeViolations(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  // Enter on Sign Out signs out.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("End");
+  await expect(menu.getByRole("menuitem", { name: "Sign Out" })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
@@ -149,14 +186,14 @@ test("after sign-in the person goes where they were going, and only to this site
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(
     "Your Business",
   );
-  await page.getByRole("button", { name: "Sign Out" }).click();
+  await signOutFromMenu(page);
 
   // An address that is not a path on this site is ignored.
   for (const next of ["//evil.example", "https://evil.example", "/\\evil"]) {
     await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
     await signIn(page, E2E_EMAIL, E2E_PASSWORD);
     await expect(page, next).toHaveURL(`${SERVER}/account`);
-    await page.getByRole("button", { name: "Sign Out" }).click();
+    await signOutFromMenu(page);
   }
 });
 
@@ -250,7 +287,7 @@ test("an administrator invites a client; the client accepts, chooses a password 
   await again.close();
 
   // --- and the client can sign in with the new password ---------------------
-  await client.getByRole("button", { name: "Sign Out" }).click();
+  await signOutFromMenu(client);
   await client.goto("/sign-in");
   await signIn(client, NEW_EMAIL, NEW_PASSWORD);
   await expect(client).toHaveURL(/\/account$/);

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -18,6 +17,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { AccountMenu } from "./AccountMenu";
 import { shellStrings } from "./strings";
 
 export type ShellLink = { href: string; label: string };
@@ -93,12 +93,7 @@ export function ShellFrame({
           </SidebarGroup>
         </SidebarContent>
         <SidebarFooter>
-          <p className="px-2 text-sm break-all">{email}</p>
-          <form action={signOut}>
-            <Button type="submit" variant="outline" className="w-full">
-              {shellStrings.signOut}
-            </Button>
-          </form>
+          <AccountMenu email={email} signOut={signOut} />
         </SidebarFooter>
       </Sidebar>
       <SidebarInset as="div">

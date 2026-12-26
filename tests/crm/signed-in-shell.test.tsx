@@ -1,5 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoA11yViolations } from "../helpers/axe";
 
@@ -14,6 +20,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => pathname,
 }));
 vi.mock("@/crm/auth/actions", () => ({ signOutAction: vi.fn() }));
+import { signOutAction } from "@/crm/auth/actions";
 vi.mock("@/crm/auth/session", () => ({
   getSignedInUser: async () => ({ id: "u1", email: "a@local.test" }),
 }));
@@ -28,6 +35,8 @@ import { EditorAccountBar } from "@/crm/auth/EditorAccountBar";
 import { SignedInShell } from "@/crm/auth/SignedInShell";
 
 beforeEach(() => {
+  // jsdom has no scrollIntoView; the menu calls it when it focuses an item.
+  Element.prototype.scrollIntoView = () => {};
   pathname = "/companies";
   Object.defineProperty(window, "innerWidth", {
     configurable: true,
@@ -40,7 +49,16 @@ beforeEach(() => {
     removeEventListener: () => {},
   })) as unknown as typeof window.matchMedia;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+async function openMenu() {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Account Menu" }));
+  });
+}
 
 async function header(r: typeof role) {
   role = r;
@@ -69,6 +87,7 @@ describe("SignedInShell header", () => {
 
   it("shows the email on its own, with no 'Signed in as' before it", async () => {
     await header("admin");
+    await openMenu();
     expect(screen.getByText("a@local.test").textContent).toBe("a@local.test");
     expect(document.body.textContent).not.toMatch(/signed in as/i);
   });
@@ -117,13 +136,70 @@ describe("SignedInShell header", () => {
     ).toBe("page");
   });
 
-  it("puts the email and a Title Case Sign Out in the Sidebar footer", async () => {
+  it("puts one Account Menu button in the Sidebar footer, closed at first", async () => {
     await header("admin");
     const footer = document.querySelector("[data-slot=sidebar-footer]")!;
-    expect(footer.textContent).toContain("a@local.test");
-    expect(footer.querySelector("button[type=submit]")?.textContent).toBe(
-      "Sign Out",
+    const trigger = footer.querySelector("button[aria-haspopup=menu]")!;
+    expect(trigger.textContent).toBe("Account Menu");
+    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+    // No loose Sign Out button any more.
+    expect(footer.querySelector("button[type=submit]")).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Sign Out" })).toBeNull();
+  });
+
+  it("holds the email, an Account link and a Title Case Sign Out in the menu", async () => {
+    await header("admin");
+    await openMenu();
+    const menu = await screen.findByRole("menu", { hidden: true });
+    expect(menu.textContent).toContain("a@local.test");
+    expect(menu.getAttribute("aria-labelledby")).toBe(
+      screen.getByRole("button", { name: "Account Menu" }).id,
     );
+    const account = screen.getByRole("menuitem", {
+      hidden: true,
+      name: "Account",
+    });
+    expect(account.getAttribute("href")).toBe("/account");
+    expect(
+      screen.getByRole("menuitem", { hidden: true, name: "Sign Out" })
+        .textContent,
+    ).toBe("Sign Out");
+  });
+
+  it("runs the sign-out action from the menu item", async () => {
+    await header("admin");
+    await openMenu();
+    const item = await screen.findByRole("menuitem", {
+      hidden: true,
+      name: "Sign Out",
+    });
+    await act(async () => {
+      fireEvent.click(item);
+    });
+    expect(signOutAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens with the keyboard, closes on Escape and gives focus back to the trigger", async () => {
+    await header("admin");
+    const trigger = screen.getByRole("button", { name: "Account Menu" });
+    trigger.focus();
+    await act(async () => {
+      fireEvent.keyDown(trigger, { key: "Enter" });
+      fireEvent.click(trigger);
+    });
+    const menu = await screen.findByRole("menu", { hidden: true });
+    await act(async () => {
+      fireEvent.keyDown(menu, { key: "Escape" });
+    });
+    expect(screen.queryByRole("menu", { hidden: true })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("passes axe with the menu open", async () => {
+    await header("admin");
+    await openMenu();
+    await screen.findByRole("menu", { hidden: true });
+    await expectNoA11yViolations(document.body);
   });
 
   it("has a skip link as the first stop, and draws no <main> of its own", async () => {
