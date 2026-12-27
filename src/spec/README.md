@@ -28,6 +28,7 @@ The site spec: Zod schemas, the TypeScript types inferred from them, spec versio
 - `address.ts` (P7.8): which addresses our server may call, without DNS. `isPublicIp(text)` (true only outside every IANA special-purpose block: private, loopback, link-local and cloud metadata, shared, documentation, benchmarking, multicast, reserved; IPv6 only inside global unicast `2000::/3`, less its special blocks; IPv4-mapped, NAT64 `64:ff9b::/96` and 6to4 forms judged by their IPv4 address), `isIpAddress`, `parseIpv4`, `parseIpv6` and `isInternalHostName` (`localhost` and `*.localhost`, a single label, `.internal`, `.local`, `.localdomain`, `.lan`, `.intranet`, `.corp`, `.home.arpa`, `.invalid`). Pure, so the AI settings form (browser, `src/ai/providers.ts`) and the site importer (server, `src/scrape`, which adds DNS) share one list.
 - `scraped-style.ts` (P7.5): the confirm step of the URL path. `suggestScrapedStyle` (brand colour candidates and matched fonts from what the scraper counted), `scrapedStyleChoiceSchema`, `scrapedStyleTokens`. See "Scraped colours and fonts" below.
 - `templates.ts` (P3.5): `SiteTemplate` (tokens, one variant per section type, a section order per kind of page), `TEMPLATES`, `DEFAULT_TEMPLATE` (`essential`), `findTemplate`, `templateTokens`, `orderSections`, `CUSTOM_TEMPLATE_ID`. See "Templates" below.
+- `status.ts` (P11.7): `SITE_STATUSES`, `statusMoveAllowed(from, to)` and `involvesPublishing(from, to)`: the lifecycle of `meta.status`. See "Status lifecycle" below. No schema change, no `schemaVersion` bump (`meta.status` already held the three values).
 - `primitives.ts`: ids, slugs, URLs, colours and link targets shared by the two files above. Internal; not exported from `@/spec`.
 
 ## Rules for the schema
@@ -51,6 +52,14 @@ The site spec: Zod schemas, the TypeScript types inferred from them, spec versio
 - **Error codes** (`SpecMigrationError.code`): `not_an_object`, `missing_version`, `invalid_version`, `future_version`, `step_failed` (with `cause`), `invalid_spec` (with `issues`, each with its path). It also carries `fromVersion` and `currentVersion`.
 - **Changing the shape** so that an earlier saved spec becomes invalid (renaming or removing a key, tightening a rule, renaming or removing a variant): bump `CURRENT_SCHEMA_VERSION`, change the schema, add the step to `specMigrations`, and keep a spec of the old version in `tests/fixtures/spec/old-versions/` with a test, and a stored one in the integration test (`tests/integration/spec-fixtures.test.ts`). A step is frozen history: it carries its own copy of every value it needs and never imports the live lists (the token lists may change later). Additive changes (an optional key, a new variant) need none of this. `createMigrator` refuses to build with a missing or extra step, so a bump without its step fails on first import. Never edit or remove an old step.
 - Tests use `createMigrator` with their own test-only steps (`tests/spec/migrate.test.ts`), so ordering is proven without inventing real history.
+
+## Status lifecycle
+
+`meta.status` (P11.7) is `draft`, `in_review` or `published`. The moves are `draft` to `in_review` or `published`, `in_review` to `draft` or `published`, and `published` to `draft` (unpublish). A live site never goes straight back to review. Staying put is not a move.
+
+- **Who may** is decided on the server in `src/crm/save-permission.ts`, not here. Moves between `draft` and `in_review` need no capability beyond being an assigned team member (the same people who may request a review). A move to or from `published` needs `publish`. A move the lifecycle lacks is refused to everyone, an administrator too (`status`). A client never saves.
+- **Review** (`review_events`, X.25) is per version and is not written into the spec. `in_review` is the site's state; a review request, an approval or a request for changes belongs to one version. A new version voids an open request, so the status and the review of the latest version can differ.
+- **A restore keeps the status the site has now**, so it can neither publish nor unpublish.
 
 ## Design tokens
 

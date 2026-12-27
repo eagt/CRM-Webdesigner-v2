@@ -71,14 +71,13 @@ export async function saveVersionFor(
       )
     )
       return { ok: false, reason: "invalid" };
-    if (loaded.rights.role !== "admin") {
-      const current = await getSite(actor.db, {
-        organisationId: actor.organisationId,
-        siteId,
-      });
-      const denied = denialsFor(loaded.rights, current.current.spec, next.data);
-      if (denied.length) return { ok: false, reason: "not-allowed", denied };
-    }
+    // Everyone, an administrator too, is held to the status lifecycle (P11.7).
+    const current = await getSite(actor.db, {
+      organisationId: actor.organisationId,
+      siteId,
+    });
+    const denied = denialsFor(loaded.rights, current.current.spec, next.data);
+    if (denied.length) return { ok: false, reason: "not-allowed", denied };
     const saved = await saveSite(actor.db, {
       organisationId: actor.organisationId,
       siteId,

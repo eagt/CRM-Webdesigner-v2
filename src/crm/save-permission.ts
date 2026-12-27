@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { SiteSpec } from "@/spec";
+import { involvesPublishing, statusMoveAllowed, type SiteSpec } from "@/spec";
 import type { Database } from "@/types/database.types";
 import { getCompanyAccess, type Capability } from "./access";
 import type { Role } from "./auth/membership";
@@ -24,7 +24,9 @@ import type { Role } from "./auth/membership";
  * | add a section or page, reorder sections or pages  | `add_reorder`                      |
  * | remove a section, page, media item, gallery, post, form, navigation link or block of a custom section | `delete` (and the section, if limited) |
  * | the design (`design.*`)                           | `design_tokens`                    |
- * | `meta.status` (publish, unpublish)                | `publish`                          |
+ * | `meta.status` to or from `published`              | `publish`                          |
+ * | `meta.status` between draft and in review         | nothing more (any assigned team)   |
+ * | a status move the lifecycle lacks, by anyone      | not possible (`status`)            |
  * | add or edit a media item                          | nothing more (it is content)       |
  * | everything site-wide (page titles and SEO, navigation, forms, galleries, blog, redirects, source, the other `meta`) | no section limit |
  *
@@ -54,6 +56,8 @@ export type Denial =
   | "unassigned"
   | "design"
   | "publish"
+  /** The status move is not in the lifecycle (P11.7); refused to everyone. */
+  | "status"
   | "add_reorder"
   | "delete"
   | "section"
@@ -181,6 +185,10 @@ export function denialsFor(
   before: SiteSpec,
   after: SiteSpec,
 ): Denial[] {
+  // The lifecycle holds for everyone, an administrator too (P11.7).
+  if (!statusMoveAllowed(before.meta.status, after.meta.status)) {
+    return ["status"];
+  }
   if (rights.role === "admin") return [];
   const nothingChanged = wholeSpec(before) === wholeSpec(after);
   if (rights.role === "client") return nothingChanged ? [] : ["client"];
@@ -269,7 +277,10 @@ export function denialsFor(
   ) {
     denied.add("design");
   }
-  if (before.meta.status !== after.meta.status && !has("publish")) {
+  if (
+    involvesPublishing(before.meta.status, after.meta.status) &&
+    !has("publish")
+  ) {
     denied.add("publish");
   }
 

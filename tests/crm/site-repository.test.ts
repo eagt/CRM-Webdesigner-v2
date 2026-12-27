@@ -627,6 +627,7 @@ describe("restoreVersion", () => {
       site_versions: [
         ok(versionRow(1, oldSpec)),
         ok({ version: 4 }),
+        ok(versionRow(4, oldSpec)),
         ok(insertedRow(5, "Restored version 1")),
       ],
     });
@@ -645,7 +646,7 @@ describe("restoreVersion", () => {
     expect(restored.spec.meta.id).toBe(SITE);
     expect(restored.spec.pages).toEqual((oldSpec.pages as unknown) ?? []);
 
-    const [row] = argsOf(calls[2], "insert") as [Record<string, unknown>];
+    const [row] = argsOf(calls[3], "insert") as [Record<string, unknown>];
     expect(row).toMatchObject({
       version: 5,
       site_id: SITE,
@@ -660,12 +661,30 @@ describe("restoreVersion", () => {
     expect(methods.filter((m) => m === "insert")).toHaveLength(1);
   });
 
+  it("keeps the status the site has now: a restore never publishes or unpublishes (P11.7)", async () => {
+    const live = specAt(4, (s) => {
+      at(s, "meta").status = "published";
+    });
+    const { db } = fakeSupabase({
+      site_versions: [
+        ok(versionRow(1, oldSpec)),
+        ok({ version: 4 }),
+        ok(versionRow(4, live)),
+        ok(insertedRow(5, "Restored version 1")),
+      ],
+    });
+    const restored = await restore(db);
+    expect(restored.spec.meta.status).toBe("published");
+    expect(restored.spec.meta.name).toBe("The first name");
+  });
+
   it("does not change the old spec object it was handed", async () => {
     const stored = structuredClone(oldSpec);
     const { db } = fakeSupabase({
       site_versions: [
         ok(versionRow(1, stored)),
         ok({ version: 2 }),
+        ok(versionRow(2, oldSpec)),
         ok(insertedRow(3, "Restored version 1")),
       ],
     });
@@ -678,11 +697,12 @@ describe("restoreVersion", () => {
       site_versions: [
         ok(versionRow(1, oldSpec)),
         ok({ version: 1 }),
+        ok(versionRow(1, oldSpec)),
         ok(insertedRow(2, "Back to the launch copy")),
       ],
     });
     await restore(db, { changeSummary: "Back to the launch copy" });
-    const [row] = argsOf(calls[2], "insert") as [Record<string, unknown>];
+    const [row] = argsOf(calls[3], "insert") as [Record<string, unknown>];
     expect(row.change_summary).toBe("Back to the launch copy");
   });
 
@@ -710,6 +730,7 @@ describe("restoreVersion", () => {
       site_versions: [
         ok(versionRow(1, oldSpec)),
         ok({ version: 4 }),
+        ok(versionRow(4, oldSpec)),
         fail("23505"),
       ],
     });
@@ -721,7 +742,11 @@ describe("restoreVersion", () => {
       at(s, "meta").id = "another_site";
     });
     const { db, calls } = fakeSupabase({
-      site_versions: [ok(versionRow(1, foreign)), ok({ version: 1 })],
+      site_versions: [
+        ok(versionRow(1, foreign)),
+        ok({ version: 1 }),
+        ok(versionRow(1, oldSpec)),
+      ],
     });
     await rejection(() => restore(db), "invalid");
     expect(calls.flatMap((c) => c.ops.map((o) => o.method))).not.toContain(

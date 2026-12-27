@@ -779,7 +779,10 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 - [ ] **P11.4** SEO output: sitemap.xml, robots.txt, canonical URLs, OG images, redirects applied.
 - [ ] **P11.5** Client text-edit workflow (opt-in per company): text fields only, edits land as pending changes.
 - [ ] **P11.6** Team approval queue for pending client edits: approve → new version, reject → note to client.
-- [ ] **P11.7** Status lifecycle in `meta.status`: draft → in review → published.
+- [x] **P11.7** Status lifecycle in `meta.status`: draft → in review → published.
+  - Done (2026-12-27): `meta.status` and its three values already existed in the spec, so no schema change, no `schemaVersion` bump and no migration. Added `src/spec/status.ts` (the moves), and the server enforces them: `draft` ↔ `in_review` needs only an assigned team member, anything to or from `published` needs `publish`, and a move the lifecycle lacks (`published` → `in_review`) is refused to everyone, an administrator too (new `status` denial). Clients never save. Writes go through the server with `service_role` (no insert policy on `site_versions`), so there is no other path. A restore now keeps the status the site has now, closing a way for a team member with only `restore` to publish by restoring an old version.
+  - Decisions: **(1)** `draft` → `published` directly is allowed; review is optional, and **P11.1** may require an approved review in its gate. **(2)** Review events stay per version and are not written into the spec (writing the status saves a new version, which would void the request). **(3)** No UI: nothing in the editor changes the status yet.
+  - Left for later: **P11.1** writes `published` and `draft` (publish and unpublish), checks the approved review's version against what is published, and offers the buttons; wiring "Request Review" to also save `in_review` (and "Request Changes" back to `draft`) is left to it or a small follow-up, since both need an editor button decision.
 
 **Done when:** a site can go live on a custom domain, and opted-in clients can propose text edits that the team approves.
 
@@ -936,7 +939,7 @@ Agreed order of work (2026-12-17). Work top to bottom. When an item is done, tic
 
 **Phase 11: publishing**
 
-- [ ] 7. **P11.7** Status lifecycle (first, because publish/unpublish writes these states).
+- [x] 7. **P11.7** Status lifecycle (first, because publish/unpublish writes these states).
 - [ ] 8. **P11.1** Publish/unpublish with the pre-publish checks.
 - [ ] 9. **P11.2** Hosting for published sites.
 - [ ] 10. **P11.4** SEO output and redirects.
