@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { devPreviewsEnabled } from "@/app/dev-previews";
-import authStyles from "@/crm/auth/auth.module.css";
 import { ExportPreview } from "@/crm/export/ExportPreview";
+import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import {
   EXPORT_PREVIEW_STATES,
   type ExportPreviewState,
@@ -41,9 +41,9 @@ export default async function ExportPreviewPage({
   const { state } = await params;
   if (!devPreviewsEnabled() || !isState(state)) notFound();
   return (
-    <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
-      <h1 className={authStyles.title}>Fennel &amp; Flour Bakery</h1>
+    <PageFrame width="wide">
+      <PageTitle>Fennel &amp; Flour Bakery</PageTitle>
       <ExportPreview state={state} />
-    </main>
+    </PageFrame>
   );
 }
