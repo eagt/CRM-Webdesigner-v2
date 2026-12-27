@@ -545,6 +545,7 @@ export type Database = {
           organisation_id: string
           page_slug: string | null
           parent_id: string | null
+          pin_number: number | null
           point_x: number | null
           point_y: number | null
           quote: string | null
@@ -563,6 +564,7 @@ export type Database = {
           organisation_id: string
           page_slug?: string | null
           parent_id?: string | null
+          pin_number?: number | null
           point_x?: number | null
           point_y?: number | null
           quote?: string | null
@@ -581,6 +583,7 @@ export type Database = {
           organisation_id?: string
           page_slug?: string | null
           parent_id?: string | null
+          pin_number?: number | null
           point_x?: number | null
           point_y?: number | null
           quote?: string | null

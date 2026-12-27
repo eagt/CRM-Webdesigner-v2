@@ -158,6 +158,7 @@ export function CommentsPanel(props: CommentsPanelProps) {
                 companyId={companyId}
                 shownVersion={shownVersion}
                 place={sectionLabel(thread)}
+                pin={props.pinNumbers.get(thread.id)}
                 actions={actions}
                 onShow={props.onShow}
                 canShow={false}

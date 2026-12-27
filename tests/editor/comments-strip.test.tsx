@@ -17,6 +17,7 @@ const second = studio.pages[0].sections[1];
 
 const thread = (over: Partial<CommentThread>): CommentThread => ({
   id: "c1",
+  pinNumber: 1,
   authorId: "u2",
   authorRole: "client",
   body: "Make this shorter",
@@ -36,23 +37,31 @@ const threads = [
   thread({ id: "c1" }),
   thread({
     id: "c2",
+    pinNumber: 2,
     sectionId: second.id,
     body: "Change the tone",
     quote: null,
   }),
   thread({
     id: "c3",
+    pinNumber: 3,
     sectionId: SITE_HEADER_ID,
     body: "Rename this link",
     quote: "Home",
   }),
   thread({
     id: "c4",
+    pinNumber: 4,
     sectionId: null,
     point: null,
     body: "Fix the footer everywhere",
   }),
-  thread({ id: "c5", resolvedAt: "2026-12-19T16:00:00Z", body: "Old one" }),
+  thread({
+    id: "c5",
+    pinNumber: 5,
+    resolvedAt: "2026-12-19T16:00:00Z",
+    body: "Old one",
+  }),
 ];
 
 const resolve = vi.fn(async () => ({ ok: true as const }));
@@ -104,6 +113,27 @@ describe("the comments strip", () => {
     expect(within(card()).getByText("Fix the footer everywhere")).toBeTruthy();
   });
 
+  it("keeps the same number when earlier comments are resolved or from earlier versions", () => {
+    shell({
+      comments: {
+        threads: [
+          thread({
+            id: "old",
+            pinNumber: 2,
+            version: 1,
+            resolvedAt: "2026-12-20T10:00:00Z",
+          }),
+          thread({ id: "new", pinNumber: 5, version: 2 }),
+        ],
+        companyId: "p1",
+        shownVersion: 2,
+        actions: { resolve, reply },
+      },
+    });
+    expect(button(5)).toBeTruthy();
+    expect(within(strip()).queryByRole("button", { name: "2" })).toBeNull();
+  });
+
   it("opens nothing until one is chosen", () => {
     shell();
     expect(within(strip()).queryByText("Make this shorter")).toBeNull();
@@ -118,6 +148,16 @@ describe("the comments strip", () => {
     const pane = screen.getByTitle(/^Preview of the/).parentElement!;
     expect(pane.contains(card())).toBe(true);
     expect(strip().contains(card())).toBe(false);
+  });
+
+  it("shows the pin number above the author", () => {
+    shell();
+    fireEvent.click(button(1));
+    const box = card();
+    expect(within(box).getByText("Pin 1")).toBeTruthy();
+    expect(box.textContent!.indexOf("Pin 1")).toBeLessThan(
+      box.textContent!.indexOf("Client"),
+    );
   });
 
   it("the box has Resolve, Reply and Cancel buttons", () => {

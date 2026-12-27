@@ -104,6 +104,7 @@ describe("the header is a place to comment", () => {
   it("a click on the header opens no box, and a header comment shows its number on any page", async () => {
     const thread: CommentThread = {
       id: "h1",
+      pinNumber: 1,
       authorId: "a1",
       authorRole: "client",
       body: "The name is too small",
