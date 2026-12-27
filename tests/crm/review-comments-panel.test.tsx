@@ -102,7 +102,7 @@ describe("the threads", () => {
     });
     const items = screen
       .getAllByRole("listitem")
-      .filter((li) => li.className.includes("thread"));
+      .filter((li) => li.querySelector('[data-slot="card"]'));
     const first = within(items[0]);
     expect(first.getByText("Comment")).toBeTruthy();
     expect(first.getByText(/Team member \(you\)/)).toBeTruthy();

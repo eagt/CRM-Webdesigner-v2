@@ -1,3 +1,4 @@
+import { chooseOptionAt } from "../e2e/support/select";
 import { expect, test, type Page } from "@playwright/test";
 import { blockOtherHosts } from "../e2e/support/questionnaire";
 
@@ -118,8 +119,8 @@ test("comments: the threads, a pinned comment being written, and a refusal", asy
   await shotPanel(page, "review");
   // The button on the right asks which section, from a drop-down.
   await page.getByRole("button", { name: "Comment on a Section" }).click();
-  await page.getByLabel("Section", { exact: true }).selectOption({ index: 2 });
   const written = page.getByRole("dialog");
+  await chooseOptionAt(page, written, "Section", 2);
   await expect(written).toBeVisible();
   await written
     .getByLabel("Your comment", { exact: true })

@@ -15,3 +15,22 @@ export async function chooseOption(
   await page.getByRole("option", { name: option, exact: true }).click();
   await expect(combobox).toHaveText(option);
 }
+
+/**
+ * Choose a shadcn Select option by its position (0 is the first), for a list
+ * whose labels depend on the site (UI4.6: the comment box's sections). The
+ * combobox is looked up in `scope`; the options are in a popup on the page.
+ */
+export async function chooseOptionAt(
+  page: Page,
+  scope: Pick<Page, "getByRole">,
+  label: string | RegExp,
+  index: number,
+) {
+  const combobox = scope.getByRole("combobox", { name: label });
+  await combobox.click();
+  const option = page.getByRole("option").nth(index);
+  const text = (await option.textContent())?.trim() ?? "";
+  await option.click();
+  await expect(combobox).toContainText(text);
+}

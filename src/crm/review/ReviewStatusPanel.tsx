@@ -2,15 +2,37 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, useTransition } from "react";
-import authStyles from "../auth/auth.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { SectionTitle } from "../PageFrame";
 import type { ReviewOutcome, ReviewStatus } from "./review-state";
 import { MAX_REVIEW_NOTE } from "./review-state-limits";
 import { NOTES_BOX_ID, REVIEW, ROLE_LABEL } from "./strings";
 import { CardHead } from "./CardHead";
 import { FormMessage, useFormMessage } from "./FormMessage";
-import styles from "./review.module.css";
+import {
+  BODY,
+  CARD_LIST,
+  HINT,
+  PANEL,
+  ReviewCard,
+  SUBTITLE,
+  TONE,
+} from "./review-ui";
 
 const T = REVIEW.states;
+
+/** The pill: awaiting review is a warning, changes asked for an error, approved a success. */
+const PILL_TONE = {
+  requested: TONE.warning,
+  changes_requested: TONE.error,
+  approved: TONE.success,
+  none: "",
+} as const;
 
 export interface ReviewStateActions {
   request: (request: unknown) => Promise<ReviewOutcome>;
@@ -78,33 +100,38 @@ export function ReviewStatusPanel({
   const base = { companyId, siteId, version: latest };
 
   return (
-    <section aria-labelledby={`${id}-h`} className={styles.panel}>
-      <div className={styles.headWithPill}>
-        <h2 id={`${id}-h`} className={styles.heading}>
-          {T.heading}
-        </h2>
+    <section aria-labelledby={`${id}-h`} className={PANEL}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <SectionTitle id={`${id}-h`}>{T.heading}</SectionTitle>
         {state === "none" ? null : (
-          <span className={styles.pill} data-state={state}>
+          <Badge
+            variant="outline"
+            data-state={state}
+            className={cn(
+              "h-6 gap-2 px-3 text-sm font-bold before:size-2 before:rounded-full before:bg-current before:content-['']",
+              PILL_TONE[state],
+            )}
+          >
             {state === "requested"
               ? T.pill(latest)
               : state === "approved"
                 ? T.pillApproved(latest)
                 : T.pillChanges(latest)}
-          </span>
+          </Badge>
         )}
       </div>
       {state === "none" && canRequest ? (
-        <p className={styles.stateLine} data-state={state} data-tone="neutral">
+        <Alert role="note" data-state={state} data-tone="neutral">
           <strong>{T.none(latest)}</strong>
-        </p>
+        </Alert>
       ) : null}
       {shownVersion !== latest ? (
-        <p className={authStyles.hint}>{T.notLatest(shownVersion, latest)}</p>
+        <Alert role="note">{T.notLatest(shownVersion, latest)}</Alert>
       ) : null}
 
       {(state === "none" || state === "changes_requested") && canRequest ? (
         <form
-          className={authStyles.form}
+          className="grid gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             run(() =>
@@ -112,43 +139,37 @@ export function ReviewStatusPanel({
             );
           }}
         >
-          <div className={authStyles.field}>
-            <label htmlFor={`${id}-ask`} className={authStyles.label}>
-              {T.askLabel}
-            </label>
-            <textarea
+          <Field>
+            <FieldLabel htmlFor={`${id}-ask`}>{T.askLabel}</FieldLabel>
+            <Textarea
               id={`${id}-ask`}
-              className={authStyles.control}
               rows={2}
               maxLength={MAX_REVIEW_NOTE}
               value={askNote}
               onChange={(e) => setAskNote(e.target.value)}
             />
+          </Field>
+          <div>
+            <Button type="submit" disabled={pending}>
+              {pending ? T.sending : T.ask}
+            </Button>
           </div>
-          <button
-            type="submit"
-            className={authStyles.primaryButton}
-            disabled={pending}
-          >
-            {pending ? T.sending : T.ask}
-          </button>
         </form>
       ) : null}
       {state === "requested" && !canRequest ? (
-        <div className={styles.decideRow}>
-          <button
+        <div className="flex flex-wrap gap-2">
+          <Button
             type="button"
-            className={authStyles.primaryButton}
             disabled={pending}
             onClick={() =>
               run(() => actions.decide({ ...base, decision: "approved" }))
             }
           >
             {T.approve}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={authStyles.secondaryButton}
+            variant="outline"
             disabled={pending}
             onClick={() =>
               run(() =>
@@ -161,10 +182,10 @@ export function ReviewStatusPanel({
             }
           >
             {T.sendChanges}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={authStyles.secondaryButton}
+            variant="outline"
             onClick={() => {
               const box = document.getElementById(NOTES_BOX_ID);
               box?.scrollIntoView?.({ block: "center" });
@@ -172,23 +193,23 @@ export function ReviewStatusPanel({
             }}
           >
             {T.extraComments}
-          </button>
+          </Button>
         </div>
       ) : null}
 
       <FormMessage message={message} onClose={close} />
 
-      <h3 className={styles.subheading}>{T.history}</h3>
+      <h3 className={SUBTITLE}>{T.history}</h3>
       {status.steps.length === 0 ? (
-        <p className={authStyles.hint}>{T.noSteps}</p>
+        <p className={HINT}>{T.noSteps}</p>
       ) : (
-        <ol className={styles.threads}>
+        <ol className={CARD_LIST}>
           {status.steps.map((step) => {
             const role = step.actorRole
               ? ROLE_LABEL[step.actorRole]
               : "Someone";
             return (
-              <li key={step.id} className={styles.thread}>
+              <ReviewCard key={step.id}>
                 <CardHead
                   createdAt={step.createdAt}
                   version={step.version}
@@ -197,8 +218,8 @@ export function ReviewStatusPanel({
                     step.actorId === viewerId ? `${role} (${REVIEW.you})` : role
                   }
                 />
-                {step.note ? <p className={styles.body}>{step.note}</p> : null}
-              </li>
+                {step.note ? <p className={BODY}>{step.note}</p> : null}
+              </ReviewCard>
             );
           })}
         </ol>

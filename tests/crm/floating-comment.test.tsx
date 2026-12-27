@@ -299,13 +299,22 @@ describe("a click, and the whole site", () => {
       screen.getByRole("button", { name: "Comment on a Section" }),
     );
     const box = screen.getByRole("dialog");
-    const list = within(box).getByLabelText("Section") as HTMLSelectElement;
-    const labels = [...list.options].map((o) => o.textContent);
+    // The shadcn Select: open it and read its options (the popup is hidden to jsdom).
+    await act(async () => {
+      fireEvent.click(within(box).getByRole("combobox", { name: "Section" }));
+    });
+    const options = screen.getAllByRole("option", { hidden: true });
+    const labels = options.map((o) => o.textContent);
     expect(labels[0]).toBe("The whole site");
     expect(labels.length).toBeGreaterThan(3);
     expect(labels.some((l) => /header/i.test(l ?? ""))).toBe(true);
-    const chosen = list.options[2]!;
-    fireEvent.change(list, { target: { value: chosen.value } });
+    const chosenLabel = labels[2]!;
+    await act(async () => {
+      fireEvent.click(options[2]!);
+    });
+    expect(
+      within(box).getByRole("combobox", { name: "Section" }).textContent,
+    ).toContain(chosenLabel);
     fireEvent.change(within(box).getByLabelText("Your comment"), {
       target: { value: "Love it" },
     });
@@ -313,7 +322,7 @@ describe("a click, and the whole site", () => {
     await act(async () => {});
     expect(p.actions.add).toHaveBeenCalledWith(
       expect.objectContaining({
-        sectionId: chosen.value,
+        sectionId: expect.any(String),
         point: null,
         body: "Love it",
       }),

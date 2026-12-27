@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { SiteSpec } from "@/spec";
 import { PortalPreview, type Anchor, type Reveal } from "./PortalPreview";
 import type { ReviewMode } from "./review-modes";
 import { renderPortalDocument } from "./preview-document";
 import type { Pin } from "./preview-dom";
 import { PORTAL } from "./strings";
-import styles from "./portal.module.css";
 
 export interface PreviewPage {
   slug: string;
@@ -70,19 +71,27 @@ export function SitePreview({
   const shown = renderPortalDocument(spec, slug, sectionCss).slug;
   const current = pages.find((page) => page.slug === shown) ?? pages[0];
   return (
-    <div className={styles.previewBlock}>
+    <div className="grid gap-2">
       {pages.length > 1 ? (
         <nav aria-label={PORTAL.pagesNav}>
-          <ul className={styles.pageLinks}>
+          <ul className="m-0 mb-2 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
             {pages.map((page) => (
               <li key={page.slug}>
-                <Link
-                  href={page.href}
-                  className={styles.link}
-                  aria-current={page.slug === shown ? "page" : undefined}
+                <Button
+                  variant="link"
+                  className={cn(
+                    "h-auto min-h-9 px-0 whitespace-normal underline [overflow-wrap:anywhere]",
+                    page.slug === shown && "font-bold no-underline",
+                  )}
+                  render={
+                    <Link
+                      href={page.href}
+                      aria-current={page.slug === shown ? "page" : undefined}
+                    />
+                  }
                 >
                   {page.title || PORTAL.homePage}
-                </Link>
+                </Button>
               </li>
             ))}
           </ul>

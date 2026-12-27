@@ -2,13 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, useCallback } from "react";
-import authStyles from "../auth/auth.module.css";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
+import { SectionTitle } from "../PageFrame";
 import { MAX_COMMENT_LENGTH } from "./comments-limits";
 import type { AddNoteOutcome, CompanyNote } from "./notes";
 import { CardHead } from "./CardHead";
 import { NOTES_BOX_ID, REVIEW, ROLE_LABEL } from "./strings";
 import { FormMessage, type FormMessageState } from "./FormMessage";
-import styles from "./review.module.css";
+import { BODY, CARD_LIST, HINT, PANEL, ReviewCard } from "./review-ui";
 
 /** The company's notes and the form to add one (P6.3). */
 export function NotesPanel({
@@ -31,13 +34,11 @@ export function NotesPanel({
   const T = REVIEW.notes;
 
   return (
-    <section aria-labelledby={`${id}-h`} className={styles.panel}>
-      <h2 id={`${id}-h`} className={styles.heading}>
-        {T.heading}
-      </h2>
-      <p className={authStyles.hint}>{T.intro}</p>
+    <section aria-labelledby={`${id}-h`} className={PANEL}>
+      <SectionTitle id={`${id}-h`}>{T.heading}</SectionTitle>
+      <p className={HINT}>{T.intro}</p>
       <form
-        className={authStyles.form}
+        className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           start(async () => {
@@ -56,39 +57,34 @@ export function NotesPanel({
           });
         }}
       >
-        <div className={authStyles.field}>
-          <label htmlFor={NOTES_BOX_ID} className={authStyles.label}>
-            {T.label}
-          </label>
-          <textarea
+        <Field>
+          <FieldLabel htmlFor={NOTES_BOX_ID}>{T.label}</FieldLabel>
+          <Textarea
             id={NOTES_BOX_ID}
-            className={authStyles.control}
             rows={3}
             maxLength={MAX_COMMENT_LENGTH}
             required
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />
+        </Field>
+        <div>
+          <Button type="submit" disabled={pending || body.trim() === ""}>
+            {pending ? T.sending : T.send}
+          </Button>
         </div>
-        <button
-          type="submit"
-          className={authStyles.primaryButton}
-          disabled={pending || body.trim() === ""}
-        >
-          {pending ? T.sending : T.send}
-        </button>
       </form>
       <FormMessage message={message} onClose={closeMessage} />
       {notes.length === 0 ? (
-        <p className={authStyles.hint}>{T.none}</p>
+        <p className={HINT}>{T.none}</p>
       ) : (
-        <ol className={styles.threads}>
+        <ol className={CARD_LIST}>
           {notes.map((note) => {
             const role = note.authorRole
               ? ROLE_LABEL[note.authorRole]
               : "Someone";
             return (
-              <li key={note.id} className={styles.thread}>
+              <ReviewCard key={note.id}>
                 <CardHead
                   createdAt={note.createdAt}
                   label={REVIEW.cardLabel.note}
@@ -98,8 +94,8 @@ export function NotesPanel({
                       : role
                   }
                 />
-                <p className={styles.body}>{note.body}</p>
-              </li>
+                <p className={BODY}>{note.body}</p>
+              </ReviewCard>
             );
           })}
         </ol>

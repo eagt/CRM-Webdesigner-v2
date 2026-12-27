@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // X.25 Part B, layout: the preview fills its column, and Mark Up sits at the
-// top right of the preview. jsdom has no layout, so these read the rules.
+// top right of the preview. jsdom has no layout, so these read the rules
+// (UI4.6: the classes in the components, since the review CSS module is gone).
 
-const review = readFileSync("src/crm/review/review.module.css", "utf8");
+const siteReview = readFileSync("src/crm/review/SiteReview.tsx", "utf8");
+const reviewUi = readFileSync("src/crm/review/review-ui.tsx", "utf8");
 const portal = readFileSync("src/crm/portal/portal.module.css", "utf8");
 const page = readFileSync(
   "src/app/(app)/(signed-in)/(framed)/companies/[companyId]/page.tsx",
@@ -16,6 +18,15 @@ function rule(css: string, selector: string): string {
   const at = css.indexOf(`\n${selector} {`);
   expect(at, `${selector} rule`).toBeGreaterThan(-1);
   return css.slice(at, css.indexOf("}", at));
+}
+
+/** The value of a constant's string in `review-ui.tsx`. */
+function constant(name: string): string {
+  const match = new RegExp(`export const ${name} =\\s*"([^"]*)"`).exec(
+    reviewUi,
+  );
+  expect(match, `${name} constant`).not.toBeNull();
+  return match![1];
 }
 
 describe("review layout", () => {
@@ -32,19 +43,24 @@ describe("review layout", () => {
   });
 
   it("the two modes sit side by side, wrapping on a narrow screen", () => {
-    expect(rule(review, ".modes")).toMatch(/flex-direction:\s*row/);
-    expect(rule(review, ".modes")).toMatch(/flex-wrap:\s*wrap/);
+    expect(siteReview).toMatch(/className="flex flex-row flex-wrap/);
   });
 
   it("the two buttons beside highlighted words sit side by side", () => {
-    expect(rule(review, ".choose")).toMatch(/width:\s*max-content/);
-    expect(rule(review, ".chooseActions")).toMatch(/flex-wrap:\s*nowrap/);
+    expect(siteReview).toContain("w-max max-w-full md:w-max");
+    expect(siteReview).toContain('className="flex flex-nowrap gap-2"');
+  });
+
+  it("the comment box is a sheet on a phone and floats beside the words from 48rem", () => {
+    const floating = constant("FLOATING");
+    expect(floating).toContain("fixed inset-x-0 bottom-0");
+    expect(floating).toContain("md:absolute");
+    expect(floating).toContain("md:left-[var(--box-left");
+    expect(floating).toContain("md:top-[var(--box-top");
   });
 
   it("the comments sit below the preview, full width, as a grid of cards", () => {
-    const tablet = review.slice(review.indexOf("@media (min-width: 48rem)"));
-    const layout = tablet.slice(0, tablet.indexOf("\n}\n"));
-    expect(layout).not.toMatch(/\.reviewLayout\s*{[^}]*grid-template-columns/);
-    expect(rule(review, ".threads")).toMatch(/repeat\(auto-fill/);
+    expect(siteReview).not.toMatch(/md:grid-cols|lg:grid-cols/);
+    expect(constant("CARD_LIST")).toContain("repeat(auto-fill");
   });
 });

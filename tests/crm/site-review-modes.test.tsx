@@ -5,6 +5,7 @@ import { renderPortalDocument } from "@/crm/portal/preview-document";
 import { MAX_QUOTE_LENGTH } from "@/crm/review/comments-limits";
 import { fixtureSpec } from "../renderer/helpers";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { isChecked } from "../helpers/shadcn";
 
 // X.25 Part B: the review screen's two modes, Mark Up, the comment box and
 // what a sent comment carries. The frame is drawn as in the portal (P6.2).
@@ -86,8 +87,8 @@ describe("the two modes", () => {
     await screenWith();
     const ui = screen.getByRole("radio", { name: /Check UI/ });
     const fn = screen.getByRole("radio", { name: /Check Functionality/ });
-    expect((ui as HTMLInputElement).checked).toBe(true);
-    expect((fn as HTMLInputElement).checked).toBe(false);
+    expect(isChecked(ui)).toBe(true);
+    expect(isChecked(fn)).toBe(false);
     expect(
       screen.getByText("Highlight words to leave a comment."),
     ).toBeTruthy();
