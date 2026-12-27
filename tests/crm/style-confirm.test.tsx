@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StyleConfirm } from "@/crm/site-import/StyleConfirm";
 import { UI } from "@/crm/site-import/strings";
@@ -9,7 +9,9 @@ import {
   templateTokens,
   type ScrapedStyleInput,
 } from "@/spec";
+import oldStyles from "@/crm/site-import/style-confirm.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { choose, expectNoOldClasses, isChecked, slot } from "../helpers/shadcn";
 
 // P7.5: the confirm step. The person sees the colours and fonts read from the
 // source (snapped to tokens and contrast-checked), changes them, and accepts.
@@ -50,8 +52,10 @@ function setup(site: ScrapedStyleInput = SITE) {
 
 const radio = (name: string | RegExp) => screen.getByRole("radio", { name });
 const select = (name: string) => screen.getByRole("combobox", { name });
-const checked = (element: HTMLElement) => (element as HTMLInputElement).checked;
-const valueOf = (element: HTMLElement) => (element as HTMLSelectElement).value;
+const checked = isChecked;
+/** The shadcn Select shows the chosen item's text, "Family (category)". */
+const valueOf = (element: HTMLElement) =>
+  (element.textContent ?? "").replace(/ \([a-z-]+\)$/, "");
 const palette = () => screen.getByRole("region", { name: UI.palette.heading });
 
 describe("StyleConfirm", () => {
@@ -136,30 +140,37 @@ describe("StyleConfirm", () => {
     });
   });
 
-  it("offers only listed fonts, each in the roles it suits", () => {
+  it("offers only listed fonts, each in the roles it suits", async () => {
     setup();
-    const headings = within(select(UI.fonts.heading))
-      .getAllByRole("option")
-      .map((o) => o.getAttribute("value"));
-    const bodies = within(select(UI.fonts.body))
-      .getAllByRole("option")
-      .map((o) => o.getAttribute("value"));
-    expect(headings).toEqual(
-      CURATED_FONTS.filter((f) => f.roles.includes("heading")).map(
-        (f) => f.family,
-      ),
+    const optionsOf = async (name: string) => {
+      // A closed popup can stay in the page: read only the options this opening adds.
+      const before = new Set(screen.queryAllByRole("option", { hidden: true }));
+      await act(async () => {
+        fireEvent.click(select(name));
+      });
+      const texts = screen
+        .getAllByRole("option", { hidden: true })
+        .filter((o) => !before.has(o))
+        .map((o) => o.textContent);
+      await act(async () => {
+        fireEvent.keyDown(select(name), { key: "Escape" });
+      });
+      return texts;
+    };
+    const label = (f: (typeof CURATED_FONTS)[number]) =>
+      UI.fonts.option(f.family, f.category);
+    expect(await optionsOf(UI.fonts.heading)).toEqual(
+      CURATED_FONTS.filter((f) => f.roles.includes("heading")).map(label),
     );
-    expect(bodies).toEqual(
-      CURATED_FONTS.filter((f) => f.roles.includes("body")).map(
-        (f) => f.family,
-      ),
+    expect(await optionsOf(UI.fonts.body)).toEqual(
+      CURATED_FONTS.filter((f) => f.roles.includes("body")).map(label),
     );
   });
 
-  it("sends the changed choice when accepted", () => {
+  it("sends the changed choice when accepted", async () => {
     const { onAccept } = setup();
     fireEvent.click(radio(/#7c3aed/));
-    fireEvent.change(select(UI.fonts.body), { target: { value: "Lora" } });
+    await choose(UI.fonts.body, UI.fonts.option("Lora", "serif"));
     fireEvent.click(screen.getByRole("button", { name: UI.accept }));
     expect(onAccept).toHaveBeenCalledTimes(1);
     expect(onAccept).toHaveBeenCalledWith({
@@ -169,10 +180,10 @@ describe("StyleConfirm", () => {
     });
   });
 
-  it("goes back to the suggestion", () => {
+  it("goes back to the suggestion", async () => {
     setup();
     fireEvent.click(radio(UI.colours.template));
-    fireEvent.change(select(UI.fonts.heading), { target: { value: "Inter" } });
+    await choose(UI.fonts.heading, UI.fonts.option("Inter", "sans-serif"));
     fireEvent.click(screen.getByRole("button", { name: UI.reset }));
     expect(checked(radio(/#facc15/))).toBe(true);
     expect(valueOf(select(UI.fonts.heading))).toBe("Playfair Display");
@@ -216,5 +227,83 @@ describe("the confirm screen's button labels", () => {
   it("are in Title Case", () => {
     expect(UI.accept).toBe("Accept and Generate");
     expect(UI.reset).toBe("Reset to Suggestions");
+  });
+});
+
+// UI4.4b: the confirm step on the shadcn components.
+
+describe("StyleConfirm: the shadcn components", () => {
+  it("draws the colours as a Radio Group in a fieldset, with no native radio or select", () => {
+    const { container } = setup();
+    // The Radio's own hidden input posts a value; none is a visible control.
+    for (const native of container.querySelectorAll("input[type=radio]")) {
+      expect(native.getAttribute("aria-hidden")).toBe("true");
+    }
+    expect(container.querySelector("select")).toBeNull();
+    const group = screen.getByRole("radiogroup", { name: UI.colours.legend });
+    expect(group.closest("fieldset")).toBeTruthy();
+    expect(radio(/#facc15/).tagName).toBe("BUTTON");
+    expect(within(group).getAllByRole("radio").filter(isChecked)).toHaveLength(
+      1,
+    );
+    expectNoOldClasses(container, oldStyles);
+  });
+
+  it("draws the fonts as Selects inside Fields, with the note as their description", () => {
+    const { container } = setup();
+    for (const name of [UI.fonts.heading, UI.fonts.body]) {
+      const trigger = select(name);
+      expect(slot(trigger)).toBe("select-trigger");
+      expect(slot(trigger.closest("[data-slot=field]"))).toBe("field");
+      const note = document.getElementById(
+        trigger.getAttribute("aria-describedby") ?? "",
+      );
+      expect(slot(note)).toBe("field-description");
+    }
+    expectNoOldClasses(container, oldStyles);
+  });
+
+  it("the other colour is an Input in a Field; a bad code is the field's message, with no role", () => {
+    const { container } = setup();
+    fireEvent.click(radio(UI.colours.other));
+    const field = screen.getByRole("textbox", { name: UI.colours.otherField });
+    expect(slot(field)).toBe("input");
+    fireEvent.change(field, { target: { value: "blue" } });
+    const message = screen.getByText(UI.colours.invalid);
+    expect(slot(message)).toBe("field-error");
+    expect(message.getAttribute("role")).toBeNull();
+    expect(field.getAttribute("aria-describedby")).toContain(message.id);
+    // The colour picker stays a native colour input, labelled.
+    expect(screen.getByLabelText(UI.colours.pick)).toBeTruthy();
+    expectNoOldClasses(container, oldStyles);
+  });
+
+  it("a refused submit focuses the code field", () => {
+    setup();
+    fireEvent.click(radio(UI.colours.other));
+    fireEvent.click(screen.getByRole("button", { name: UI.accept }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("textbox", { name: UI.colours.otherField }),
+    );
+  });
+
+  it("the buttons are Buttons: Accept solid, Reset outline", () => {
+    setup();
+    const accept = screen.getByRole("button", { name: UI.accept });
+    const reset = screen.getByRole("button", { name: UI.reset });
+    expect(slot(accept)).toBe("button");
+    expect(slot(reset)).toBe("button");
+    expect(accept.className).toContain("bg-primary");
+    expect(reset.className).not.toContain("bg-primary ");
+  });
+
+  it("passes axe with the other colour open and refused", async () => {
+    const { container } = setup();
+    fireEvent.click(radio(UI.colours.other));
+    fireEvent.change(
+      screen.getByRole("textbox", { name: UI.colours.otherField }),
+      { target: { value: "blue" } },
+    );
+    await expectNoA11yViolations(container);
   });
 });

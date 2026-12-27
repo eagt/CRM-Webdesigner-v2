@@ -2,8 +2,12 @@
 
 import { useEffect, useReducer, useRef, useState } from "react";
 import type { RewriteSummary } from "@/ai/carry-over";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { SectionTitle } from "@/crm/PageFrame";
+import { WaitBar } from "@/crm/WaitBar";
 import type { QuestionnaireAnswers } from "@/spec";
-import styles from "./generation.module.css";
 import {
   flowReducer,
   INITIAL_STATE,
@@ -128,58 +132,52 @@ export function GenerationFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the first render
   }, []);
 
+  /** The panel's heading: focus moves here after each change. */
+  const title = (text: string, ref = headingRef) => (
+    <SectionTitle
+      id="g-heading"
+      ref={ref}
+      tabIndex={-1}
+      className="outline-none"
+    >
+      {text}
+    </SectionTitle>
+  );
+
   switch (state.phase) {
     case "idle":
       return (
-        <section className={styles.panel} aria-labelledby="g-heading">
-          <h2
-            id="g-heading"
-            ref={headingRef}
-            tabIndex={-1}
-            className={styles.heading}
-          >
-            {UI.readyTitle}
-          </h2>
-          <p>{UI.readyBody}</p>
-          <div className={styles.buttons}>
-            <button
+        <section className={PANEL} aria-labelledby="g-heading">
+          {title(UI.readyTitle)}
+          <p className="m-0">{UI.readyBody}</p>
+          <div className={BUTTONS}>
+            <Button
               type="button"
-              className={styles.primaryButton}
               onClick={() => send({ kind: "create", answers })}
             >
               {UI.start}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={styles.secondaryButton}
+              variant="outline"
               onClick={() => onEditAnswers(undefined)}
             >
               {UI.editAnswers}
-            </button>
+            </Button>
           </div>
         </section>
       );
 
     case "working":
       return (
-        <section
-          className={styles.panel}
-          aria-labelledby="g-heading"
-          aria-busy="true"
-        >
-          <h2
-            id="g-heading"
-            ref={headingRef}
-            tabIndex={-1}
-            className={styles.heading}
-          >
-            {UI.workingStatus[state.request.kind]}
-          </h2>
-          <div className={styles.progress} aria-hidden="true" />
-          <p className={styles.muted}>{UI.workingHint}</p>
-          <p role="status" className={styles.muted}>
-            {slow ? UI.workingLong : ""}
-          </p>
+        <section className={PANEL} aria-labelledby="g-heading" aria-busy="true">
+          {title(UI.workingStatus[state.request.kind])}
+          <WaitBar />
+          <p className="m-0 text-muted-foreground">{UI.workingHint}</p>
+          {/* One live region, always there; the Alert inside it is only a look. */}
+          <div role="status" className="w-full empty:hidden">
+            {slow ? <Alert role="none">{UI.workingLong}</Alert> : null}
+          </div>
         </section>
       );
 
@@ -187,94 +185,73 @@ export function GenerationFlow({
       const text = FAILURE[state.code];
       const retry = retryRequest(state);
       return (
-        <section
-          className={styles.error}
-          role="alert"
+        <Alert
+          variant="destructive"
           aria-labelledby="g-heading"
+          className="items-start gap-3"
         >
-          <h2
-            id="g-heading"
-            ref={headingRef}
-            tabIndex={-1}
-            className={styles.heading}
-          >
-            {text.title}
-          </h2>
-          <p>{text.body}</p>
+          {title(text.title)}
+          <p className="m-0">{text.body}</p>
           {state.site && FIRST_WRITE.has(state.request.kind) ? (
-            <p>{UI.answersSaved}</p>
+            <p className="m-0">{UI.answersSaved}</p>
           ) : null}
-          <div className={styles.buttons}>
+          <div className={BUTTONS}>
             {retry ? (
-              <button
-                type="button"
-                className={styles.primaryButton}
-                onClick={() => send(retry)}
-              >
+              <Button type="button" onClick={() => send(retry)}>
                 {UI.tryAgain}
-              </button>
+              </Button>
             ) : null}
             {state.site && state.request.kind === "write" ? (
               <>
-                <a
-                  className={styles.secondaryButton}
-                  href={`/sites/${state.site.siteId}/editor`}
+                <Button
+                  variant="outline"
+                  render={<a href={`/sites/${state.site.siteId}/editor`} />}
                 >
                   {UI.openEditor}
-                </a>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={styles.secondaryButton}
+                  variant="outline"
                   onClick={() => onEditAnswers(state.site)}
                 >
                   {UI.editAnswers}
-                </button>
+                </Button>
               </>
             ) : null}
             {state.site && !FIRST_WRITE.has(state.request.kind) ? (
-              <button
+              <Button
                 type="button"
-                className={
-                  retry ? styles.secondaryButton : styles.primaryButton
-                }
+                variant={retry ? "outline" : "default"}
                 onClick={() => dispatch({ type: "showSite" })}
               >
                 {state.code === "conflict" || state.code === "section_not_found"
                   ? UI.useLatest
                   : UI.backToSite}
-              </button>
+              </Button>
             ) : null}
             {!state.site ? (
-              <button
+              <Button
                 type="button"
-                className={styles.secondaryButton}
+                variant="outline"
                 onClick={() => onEditAnswers(undefined)}
               >
                 {UI.editAnswers}
-              </button>
+              </Button>
             ) : null}
           </div>
-        </section>
+        </Alert>
       );
     }
 
     case "done":
       if (state.did === "save") {
         return (
-          <section className={styles.panel} aria-labelledby="g-heading">
-            <h2
-              id="g-heading"
-              ref={headingRef}
-              tabIndex={-1}
-              className={styles.heading}
-            >
-              {UI.doneTitle.save}
-            </h2>
-            <p>{UI.savedBody}</p>
-            <div className={styles.buttons}>
-              <button
+          <section className={PANEL} aria-labelledby="g-heading">
+            {title(UI.doneTitle.save)}
+            <p className="m-0">{UI.savedBody}</p>
+            <div className={BUTTONS}>
+              <Button
                 type="button"
-                className={styles.primaryButton}
                 onClick={() =>
                   send({
                     kind: "write",
@@ -284,61 +261,47 @@ export function GenerationFlow({
                 }
               >
                 {UI.start}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={styles.secondaryButton}
+                variant="outline"
                 onClick={() => onEditAnswers(state.site)}
               >
                 {UI.editAnswers}
-              </button>
-              <a
-                className={styles.secondaryButton}
-                href={`/sites/${state.site.siteId}/editor`}
+              </Button>
+              <Button
+                variant="outline"
+                render={<a href={`/sites/${state.site.siteId}/editor`} />}
               >
                 {UI.openEditor}
-              </a>
+              </Button>
             </div>
           </section>
         );
       }
       return (
-        <section className={styles.panel} aria-labelledby="g-heading">
-          <h2
-            id="g-heading"
-            ref={headingRef}
-            tabIndex={-1}
-            className={styles.heading}
-          >
-            {UI.doneTitle[state.did ?? "latest"]}
-          </h2>
-          <p>
+        <section className={PANEL} aria-labelledby="g-heading">
+          {title(UI.doneTitle[state.did ?? "latest"])}
+          <p className="m-0">
             {UI.doneVersion(state.site.version)}{" "}
-            <span className={styles.muted}>{UI.doneHistory}</span>
+            <span className="text-muted-foreground">{UI.doneHistory}</span>
           </p>
 
           {state.warnings.length > 0 ? (
-            <div className={styles.warnings} role="note">
-              <p>
-                <strong>{UI.warningsTitle}</strong>
-              </p>
-              <ul>
+            <Alert role="note">
+              <p className="m-0 font-semibold">{UI.warningsTitle}</p>
+              <ul className="m-0 list-disc pl-5">
                 {state.warnings.map((warning) => (
                   <li key={warning}>{warning}</li>
                 ))}
               </ul>
-            </div>
+            </Alert>
           ) : null}
 
           {/* So the result can be seen: the editor draws the site. */}
-          <p>
-            <a
-              className={styles.primaryButton}
-              href={`/sites/${state.site.siteId}/editor`}
-            >
-              {UI.openEditor}
-            </a>
-          </p>
+          <Button render={<a href={`/sites/${state.site.siteId}/editor`} />}>
+            {UI.openEditor}
+          </Button>
 
           <Sections site={state.site} onRewrite={send} />
 
@@ -350,18 +313,22 @@ export function GenerationFlow({
               onCancel={() => setConfirming(false)}
             />
           ) : (
-            <button
+            <Button
               type="button"
-              className={styles.secondaryButton}
+              variant="outline"
               onClick={() => setConfirming(true)}
             >
               {UI.rewriteAll}
-            </button>
+            </Button>
           )}
         </section>
       );
   }
 }
+
+/** The classes of a panel and of a row of buttons (tokens only). */
+const PANEL = "flex min-w-0 flex-col items-start gap-3";
+const BUTTONS = "flex flex-wrap gap-3";
 
 /** The requests that write the first text of a site whose answers are saved. */
 const FIRST_WRITE: ReadonlySet<GenerationRequest["kind"]> = new Set([
@@ -378,38 +345,47 @@ function Sections({
 }) {
   const pages = site.pages.filter((page) => page.sections.length > 0);
   return (
-    <div className={styles.panel} style={{ width: "100%" }}>
-      <h3 className={styles.pageTitle}>{UI.sectionsTitle}</h3>
-      <p className={styles.muted}>{UI.sectionsHint}</p>
+    <div className="flex w-full min-w-0 flex-col gap-3">
+      <h3 className="m-0 text-base font-semibold">{UI.sectionsTitle}</h3>
+      <p className="m-0 text-muted-foreground">{UI.sectionsHint}</p>
       {pages.length === 0 ? (
-        <p>{UI.noSections}</p>
+        <p className="m-0">{UI.noSections}</p>
       ) : (
-        <ul className={styles.pages}>
+        <ul className="m-0 grid grid-cols-[minmax(0,1fr)] gap-3 p-0 list-none">
           {pages.map((page) => (
-            <li key={page.id} className={styles.page}>
-              <p className={styles.pageTitle}>{page.title}</p>
-              <ul className={styles.sections}>
-                {page.sections.map((section) => (
-                  <li key={section.id} className={styles.sectionRow}>
-                    <span className={styles.sectionName}>
-                      {sectionLabel(section.type)}
-                    </span>
-                    <button
-                      type="button"
-                      className={styles.secondaryButton}
-                      aria-label={UI.rewriteLabel(
-                        sectionLabel(section.type),
-                        page.title,
-                      )}
-                      onClick={() =>
-                        onRewrite(rewriteSection(site, section.id))
-                      }
-                    >
-                      {UI.rewrite}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+            <li key={page.id}>
+              <Card size="sm">
+                <CardContent className="grid gap-2">
+                  <p className="m-0 font-semibold [overflow-wrap:anywhere]">
+                    {page.title}
+                  </p>
+                  <ul className="m-0 grid gap-2 p-0 list-none">
+                    {page.sections.map((section) => (
+                      <li
+                        key={section.id}
+                        className="flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <span className="capitalize">
+                          {sectionLabel(section.type)}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-label={UI.rewriteLabel(
+                            sectionLabel(section.type),
+                            page.title,
+                          )}
+                          onClick={() =>
+                            onRewrite(rewriteSection(site, section.id))
+                          }
+                        >
+                          {UI.rewrite}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
             </li>
           ))}
         </ul>
@@ -430,34 +406,33 @@ function ConfirmAll({
   onCancel: () => void;
 }) {
   return (
-    <div className={styles.confirm} role="group" aria-labelledby="g-confirm">
-      <h3
-        id="g-confirm"
-        ref={headingRef}
-        tabIndex={-1}
-        className={styles.heading}
-      >
-        {UI.confirmAllTitle}
-      </h3>
-      <p>{UI.confirmAllBody}</p>
-      {site.rewrite ? <RewriteLists summary={site.rewrite} /> : null}
-      <div className={styles.buttons}>
-        <button
-          type="button"
-          className={styles.primaryButton}
-          onClick={() => onConfirm(rewriteSite(site))}
+    <Card
+      role="group"
+      aria-labelledby="g-confirm"
+      size="sm"
+      className="w-full ring-primary"
+    >
+      <CardContent className="grid justify-items-start gap-3">
+        <h3
+          id="g-confirm"
+          ref={headingRef}
+          tabIndex={-1}
+          className="m-0 text-base font-semibold outline-none"
         >
-          {UI.confirmAll}
-        </button>
-        <button
-          type="button"
-          className={styles.secondaryButton}
-          onClick={onCancel}
-        >
-          {UI.cancel}
-        </button>
-      </div>
-    </div>
+          {UI.confirmAllTitle}
+        </h3>
+        <p className="m-0">{UI.confirmAllBody}</p>
+        {site.rewrite ? <RewriteLists summary={site.rewrite} /> : null}
+        <div className={BUTTONS}>
+          <Button type="button" onClick={() => onConfirm(rewriteSite(site))}>
+            {UI.confirmAll}
+          </Button>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            {UI.cancel}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -469,11 +444,11 @@ function RewriteLists({ summary }: { summary: RewriteSummary }) {
     { title: UI.notKeptTitle, items: notKept },
   ].filter((group) => group.items.length > 0);
   return (
-    <div className={styles.rewriteLists}>
+    <div className="grid gap-3 justify-self-stretch">
       {groups.map((group) => (
         <section key={group.title} aria-label={group.title}>
-          <h4 className={styles.pageTitle}>{group.title}</h4>
-          <ul>
+          <h4 className="m-0 text-base font-semibold">{group.title}</h4>
+          <ul className="mt-1 mb-0 list-disc pl-5">
             {group.items.map((item) => (
               <li key={item}>{item}</li>
             ))}

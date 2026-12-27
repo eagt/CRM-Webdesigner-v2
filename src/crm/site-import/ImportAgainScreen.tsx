@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { SectionTitle } from "@/crm/PageFrame";
+import { WaitBar } from "@/crm/WaitBar";
 import type { ImportFailure } from "./report";
-import styles from "./import-screen.module.css";
 import { UI } from "./strings";
 import type {
   ImportAgainOutcome,
@@ -53,6 +56,10 @@ export interface ImportAgainScreenProps {
   /** For the previews: the state to start in. */
   initialState?: ImportAgainState;
 }
+
+/** The classes of a panel and of a row of buttons (tokens only). */
+const PANEL = "flex min-w-0 flex-col items-start gap-4";
+const BUTTONS = "flex flex-wrap gap-3";
 
 const hostOf = (address: string) => {
   try {
@@ -137,42 +144,43 @@ export function ImportAgainScreen({
   }
 
   const titled = (title: string) => (
-    <h2 id={ids.title} ref={heading} tabIndex={-1} className={styles.heading}>
+    <SectionTitle
+      id={ids.title}
+      ref={heading}
+      tabIndex={-1}
+      className="outline-none"
+    >
       {title}
-    </h2>
+    </SectionTitle>
   );
   const back = (
-    <Link href={backHref} className={styles.secondaryButton}>
+    <Button variant="outline" render={<Link href={backHref} />}>
       {UI.again.back}
-    </Link>
+    </Button>
   );
 
   switch (state.step) {
     case "ready":
       return (
-        <section className={styles.panel} aria-labelledby={ids.title}>
+        <section className={PANEL} aria-labelledby={ids.title}>
           {titled(UI.again.title(hostOf(address)))}
-          <p>{UI.again.intro(address)}</p>
-          <section className={styles.notes} aria-labelledby={ids.kept}>
-            <h3 id={ids.kept} className={styles.subheading}>
+          <p className="m-0">{UI.again.intro(address)}</p>
+          <Alert role="note" aria-labelledby={ids.kept}>
+            <h3 id={ids.kept} className="m-0 text-base font-semibold">
               {UI.again.keptTitle}
             </h3>
-            <ul>
+            <ul className="m-0 list-disc pl-5">
               {UI.again.kept.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
-          </section>
-          <p>{UI.again.replaced}</p>
-          <p>{UI.legal}</p>
-          <div className={styles.buttons}>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={() => void doRead()}
-            >
+          </Alert>
+          <p className="m-0">{UI.again.replaced}</p>
+          <p className="m-0">{UI.legal}</p>
+          <div className={BUTTONS}>
+            <Button type="button" onClick={() => void doRead()}>
               {UI.again.submit}
-            </button>
+            </Button>
             {back}
           </div>
         </section>
@@ -181,59 +189,57 @@ export function ImportAgainScreen({
     case "importing": {
       const words = state.step === "reading" ? UI.reading : UI.importing;
       return (
-        <section className={styles.panel} aria-labelledby={ids.title}>
+        <section className={PANEL} aria-labelledby={ids.title}>
           {titled(words.title)}
-          <p role="status">{words.status}</p>
-          <div className={styles.progress} aria-hidden="true" />
+          <Alert role="status">{words.status}</Alert>
+          <WaitBar />
         </section>
       );
     }
     case "failed":
       return (
-        <section
-          className={`${styles.panel} ${styles.error}`}
+        <Alert
+          variant="destructive"
           aria-labelledby={ids.title}
+          className="items-start gap-3"
         >
           {titled(state.failure.title)}
-          <p>{state.failure.body}</p>
-          <div className={styles.buttons}>
+          <p className="m-0">{state.failure.body}</p>
+          <div className={BUTTONS}>
             {state.retry ? (
-              <button
-                type="button"
-                className={styles.primaryButton}
-                onClick={retry}
-              >
+              <Button type="button" onClick={retry}>
                 {UI.tryAgain}
-              </button>
+              </Button>
             ) : null}
             {back}
           </div>
-        </section>
+        </Alert>
       );
     case "done":
       return (
-        <section className={styles.panel} aria-labelledby={ids.title}>
+        <section className={PANEL} aria-labelledby={ids.title}>
           {titled(UI.again.done.title)}
-          <p>{UI.again.done.body(state.version)}</p>
+          <p className="m-0">{UI.again.done.body(state.version)}</p>
           {state.notes.length > 0 ? (
-            <section className={styles.notes} aria-labelledby={ids.notes}>
-              <h3 id={ids.notes} className={styles.subheading}>
+            <Alert role="note" aria-labelledby={ids.notes}>
+              <h3 id={ids.notes} className="m-0 text-base font-semibold">
                 {UI.done.notesTitle}
               </h3>
-              <ul aria-labelledby={ids.notes}>
+              <ul aria-labelledby={ids.notes} className="m-0 list-disc pl-5">
                 {state.notes.map((note) => (
                   <li key={note}>{note}</li>
                 ))}
               </ul>
-            </section>
+            </Alert>
           ) : null}
-          <div className={styles.buttons}>
-            <Link
-              href={`/sites/${encodeURIComponent(siteId)}/editor`}
-              className={styles.primaryButton}
+          <div className={BUTTONS}>
+            <Button
+              render={
+                <Link href={`/sites/${encodeURIComponent(siteId)}/editor`} />
+              }
             >
               {UI.done.openEditor}
-            </Link>
+            </Button>
             {back}
           </div>
         </section>

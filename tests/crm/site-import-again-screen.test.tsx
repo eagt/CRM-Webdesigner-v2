@@ -8,7 +8,9 @@ import type {
   ReadAgainOutcome,
 } from "@/crm/site-import/types";
 import { bakerySite } from "../ai/scrape-helpers";
+import oldImportStyles from "@/crm/site-import/import-screen.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { expectNoOldClasses, slot } from "../helpers/shadcn";
 
 // P7.11: the Import Again screen. What is kept and replaced, then the stored
 // address is read (step 1) and the site written and saved (step 2) in one go.
@@ -144,5 +146,67 @@ describe("ImportAgainScreen", () => {
     });
     fireEvent.click(button(UI.again.submit));
     await screen.findByRole("heading", { name: UI.noResponse.title });
+  });
+});
+
+// UI4.4b: Import Again on the shadcn components.
+
+describe("ImportAgainScreen: the shadcn components", () => {
+  it("draws the ready panel with an Alert note for what is kept, Buttons and a Button link", async () => {
+    const { container } = setup();
+    const kept = screen.getByRole("note");
+    expect(slot(kept)).toBe("alert");
+    expect(kept.textContent).toContain(UI.again.keptTitle);
+    expect(slot(button(UI.again.submit))).toBe("button");
+    const back = screen.getByRole("link", { name: UI.again.back });
+    expect(slot(back)).toBe("button");
+    expectNoOldClasses(container, oldImportStyles);
+    await expectNoA11yViolations(container);
+  });
+
+  it("the wait is an Alert with role status", async () => {
+    let release!: (outcome: ReadAgainOutcome) => void;
+    const { container } = setup(
+      () => new Promise<ReadAgainOutcome>((resolve) => (release = resolve)),
+    );
+    fireEvent.click(button(UI.again.submit));
+    const status = await screen.findByRole("status");
+    expect(slot(status)).toBe("alert");
+    expect(status.textContent).toBe(UI.reading.status);
+    expectNoOldClasses(container, oldImportStyles);
+    release(READ_OK);
+    await screen.findByRole("heading", { name: UI.again.done.title });
+  });
+
+  it("a failure is a destructive Alert (role alert) with the heading, Try Again and the back link", async () => {
+    const { container } = setup(async () => ({
+      ok: false,
+      failure: { code: "blocked", ...FAILURE.blocked },
+    }));
+    fireEvent.click(button(UI.again.submit));
+    const heading = await screen.findByRole("heading", {
+      name: FAILURE.blocked.title,
+    });
+    const alert = screen.getByRole("alert");
+    expect(alert.contains(heading)).toBe(true);
+    expect(alert.contains(button(UI.tryAgain))).toBe(true);
+    expect(slot(screen.getByRole("link", { name: UI.again.back }))).toBe(
+      "button",
+    );
+    expectNoOldClasses(container, oldImportStyles);
+    await expectNoA11yViolations(container);
+  });
+
+  it("the saved version's notes are an Alert with role note", async () => {
+    const { container } = setup();
+    fireEvent.click(button(UI.again.submit));
+    await screen.findByRole("heading", { name: UI.again.done.title });
+    const notes = screen.getAllByRole("note");
+    expect(notes.every((note) => slot(note) === "alert")).toBe(true);
+    expect(slot(screen.getByRole("link", { name: UI.done.openEditor }))).toBe(
+      "button",
+    );
+    expectNoOldClasses(container, oldImportStyles);
+    await expectNoA11yViolations(container);
   });
 });

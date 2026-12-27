@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import { resolveNoCompany } from "@/crm/generation/actor";
 import { NoCompanyNotice } from "@/crm/generation/NoCompanyNotice";
-import styles from "@/crm/questionnaire/questionnaire.module.css";
 import { importSiteAction, readSiteAction } from "@/crm/site-import/actions";
 import { ImportScreen } from "@/crm/site-import/ImportScreen";
 import { UI } from "@/crm/site-import/strings";
@@ -29,16 +29,16 @@ export const maxDuration = 300;
 async function Body() {
   const code = await resolveNoCompany();
   return (
-    <main id="main" className={styles.page}>
+    <PageFrame width="wide">
       {code ? (
         <NoCompanyNotice code={code} />
       ) : (
         <>
-          <h1 className={styles.title}>{UI.pageTitle}</h1>
+          <PageTitle>{UI.pageTitle}</PageTitle>
           <ImportScreen read={readSiteAction} run={importSiteAction} />
         </>
       )}
-    </main>
+    </PageFrame>
   );
 }
 

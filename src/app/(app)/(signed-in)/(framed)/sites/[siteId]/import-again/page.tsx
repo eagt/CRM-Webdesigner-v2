@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import { companyHref } from "@/crm/portal/links";
-import styles from "@/crm/questionnaire/questionnaire.module.css";
 import {
   importSiteAgainAction,
   readSiteAgainAction,
@@ -59,11 +59,11 @@ export default function ImportAgainPage({
   params,
 }: PageProps<"/sites/[siteId]/import-again">) {
   return (
-    <main id="main" className={styles.page}>
-      <h1 className={styles.title}>{UI.again.pageTitle}</h1>
+    <PageFrame width="wide">
+      <PageTitle>{UI.again.pageTitle}</PageTitle>
       <Suspense fallback={<p role="status">Loading the site…</p>}>
         <ImportAgain params={params} />
       </Suspense>
-    </main>
+    </PageFrame>
   );
 }

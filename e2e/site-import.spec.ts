@@ -124,10 +124,15 @@ test("paste a URL, confirm the colours, get an editable, versioned site", async 
   expect(await readSites(stack)).toEqual([]);
   expect(await axeViolations(page)).toEqual([]);
 
-  await page.getByLabel("Another colour").check();
+  await page.getByRole("radio", { name: "Another colour" }).click();
   await page.getByLabel("Colour code").fill(BRAND);
-  const headingFont = await page.getByLabel("Heading font").inputValue();
-  const bodyFont = await page.getByLabel("Body font").inputValue();
+  // The fonts are the shadcn Select: its text is "Family (category)".
+  const fontOf = async (label: string) =>
+    ((await page.getByRole("combobox", { name: label }).textContent()) ?? "")
+      .replace(/ \([a-z-]+\)$/, "")
+      .trim();
+  const headingFont = await fontOf("Heading font");
+  const bodyFont = await fontOf("Body font");
   await page.getByRole("button", { name: "Accept and Generate" }).click();
 
   const done = page.getByRole("heading", { name: "The site is imported" });

@@ -2,6 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { SectionTitle } from "@/crm/PageFrame";
+import { WaitBar } from "@/crm/WaitBar";
 import {
   DEFAULT_TEMPLATE,
   normaliseSourceUrl,
@@ -9,7 +20,6 @@ import {
 } from "@/spec";
 import type { ImportFailure } from "./report";
 import { StyleConfirm } from "./StyleConfirm";
-import styles from "./import-screen.module.css";
 import { UI } from "./strings";
 import type {
   ImportOutcome,
@@ -54,6 +64,10 @@ export interface ImportScreenProps {
   /** For the previews: the state to start in. */
   initialState?: ImportScreenState;
 }
+
+/** The classes of a panel and of a row of buttons (tokens only). */
+const PANEL = "flex min-w-0 flex-col items-start gap-4";
+const BUTTONS = "flex flex-wrap gap-3";
 
 const START: ImportScreenState = { step: "address", address: "" };
 
@@ -160,37 +174,43 @@ export function ImportScreen({ read, run, initialState }: ImportScreenProps) {
 
   const startAgain = (address = "") => setState({ step: "address", address });
 
-  const titled = (title: string, className = styles.heading) => (
-    <h2 id={ids.title} ref={heading} tabIndex={-1} className={className}>
+  const titled = (title: string) => (
+    <SectionTitle
+      id={ids.title}
+      ref={heading}
+      tabIndex={-1}
+      className="outline-none"
+    >
       {title}
-    </h2>
+    </SectionTitle>
   );
 
   switch (state.step) {
     case "address": {
       const error = state.error ? UI.address[state.error] : null;
       return (
-        <section className={styles.panel} aria-labelledby={ids.title}>
+        <section className={PANEL} aria-labelledby={ids.title}>
           {titled(UI.address.title)}
-          <p>{UI.address.intro}</p>
-          <p>{UI.legal}</p>
-          <form className={styles.form} onSubmit={submitAddress} noValidate>
-            <div className={styles.field}>
-              <label htmlFor={`${ids.title}-address`} className={styles.label}>
+          <p className="m-0">{UI.address.intro}</p>
+          <p className="m-0">{UI.legal}</p>
+          <form
+            className="flex w-full min-w-0 flex-col gap-4"
+            onSubmit={submitAddress}
+            noValidate
+          >
+            <Field
+              className="max-w-xl"
+              data-invalid={error ? "true" : undefined}
+            >
+              <FieldLabel htmlFor={`${ids.title}-address`}>
                 {UI.address.label}
-              </label>
-              <span id={ids.hint} className={styles.hint}>
+              </FieldLabel>
+              <FieldDescription id={ids.hint}>
                 {UI.address.hint}
-              </span>
-              {error ? (
-                <span id={ids.error} className={styles.fieldError}>
-                  {error}
-                </span>
-              ) : null}
-              <input
+              </FieldDescription>
+              <Input
                 ref={field}
                 id={`${ids.title}-address`}
-                className={styles.control}
                 type="url"
                 inputMode="url"
                 autoComplete="url"
@@ -202,11 +222,14 @@ export function ImportScreen({ read, run, initialState }: ImportScreenProps) {
                   setState({ step: "address", address: event.target.value })
                 }
               />
-            </div>
-            <div className={styles.buttons}>
-              <button type="submit" className={styles.primaryButton}>
-                {UI.address.submit}
-              </button>
+              {error ? (
+                <FieldError id={ids.error} role={undefined}>
+                  {error}
+                </FieldError>
+              ) : null}
+            </Field>
+            <div className={BUTTONS}>
+              <Button type="submit">{UI.address.submit}</Button>
             </div>
           </form>
         </section>
@@ -216,27 +239,27 @@ export function ImportScreen({ read, run, initialState }: ImportScreenProps) {
     case "importing": {
       const words = state.step === "reading" ? UI.reading : UI.importing;
       return (
-        <section className={styles.panel} aria-labelledby={ids.title}>
+        <section className={PANEL} aria-labelledby={ids.title}>
           {titled(words.title)}
-          <p role="status">{words.status}</p>
-          <div className={styles.progress} aria-hidden="true" />
+          <Alert role="status">{words.status}</Alert>
+          <WaitBar />
         </section>
       );
     }
     case "confirm":
       return (
-        <div className={styles.stack}>
+        <div className="flex min-w-0 flex-col gap-4">
           {state.read.notes.length > 0 ? (
-            <section className={styles.notes} aria-labelledby={ids.notes}>
-              <h2 id={ids.notes} className={styles.subheading}>
+            <Alert role="note" aria-labelledby={ids.notes}>
+              <SectionTitle id={ids.notes} className="text-base">
                 {UI.readNotesTitle}
-              </h2>
-              <ul>
+              </SectionTitle>
+              <ul className="m-0 list-disc pl-5">
                 {state.read.notes.map((note) => (
                   <li key={note}>{note}</li>
                 ))}
               </ul>
-            </section>
+            </Alert>
           ) : null}
           <StyleConfirm
             site={state.read.site}
@@ -244,74 +267,74 @@ export function ImportScreen({ read, run, initialState }: ImportScreenProps) {
             onAccept={accept}
             headingRef={confirmHeading}
           />
-          <div className={styles.buttons}>
-            <button
+          <div className={BUTTONS}>
+            <Button
               type="button"
-              className={styles.secondaryButton}
+              variant="outline"
               onClick={() => startAgain(state.address)}
             >
               {UI.startAgain}
-            </button>
+            </Button>
           </div>
         </div>
       );
     case "failed":
       return (
-        <section
-          className={`${styles.panel} ${styles.error}`}
+        <Alert
+          variant="destructive"
           aria-labelledby={ids.title}
+          className="items-start gap-3"
         >
           {titled(state.failure.title)}
-          <p>{state.failure.body}</p>
-          <div className={styles.buttons}>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={retry}
-            >
+          <p className="m-0">{state.failure.body}</p>
+          <div className={BUTTONS}>
+            <Button type="button" onClick={retry}>
               {UI.tryAgain}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={styles.secondaryButton}
+              variant="outline"
               onClick={() => startAgain(state.address)}
             >
               {UI.startAgain}
-            </button>
+            </Button>
           </div>
-        </section>
+        </Alert>
       );
     case "done":
       return (
-        <section className={styles.panel} aria-labelledby={ids.title}>
+        <section className={PANEL} aria-labelledby={ids.title}>
           {titled(UI.done.title)}
-          <p>{UI.done.body(state.version)}</p>
+          <p className="m-0">{UI.done.body(state.version)}</p>
           {state.notes.length > 0 ? (
-            <section className={styles.notes} aria-labelledby={ids.notes}>
-              <h3 id={ids.notes} className={styles.subheading}>
+            <Alert role="note" aria-labelledby={ids.notes}>
+              <h3 id={ids.notes} className="m-0 text-base font-semibold">
                 {UI.done.notesTitle}
               </h3>
-              <ul aria-labelledby={ids.notes}>
+              <ul aria-labelledby={ids.notes} className="m-0 list-disc pl-5">
                 {state.notes.map((note) => (
                   <li key={note}>{note}</li>
                 ))}
               </ul>
-            </section>
+            </Alert>
           ) : null}
-          <div className={styles.buttons}>
-            <Link
-              href={`/sites/${encodeURIComponent(state.siteId)}/editor`}
-              className={styles.primaryButton}
+          <div className={BUTTONS}>
+            <Button
+              render={
+                <Link
+                  href={`/sites/${encodeURIComponent(state.siteId)}/editor`}
+                />
+              }
             >
               {UI.done.openEditor}
-            </Link>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={styles.secondaryButton}
+              variant="outline"
               onClick={() => startAgain()}
             >
               {UI.done.another}
-            </button>
+            </Button>
           </div>
         </section>
       );
