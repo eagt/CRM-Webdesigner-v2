@@ -194,6 +194,15 @@ When P5.2 lands:
 
 Two drift tests keep the check honest: the allowed custom properties must equal the keys of `tokensToCssVariables(DEFAULT_TOKENS)`, and the allowed `@media` widths must equal `BREAKPOINTS` plus `OPTIONAL_BREAKPOINTS`. When a token or a breakpoint is added, change `TOKEN_GROUPS` or `ALLOWED_MEDIA_WIDTHS` in `design-values.mjs` and the test tells you if you forget. When you widen the allow-list, add a case to both tables and a row (with its reason) to `src/sections/README.md`.
 
+## The app's own UI: shadcn and the old CSS (UI1 to UI5)
+
+The CRM, editor and portal screens are shadcn components (`src/components/ui`) with Tailwind classes. Three CSS module files are left, for layout only: `src/crm/auth/auth.module.css`, `src/crm/portal/portal.module.css` and `src/editor/editor.module.css`.
+
+- **`tests/helpers/shadcn.tsx`** holds the helpers for these controls in jsdom: `choose(label, option)` (opens a Select and picks an option), `isChecked` (a Checkbox or Radio is a button with `aria-checked`), `slot` (the `data-slot` of a part) and `expectNoModuleClasses(container, keep?)`.
+- **`expectNoModuleClasses`** replaced `expectNoOldClasses` in UI5.1. In Vitest a module class is written `_<name>_<hash>`; the helper fails on any such class that is not named in `keep`. Pass `keep` only for a layout class of a kept module file. Tailwind classes never take that shape. The old helper read the module as an empty list and had checked nothing since UI4.4b.
+- **`tests/lint/old-css.test.ts`** fails on a new `.module.css` file, on a class in a kept file that no component reads, and on a `--crm-*` token in `globals.css` that nothing reads. If a task changes what stays, change that test, the docs and the code together.
+- **Layout tests** read rules because jsdom has no layout: `tests/crm/review-layout.test.ts` reads the Tailwind class constants in `SiteReview.tsx` and `review-ui.tsx` and the `.companyPage` rule of `portal.module.css`; `tests/editor/editor-layout.test.tsx` reads the grid rules of `editor.module.css` (`.commentsStrip` spans every column; three columns from laptop width, not capped in width). Whether it looks right is for the screenshot tests. `e2e/css-reset.spec.ts` guards the `crm-restore` layer (bare headings, lists, links and form controls outside `data-slot` parts).
+
 ## Accessibility (axe)
 
 `tests/helpers/axe.ts` provides `expectNoA11yViolations(container, { page? })`, checking WCAG 2.2 A and AA rules. Every section component and editor UI test must call it.

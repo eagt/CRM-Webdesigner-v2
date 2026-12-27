@@ -35,19 +35,19 @@ This project has no budget. Never propose, set up or depend on anything that cos
 
 Code lives in `src/`. Each folder has a short `README.md` saying what belongs there and what must not. Read it before adding code to a folder.
 
-| Folder              | Holds                                                         | Must not import from                                                     |
-| ------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `src/lib`           | Shared application UI utilities                               | —                                                                        |
-| `src/hooks`         | Shared React hooks for the application UI                     | —                                                                        |
-| `src/spec`          | Zod schemas, inferred types, migrations, diffing              | any other `src/` folder                                                  |
-| `src/sections`      | Section components and variants (tokens only)                 | `renderer`, `editor`, `crm`, `ai`, `export`, `scrape`, `components/ui`   |
-| `src/renderer`      | Spec → pages → sections; renders statically                   | `editor`, `crm`, `ai`, `export`, `scrape`, `components/ui`               |
-| `src/components/ui` | Shared CRM and editor UI primitives                           | (no limit yet)                                                           |
-| `src/editor`        | Editing UI, history, live preview                             | (no limit yet)                                                           |
-| `src/crm`           | Organisations, companies, roles, review, Supabase data access | (no limit yet)                                                           |
-| `src/ai`            | Claude API calls, prompts, output repair                      | `sections`, `renderer`, `editor`, `crm`, `export`, `components/ui`       |
-| `src/export`        | Static site and data export, form swaps                       | `editor`, `crm`, `ai`, `scrape`, `components/ui`                         |
-| `src/scrape`        | Reading an existing site: fetch, parse, robots.txt, limits    | `sections`, `renderer`, `editor`, `crm`, `ai`, `export`, `components/ui` |
+| Folder              | Holds                                                          | Must not import from                                                      |
+| ------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `src/lib`           | Shared application UI utilities (the shadcn class-name helper) | — (by convention, `spec`, `sections`, `renderer`, `export` do not use it) |
+| `src/hooks`         | Shared React hooks for the application UI                      | — (same convention)                                                       |
+| `src/spec`          | Zod schemas, inferred types, migrations, diffing               | any other `src/` folder                                                   |
+| `src/sections`      | Section components and variants (tokens only)                  | `renderer`, `editor`, `crm`, `ai`, `export`, `scrape`, `components/ui`    |
+| `src/renderer`      | Spec → pages → sections; renders statically                    | `editor`, `crm`, `ai`, `export`, `scrape`, `components/ui`                |
+| `src/components/ui` | Shared CRM and editor UI primitives                            | (no limit yet)                                                            |
+| `src/editor`        | Editing UI, history, live preview                              | (no limit yet)                                                            |
+| `src/crm`           | Organisations, companies, roles, review, Supabase data access  | (no limit yet)                                                            |
+| `src/ai`            | Claude API calls, prompts, output repair                       | `sections`, `renderer`, `editor`, `crm`, `export`, `components/ui`        |
+| `src/export`        | Static site and data export, form swaps                        | `editor`, `crm`, `ai`, `scrape`, `components/ui`                          |
+| `src/scrape`        | Reading an existing site: fetch, parse, robots.txt, limits     | `sections`, `renderer`, `editor`, `crm`, `ai`, `export`, `components/ui`  |
 
 - The boundaries are enforced by ESLint (`importBoundaries` in `eslint.config.mjs`) and tested in `tests/lint/`. Everything an export needs (`spec`, `sections`, `renderer`) never depends on our servers.
 - The lint rule matches the `@/` alias and climbing relative paths (`../crm`). It does not resolve other import forms.
@@ -60,6 +60,7 @@ Code lives in `src/`. Each folder has a short `README.md` saying what belongs th
 - TypeScript strict mode. No `any` without a comment explaining why.
 - Validate the spec with a Zod schema at every boundary (API input, DB read/write, AI output, import/export).
 - Section components are mobile-first, use only design tokens, and meet WCAG 2.2 AA.
+- **The app's own UI (CRM, editor, client portal) is built from the shadcn components in `src/components/ui` and Tailwind classes.** Do not add a `.module.css` file: three layout files stay (`auth`, `portal`, `editor`), and `tests/lint/old-css.test.ts` fails on a new module file, a class nobody reads or a `--crm-*` token nothing reads. The `--crm-*` tokens that remain are for widths, heights and status colours; they belong to the app and never to a site. Sections and the exported site never import from `src/components/ui`.
 - **Button and link-button labels use Title Case:** capitalise every main word, keep short connecting words lowercase (in, on, of, to, for, and, a, the, with, at, by, from), and always capitalise the first word. For example "New Site", "Request Changes", "Sign Out", "Back to Projects". This covers every `<button>` and every link styled or used as a button, in the CRM, the editor and the client portal. Put labels in the folder's strings file, and test the label text. It does not apply to headings, body text or the exported site's own content.
 - Access control is enforced with Supabase row-level security, not only in the UI.
 - Clients can never delete content.

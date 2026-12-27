@@ -7,6 +7,8 @@ import { fixtureSpec } from "../renderer/helpers";
 
 // The editor uses the whole width on a laptop: lists on the left, the preview
 // in the middle, the edit panels (the chosen section, design, ...) on the right.
+// The grid lives in `editor.module.css`, one of the three layout files kept in
+// UI5.1 (`tests/lint/old-css.test.ts`); jsdom has no layout, so two tests read it.
 
 const studio = fixtureSpec("valid-studio");
 const shell = () =>
