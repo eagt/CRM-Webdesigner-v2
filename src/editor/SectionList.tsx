@@ -3,7 +3,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { UI } from "./strings";
 import type { SectionEntry } from "./outline";
-import styles from "./editor.module.css";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { HELP, UNAVAILABLE } from "./editor-ui";
 
 export interface SectionListProps {
   sections: readonly SectionEntry[];
@@ -64,7 +67,7 @@ export function SectionList({
   });
 
   if (sections.length === 0) {
-    return <p className={styles.empty}>{UI.noSections}</p>;
+    return <p className={HELP}>{UI.noSections}</p>;
   }
 
   const move = (id: string, step: -1 | 1) => {
@@ -75,18 +78,22 @@ export function SectionList({
 
   return (
     <>
-      <p className={styles.help}>{UI.reorderHelp}</p>
-      <ol ref={root} className={styles.list} role="list">
+      <p className={HELP}>{UI.reorderHelp}</p>
+      <ol
+        ref={root}
+        className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0"
+        role="list"
+      >
         {sections.map((section) => {
           const current = section.id === selectedSectionId;
           const name = nameOf(section);
-          const classes = [
-            styles.row,
-            dragged === section.id ? styles.dragging : "",
-            over === section.id && dragged !== section.id
-              ? styles.dropTarget
-              : "",
-          ].join(" ");
+          const classes = cn(
+            "grid gap-1 rounded-xl",
+            dragged === section.id && "opacity-60",
+            over === section.id &&
+              dragged !== section.id &&
+              "shadow-[0_-4px_0_var(--primary)]",
+          );
           return (
             <li
               key={section.id}
@@ -117,31 +124,47 @@ export function SectionList({
                 setOver(null);
               }}
             >
-              <button
+              <Button
                 type="button"
-                className={styles.item}
+                variant="outline"
+                className="h-auto min-h-11 w-full flex-col items-start justify-start gap-1 whitespace-normal rounded-xl px-3 py-2 text-start aria-[current=true]:bg-muted aria-[current=true]:inset-ring-2 aria-[current=true]:inset-ring-primary"
                 aria-current={current ? "true" : undefined}
                 onClick={() => onSelect(section.id)}
               >
-                <span className={styles.itemTitle}>{section.label}</span>
+                <span className="font-bold [overflow-wrap:anywhere]">
+                  {section.label}
+                </span>
                 {section.hint ? (
-                  <span className={styles.itemMeta}>{section.hint}</span>
+                  <span
+                    data-meta
+                    className="text-sm font-normal text-foreground/70 [overflow-wrap:anywhere]"
+                  >
+                    {section.hint}
+                  </span>
                 ) : null}
                 {!section.visible ? (
-                  <span className={styles.badge}>{UI.hidden}</span>
+                  <Badge data-meta variant="outline">
+                    {UI.hidden}
+                  </Badge>
                 ) : null}
                 {!section.drawn ? (
-                  <span className={styles.badge}>{UI.notDrawn}</span>
+                  <Badge data-meta variant="outline">
+                    {UI.notDrawn}
+                  </Badge>
                 ) : null}
-              </button>
-              <span className={styles.moves}>
+              </Button>
+              <span className="flex flex-wrap gap-2">
                 {([-1, 1] as const).map((step) => {
                   const enabled = canMove(section.id, step);
                   return (
-                    <button
+                    <Button
                       key={step}
                       type="button"
-                      className={styles.move}
+                      variant="outline"
+                      className={cn(
+                        "h-auto min-h-9 min-w-9 whitespace-normal py-1",
+                        UNAVAILABLE,
+                      )}
                       data-move={`${section.id}:${step}`}
                       disabled={!canReorder}
                       aria-disabled={enabled ? undefined : "true"}
@@ -153,7 +176,7 @@ export function SectionList({
                       onClick={() => move(section.id, step)}
                     >
                       {step === -1 ? UI.moveUp : UI.moveDown}
-                    </button>
+                    </Button>
                   );
                 })}
               </span>

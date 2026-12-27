@@ -7,9 +7,10 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { EditorShell } from "@/editor/EditorShell";
-import { UI } from "@/editor/strings";
+import { UI, variantName } from "@/editor/strings";
 import { readSectionCss } from "@/renderer/section-css";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { choose, optionTexts } from "../helpers/shadcn";
 import { at, editedSpec, fixtureSpec } from "../renderer/helpers";
 
 // P4.2: reorder (buttons, keyboard, drag and drop), add from the library and
@@ -390,56 +391,40 @@ describe("change the layout of a section", () => {
     expect(screen.getByText(UI.variantNone)).toBeTruthy();
   });
 
-  it("offers the variants of the selected type, with the current one chosen", () => {
+  it("offers the variants of the selected type, with the current one chosen", async () => {
     shell();
     fireEvent.click(select(0));
-    const box = picker() as HTMLSelectElement;
+    const box = picker()!;
     expect(box).toBeTruthy();
     expect(screen.getByLabelText("Layout of Top banner")).toBe(box);
-    expect(Array.from(box.options).map((o) => o.value)).toEqual([
-      "centered",
-      "split",
-      "background",
-    ]);
-    expect(box.value).toBe(studio.pages[0].sections[0].variant);
-    expect(Array.from(box.options).map((o) => o.text)).toEqual([
-      "Centered",
-      "Split",
-      "Background",
-    ]);
+    expect(await optionTexts(box)).toEqual(["Centered", "Split", "Background"]);
+    expect(box.textContent).toBe(
+      variantName(studio.pages[0].sections[0].variant),
+    );
   });
 
-  it("changes the variant at once, keeps content and announces it", () => {
+  it("changes the variant at once, keeps content and announces it", async () => {
     shell();
     fireEvent.click(select(0));
-    const box = picker() as HTMLSelectElement;
     const next =
       studio.pages[0].sections[0].variant === "split" ? "background" : "split";
-    box.focus();
-    fireEvent.change(box, { target: { value: next } });
-    expect(box.value).toBe(next);
-    expect(document.activeElement).toBe(box);
-    expect(status()).toBe(
-      UI.variantChanged(
-        "Top banner",
-        next.charAt(0).toUpperCase() + next.slice(1),
-      ),
-    );
+    await choose("Layout of Top banner", variantName(next));
+    expect(picker()!.textContent).toBe(variantName(next));
+    expect(status()).toBe(UI.variantChanged("Top banner", variantName(next)));
     expect(srcdoc()).toContain(heading(0));
     expect(select(0).getAttribute("aria-current")).toBe("true");
   });
 
-  it("follows the selection to another type", () => {
+  it("follows the selection to another type", async () => {
     shell();
     fireEvent.click(select(1));
-    const box = picker() as HTMLSelectElement;
+    const box = picker()!;
     expect(screen.getByLabelText("Layout of About")).toBe(box);
-    expect(Array.from(box.options).map((o) => o.value)).toEqual([
-      "text",
-      "image-left",
-      "image-right",
+    expect(await optionTexts(box)).toEqual([
+      "Text",
+      "Image left",
+      "Image right",
     ]);
-    expect(Array.from(box.options).map((o) => o.text)).toContain("Image left");
   });
 
   it("says so for a type with one layout, and the picker is gone", () => {

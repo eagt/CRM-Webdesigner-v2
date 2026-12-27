@@ -5,6 +5,7 @@ import { EditorShell } from "@/editor/EditorShell";
 import { UI } from "@/editor/strings";
 import { readSectionCss } from "@/renderer/section-css";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { chooseOn, optionTexts } from "../helpers/shadcn";
 import { at, editedSpec } from "../renderer/helpers";
 
 // P8.3b: a custom section's blocks, edited in the section's form: add a
@@ -66,12 +67,13 @@ const blockNames = () =>
 const block = (name: string) =>
   within(blocksBox()).getByRole("group", { name });
 
-function addBlock(kind: string, where: HTMLElement = blocksBox()) {
-  fireEvent.change(
-    within(where).getAllByLabelText(UI.blocks.kindLabel).at(-1)!,
-    {
-      target: { value: kind },
-    },
+/** Choose the kind (by the text of its option) in the kind Select, then press Add Block. */
+async function addBlock(kind: string, where: HTMLElement = blocksBox()) {
+  await chooseOn(
+    within(where)
+      .getAllByRole("combobox", { name: UI.blocks.kindLabel })
+      .at(-1)!,
+    kind.charAt(0).toUpperCase() + kind.slice(1),
   );
   fireEvent.click(
     within(where).getAllByRole("button", { name: UI.blocks.add }).at(-1)!,
@@ -103,10 +105,10 @@ describe("editing a custom section's blocks", () => {
     expect(shown()).toContain("Quickly, and with care.");
   });
 
-  it("adds a block of the chosen kind at the end, and puts focus in it", () => {
+  it("adds a block of the chosen kind at the end, and puts focus in it", async () => {
     shell();
     selectCustom();
-    addBlock("button");
+    await addBlock("button");
     expect(blockNames()).toEqual([
       "Block 1: Heading",
       "Block 2: Text",
@@ -158,7 +160,7 @@ describe("editing a custom section's blocks", () => {
     expect(document.activeElement?.textContent).toBe(UI.blocks.add);
   });
 
-  it("offers no Remove without the delete right, and says why", () => {
+  it("offers no Remove without the delete right, and says why", async () => {
     shell({ ...FULL_RIGHTS, delete: false });
     selectCustom();
     expect(
@@ -166,14 +168,14 @@ describe("editing a custom section's blocks", () => {
     ).toBeNull();
     expect(within(blocksBox()).getByText(UI.blocks.noRemove)).toBeTruthy();
     // Adding and moving are still there.
-    addBlock("text");
+    await addBlock("text");
     expect(blockNames()).toHaveLength(3);
   });
 
   it("a columns block: two columns to start, a third can be added, no fourth", async () => {
     const { container } = shell();
     selectCustom();
-    addBlock("columns");
+    await addBlock("columns");
     const columns = block("Block 3: Columns");
     const cells = () =>
       [...columns.querySelectorAll("fieldset")].filter((f) =>
@@ -189,21 +191,26 @@ describe("editing a custom section's blocks", () => {
     ).toBeNull();
     // A column holds blocks of its own, with every kind but columns.
     const first = cells()[0];
-    const kinds = within(first).getByLabelText(UI.blocks.kindLabel);
-    expect(
-      [...kinds.querySelectorAll("option")].map((o) => o.textContent),
-    ).toEqual(["Heading", "Text", "Image", "Button"]);
-    addBlock("text", first);
+    const kinds = within(first).getByRole("combobox", {
+      name: UI.blocks.kindLabel,
+    });
+    expect(await optionTexts(kinds)).toEqual([
+      "Heading",
+      "Text",
+      "Image",
+      "Button",
+    ]);
+    await addBlock("text", first);
     expect(
       within(first).getByRole("group", { name: "Block 2: Text" }),
     ).toBeTruthy();
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
 
-  it("without the delete right, a column and its blocks cannot be removed either", () => {
+  it("without the delete right, a column and its blocks cannot be removed either", async () => {
     shell({ ...FULL_RIGHTS, delete: false });
     selectCustom();
-    addBlock("columns");
+    await addBlock("columns");
     const columns = block("Block 3: Columns");
     fireEvent.click(
       within(columns).getByRole("button", { name: "Add Another Column" }),

@@ -1,11 +1,16 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import authStyles from "@/crm/auth/auth.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
 import type { CommentThread } from "@/crm/review/comments";
+import { BODY, HINT, META, QUOTE } from "@/crm/review/review-ui";
 import { ROLE_LABEL } from "@/crm/review/strings";
+import { BUTTONS } from "./editor-ui";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
 
 export interface CommentActions {
   reply: (request: unknown) => Promise<{ ok: boolean }>;
@@ -67,17 +72,19 @@ export function CommentCard({
 
   const replyCount = thread.replies.length + sentReplies.length;
   return (
-    <section
+    <Card
+      size="sm"
       role="dialog"
       aria-modal="false"
       aria-label={UI.comments.cardLabel(number)}
-      className={styles.commentCard}
+      // The arrow points up at the words; the Card clips, so it must not.
+      className="relative gap-2 overflow-visible px-3 shadow-lg ring-2 ring-primary [overflow-wrap:anywhere] before:absolute before:-top-2 before:left-[var(--arrow-left,24px)] before:size-3 before:rotate-45 before:border-s-2 before:border-t-2 before:border-primary before:bg-card before:content-['']"
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose();
       }}
     >
-      <p className={styles.commentMeta}>
-        <strong>
+      <p className={META}>
+        <strong className="text-card-foreground">
           {thread.authorRole ? ROLE_LABEL[thread.authorRole] : "Someone"}
         </strong>
         {" · "}
@@ -86,20 +93,16 @@ export function CommentCard({
         </time>
       </p>
       {thread.quote ? (
-        <blockquote className={styles.commentQuote}>
-          “{thread.quote}”
-        </blockquote>
+        <blockquote className={QUOTE}>“{thread.quote}”</blockquote>
       ) : null}
-      <p className={styles.commentBody}>{thread.body}</p>
+      <p className={`${BODY} font-semibold`}>{thread.body}</p>
       {thread.sectionId === null ? (
-        <p className={styles.commentHint}>{UI.comments.wholeSite}</p>
+        <p className={HINT}>{UI.comments.wholeSite}</p>
       ) : null}
-      {sectionGone ? (
-        <p className={styles.commentHint}>{UI.comments.goneSection}</p>
-      ) : null}
+      {sectionGone ? <p className={HINT}>{UI.comments.goneSection}</p> : null}
       {replyCount > 0 ? (
         <ul
-          className={styles.commentReplies}
+          className="m-0 ps-4 [overflow-wrap:anywhere]"
           aria-label={UI.comments.replies(replyCount)}
         >
           {thread.replies.map((r) => (
@@ -112,7 +115,7 @@ export function CommentCard({
       ) : null}
       {replying ? (
         <form
-          className={authStyles.form}
+          className="grid gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             const body = reply;
@@ -126,37 +129,35 @@ export function CommentCard({
             );
           }}
         >
-          <div className={authStyles.field}>
-            <label htmlFor={`${ids}-r`} className={authStyles.label}>
+          <Field className="min-w-0 gap-1">
+            <FieldLabel htmlFor={`${ids}-r`} className="font-bold">
               {UI.comments.replyLabel}
-            </label>
-            <textarea
+            </FieldLabel>
+            <Textarea
               id={`${ids}-r`}
-              className={authStyles.control}
               rows={3}
               autoFocus
               value={reply}
               onChange={(event) => setReply(event.target.value)}
             />
-          </div>
-          <button
+          </Field>
+          <Button
             type="submit"
-            className={authStyles.secondaryButton}
+            variant="secondary"
             disabled={pending || reply.trim() === ""}
           >
             {UI.comments.sendReply}
-          </button>
+          </Button>
         </form>
       ) : null}
       {problem ? (
-        <p role="alert" className={authStyles.error}>
+        <Alert variant="destructive" role="alert">
           {problem}
-        </p>
+        </Alert>
       ) : null}
-      <div className={styles.commentActions}>
-        <button
+      <div className={BUTTONS}>
+        <Button
           type="button"
-          className={authStyles.primaryButton}
           disabled={pending}
           onClick={() =>
             run(
@@ -171,23 +172,19 @@ export function CommentCard({
           }
         >
           {UI.comments.resolve}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={authStyles.secondaryButton}
+          variant="outline"
           aria-expanded={replying}
           onClick={() => setReplying((on) => !on)}
         >
           {UI.comments.reply}
-        </button>
-        <button
-          type="button"
-          className={authStyles.secondaryButton}
-          onClick={onClose}
-        >
+        </Button>
+        <Button type="button" variant="outline" onClick={onClose}>
           {UI.comments.cancel}
-        </button>
+        </Button>
       </div>
-    </section>
+    </Card>
   );
 }

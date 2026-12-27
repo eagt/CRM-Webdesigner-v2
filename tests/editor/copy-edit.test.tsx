@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { EditorShell } from "@/editor/EditorShell";
 import { readSectionCss } from "@/renderer/section-css";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { choose, chooseWithin, isChecked } from "../helpers/shadcn";
 import { at, editedSpec, fixtureSpec } from "../renderer/helpers";
 
 // P4.3: the copy form of the selected section, as a person uses it. The form
@@ -384,7 +385,7 @@ describe("buttons and links", () => {
     expect(srcdoc()).toContain("Hello");
   });
 
-  it("chooses the page a button goes to from the site's pages", () => {
+  it("chooses the page a button goes to from the site's pages", async () => {
     shell();
     fireEvent.click(select(0));
     const group = within(panel(HERO)).getByRole("group", {
@@ -393,25 +394,18 @@ describe("buttons and links", () => {
     const page = within(group).getByRole("combobox", {
       name: "Page (required)",
     });
-    expect(page).toHaveProperty("value", "page_services");
-    expect(
-      within(page)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Home", "Services", "Contact"]);
-    fireEvent.change(page, { target: { value: "page_contact" } });
+    expect(page.textContent).toBe("Services");
+    await choose("Page (required)", "Contact");
     expect(srcdoc()).toContain('href="/preview/contact"');
   });
 
-  it("switches a link to a web address and checks it", () => {
+  it("switches a link to a web address and checks it", async () => {
     shell();
     fireEvent.click(select(0));
     const group = within(panel(HERO)).getByRole("group", {
       name: "Main button",
     });
-    fireEvent.change(within(group).getByRole("combobox", { name: "Link to" }), {
-      target: { value: "external" },
-    });
+    await chooseWithin(group, "Link to", "A web address elsewhere");
     const url = within(group).getByRole("textbox", {
       name: "Web address (required)",
     });
@@ -452,7 +446,7 @@ describe("visibility", () => {
     const box = within(panel(/^Edit About/)).getByRole("checkbox", {
       name: "Show this section on the live site",
     });
-    expect(box).toHaveProperty("checked", true);
+    expect(isChecked(box)).toBe(true);
     box.focus();
     fireEvent.click(box);
     expect(status()).toBe("About is hidden on the live site.");
@@ -480,13 +474,11 @@ describe("other states", () => {
     expect(srcdoc()).toContain("What we make");
   });
 
-  it("keeps the edited text when the layout changes", () => {
+  it("keeps the edited text when the layout changes", async () => {
     shell();
     fireEvent.click(select(0));
     type(field("Heading (required)"), "Kept");
-    fireEvent.change(screen.getByLabelText("Layout of Top banner"), {
-      target: { value: "centered" },
-    });
+    await choose("Layout of Top banner", "Centered");
     expect(field("Heading (required)").value).toBe("Kept");
     expect(srcdoc()).toContain("Kept");
   });
@@ -529,18 +521,21 @@ describe("other states", () => {
     ).toBeTruthy();
   });
 
-  it("is only keyboard controls: native fields and buttons, none taken out of the tab order", () => {
+  it("is only keyboard controls: fields and buttons, none taken out of the tab order", () => {
     shell();
     fireEvent.click(select(0));
     const controls = panel(HERO).querySelectorAll(
-      "input, textarea, select, button",
+      "input:not([aria-hidden]), textarea:not([aria-hidden]), button",
     );
     expect(controls.length).toBeGreaterThan(8);
     for (const control of controls) {
       expect(control.getAttribute("tabindex")).toBeNull();
       expect(control.hasAttribute("disabled")).toBe(false);
     }
-    for (const el of panel(HERO).querySelectorAll("input, textarea, select")) {
+    // The Checkbox and the Select keep a hidden form field (aria-hidden, tabindex -1).
+    for (const el of panel(HERO).querySelectorAll(
+      "input:not([aria-hidden]), textarea:not([aria-hidden])",
+    )) {
       const id = el.getAttribute("id")!;
       expect(
         panel(HERO).querySelector(`label[for="${CSS.escape(id)}"]`),

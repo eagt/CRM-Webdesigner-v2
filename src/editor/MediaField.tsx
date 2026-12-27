@@ -22,7 +22,34 @@ import {
 } from "./media-upload";
 import { itemName, type Accepts, type MediaEnv } from "./media-types";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import {
+  ACTION,
+  FIELD,
+  GROUP,
+  HELP,
+  LABEL,
+  LEGEND,
+  READ_ONLY,
+  REQUIRED_MARK,
+  UNAVAILABLE,
+} from "./editor-ui";
 
 const T = UI.media;
 const mb = (bytes: number) =>
@@ -89,46 +116,49 @@ export function MediaField(props: MediaFieldProps) {
   };
 
   return (
-    <div className={styles.field}>
-      <span id={`${base}-label`} className={styles.label}>
+    <Field className={FIELD}>
+      <FieldTitle id={`${base}-label`} className={LABEL}>
         {label}
-      </span>
-      <p aria-labelledby={`${base}-label`} className={styles.readOnly}>
+      </FieldTitle>
+      <p aria-labelledby={`${base}-label`} className={READ_ONLY}>
         {currentId
           ? T.current(current ? itemName(current) : currentId)
           : T.none}
       </p>
       {props.problems.length > 0 ? (
-        <p id={props.errorId} className={styles.errorText}>
+        <FieldError id={props.errorId} role={undefined}>
           {props.problems.join(" ")}
-        </p>
+        </FieldError>
       ) : null}
-      <div className={styles.moves}>
-        <button
+      <div className="flex flex-wrap gap-2">
+        <Button
           ref={opener}
           type="button"
-          className={styles.add}
+          variant="outline"
+          className={ACTION}
           aria-expanded={mode === "choose"}
           aria-controls={`${base}-picker`}
           onClick={() => setMode(mode === "choose" ? "closed" : "choose")}
         >
           {currentId ? T.replace(kindWord) : T.choose(kindWord)}
-        </button>
+        </Button>
         {current ? (
-          <button
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={ACTION}
             aria-expanded={mode === "details"}
             aria-controls={`${base}-picker`}
             onClick={() => setMode(mode === "details" ? "closed" : "details")}
           >
             {T.editDetails}
-          </button>
+          </Button>
         ) : null}
         {currentId && !required ? (
-          <button
+          <Button
             type="button"
-            className={styles.move}
+            variant="outline"
+            className={ACTION}
             onClick={() => {
               onClear();
               announce(T.removed(name));
@@ -136,32 +166,31 @@ export function MediaField(props: MediaFieldProps) {
             }}
           >
             {T.removeFromSection}
-          </button>
+          </Button>
         ) : null}
       </div>
-      {currentId && !required ? (
-        <p className={styles.help}>{T.removeHelp}</p>
-      ) : null}
+      {currentId && !required ? <p className={HELP}>{T.removeHelp}</p> : null}
 
       {mode !== "closed" ? (
-        <div
+        <Card
           id={`${base}-picker`}
-          className={styles.picker}
+          size="sm"
           role="group"
           aria-labelledby={`${base}-heading`}
+          className="grid-cols-[minmax(0,1fr)] gap-3 px-3"
           onKeyDown={onKeyDown}
         >
           <h3
             ref={heading}
             id={`${base}-heading`}
             tabIndex={-1}
-            className={styles.pickerHeading}
+            className="m-0 rounded text-base font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             {mode === "details" && current
               ? T.detailsHeading(itemName(current))
               : UI.media.pickerHeading(name)}
           </h3>
-          <p className={styles.help}>{T.escapeHint}</p>
+          <p className={HELP}>{T.escapeHint}</p>
           {mode === "details" && current ? (
             <DetailsForm
               key={current.id}
@@ -179,12 +208,17 @@ export function MediaField(props: MediaFieldProps) {
               announce={announce}
             />
           )}
-          <button type="button" className={styles.move} onClick={close}>
+          <Button
+            type="button"
+            variant="outline"
+            className={ACTION}
+            onClick={close}
+          >
             {T.close}
-          </button>
-        </div>
+          </Button>
+        </Card>
       ) : null}
-    </div>
+    </Field>
   );
 }
 
@@ -214,45 +248,52 @@ function Chooser({
   return (
     <>
       <StorageNote env={env} />
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{T.libraryHeading}</legend>
+      <FieldSet className={GROUP}>
+        <FieldLegend className={LEGEND}>{T.libraryHeading}</FieldLegend>
         {fits.length === 0 ? (
-          <p className={styles.help}>{T.libraryEmpty}</p>
+          <p className={HELP}>{T.libraryEmpty}</p>
         ) : (
           <>
             {/* The column heading; each radio carries the full name for a screen reader. */}
-            <p className={styles.mediaUseHeading} aria-hidden="true">
+            <p className="m-0 text-end text-sm font-bold" aria-hidden="true">
               {T.useThis}
             </p>
-            <ul className={styles.mediaList}>
+            <RadioGroup
+              aria-label={T.libraryHeading}
+              value={currentId ?? ""}
+              onValueChange={(next) => onPick(String(next))}
+              className="grid-cols-[minmax(0,1fr)] gap-2"
+            >
               {fits.map((item) => (
-                <li key={item.id} className={styles.mediaRow}>
-                  <label
+                <div
+                  key={item.id}
+                  className="grid grid-cols-[minmax(0,1fr)_2.25rem] items-center gap-2 rounded-lg border border-border p-2"
+                >
+                  <FieldLabel
                     htmlFor={`${base}-use-${item.id}`}
-                    className={styles.mediaRowText}
+                    className="min-w-0 cursor-pointer flex-col items-start gap-1 font-normal"
                   >
-                    <span className={styles.mediaName}>{itemName(item)}</span>
-                    <span className={styles.itemMeta}>
+                    <span className="[overflow-wrap:anywhere]">
+                      {itemName(item)}
+                    </span>
+                    <span className={HELP}>
                       {item.kind === "image"
                         ? `${item.width} × ${item.height}`
                         : "Video"}
                     </span>
-                  </label>
-                  <input
+                  </FieldLabel>
+                  <RadioGroupItem
                     id={`${base}-use-${item.id}`}
-                    type="radio"
-                    name={`${base}-use`}
-                    className={styles.mediaRadio}
+                    value={item.id}
+                    className="justify-self-center"
                     aria-label={T.pickItem(itemName(item))}
-                    checked={item.id === currentId}
-                    onChange={() => onPick(item.id)}
                   />
-                </li>
+                </div>
               ))}
-            </ul>
+            </RadioGroup>
           </>
         )}
-      </fieldset>
+      </FieldSet>
       <UploadForm
         accepts={accepts}
         env={env}
@@ -272,9 +313,9 @@ function StorageNote({ env }: { env: MediaEnv }) {
   const { level, percent } = storageLevel(used);
   if (level === "ok") return null;
   return (
-    <p className={styles.problems} role="note">
+    <Alert variant="destructive" role="note">
       {level === "full" ? T.storage.full(percent) : T.storage.warn(percent)}
-    </p>
+    </Alert>
   );
 }
 
@@ -329,49 +370,44 @@ function Text({
       .join(" ") || undefined;
   const common = {
     id,
-    className: multiline ? styles.textarea : styles.input,
     value,
     "aria-required": required ? true : undefined,
     "aria-invalid": error ? true : undefined,
     "aria-describedby": describedBy,
   };
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
+    <Field className={FIELD}>
+      <FieldLabel htmlFor={id} className={LABEL}>
         {label}
         {required ? (
           <>
             {" "}
-            <span className={styles.requiredMark}>
-              ({UI.form.requiredWord})
-            </span>
+            <span className={REQUIRED_MARK}>({UI.form.requiredWord})</span>
           </>
         ) : null}
-      </label>
+      </FieldLabel>
       {help ? (
-        <p id={`${id}-help`} className={styles.help}>
-          {help}
-        </p>
+        <FieldDescription id={`${id}-help`}>{help}</FieldDescription>
       ) : null}
       {multiline ? (
-        <textarea
+        <Textarea
           {...common}
           rows={2}
           onChange={(event) => onChange(event.target.value)}
         />
       ) : (
-        <input
+        <Input
           {...common}
           type={type}
           onChange={(event) => onChange(event.target.value)}
         />
       )}
       {error ? (
-        <p id={`${id}-error`} className={styles.errorText}>
+        <FieldError id={`${id}-error`} role={undefined}>
           {error}
-        </p>
+        </FieldError>
       ) : null}
-    </div>
+    </Field>
   );
 }
 
@@ -394,15 +430,12 @@ function FileInput({
     .filter(Boolean)
     .join(" ");
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
-        {label}{" "}
-        <span className={styles.requiredMark}>({UI.form.requiredWord})</span>
-      </label>
-      <p id={`${id}-help`} className={styles.help}>
-        {help}
-      </p>
-      <input
+    <Field className={FIELD}>
+      <FieldLabel htmlFor={id} className={LABEL}>
+        {label} <span className={REQUIRED_MARK}>({UI.form.requiredWord})</span>
+      </FieldLabel>
+      <FieldDescription id={`${id}-help`}>{help}</FieldDescription>
+      <Input
         id={id}
         type="file"
         accept={accept}
@@ -412,11 +445,11 @@ function FileInput({
         onChange={(event) => onChange(event.target.files?.[0] ?? null)}
       />
       {error ? (
-        <p id={`${id}-error`} className={styles.errorText}>
+        <FieldError id={`${id}-error`} role={undefined}>
           {error}
-        </p>
+        </FieldError>
       ) : null}
-    </div>
+    </Field>
   );
 }
 
@@ -462,10 +495,10 @@ function UploadForm({
 
   if (!host) {
     return (
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{T.uploadHeading}</legend>
-        <p className={styles.help}>{T.uploadUnavailable}</p>
-      </fieldset>
+      <FieldSet className={GROUP}>
+        <FieldLegend className={LEGEND}>{T.uploadHeading}</FieldLegend>
+        <p className={HELP}>{T.uploadUnavailable}</p>
+      </FieldSet>
     );
   }
   const limit = mb(host.maxUploadBytes);
@@ -542,12 +575,12 @@ function UploadForm({
 
   return (
     <form
-      className={styles.group}
+      className={GROUP}
       onSubmit={submit}
       noValidate
       aria-labelledby={`${base}-legend`}
     >
-      <h4 id={`${base}-legend`} className={styles.legend}>
+      <h4 id={`${base}-legend`} className={cn(LEGEND, "m-0")}>
         {T.uploadHeading}
       </h4>
       <FileInput
@@ -583,7 +616,7 @@ function UploadForm({
         }}
       />
       {!isVideo ? (
-        <p className={styles.help} aria-live="polite">
+        <p className={HELP} aria-live="polite">
           {busy ? T.working : T.imageAuto}
         </p>
       ) : null}
@@ -615,13 +648,14 @@ function UploadForm({
             onFile={setCaptions}
             error={errors.captions}
           />
-          <button
+          <Button
             type="submit"
-            className={styles.add}
+            variant="outline"
+            className={cn(ACTION, UNAVAILABLE)}
             aria-disabled={busy ? true : undefined}
           >
             {busy ? T.working : T.submitUpload}
-          </button>
+          </Button>
         </>
       ) : null}
     </form>
@@ -646,25 +680,24 @@ function CaptionsFields({
   error?: string;
 }) {
   return (
-    <fieldset className={styles.group}>
-      <legend className={styles.legend}>{T.soundLegend}</legend>
-      <div className={styles.check}>
-        <input
+    <FieldSet className={GROUP}>
+      <FieldLegend className={LEGEND}>{T.soundLegend}</FieldLegend>
+      <Field orientation="horizontal" className="min-h-9">
+        <Checkbox
           id={`${base}-silent`}
-          type="checkbox"
           checked={silent}
-          onChange={(event) => onSilent(event.target.checked)}
+          onCheckedChange={(checked) => onSilent(checked === true)}
         />
-        <label htmlFor={`${base}-silent`}>{T.noSound}</label>
-      </div>
+        <FieldLabel htmlFor={`${base}-silent`}>{T.noSound}</FieldLabel>
+      </Field>
       {silent ? null : (
         <>
-          <p className={styles.help}>{T.captionsHelp}</p>
-          <div className={styles.field}>
-            <label htmlFor={`${base}-captions`} className={styles.label}>
+          <p className={HELP}>{T.captionsHelp}</p>
+          <Field className={FIELD}>
+            <FieldLabel htmlFor={`${base}-captions`} className={LABEL}>
               {T.captionsFile}
-            </label>
-            <input
+            </FieldLabel>
+            <Input
               id={`${base}-captions`}
               type="file"
               accept=".vtt,text/vtt"
@@ -673,11 +706,11 @@ function CaptionsFields({
               onChange={(event) => onFile(event.target.files?.[0] ?? null)}
             />
             {error ? (
-              <p id={`${base}-captions-error`} className={styles.errorText}>
+              <FieldError id={`${base}-captions-error`} role={undefined}>
                 {error}
-              </p>
+              </FieldError>
             ) : null}
-          </div>
+          </Field>
           <Text
             id={`${base}-language`}
             label={T.captionsLanguage}
@@ -686,7 +719,7 @@ function CaptionsFields({
           />
         </>
       )}
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -757,12 +790,12 @@ function LinkForm({
 
   return (
     <form
-      className={styles.group}
+      className={GROUP}
       onSubmit={submit}
       noValidate
       aria-labelledby={`${base}-legend`}
     >
-      <h4 id={`${base}-legend`} className={styles.legend}>
+      <h4 id={`${base}-legend`} className={cn(LEGEND, "m-0")}>
         {T.linkHeading}
       </h4>
       <Text
@@ -791,9 +824,7 @@ function LinkForm({
         value={credit}
         onChange={setCredit}
       />
-      {kind === "embed" ? (
-        <p className={styles.help}>{T.embedCaptions}</p>
-      ) : null}
+      {kind === "embed" ? <p className={HELP}>{T.embedCaptions}</p> : null}
       {kind === "file" ? (
         env.host ? (
           <CaptionsFields
@@ -806,16 +837,17 @@ function LinkForm({
             error={errors.captions}
           />
         ) : (
-          <p className={styles.help}>{T.uploadUnavailable}</p>
+          <p className={HELP}>{T.uploadUnavailable}</p>
         )
       ) : null}
-      <button
+      <Button
         type="submit"
-        className={styles.add}
+        variant="outline"
+        className={cn(ACTION, UNAVAILABLE)}
         aria-disabled={busy ? true : undefined}
       >
         {T.submitLink}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -866,12 +898,12 @@ function DetailsForm({
 
   return (
     <form
-      className={styles.group}
+      className={GROUP}
       onSubmit={submit}
       noValidate
       aria-label={T.detailsHeading(itemName(item))}
     >
-      <p className={styles.help}>{T.detailsUsedElsewhere}</p>
+      <p className={HELP}>{T.detailsUsedElsewhere}</p>
       <Text
         id={`${base}-text`}
         label={isImage ? T.altLabel : T.titleLabel}
@@ -889,9 +921,9 @@ function DetailsForm({
         value={credit}
         onChange={setCredit}
       />
-      <button type="submit" className={styles.add}>
+      <Button type="submit" variant="outline" className={ACTION}>
         {T.saveDetails}
-      </button>
+      </Button>
     </form>
   );
 }

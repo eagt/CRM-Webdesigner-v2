@@ -18,7 +18,9 @@ import type { SectionEntry } from "./outline";
 import type { ContentResult, SectionStylePatch } from "./transforms";
 import { UI } from "./strings";
 import { FoldPanel } from "./FoldPanel";
-import styles from "./editor.module.css";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { HELP } from "./editor-ui";
 
 export interface SectionPanelProps {
   /** The selected section, or `null`. */
@@ -65,7 +67,7 @@ export function SectionPanel(props: SectionPanelProps) {
   if (!section || !entry) {
     return (
       <FoldPanel headingId={headingId} heading={UI.form.panelHeading}>
-        <p className={styles.help}>{UI.form.selectFirst}</p>
+        <p className={HELP}>{UI.form.selectFirst}</p>
       </FoldPanel>
     );
   }
@@ -149,21 +151,18 @@ function SectionForm({
       heading={UI.form.heading(entry.label)}
       openKey={section.id}
     >
-      {entry.drawn ? null : (
-        <p className={styles.help}>{UI.form.notDrawnHere}</p>
-      )}
-      <div className={styles.check}>
-        <input
+      {entry.drawn ? null : <p className={HELP}>{UI.form.notDrawnHere}</p>}
+      <Field orientation="horizontal" className="min-h-9">
+        <Checkbox
           id={visibleId}
-          type="checkbox"
           checked={section.visible}
-          onChange={(event) => onVisible(section.id, event.target.checked)}
+          onCheckedChange={(checked) => onVisible(section.id, checked === true)}
         />
-        <label htmlFor={visibleId}>{UI.form.visibleLabel}</label>
-      </div>
-      <p className={styles.help}>{UI.form.visibleHelp}</p>
+        <FieldLabel htmlFor={visibleId}>{UI.form.visibleLabel}</FieldLabel>
+      </Field>
+      <p className={HELP}>{UI.form.visibleHelp}</p>
       {fields.length === 0 ? (
-        <p className={styles.help}>{UI.form.nothingToEdit(entry.label)}</p>
+        <p className={HELP}>{UI.form.nothingToEdit(entry.label)}</p>
       ) : (
         <ContentForm
           fields={fields}

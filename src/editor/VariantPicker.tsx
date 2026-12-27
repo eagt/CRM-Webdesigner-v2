@@ -4,7 +4,15 @@ import { useId } from "react";
 import { sectionVariants } from "@/spec";
 import type { SectionEntry } from "./outline";
 import { UI, variantName } from "./strings";
-import styles from "./editor.module.css";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { FIELD, HELP, LABEL } from "./editor-ui";
 
 export interface VariantPickerProps {
   /** The selected section, or `null` when none is. */
@@ -14,8 +22,8 @@ export interface VariantPickerProps {
 }
 
 /**
- * The layout (variant) of the selected section, as a native select: the
- * arrow keys, type-ahead and the phone's own picker all work. The variants are
+ * The layout (variant) of the selected section, as a Select (the arrow keys
+ * and type-ahead work). The variants are
  * the closed list of the section's type (`sectionVariants`); changing one
  * keeps the content.
  */
@@ -26,29 +34,39 @@ export function VariantPicker({
 }: VariantPickerProps) {
   const id = useId();
   if (!section || variant === null) {
-    return <p className={styles.help}>{UI.variantNone}</p>;
+    return <p className={HELP}>{UI.variantNone}</p>;
   }
   const options: readonly string[] = sectionVariants[section.type];
   if (options.length < 2) {
-    return <p className={styles.help}>{UI.variantOnly(section.label)}</p>;
+    return <p className={HELP}>{UI.variantOnly(section.label)}</p>;
   }
+  const items = options.map((option) => ({
+    value: option,
+    label: variantName(option),
+  }));
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
+    <Field className={FIELD}>
+      <FieldLabel htmlFor={id} className={LABEL}>
         {UI.variantLabel(section.label)}
-      </label>
-      <select
-        id={id}
-        className={styles.select}
+      </FieldLabel>
+      <Select
+        items={items}
         value={variant}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={(next) => {
+          if (typeof next === "string") onChange(next);
+        }}
       >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {variantName(option)}
-          </option>
-        ))}
-      </select>
-    </div>
+        <SelectTrigger id={id} className="w-full min-w-0">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
   );
 }

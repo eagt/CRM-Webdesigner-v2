@@ -133,7 +133,7 @@ describe("choosing from the library", () => {
     openAbout();
     const checked = screen
       .getAllByRole("radio", { name: /^Use / })
-      .filter((r) => (r as HTMLInputElement).checked);
+      .filter((r) => r.getAttribute("aria-checked") === "true");
     expect(checked).toHaveLength(1);
   });
 

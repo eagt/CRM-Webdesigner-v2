@@ -42,3 +42,30 @@ export const UNAVAILABLE =
  */
 export const TOGGLE =
   "h-auto min-h-9 flex-col items-start gap-0 rounded-xl py-1 aria-pressed:bg-muted aria-pressed:font-bold aria-pressed:inset-ring-2 aria-pressed:inset-ring-primary";
+
+/**
+ * A group of fields (UI4.7b): a field set with an edge. One column that can
+ * shrink (`minmax(0,1fr)`), so a long option or name never pushes a control out
+ * of the panel.
+ */
+export const GROUP =
+  "m-0 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-xl border border-border px-3 pt-2 pb-3";
+
+/** The title of a group: bold, small, no margin under it. */
+export const LEGEND = "mb-0 px-1 text-sm font-bold";
+
+/** One field: its label, control and message, tight, in a column that can shrink. */
+export const FIELD = "min-w-0 gap-1";
+
+/** The label of a field: bold, as the old forms had it. */
+export const LABEL = "font-bold";
+
+/** The word "required" after a label: plain and small. */
+export const REQUIRED_MARK = "text-xs font-normal text-muted-foreground";
+
+/** A button that adds, removes or moves an entry: it may wrap, at least 36px high. */
+export const ACTION = "h-auto min-h-9 min-w-9 whitespace-normal py-1";
+
+/** A read-only line (a media name, a form id): a dashed edge. */
+export const READ_ONLY =
+  "m-0 rounded-lg border border-dashed border-border px-2 py-1 [overflow-wrap:anywhere]";
