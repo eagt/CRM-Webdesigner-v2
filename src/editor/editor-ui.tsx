@@ -69,3 +69,36 @@ export const ACTION = "h-auto min-h-9 min-w-9 whitespace-normal py-1";
 /** A read-only line (a media name, a form id): a dashed edge. */
 export const READ_ONLY =
   "m-0 rounded-lg border border-dashed border-border px-2 py-1 [overflow-wrap:anywhere]";
+
+/** A list of rows with no bullets, one column that can shrink (UI4.7c). */
+export const LIST = "m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0";
+
+/**
+ * One entry of a list of links or items (a navbar link, a gallery item): its
+ * fields and buttons, a line under it but not under the last one.
+ */
+export const ENTRY =
+  "grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 border-b border-border pb-3 last:border-b-0 last:pb-0";
+
+/**
+ * A row button that opens an entry (a blog post): a bold title and a second
+ * line marked `data-meta`; the open one is tinted with an inside ring.
+ */
+export const ROW_BUTTON =
+  "h-auto min-h-9 w-full flex-col items-start justify-start gap-1 whitespace-normal rounded-xl px-3 py-2 text-start aria-[current=true]:bg-muted aria-[current=true]:inset-ring-2 aria-[current=true]:inset-ring-primary";
+
+/** The second line of a row button: on the button's grey, 70% text is AA. */
+export const ROW_META =
+  "text-sm font-normal text-foreground/70 [overflow-wrap:anywhere]";
+
+/** A colour swatch and its hex field side by side. */
+export const COLOUR_ROW =
+  "grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-2";
+
+/** The native colour picker, as big as a control, with the focus ring of one. */
+export const SWATCH =
+  "size-9 cursor-pointer rounded-lg border border-border bg-background p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+/** A contrast warning: a thick edge at the start, so it is not told by colour alone. */
+export const WARNING =
+  "m-0 border-s-4 border-[var(--crm-color-warning)] ps-2 text-sm font-bold text-[var(--crm-color-warning)] [overflow-wrap:anywhere]";

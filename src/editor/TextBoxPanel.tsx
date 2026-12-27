@@ -4,7 +4,15 @@ import { useId } from "react";
 import { TEXT_BOX_MIN_WIDTH, TEXT_BOX_SPACES, type TextBox } from "@/spec";
 import type { TextBoxPatch } from "./text-box";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { SelectField } from "./EditorControls";
+import { ACTION, FIELD, GROUP, HELP, LABEL, LEGEND } from "./editor-ui";
 
 const T = UI.textBox;
 
@@ -23,16 +31,17 @@ export function TextBoxPanel({ box, onPatch }: TextBoxPanelProps) {
   const widthId = useId();
   const width = box?.width ?? 100;
   return (
-    <fieldset className={styles.group}>
-      <legend className={styles.legend}>{T.legend}</legend>
-      <p className={styles.help}>{T.help}</p>
-      <div className={styles.field}>
-        <label htmlFor={widthId} className={styles.label}>
+    <FieldSet className={GROUP}>
+      <FieldLegend className={LEGEND}>{T.legend}</FieldLegend>
+      <p className={HELP}>{T.help}</p>
+      <Field className={FIELD}>
+        <FieldLabel htmlFor={widthId} className={LABEL}>
           {T.width}
-        </label>
+        </FieldLabel>
         <input
           id={widthId}
           type="range"
+          className="h-9 w-full cursor-pointer accent-primary"
           min={TEXT_BOX_MIN_WIDTH}
           max={100}
           step={5}
@@ -41,8 +50,8 @@ export function TextBoxPanel({ box, onPatch }: TextBoxPanelProps) {
           onChange={(event) => onPatch({ width: Number(event.target.value) })}
         />
         <output htmlFor={widthId}>{`${width}%`}</output>
-        <p className={styles.help}>{T.widthHelp}</p>
-      </div>
+        <p className={HELP}>{T.widthHelp}</p>
+      </Field>
       <SpaceSelect
         label={T.above}
         value={box?.above}
@@ -55,19 +64,20 @@ export function TextBoxPanel({ box, onPatch }: TextBoxPanelProps) {
       />
       {box ? (
         <>
-          <button
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={ACTION}
             onClick={() =>
               onPatch({ width: undefined, above: undefined, below: undefined })
             }
           >
             {T.reset}
-          </button>
-          <p className={styles.help}>{T.resetHelp}</p>
+          </Button>
+          <p className={HELP}>{T.resetHelp}</p>
         </>
       ) : null}
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -80,27 +90,18 @@ function SpaceSelect({
   value: number | undefined;
   onChange: (space: number | undefined) => void;
 }) {
-  const id = useId();
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
-        {label}
-      </label>
-      <select
-        id={id}
-        className={styles.select}
-        value={value === undefined ? "" : String(value)}
-        onChange={(event) =>
-          onChange(event.target.value ? Number(event.target.value) : undefined)
-        }
-      >
-        <option value="">{T.none}</option>
-        {TEXT_BOX_SPACES.map((px) => (
-          <option key={px} value={px}>
-            {`${px} px`}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField
+      label={label}
+      value={value === undefined ? "" : String(value)}
+      options={[
+        { value: "", label: T.none },
+        ...TEXT_BOX_SPACES.map((px) => ({
+          value: String(px),
+          label: `${px} px`,
+        })),
+      ]}
+      onChange={(next) => onChange(next ? Number(next) : undefined)}
+    />
   );
 }

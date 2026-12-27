@@ -7,6 +7,7 @@ import { siteCss } from "@/renderer";
 import { readSectionCss } from "@/renderer/section-css";
 import { siteSpecSchema } from "@/spec";
 import { fixtureSpec } from "../renderer/helpers";
+import { isChecked } from "../helpers/shadcn";
 
 // The header stays at the top while the page scrolls, when the team chooses
 // it (`meta.stickyHeader`). Off when absent.
@@ -43,7 +44,7 @@ describe("the sticky header box", () => {
       <StickyHeaderToggle spec={studio} onSpec={onSpec} announce={() => {}} />,
     );
     const box = screen.getByRole("checkbox", { name: /Sticky navbar/ });
-    expect((box as HTMLInputElement).checked).toBe(false);
+    expect(isChecked(box)).toBe(false);
     fireEvent.click(box);
     expect(onSpec.mock.calls[0]![0].meta.stickyHeader).toBe(true);
   });

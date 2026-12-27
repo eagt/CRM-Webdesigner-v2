@@ -36,7 +36,21 @@ import {
   renderPreviewDocument,
   type PreviewDocument,
 } from "./preview-document";
-import styles from "./editor.module.css";
+import { cn } from "@/lib/utils";
+
+/** A device wider than the pane scrolls sideways: the frame keeps its true width. */
+const VIEWPORT = "relative overflow-x-auto";
+
+/** The preview frame (UI4.7c): its height grows from 64rem, as the portal's does. */
+const FRAME =
+  "mx-auto block h-[var(--crm-preview-height)] w-full max-w-none rounded-lg border border-border bg-card lg:h-[var(--crm-preview-height-wide)]";
+
+/** X.17: the layer of drag handles over the frame, on the edges of the chosen text. */
+const BOX_LAYER = "pointer-events-none absolute inset-0";
+
+/** One drag handle: a ring the colour of the editor's primary on a plain dot. */
+const BOX_HANDLE =
+  "pointer-events-auto absolute -mt-[7px] -ml-[7px] size-3.5 touch-none rounded-full border-2 border-primary bg-background";
 
 export interface PreviewPaneProps {
   spec: SiteSpec;
@@ -539,10 +553,10 @@ export function PreviewPane({
   }, [selectedSectionId, select]);
 
   return (
-    <div className={styles.previewViewport}>
+    <div className={VIEWPORT}>
       <iframe
         ref={frameRef}
-        className={styles.frame}
+        className={FRAME}
         data-device={device}
         // content-box: the device's width is the page's viewport, inside the frame's border.
         style={
@@ -710,14 +724,19 @@ function TextBoxHandles({
   };
 
   return (
-    <div ref={layer} className={styles.boxLayer} aria-hidden="true">
+    <div ref={layer} className={BOX_LAYER} aria-hidden="true">
       {rect
         ? EDGES.map((edge) => (
             <div
               key={edge}
               data-box-handle={edge}
               title={UI.textBox.handle[edge]}
-              className={`${styles.boxHandle} ${styles[`boxHandle_${edge}`]}`}
+              className={cn(
+                BOX_HANDLE,
+                edge === "left" || edge === "right"
+                  ? "cursor-ew-resize"
+                  : "cursor-ns-resize",
+              )}
               style={{
                 left:
                   edge === "right"

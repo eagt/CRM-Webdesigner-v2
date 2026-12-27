@@ -5,6 +5,7 @@ import { OnePageToggle } from "@/editor/NavigationPanel";
 import { readSectionCss } from "@/renderer/section-css";
 import { setLayout } from "@/editor/seo-transforms";
 import { fixtureSpec } from "../renderer/helpers";
+import { isChecked } from "../helpers/shadcn";
 
 const studio = fixtureSpec("valid-studio");
 
@@ -27,7 +28,7 @@ describe("the one-page box under the page list", () => {
   it("is off for a site with no layout, and turns it on", () => {
     const onSpec = panel();
     const box = screen.getByRole("checkbox", { name: /One-page site/ });
-    expect((box as HTMLInputElement).checked).toBe(false);
+    expect(isChecked(box)).toBe(false);
     fireEvent.click(box);
     expect(onSpec.mock.calls[0]![0].meta.layout).toBe("single");
   });
@@ -36,7 +37,7 @@ describe("the one-page box under the page list", () => {
     const spec = setLayout(studio, "single");
     const onSpec = panel(spec.ok ? spec.spec : studio);
     const box = screen.getByRole("checkbox", { name: /One-page site/ });
-    expect((box as HTMLInputElement).checked).toBe(true);
+    expect(isChecked(box)).toBe(true);
     fireEvent.click(box);
     expect(onSpec.mock.calls[0]![0].meta.layout).toBe("pages");
   });

@@ -22,7 +22,7 @@ import {
 } from "./support/e2e-stack";
 import { ANONYMOUS, signInOnce } from "./support/sign-in";
 import { blockOtherHosts } from "./support/questionnaire";
-import { chooseOption, chooseOptionAt } from "./support/select";
+import { chooseOption, chooseOptionAt, chooseOptionIn } from "./support/select";
 
 /**
  * P4.1 and P4.2: the editor shell, and its edits, on a STORED site, in a real browser, against the real
@@ -790,7 +790,7 @@ test("design: change a colour and a font, see a contrast warning, take the sugge
   await expect(page.getByText(/^Template: custom/)).toBeVisible();
 
   // A font, chosen from the list.
-  await design.getByLabel("Heading font").selectOption("Lora");
+  await chooseOptionIn(page, design, "Heading font", "Lora");
   await expect.poll(() => cssVar("--font-heading")).toContain("Lora");
 
   // A half-typed colour is a problem tied to the field; the preview keeps the last good colour.
@@ -1298,12 +1298,15 @@ test("navigation and search: edit a link and a page's SEO, see the preview follo
   ).toBeVisible();
   // Only pages of the site (and a web address) are offered as targets.
   const target = nav.getByRole("combobox", { name: "Navbar link 1 goes to" });
-  expect(await target.locator("option").allTextContents()).toEqual([
+  await target.click();
+  await expect(page.getByRole("option")).toHaveText([
     "Home",
     "Services",
     "Contact",
     "A web address",
   ]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
   // Move it down with the keyboard: focus follows the link.
   const down = nav.getByRole("button", { name: "Move down link: Start here" });
   await down.focus();
@@ -1728,7 +1731,7 @@ test("a section's own look: click its headline, change it, save a version, and i
   await frame.getByRole("heading", { level: 1 }).click();
   const box = page.getByRole("group", { name: /Style of this section/ });
   await expect(box).toBeVisible();
-  await box.getByLabel("Heading size").selectOption("4xl");
+  await chooseOptionIn(page, box, "Heading size", "4xl");
   await box
     .getByRole("textbox", { name: "Text colour", exact: true })
     .fill("#b91c1c");
@@ -1775,8 +1778,8 @@ test("a section's own look: click its headline, change it, save a version, and i
   await expect(
     page
       .getByRole("group", { name: /Style of this section/ })
-      .getByLabel("Heading size"),
-  ).toHaveValue("4xl");
+      .getByRole("combobox", { name: "Heading size" }),
+  ).toHaveText("4xl");
 });
 
 // Typing straight on the preview: click the headline, type, and the panel's
@@ -1887,7 +1890,7 @@ test("write a post, publish it, and the saved site has its page", async ({
   await expect(frame.locator("strong")).toHaveText("every month");
   expect(await axeViolations(page), "axe with a post open").toEqual([]);
 
-  await post.getByLabel("Status").selectOption("published");
+  await chooseOptionIn(page, post, "Status", "Published");
   await expect(page.getByRole("status")).toHaveText(
     "Our first post is published.",
   );

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { blockOtherHosts } from "../e2e/support/questionnaire";
-import { chooseOption } from "../e2e/support/select";
+import { chooseOption, chooseOptionIn } from "../e2e/support/select";
 import { settled } from "./preview-frame";
 
 /**
@@ -443,9 +443,9 @@ test("the design panel after a colour, a font, corners and buttons were changed"
   await design
     .getByRole("textbox", { name: "Primary colour", exact: true })
     .fill("#0b6e4f");
-  await design.getByLabel("Heading font").selectOption("Lora");
-  await design.getByLabel("Corners").selectOption("full");
-  await design.getByLabel("Buttons").selectOption("soft");
+  await chooseOptionIn(page, design, "Heading font", "Lora");
+  await chooseOptionIn(page, design, "Corners", "Pill");
+  await chooseOptionIn(page, design, "Buttons", "Soft");
   await expect(page.getByRole("status")).toContainText(
     "Buttons changed to Soft",
   );
@@ -470,8 +470,8 @@ test("the design panel with a large type scale that does not grow", async ({
   page,
 }) => {
   const design = await openDesign(page);
-  await design.getByLabel("Heading scale").selectOption("1.5");
-  await design.getByLabel("Body text size").selectOption("22");
+  await chooseOptionIn(page, design, "Heading scale", "Perfect fifth (1.5)");
+  await chooseOptionIn(page, design, "Body text size", "22 px");
   await design
     .getByRole("checkbox", { name: "Headings grow with the screen width" })
     .uncheck();
@@ -577,9 +577,7 @@ test("the navigation panel after a link was renamed and a web address added", as
   await nav
     .getByRole("textbox", { name: "Navbar link 1 text" })
     .fill("Welcome");
-  await nav
-    .getByRole("combobox", { name: "New footer link goes to" })
-    .selectOption("external");
+  await chooseOptionIn(page, nav, "New footer link goes to", "A web address");
   await nav
     .getByRole("textbox", { name: "New footer link text" })
     .fill("Journal");

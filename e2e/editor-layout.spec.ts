@@ -29,7 +29,9 @@ for (const width of [320, 390, 768, 1024, 1280]) {
       const name = await box.locator("legend").first().innerText();
       expect(outer, name).not.toBeNull();
       for (const control of await box
-        .locator("select, input:not([type=hidden]):not([type=color])")
+        .locator(
+          "[role=combobox], input:not([type=hidden]):not([type=color]):not([aria-hidden])",
+        )
         .all()) {
         const inner = await control.boundingBox();
         if (!inner) continue; // not shown (a hidden field)

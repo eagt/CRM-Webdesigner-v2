@@ -4,7 +4,26 @@ import { useId, useState } from "react";
 import type { SiteSpec } from "@/spec";
 import { addPage, suggestedSlug, type AddPageRefusal } from "./page-transforms";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { CheckField } from "./EditorControls";
+import {
+  ACTION,
+  BUTTONS,
+  FIELD,
+  GROUP,
+  HELP,
+  LABEL,
+  LEGEND,
+} from "./editor-ui";
 
 const T = UI.addPage;
 
@@ -54,96 +73,98 @@ export function AddPagePanel({ spec, onAdd }: AddPagePanelProps) {
 
   if (!open) {
     return (
-      <button
+      <Button
         type="button"
-        className={styles.add}
+        variant="outline"
+        className={ACTION}
         onClick={() => setOpen(true)}
       >
         {T.open}
-      </button>
+      </Button>
     );
   }
 
   return (
-    <fieldset className={styles.group}>
-      <legend className={styles.legend}>{T.legend}</legend>
-      <div className={styles.field}>
-        <label htmlFor={`${id}-title`} className={styles.label}>
+    <FieldSet className={GROUP}>
+      <FieldLegend className={LEGEND}>{T.legend}</FieldLegend>
+      <Field className={FIELD}>
+        <FieldLabel htmlFor={`${id}-title`} className={LABEL}>
           {T.title}
-        </label>
-        <input
+        </FieldLabel>
+        <Input
           id={`${id}-title`}
           type="text"
-          className={styles.input}
           value={title}
           autoComplete="off"
           autoFocus
           onChange={(event) => setTitle(event.target.value)}
         />
-      </div>
-      <div className={styles.field}>
-        <label htmlFor={`${id}-address`} className={styles.label}>
+      </Field>
+      <Field className={FIELD}>
+        <FieldLabel htmlFor={`${id}-address`} className={LABEL}>
           {T.address}
-        </label>
-        <input
+        </FieldLabel>
+        <Input
           id={`${id}-address`}
           type="text"
-          className={styles.input}
           value={slug}
           autoComplete="off"
           spellCheck={false}
           aria-describedby={`${id}-address-help`}
           onChange={(event) => setAddress(event.target.value)}
         />
-        <p id={`${id}-address-help`} className={styles.help}>
+        <p id={`${id}-address-help`} className={HELP}>
           {T.addressHelp(slug)}
         </p>
-      </div>
-      <div className={styles.field}>
-        <label htmlFor={`${id}-text`} className={styles.label}>
+      </Field>
+      <Field className={FIELD}>
+        <FieldLabel htmlFor={`${id}-text`} className={LABEL}>
           {T.text}
-        </label>
-        <textarea
+        </FieldLabel>
+        <Textarea
           id={`${id}-text`}
-          className={styles.input}
           rows={8}
           value={text}
           aria-describedby={`${id}-text-help`}
           onChange={(event) => setText(event.target.value)}
         />
-        <p id={`${id}-text-help`} className={styles.help}>
+        <p id={`${id}-text-help`} className={HELP}>
           {T.textHelp}
         </p>
-      </div>
-      <label className={styles.check}>
-        <input
-          type="checkbox"
-          checked={navbarLink}
-          onChange={(event) => setNavbarLink(event.target.checked)}
-        />
-        {T.navbarLink}
-      </label>
-      <label className={styles.check}>
-        <input
-          type="checkbox"
-          checked={footerLink}
-          onChange={(event) => setFooterLink(event.target.checked)}
-        />
-        {T.footerLink}
-      </label>
+      </Field>
+      <CheckField
+        label={T.navbarLink}
+        checked={navbarLink}
+        onChange={setNavbarLink}
+      />
+      <CheckField
+        label={T.footerLink}
+        checked={footerLink}
+        onChange={setFooterLink}
+      />
       {problem ? (
-        <p role="alert" className={styles.errorText}>
+        <Alert variant="destructive" role="alert">
           {T.refusal[problem]}
-        </p>
+        </Alert>
       ) : null}
-      <div className={styles.moves}>
-        <button type="button" className={styles.add} onClick={submit}>
+      <div className={BUTTONS}>
+        <Button
+          type="button"
+          variant="outline"
+          className={ACTION}
+          onClick={submit}
+        >
           {T.submit}
-        </button>
-        <button type="button" className={styles.add} onClick={close}>
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className={ACTION}
+          onClick={close}
+        >
           {T.cancel}
-        </button>
+        </Button>
       </div>
-    </fieldset>
+    </FieldSet>
   );
 }

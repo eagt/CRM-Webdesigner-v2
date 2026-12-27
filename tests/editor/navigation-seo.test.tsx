@@ -5,6 +5,7 @@ import { pageHead } from "@/renderer/head";
 import { readSectionCss } from "@/renderer/section-css";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { fixtureSpec } from "../renderer/helpers";
+import { chooseWithin, optionTexts } from "../helpers/shadcn";
 
 // P4.9: the navigation and search panels as a person uses them.
 
@@ -34,28 +35,25 @@ describe("navigation panel", () => {
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
 
-  it("offers pages of the site (and a web address) as targets, nothing else", () => {
+  it("offers pages of the site (and a web address) as targets, nothing else", async () => {
     shell();
     const select = within(nav()).getByRole("combobox", {
       name: "Navbar link 1 goes to",
-    }) as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual([
+    });
+    expect(await optionTexts(select)).toEqual([
       ...studio.pages.map((p) => p.title),
       "A web address",
     ]);
   });
 
-  it("changes a link's text and target, announces, and the draft follows", () => {
+  it("changes a link's text and target, announces, and the draft follows", async () => {
     shell();
     type(
       within(nav()).getByRole("textbox", { name: "Navbar link 1 text" }),
       "Welcome",
     );
     expect(srcdoc()).toContain("Welcome");
-    const select = within(nav()).getByRole("combobox", {
-      name: "Navbar link 1 goes to",
-    });
-    type(select, studio.pages[1].id);
+    await chooseWithin(nav(), "Navbar link 1 goes to", studio.pages[1].title);
     expect(status()).toContain(`now goes to ${studio.pages[1].title}`);
   });
 
@@ -74,16 +72,13 @@ describe("navigation panel", () => {
     expect(field.getAttribute("aria-invalid")).toBeNull();
   });
 
-  it("adds a page link (text defaults to the page title), then removes it", () => {
+  it("adds a page link (text defaults to the page title), then removes it", async () => {
     shell();
     const group = within(nav()).getByRole("group", { name: "Footer links" });
     const before = within(group).queryAllByRole("textbox", {
       name: /^Footer link \d+ text$/,
     }).length;
-    type(
-      within(group).getByRole("combobox", { name: "New footer link goes to" }),
-      studio.pages[1].id,
-    );
+    await chooseWithin(group, "New footer link goes to", studio.pages[1].title);
     fireEvent.click(
       within(group).getByRole("button", { name: "Add Link to Footer" }),
     );
@@ -99,13 +94,10 @@ describe("navigation panel", () => {
     expect(status()).toContain("removed from the footer");
   });
 
-  it("refuses a bad web address with an alert, and adds a good one", () => {
+  it("refuses a bad web address with an alert, and adds a good one", async () => {
     shell();
     const group = within(nav()).getByRole("group", { name: "Navbar links" });
-    type(
-      within(group).getByRole("combobox", { name: "New navbar link goes to" }),
-      "external",
-    );
+    await chooseWithin(group, "New navbar link goes to", "A web address");
     type(
       within(group).getByRole("textbox", { name: "New navbar link text" }),
       "Blog",

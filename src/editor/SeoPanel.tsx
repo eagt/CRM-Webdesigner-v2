@@ -15,7 +15,11 @@ import {
 } from "./seo-transforms";
 import { UI } from "./strings";
 import { FoldPanel } from "./FoldPanel";
-import styles from "./editor.module.css";
+import { Button } from "@/components/ui/button";
+import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
+import { CheckField } from "./EditorControls";
+import { ACTION, GROUP, HELP, LEGEND, UNAVAILABLE } from "./editor-ui";
 
 const T = UI.seo;
 
@@ -92,10 +96,10 @@ export function SeoPanel({
 
   return (
     <FoldPanel headingId={headingId} heading={T.heading}>
-      <p className={styles.help}>{T.help}</p>
+      <p className={HELP}>{T.help}</p>
 
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{T.siteGroup}</legend>
+      <FieldSet className={GROUP}>
+        <FieldLegend className={LEGEND}>{T.siteGroup}</FieldLegend>
         <CommitField
           label={T.titleTemplate}
           value={seo.titleTemplate}
@@ -135,12 +139,14 @@ export function SeoPanel({
           problems={[]}
           errorId={`${headingId}-og-error`}
         />
-      </fieldset>
+      </FieldSet>
 
       {page ? (
-        <fieldset className={styles.group}>
-          <legend className={styles.legend}>{T.pageGroup(page.title)}</legend>
-          <p className={styles.help}>{T.preview(shownTitle)}</p>
+        <FieldSet className={GROUP}>
+          <FieldLegend className={LEGEND}>
+            {T.pageGroup(page.title)}
+          </FieldLegend>
+          <p className={HELP}>{T.preview(shownTitle)}</p>
           <CommitField
             label={T.pageTitle}
             value={pageSeo?.title ?? ""}
@@ -191,24 +197,20 @@ export function SeoPanel({
             problems={[]}
             errorId={`${headingId}-page-og-error`}
           />
-          <label className={styles.check}>
-            <input
-              type="checkbox"
-              checked={pageSeo?.noIndex === true}
-              onChange={(event) =>
-                take(
-                  setPageSeo(spec, pageId, {
-                    noIndex: event.target.checked ? true : null,
-                  }),
-                  T.changed(T.noIndex),
-                )
-              }
-            />
-            <span>{T.noIndex}</span>
-          </label>
-          <button
+          <CheckField
+            label={T.noIndex}
+            checked={pageSeo?.noIndex === true}
+            onChange={(checked) =>
+              take(
+                setPageSeo(spec, pageId, { noIndex: checked ? true : null }),
+                T.changed(T.noIndex),
+              )
+            }
+          />
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={cn(ACTION, UNAVAILABLE)}
             aria-disabled={!pageSeo}
             onClick={() => {
               if (!pageSeo) {
@@ -219,8 +221,8 @@ export function SeoPanel({
             }}
           >
             {T.clear}
-          </button>
-        </fieldset>
+          </Button>
+        </FieldSet>
       ) : null}
     </FoldPanel>
   );

@@ -10,7 +10,12 @@ import {
 import { MAX_UPLOADED_FONT_BYTES } from "@/spec/uploaded-font";
 import { FoldPanel } from "./FoldPanel";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { CheckField, EditorSelect } from "./EditorControls";
+import { ACTION, FIELD, HELP, LABEL } from "./editor-ui";
 
 export type FontUpload = (request: {
   file: File;
@@ -101,63 +106,81 @@ export function FontUploadPanel({
   }
   return (
     <FoldPanel headingId={id} heading={T.heading}>
-      <p className={styles.help}>{T.help}</p>
-      <label htmlFor={`${id}-family`}>{T.family}</label>
-      <input
-        id={`${id}-family`}
-        className={styles.input}
-        value={family}
-        disabled={busy}
-        maxLength={64}
-        onChange={(e) => setFamily(e.target.value)}
-      />
-      <label htmlFor={`${id}-slot`}>{T.slot}</label>
-      <select
-        id={`${id}-slot`}
-        className={styles.select}
-        value={slot}
-        disabled={busy}
-        onChange={(e) => setSlot(e.target.value as "heading" | "body")}
-      >
-        <option value="heading">{T.headingSlot}</option>
-        <option value="body">{T.bodySlot}</option>
-      </select>
-      <label htmlFor={`${id}-file`}>{T.file}</label>
-      <input
-        id={`${id}-file`}
-        type="file"
-        className={styles.designMdFile}
-        disabled={busy}
-        accept=".woff2,font/woff2"
-        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-      />
-      <label htmlFor={`${id}-note`}>{T.note}</label>
-      <input
-        id={`${id}-note`}
-        className={styles.input}
-        value={note}
-        disabled={busy}
-        maxLength={1000}
-        onChange={(e) => setNote(e.target.value)}
-      />
-      <label className={styles.check}>
-        <input
-          type="checkbox"
-          checked={confirmed}
+      <p className={HELP}>{T.help}</p>
+      <Field className={FIELD}>
+        <FieldLabel htmlFor={`${id}-family`} className={LABEL}>
+          {T.family}
+        </FieldLabel>
+        <Input
+          id={`${id}-family`}
+          value={family}
           disabled={busy}
-          onChange={(e) => setConfirmed(e.target.checked)}
-        />{" "}
-        {T.confirm}
-      </label>
-      {error && <p role="alert">{T.error}</p>}
-      <button
+          maxLength={64}
+          onChange={(e) => setFamily(e.target.value)}
+        />
+      </Field>
+      <Field className={FIELD}>
+        <FieldLabel htmlFor={`${id}-slot`} className={LABEL}>
+          {T.slot}
+        </FieldLabel>
+        <EditorSelect
+          id={`${id}-slot`}
+          value={slot}
+          disabled={busy}
+          options={[
+            { value: "heading", label: T.headingSlot },
+            { value: "body", label: T.bodySlot },
+          ]}
+          onChange={(value) => setSlot(value as "heading" | "body")}
+        />
+      </Field>
+      <Field className={FIELD}>
+        <FieldLabel htmlFor={`${id}-file`} className={LABEL}>
+          {T.file}
+        </FieldLabel>
+        <Input
+          id={`${id}-file`}
+          type="file"
+          // A 44px touch target, as before (e2e/editor-shell).
+          className="h-11 file:h-9"
+          disabled={busy}
+          accept=".woff2,font/woff2"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+      </Field>
+      <Field className={FIELD}>
+        <FieldLabel htmlFor={`${id}-note`} className={LABEL}>
+          {T.note}
+        </FieldLabel>
+        <Input
+          id={`${id}-note`}
+          value={note}
+          disabled={busy}
+          maxLength={1000}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </Field>
+      <CheckField
+        label={T.confirm}
+        checked={confirmed}
+        className="min-h-11"
+        disabled={busy}
+        onChange={setConfirmed}
+      />
+      {error && (
+        <Alert variant="destructive" role="alert">
+          {T.error}
+        </Alert>
+      )}
+      <Button
         type="button"
-        className={styles.add}
+        variant="outline"
+        className={ACTION}
         disabled={busy || !upload}
         onClick={apply}
       >
         {T.apply}
-      </button>
+      </Button>
     </FoldPanel>
   );
 }

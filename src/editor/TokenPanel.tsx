@@ -44,7 +44,31 @@ import {
 } from "./token-warnings";
 import { UI } from "./strings";
 import { FoldPanel } from "./FoldPanel";
-import styles from "./editor.module.css";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  CheckField,
+  SelectField as EditorSelectField,
+  type SelectOption,
+} from "./EditorControls";
+import {
+  ACTION,
+  COLOUR_ROW,
+  FIELD,
+  GROUP,
+  HELP,
+  LABEL,
+  LEGEND,
+  SWATCH,
+  WARNING,
+} from "./editor-ui";
 
 export interface TokenPanelProps {
   spec: SiteSpec;
@@ -103,11 +127,11 @@ function ColourSet({
   const failing = new Set(warnings.map((warning) => warning.path)).size;
   const D = UI.tokens.dark;
   return (
-    <fieldset className={styles.group}>
-      <legend className={styles.legend}>
+    <FieldSet className={GROUP}>
+      <FieldLegend className={LEGEND}>
         {dark ? D.legend : UI.tokens.colours}
-      </legend>
-      {dark ? <p className={styles.help}>{D.help}</p> : null}
+      </FieldLegend>
+      {dark ? <p className={HELP}>{D.help}</p> : null}
       {COLOUR_KEYS.map((key) => {
         const plain = UI.tokens.colourNames[key];
         const name = dark ? D.name(plain) : plain;
@@ -131,9 +155,10 @@ function ColourSet({
             }
           >
             {suggestion ? (
-              <button
+              <Button
                 type="button"
-                className={styles.add}
+                variant="outline"
+                className={ACTION}
                 onClick={() =>
                   run(
                     setColor(spec, key, suggestion.hex, theme),
@@ -144,17 +169,18 @@ function ColourSet({
                 }
               >
                 {UI.tokens.useSuggestion(name, suggestion.hex)}
-              </button>
+              </Button>
             ) : null}
           </ColourField>
         );
       })}
-      <p className={styles.help}>{UI.tokens.warningCount(failing)}</p>
+      <p className={HELP}>{UI.tokens.warningCount(failing)}</p>
       {failing > 0 ? (
         <>
-          <button
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={ACTION}
             onClick={() => {
               const result = applyContrastFixes(spec, theme);
               if (!result.ok) {
@@ -166,15 +192,16 @@ function ColourSet({
             }}
           >
             {dark ? D.fixAll : UI.tokens.fixAll}
-          </button>
-          <p className={styles.help}>{UI.tokens.fixAllHelp}</p>
+          </Button>
+          <p className={HELP}>{UI.tokens.fixAllHelp}</p>
         </>
       ) : null}
       {dark ? (
         <>
-          <button
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={ACTION}
             onClick={() => {
               const result = addDarkTheme(spec);
               if (!result.ok) {
@@ -186,11 +213,12 @@ function ColourSet({
             }}
           >
             {D.remake}
-          </button>
-          <p className={styles.help}>{D.remakeHelp}</p>
-          <button
+          </Button>
+          <p className={HELP}>{D.remakeHelp}</p>
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={ACTION}
             onClick={() => {
               const result = removeDarkTheme(spec);
               if (!result.ok) return;
@@ -199,14 +227,15 @@ function ColourSet({
             }}
           >
             {D.remove}
-          </button>
-          <p className={styles.help}>{D.removeHelp}</p>
+          </Button>
+          <p className={HELP}>{D.removeHelp}</p>
         </>
       ) : (
         <>
-          <button
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={ACTION}
             onClick={() => {
               const result = applyPalette(spec, tokens.colors.primary);
               if (!result.ok) {
@@ -222,11 +251,11 @@ function ColourSet({
             }}
           >
             {UI.tokens.palette}
-          </button>
-          <p className={styles.help}>{UI.tokens.paletteHelp}</p>
+          </Button>
+          <p className={HELP}>{UI.tokens.paletteHelp}</p>
         </>
       )}
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -243,12 +272,13 @@ function DarkTheme(props: ColourSetProps) {
   const background = tokens.colors.background;
   const darkOnly =
     contrastRatio(background, "#ffffff") > contrastRatio(background, "#000000");
-  if (darkOnly) return <p className={styles.help}>{D.darkOnly}</p>;
+  if (darkOnly) return <p className={HELP}>{D.darkOnly}</p>;
   return (
-    <div className={styles.group}>
-      <button
+    <div className={GROUP}>
+      <Button
         type="button"
-        className={styles.add}
+        variant="outline"
+        className={ACTION}
         onClick={() => {
           const result = addDarkTheme(spec);
           if (!result.ok) return;
@@ -257,8 +287,8 @@ function DarkTheme(props: ColourSetProps) {
         }}
       >
         {D.add}
-      </button>
-      <p className={styles.help}>{D.addHelp}</p>
+      </Button>
+      <p className={HELP}>{D.addHelp}</p>
     </div>
   );
 }
@@ -306,8 +336,8 @@ export function TokenPanel({ spec, onSpec, announce }: TokenPanelProps) {
 
   return (
     <FoldPanel headingId={headingId} heading={UI.tokens.heading}>
-      <p className={styles.help}>{UI.tokens.help}</p>
-      <p className={styles.help}>{UI.tokens.template(templateName)}</p>
+      <p className={HELP}>{UI.tokens.help}</p>
+      <p className={HELP}>{UI.tokens.template(templateName)}</p>
 
       <ColourSet
         spec={spec}
@@ -318,9 +348,9 @@ export function TokenPanel({ spec, onSpec, announce }: TokenPanelProps) {
       />
       <DarkTheme spec={spec} run={run} announce={announce} onSpec={onSpec} />
 
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{UI.tokens.fonts}</legend>
-        <p className={styles.help}>{UI.tokens.fontsHelp}</p>
+      <FieldSet className={GROUP}>
+        <FieldLegend className={LEGEND}>{UI.tokens.fonts}</FieldLegend>
+        <p className={HELP}>{UI.tokens.fontsHelp}</p>
         <SelectField
           label={UI.tokens.pairing}
           value={pairingId}
@@ -369,10 +399,10 @@ export function TokenPanel({ spec, onSpec, announce }: TokenPanelProps) {
             }
           />
         ))}
-      </fieldset>
+      </FieldSet>
 
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{UI.tokens.type}</legend>
+      <FieldSet className={GROUP}>
+        <FieldLegend className={LEGEND}>{UI.tokens.type}</FieldLegend>
         <SelectField
           label={UI.tokens.ratio}
           value={String(tokens.typeScale.ratio)}
@@ -412,22 +442,23 @@ export function TokenPanel({ spec, onSpec, announce }: TokenPanelProps) {
         />
         {large ? (
           <>
-            <p id="token-large-fixed" className={styles.tokenWarning}>
+            <p id="token-large-fixed" className={WARNING}>
               {UI.tokens.largeFixed(large.px)}
             </p>
-            <button
+            <Button
               type="button"
-              className={styles.add}
+              variant="outline"
+              className={ACTION}
               onClick={() => run(setFluid(spec, true), UI.tokens.fluid, "on")}
             >
               {UI.tokens.makeFluid}
-            </button>
+            </Button>
           </>
         ) : null}
-      </fieldset>
+      </FieldSet>
 
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{UI.tokens.shape}</legend>
+      <FieldSet className={GROUP}>
+        <FieldLegend className={LEGEND}>{UI.tokens.shape}</FieldLegend>
         <SelectField
           label={UI.tokens.radius}
           value={tokens.radius}
@@ -496,15 +527,12 @@ export function TokenPanel({ spec, onSpec, announce }: TokenPanelProps) {
             )
           }
         />
-      </fieldset>
+      </FieldSet>
     </FoldPanel>
   );
 }
 
-interface Option {
-  value: string;
-  label: string;
-}
+type Option = SelectOption;
 
 function SelectField({
   label,
@@ -519,26 +547,14 @@ function SelectField({
   onChange: (value: string) => void;
   describedBy?: string;
 }) {
-  const id = useId();
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
-        {label}
-      </label>
-      <select
-        id={id}
-        className={styles.select}
-        value={value}
-        aria-describedby={describedBy}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </div>
+    <EditorSelectField
+      label={label}
+      value={value}
+      options={options}
+      describedBy={describedBy}
+      onChange={onChange}
+    />
   );
 }
 
@@ -581,18 +597,13 @@ function FluidCheck({
   describedBy?: string;
   onChange: (fluid: boolean) => void;
 }) {
-  const id = useId();
   return (
-    <div className={styles.check}>
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        aria-describedby={describedBy}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <label htmlFor={id}>{UI.tokens.fluid}</label>
-    </div>
+    <CheckField
+      label={UI.tokens.fluid}
+      checked={checked}
+      describedBy={describedBy}
+      onChange={onChange}
+    />
   );
 }
 
@@ -629,22 +640,21 @@ function ColourField({
   const hasMessages = invalid || warnings.length > 0;
 
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
+    <Field className={FIELD}>
+      <FieldLabel htmlFor={id} className={LABEL}>
         {name}
-      </label>
-      <div className={styles.tokenColorRow}>
+      </FieldLabel>
+      <div className={COLOUR_ROW}>
         <input
           type="color"
-          className={styles.tokenSwatch}
+          className={SWATCH}
           aria-label={UI.tokens.pick(name)}
           value={HEX.test(value) ? value : "#000000"}
           onChange={(event) => onChange(event.target.value)}
         />
-        <input
+        <Input
           id={id}
           type="text"
-          className={styles.input}
           value={text}
           spellCheck={false}
           autoComplete="off"
@@ -658,18 +668,20 @@ function ColourField({
         />
       </div>
       {hasMessages ? (
-        <div id={messagesId}>
+        <div id={messagesId} className="grid gap-1">
           {invalid ? (
-            <p className={styles.errorText}>{UI.tokens.badHex}</p>
+            <FieldError role={undefined} className="font-bold">
+              {UI.tokens.badHex}
+            </FieldError>
           ) : null}
           {warnings.map((message) => (
-            <p key={message} className={styles.tokenWarning}>
+            <p key={message} className={WARNING}>
               {message}
             </p>
           ))}
         </div>
       ) : null}
       {children}
-    </div>
+    </Field>
   );
 }

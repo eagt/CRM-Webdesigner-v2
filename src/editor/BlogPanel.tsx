@@ -26,7 +26,28 @@ import { FoldPanel } from "./FoldPanel";
 import { MediaField } from "./MediaField";
 import { itemName, type MediaEnv } from "./media-types";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { EditorSelect, SelectField } from "./EditorControls";
+import {
+  ACTION,
+  FIELD,
+  GROUP,
+  HELP,
+  LABEL,
+  LEGEND,
+  LIST,
+  ROW_BUTTON,
+  ROW_META,
+} from "./editor-ui";
 
 const T = UI.blog;
 
@@ -90,31 +111,40 @@ export function BlogPanel({
 
   return (
     <FoldPanel headingId={headingId} heading={T.heading}>
-      <p className={styles.help}>{T.help}</p>
+      <p className={HELP}>{T.help}</p>
       {posts.length === 0 ? (
-        <p className={styles.empty}>{T.empty}</p>
+        <p className={HELP}>{T.empty}</p>
       ) : (
-        <ol className={styles.list} aria-label={T.listLabel}>
+        <ol className={LIST} aria-label={T.listLabel}>
           {posts.map((post) => (
             <li key={post.id}>
-              <button
+              <Button
                 type="button"
-                className={styles.item}
+                variant="outline"
+                className={ROW_BUTTON}
                 aria-current={post.id === openId ? "true" : undefined}
                 onClick={() => setOpenId(post.id)}
               >
-                <span className={styles.itemTitle}>{post.title}</span>
-                <span className={styles.itemMeta}>
+                <span className="font-bold [overflow-wrap:anywhere]">
+                  {post.title}
+                </span>
+                <span data-meta className={ROW_META}>
                   {T.rowDetails(T.statusWord[post.status], post.date)}
                 </span>
-              </button>
+              </Button>
             </li>
           ))}
         </ol>
       )}
-      <button type="button" ref={newRef} className={styles.add} onClick={add}>
+      <Button
+        type="button"
+        ref={newRef}
+        variant="outline"
+        className={ACTION}
+        onClick={add}
+      >
         {T.newPost}
-      </button>
+      </Button>
 
       {open ? (
         <PostForm
@@ -169,7 +199,6 @@ function PostForm({
 }) {
   const categoryId = useId();
   const pictureSaid = useRef<string | null>(null);
-  const statusId = useId();
   const id = post.id;
 
   /** One field's edit: `null` when the draft took it, else the problem in words. */
@@ -199,9 +228,9 @@ function PostForm({
   const categories = spec.blog.settings.categories;
 
   return (
-    <fieldset className={styles.group}>
-      <legend className={styles.legend}>{T.postGroup(post.title)}</legend>
-      <p className={styles.help}>{T.inPreview}</p>
+    <FieldSet className={GROUP}>
+      <FieldLegend className={LEGEND}>{T.postGroup(post.title)}</FieldLegend>
+      <p className={HELP}>{T.inPreview}</p>
       <CommitField
         label={T.title}
         value={post.title}
@@ -229,38 +258,33 @@ function PostForm({
         onCommit={(text) => commit("author", { author: text })}
         onDone={done(T.author)}
       />
-      <div className={styles.field}>
-        <label htmlFor={categoryId} className={styles.label}>
+      <Field className={FIELD}>
+        <FieldLabel htmlFor={categoryId} className={LABEL}>
           {T.category}
-        </label>
-        <select
+        </FieldLabel>
+        <EditorSelect
           id={categoryId}
-          className={styles.select}
           value={post.category ?? ""}
-          aria-describedby={
+          options={[
+            { value: "", label: T.noCategory },
+            ...categories.map((name) => ({ value: name, label: name })),
+          ]}
+          describedBy={
             categories.length === 0 ? `${categoryId}-help` : undefined
           }
-          onChange={(event) => {
-            const value = event.target.value;
+          onChange={(value) => {
             const problem = commit("category", {
               category: value === "" ? null : value,
             });
             announce(problem ?? T.changed(T.category));
           }}
-        >
-          <option value="">{T.noCategory}</option>
-          {categories.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+        />
         {categories.length === 0 ? (
-          <p id={`${categoryId}-help`} className={styles.help}>
+          <p id={`${categoryId}-help`} className={HELP}>
             {T.noCategories}
           </p>
         ) : null}
-      </div>
+      </Field>
       <CommitField
         label={T.tags}
         value={joinTags(post.tags)}
@@ -336,39 +360,35 @@ function PostForm({
         problems={[]}
         errorId={`${errorPrefix}-picture-error`}
       />
-      <p className={styles.help}>{T.pictureHelp}</p>
-      <div className={styles.field}>
-        <label htmlFor={statusId} className={styles.label}>
-          {T.status}
-        </label>
-        <select
-          id={statusId}
-          className={styles.select}
-          value={post.status}
-          onChange={(event) => {
-            const status = event.target.value as BlogPost["status"];
-            const result = updatePost(spec, id, { status });
-            if (result.ok) {
-              onSpec(result.spec);
-              announce(
-                status === "published"
-                  ? T.published(post.title)
-                  : T.drafted(post.title),
-              );
-            } else if (result.reason === "invalid") {
-              // Publishing can give the post a page at a taken address.
-              announce(Object.values(result.problems)[0] ?? UI.form.required);
-            }
-          }}
-        >
-          <option value="draft">{T.statusWord.draft}</option>
-          <option value="published">{T.statusWord.published}</option>
-        </select>
-      </div>
+      <p className={HELP}>{T.pictureHelp}</p>
+      <SelectField
+        label={T.status}
+        value={post.status}
+        options={[
+          { value: "draft", label: T.statusWord.draft },
+          { value: "published", label: T.statusWord.published },
+        ]}
+        onChange={(value) => {
+          const status = value as BlogPost["status"];
+          const result = updatePost(spec, id, { status });
+          if (result.ok) {
+            onSpec(result.spec);
+            announce(
+              status === "published"
+                ? T.published(post.title)
+                : T.drafted(post.title),
+            );
+          } else if (result.reason === "invalid") {
+            // Publishing can give the post a page at a taken address.
+            announce(Object.values(result.problems)[0] ?? UI.form.required);
+          }
+        }}
+      />
       {canRemove ? (
-        <button
+        <Button
           type="button"
-          className={styles.add}
+          variant="outline"
+          className={ACTION}
           onClick={() => {
             const result = removePost(spec, id);
             if (!result.ok) return;
@@ -378,14 +398,19 @@ function PostForm({
           }}
         >
           {T.remove}
-        </button>
+        </Button>
       ) : (
-        <p className={styles.help}>{T.noRemove}</p>
+        <p className={HELP}>{T.noRemove}</p>
       )}
-      <button type="button" className={styles.add} onClick={onClose}>
+      <Button
+        type="button"
+        variant="outline"
+        className={ACTION}
+        onClick={onClose}
+      >
         {T.closePost}
-      </button>
-    </fieldset>
+      </Button>
+    </FieldSet>
   );
 }
 
@@ -416,8 +441,8 @@ function BlogSettings({
   };
 
   return (
-    <fieldset className={styles.group}>
-      <legend className={styles.legend}>{T.settings}</legend>
+    <FieldSet className={GROUP}>
+      <FieldLegend className={LEGEND}>{T.settings}</FieldLegend>
       <CommitField
         label={T.perPage}
         type="number"
@@ -433,17 +458,18 @@ function BlogSettings({
         }}
         onDone={() => announce(T.changed(T.perPage))}
       />
-      <p className={styles.label}>{T.categories}</p>
+      <FieldTitle className={LABEL}>{T.categories}</FieldTitle>
       {categories.length === 0 ? (
-        <p className={styles.empty}>{T.noCategoriesYet}</p>
+        <p className={HELP}>{T.noCategoriesYet}</p>
       ) : (
-        <ul className={styles.galleryItems} aria-label={T.categories}>
+        <ul className={cn(LIST, "gap-3")} aria-label={T.categories}>
           {categories.map((category) => (
-            <li key={category} className={styles.row}>
-              <span>{category}</span>
-              <button
+            <li key={category} className="grid justify-items-start gap-1">
+              <span className="[overflow-wrap:anywhere]">{category}</span>
+              <Button
                 type="button"
-                className={styles.move}
+                variant="outline"
+                className={ACTION}
                 aria-label={`${T.removeCategory}: ${category}`}
                 onClick={() => {
                   const result = removeCategory(spec, category);
@@ -456,18 +482,17 @@ function BlogSettings({
                 }}
               >
                 {T.removeCategory}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
       )}
-      <div className={styles.field}>
-        <label htmlFor={newId} className={styles.label}>
+      <Field className={FIELD}>
+        <FieldLabel htmlFor={newId} className={LABEL}>
           {T.newCategory}
-        </label>
-        <input
+        </FieldLabel>
+        <Input
           id={newId}
-          className={styles.input}
           value={name}
           autoComplete="off"
           onChange={(event) => setName(event.target.value)}
@@ -478,10 +503,10 @@ function BlogSettings({
             }
           }}
         />
-      </div>
-      <button type="button" className={styles.add} onClick={add}>
+      </Field>
+      <Button type="button" variant="outline" className={ACTION} onClick={add}>
         {T.addCategory}
-      </button>
-    </fieldset>
+      </Button>
+    </FieldSet>
   );
 }

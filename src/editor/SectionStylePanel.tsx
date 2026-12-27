@@ -13,7 +13,26 @@ import {
 } from "@/spec";
 import type { SectionStylePatch } from "./transforms";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { SelectField } from "./EditorControls";
+import {
+  ACTION,
+  COLOUR_ROW,
+  FIELD,
+  GROUP,
+  HELP,
+  LABEL,
+  LEGEND,
+  SWATCH,
+} from "./editor-ui";
 
 const T = UI.sectionStyle;
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -84,9 +103,9 @@ export function SectionStylePanel({
   };
 
   return (
-    <fieldset className={styles.group}>
-      <legend className={styles.legend}>{T.legend}</legend>
-      <p className={styles.help}>{T.help(sectionLabel)}</p>
+    <FieldSet className={GROUP}>
+      <FieldLegend className={LEGEND}>{T.legend}</FieldLegend>
+      <p className={HELP}>{T.help(sectionLabel)}</p>
 
       {COLOURS.map(({ key, name, site }) => (
         <ColourPart
@@ -142,24 +161,30 @@ export function SectionStylePanel({
       />
 
       {/* A live region, but not role="status": the editor's own announcements are the page's one status. */}
-      <div aria-live="polite" className={styles.help}>
-        {textHard ? <p>{T.textHard}</p> : null}
-        {buttonHard ? <p>{T.buttonHard}</p> : null}
+      <div aria-live="polite" className={HELP}>
+        {textHard ? <p className="m-0">{T.textHard}</p> : null}
+        {buttonHard ? <p className="m-0">{T.buttonHard}</p> : null}
       </div>
       {hard.length > 0 ? (
         <>
-          <button type="button" className={styles.add} onClick={fix}>
+          <Button
+            type="button"
+            variant="outline"
+            className={ACTION}
+            onClick={fix}
+          >
             {T.fix}
-          </button>
-          <p className={styles.help}>{T.fixHelp}</p>
+          </Button>
+          <p className={HELP}>{T.fixHelp}</p>
         </>
       ) : null}
 
       {hasStyle ? (
         <>
-          <button
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={ACTION}
             onClick={() =>
               onStyle({
                 backgroundColor: undefined,
@@ -173,11 +198,11 @@ export function SectionStylePanel({
             }
           >
             {T.reset}
-          </button>
-          <p className={styles.help}>{T.resetHelp}</p>
+          </Button>
+          <p className={HELP}>{T.resetHelp}</p>
         </>
       ) : null}
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -212,26 +237,25 @@ export function ColourPart({
   }
   const invalid = text !== "" && !HEX.test(text);
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
+    <Field className={FIELD}>
+      <FieldLabel htmlFor={id} className={LABEL}>
         {name}
-      </label>
-      <div className={styles.tokenColorRow}>
+      </FieldLabel>
+      <div className={COLOUR_ROW}>
         {/* A real label (hidden), so every field of the panel has one. */}
-        <label htmlFor={pickerId} className={styles.visuallyHidden}>
+        <label htmlFor={pickerId} className="sr-only">
           {T.pick(name)}
         </label>
         <input
           id={pickerId}
           type="color"
-          className={styles.tokenSwatch}
+          className={SWATCH}
           value={HEX.test(value) ? value : siteValue}
           onChange={(event) => onChange(event.target.value.toLowerCase())}
         />
-        <input
+        <Input
           id={id}
           type="text"
-          className={styles.input}
           value={text}
           placeholder={placeholder ?? `${siteValue} ${T.siteColour}`}
           spellCheck={false}
@@ -246,21 +270,19 @@ export function ColourPart({
           }}
         />
       </div>
-      {invalid ? (
-        <p id={messageId} role="alert" className={styles.problems}>
-          {T.badHex}
-        </p>
-      ) : null}
+      {/* Said at once: no other voice tells of a colour that is not valid. */}
+      {invalid ? <FieldError id={messageId}>{T.badHex}</FieldError> : null}
       {value ? (
-        <button
+        <Button
           type="button"
-          className={styles.add}
+          variant="outline"
+          className={ACTION}
           onClick={() => onChange(undefined)}
         >
           {clearLabel ?? T.useSite}
-        </button>
+        </Button>
       ) : null}
-    </div>
+    </Field>
   );
 }
 
@@ -277,29 +299,19 @@ export function FontPart({
   value: string;
   onChange: (family: string) => void;
 }) {
-  const id = useId();
   const listed = CURATED_FONTS.filter(
     (font) => role === undefined || font.roles.includes(role),
   );
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
-        {label}
-      </label>
-      <select
-        id={id}
-        className={styles.select}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">{T.siteFont}</option>
-        {listed.map((font) => (
-          <option key={font.family} value={font.family}>
-            {font.family}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField
+      label={label}
+      value={value}
+      options={[
+        { value: "", label: T.siteFont },
+        ...listed.map((font) => ({ value: font.family, label: font.family })),
+      ]}
+      onChange={onChange}
+    />
   );
 }
 
@@ -315,25 +327,15 @@ export function SizePart({
   value: string;
   onChange: (step: string) => void;
 }) {
-  const id = useId();
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
-        {label}
-      </label>
-      <select
-        id={id}
-        className={styles.select}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">{T.siteSize}</option>
-        {steps.map((step) => (
-          <option key={step} value={step}>
-            {step}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField
+      label={label}
+      value={value}
+      options={[
+        { value: "", label: T.siteSize },
+        ...steps.map((step) => ({ value: step, label: step })),
+      ]}
+      onChange={onChange}
+    />
   );
 }

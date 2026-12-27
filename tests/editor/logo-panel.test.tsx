@@ -12,6 +12,7 @@ import { EditorShell } from "@/editor/EditorShell";
 import { readSectionCss } from "@/renderer/section-css";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { fixtureSpec } from "../renderer/helpers";
+import { choose, isChecked } from "../helpers/shadcn";
 
 // P3.19: the Logo panel in the editor, as a person uses it.
 
@@ -58,15 +59,13 @@ describe("logo panel", () => {
     expect(srcdoc()).toContain('<img class="site-header__logo');
   });
 
-  it("sets the background colour and size, and the preview follows", () => {
+  it("sets the background colour and size, and the preview follows", async () => {
     shell();
     chooseLogo();
     fireEvent.change(within(panel()).getByLabelText("Logo background colour"), {
       target: { value: "#ffcc00" },
     });
-    fireEvent.change(within(panel()).getByLabelText("Logo size"), {
-      target: { value: "lg" },
-    });
+    await choose("Logo size", "Large");
     const html = srcdoc();
     expect(html).toContain("--logo-background:#ffcc00");
     expect(html).toContain("site-header__logo--lg");
@@ -113,8 +112,8 @@ describe("logo panel", () => {
     chooseLogo();
     const box = within(panel()).getByRole("checkbox", {
       name: "Show a small logo in the footer",
-    }) as HTMLInputElement;
-    expect(box.checked).toBe(false);
+    });
+    expect(isChecked(box)).toBe(false);
   });
 
   it("puts the same logo in the footer when ticked, and takes it out when cleared", () => {
@@ -123,9 +122,9 @@ describe("logo panel", () => {
     const box = () =>
       within(panel()).getByRole("checkbox", {
         name: "Show a small logo in the footer",
-      }) as HTMLInputElement;
+      });
     fireEvent.click(box());
-    expect(box().checked).toBe(true);
+    expect(isChecked(box())).toBe(true);
     expect(status()).toBe("The logo now shows in the footer.");
     // The footer's logo is now the header's logo (the first library image the picker offers).
     const chosen = studio.mediaLibrary.find((m) => m.kind === "image")!;

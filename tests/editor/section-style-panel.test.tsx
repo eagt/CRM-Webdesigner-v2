@@ -4,6 +4,7 @@ import { SectionStylePanel } from "@/editor/SectionStylePanel";
 import { CURATED_FONTS, type SectionStyle } from "@/spec";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { fixtureSpec } from "../renderer/helpers";
+import { chooseOn, optionTexts } from "../helpers/shadcn";
 
 // P3.16: the box in a section's panel that changes that section's own look.
 
@@ -28,6 +29,7 @@ function setup(
 const box = () => screen.getByRole("group", { name: /Style of this section/ });
 const colour = (name: string) =>
   within(box()).getByRole("textbox", { name }) as HTMLInputElement;
+const select = (name: string) => within(box()).getByRole("combobox", { name });
 const type = (name: string, value: string) =>
   fireEvent.change(colour(name), { target: { value } });
 
@@ -44,9 +46,7 @@ describe("SectionStylePanel", () => {
       "Heading size",
       "Text size",
     ]) {
-      const select = within(box()).getByLabelText(name) as HTMLSelectElement;
-      expect(select.value).toBe("");
-      expect(select.options[0]?.textContent).toMatch(/^Site /);
+      expect(select(name).textContent).toMatch(/^Site /);
     }
     expect(
       within(box()).queryByRole("button", { name: "Reset to Site Style" }),
@@ -60,12 +60,8 @@ describe("SectionStylePanel", () => {
       headingFont: { family: "Lora", source: "google" },
     });
     expect(colour("Text colour").value).toBe("#112233");
-    expect(
-      (within(box()).getByLabelText("Heading size") as HTMLSelectElement).value,
-    ).toBe("3xl");
-    expect(
-      (within(box()).getByLabelText("Heading font") as HTMLSelectElement).value,
-    ).toBe("Lora");
+    expect(select("Heading size").textContent).toBe("3xl");
+    expect(select("Heading font").textContent).toBe("Lora");
     expect(
       within(box()).getByRole("button", { name: "Reset to Site Style" }),
     ).toBeTruthy();
@@ -106,62 +102,61 @@ describe("SectionStylePanel", () => {
     expect(onStyle).toHaveBeenCalledWith({ textColor: undefined });
   });
 
-  it("offers only the curated fonts, and sends the choice as a listed Google font", () => {
-    const { onStyle } = setup();
-    const select = within(box()).getByLabelText(
-      "Heading font",
-    ) as HTMLSelectElement;
-    const offered = [...select.options].map((o) => o.value).filter(Boolean);
+  it("offers only the curated fonts, and sends the choice as a listed Google font", async () => {
+    const { onStyle, unmount } = setup();
+    const heading = select("Heading font");
+    const offered = (await optionTexts(heading)).filter(
+      (text) => text !== "Site font",
+    );
     // Only fonts that suit a heading are offered for headings (and text for text).
     expect(offered.sort()).toEqual(
       CURATED_FONTS.filter((f) => f.roles.includes("heading"))
         .map((f) => f.family)
         .sort(),
     );
-    const text = within(box()).getByLabelText("Text font") as HTMLSelectElement;
     expect(
-      [...text.options]
-        .map((o) => o.value)
-        .filter(Boolean)
+      (await optionTexts(select("Text font")))
+        .filter((text) => text !== "Site font")
         .sort(),
     ).toEqual(
       CURATED_FONTS.filter((f) => f.roles.includes("body"))
         .map((f) => f.family)
         .sort(),
     );
-    fireEvent.change(select, { target: { value: "Lora" } });
+    await chooseOn(heading, "Lora");
     expect(onStyle).toHaveBeenCalledWith({
       headingFont: { family: "Lora", source: "google" },
     });
-    fireEvent.change(select, { target: { value: "" } });
-    expect(onStyle).toHaveBeenLastCalledWith({ headingFont: undefined });
+    unmount();
+    const own = setup({ headingFont: { family: "Lora", source: "google" } });
+    await chooseOn(select("Heading font"), "Site font");
+    expect(own.onStyle).toHaveBeenLastCalledWith({ headingFont: undefined });
   });
 
-  it("offers the steps of the type scale, and sends the chosen one", () => {
-    const { onStyle } = setup();
-    const heading = within(box()).getByLabelText(
-      "Heading size",
-    ) as HTMLSelectElement;
-    expect([...heading.options].map((o) => o.value)).toEqual([
-      "",
+  it("offers the steps of the type scale, and sends the chosen one", async () => {
+    const { onStyle, unmount } = setup();
+    const heading = select("Heading size");
+    expect(await optionTexts(heading)).toEqual([
+      "Site size",
       "lg",
       "xl",
       "2xl",
       "3xl",
       "4xl",
     ]);
-    fireEvent.change(heading, { target: { value: "4xl" } });
+    await chooseOn(heading, "4xl");
     expect(onStyle).toHaveBeenCalledWith({ headingSize: "4xl" });
-    const text = within(box()).getByLabelText("Text size") as HTMLSelectElement;
-    expect([...text.options].map((o) => o.value)).toEqual([
-      "",
+    expect(await optionTexts(select("Text size"))).toEqual([
+      "Site size",
       "sm",
       "base",
       "lg",
       "xl",
     ]);
-    fireEvent.change(text, { target: { value: "" } });
-    expect(onStyle).toHaveBeenLastCalledWith({ bodySize: undefined });
+    unmount();
+    const own = setup({ bodySize: "lg" });
+    await chooseOn(select("Text size"), "Site size");
+    expect(own.onStyle).toHaveBeenLastCalledWith({ bodySize: undefined });
   });
 
   it("takes every part away with Reset to Site Style", () => {

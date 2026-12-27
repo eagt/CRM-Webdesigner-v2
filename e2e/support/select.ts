@@ -17,6 +17,23 @@ export async function chooseOption(
 }
 
 /**
+ * Like `chooseOption`, for a Select found inside `scope` when its label is not
+ * unique on the page (UI4.7c: "Heading font" is in the Design panel and in a
+ * section's style box). The options are in a popup on the page.
+ */
+export async function chooseOptionIn(
+  page: Page,
+  scope: Pick<Page, "getByRole">,
+  label: string | RegExp,
+  option: string,
+) {
+  const combobox = scope.getByRole("combobox", { name: label });
+  await combobox.click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(combobox).toHaveText(option);
+}
+
+/**
  * Choose a shadcn Select option by its position (0 is the first), for a list
  * whose labels depend on the site (UI4.6: the comment box's sections). The
  * combobox is looked up in `scope`; the options are in a popup on the page.
