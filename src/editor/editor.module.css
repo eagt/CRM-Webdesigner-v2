@@ -202,8 +202,8 @@
 }
 
 /* The preview size buttons (and the theme toggle) stay in view while the page
-   scrolls, just below the sticky account header (--crm-header-height), so the
-   header never covers them. A solid background, so the preview scrolls under. */
+   scrolls, just below the account bar (--crm-header-height, 0 when the host has none),
+   so the bar never covers them. A solid background, so the preview scrolls under. */
 .previewTools {
   display: flex;
   flex-wrap: wrap;
@@ -253,8 +253,7 @@
   .saveArea,
   .commentsStrip,
   .siteLinks,
-  .newerNotice,
-  .draftPrompt {
+  .span {
     grid-column: 1 / -1;
   }
 
@@ -277,7 +276,7 @@
   }
 
   /* Each side column scrolls by itself, so the preview stays in view. A host
-     with a sticky header sets --crm-header-height, and the columns sit below it. */
+     with a sticky bar sets --crm-header-height, and the columns sit below it. */
   .sidebar,
   .panels {
     max-height: calc(
@@ -995,12 +994,7 @@
 
 /* The comments strip: the open comments of the review, handled in the editor. */
 .commentsStrip {
-  display: grid;
-  gap: var(--crm-space-3);
-  padding: var(--crm-space-3);
-  border: 2px solid var(--crm-color-primary);
-  border-radius: var(--crm-radius);
-  background: var(--crm-color-surface);
+  min-width: 0;
 }
 
 .commentsHead {

@@ -5,9 +5,13 @@ import { diffSpecs } from "@/spec";
 import { describeDiff } from "./diff-words";
 import type { HistoryHost, ListOutcome } from "./save-types";
 import type { HistoryEntry } from "@/crm/version-history";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { BUTTONS, HELP, NOTICE, STATUS, UNAVAILABLE } from "./editor-ui";
 import { UI } from "./strings";
 import { FoldPanel } from "./FoldPanel";
-import styles from "./editor.module.css";
 
 const H = UI.history;
 
@@ -138,7 +142,7 @@ export function VersionHistoryPanel({
   if (!host) {
     return (
       <FoldPanel headingId={`${ids}-h`} heading={H.heading}>
-        <p className={styles.help}>{H.unavailable}</p>
+        <p className={HELP}>{H.unavailable}</p>
       </FoldPanel>
     );
   }
@@ -209,20 +213,23 @@ export function VersionHistoryPanel({
           {" "}
           {H.heading}
           {currentVersion !== null ? (
-            <span className={styles.historyVersion}>
+            <Badge
+              variant="outline"
+              className="ms-3 border-[var(--crm-color-success)] bg-[var(--crm-color-success-bg)] text-[var(--crm-color-success)]"
+            >
               Version {currentVersion}
-            </span>
+            </Badge>
           ) : null}
         </>
       }
       headingRef={headingRef}
       headingTabIndex={-1}
     >
-      <p className={styles.help}>{H.help}</p>
-      <div className={styles.saveButtons}>
-        <button
+      <p className={HELP}>{H.help}</p>
+      <div className={BUTTONS}>
+        <Button
           type="button"
-          className={styles.saveButton}
+          variant="outline"
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => {
@@ -236,106 +243,120 @@ export function VersionHistoryPanel({
           }}
         >
           {open ? H.hide : H.show}
-        </button>
+        </Button>
         {showCleanStatus ? (
-          <span className={styles.historyCleanStatus}>No unsaved changes.</span>
+          <span className="ms-3 self-center font-semibold text-muted-foreground">
+            No unsaved changes.
+          </span>
         ) : null}
       </div>
       <div id={listId}>
         {open ? (
           <>
             {loading && entries.length === 0 ? (
-              <p className={styles.help}>{H.loading}</p>
+              <p className={HELP}>{H.loading}</p>
             ) : null}
-            {problem ? (
-              <p role="alert" className={styles.errorText}>
-                {problem}
-              </p>
-            ) : null}
-            {canRestore ? null : (
-              <p className={styles.help}>{UI.rights.noRestore}</p>
-            )}
-            <ol aria-label={H.listLabel} className={styles.versionList}>
+            {problem ? <Alert variant="destructive">{problem}</Alert> : null}
+            {canRestore ? null : <p className={HELP}>{UI.rights.noRestore}</p>}
+            <ol
+              aria-label={H.listLabel}
+              className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0"
+            >
               {entries.map((entry) => (
-                <li key={entry.version} className={styles.versionRow}>
-                  <p className={styles.versionTitle}>
-                    {H.entry(entry.version, when(entry.createdAt))}
-                    {entry.version === currentVersion ? ` (${H.current})` : ""}
-                  </p>
-                  <p className={styles.versionSummary}>{entry.summary}</p>
-                  <div className={styles.saveButtons}>
-                    <button
-                      type="button"
-                      className={styles.saveButton}
-                      aria-pressed={shown?.version === entry.version}
-                      onClick={() => void showChanges(entry.version)}
-                    >
-                      {H.showChanges(entry.version)}
-                    </button>
-                    {canRestore && entry.version !== currentVersion ? (
-                      <button
+                <li key={entry.version} className="min-w-0">
+                  <Card
+                    size="sm"
+                    className="gap-1 px-3 [overflow-wrap:anywhere]"
+                  >
+                    <p className={STATUS}>
+                      {H.entry(entry.version, when(entry.createdAt))}
+                      {entry.version === currentVersion
+                        ? ` (${H.current})`
+                        : ""}
+                    </p>
+                    <p className="m-0">{entry.summary}</p>
+                    <div className={BUTTONS}>
+                      <Button
                         type="button"
-                        className={styles.saveButton}
-                        data-restore={entry.version}
-                        onClick={() => {
-                          setConfirming(entry.version);
-                          // Moves focus to the question, so it is read before the choice.
-                          requestAnimationFrame(() =>
-                            confirmRef.current?.focus(),
-                          );
-                        }}
+                        variant="outline"
+                        className="aria-pressed:bg-muted aria-pressed:inset-ring-2 aria-pressed:inset-ring-primary"
+                        aria-pressed={shown?.version === entry.version}
+                        onClick={() => void showChanges(entry.version)}
                       >
-                        {H.restore(entry.version)}
-                      </button>
-                    ) : null}
-                  </div>
-                  {confirming === entry.version ? (
-                    <div
-                      role="group"
-                      aria-labelledby={`${ids}-c`}
-                      className={styles.draftPrompt}
-                    >
-                      <h3
-                        id={`${ids}-c`}
-                        ref={confirmRef}
-                        tabIndex={-1}
-                        className={styles.saveStatus}
-                      >
-                        {H.confirmHeading(entry.version)}
-                      </h3>
-                      <p>{H.confirmText(entry.version, next)}</p>
-                      {hasUnsaved ? <p>{H.confirmUnsaved}</p> : null}
-                      <div className={styles.saveButtons}>
-                        <button
+                        {H.showChanges(entry.version)}
+                      </Button>
+                      {canRestore && entry.version !== currentVersion ? (
+                        <Button
                           type="button"
-                          className={styles.saveButton}
-                          aria-disabled={restoring}
+                          variant="outline"
+                          data-restore={entry.version}
                           onClick={() => {
-                            if (!restoring) void confirmRestore(entry.version);
+                            setConfirming(entry.version);
+                            // Moves focus to the question, so it is read before the choice.
+                            requestAnimationFrame(() =>
+                              confirmRef.current?.focus(),
+                            );
                           }}
                         >
-                          {restoring
-                            ? H.restoring
-                            : H.confirmYes(entry.version)}
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.saveButton}
-                          onClick={() => cancelRestore(entry.version)}
-                        >
-                          {H.confirmCancel}
-                        </button>
-                      </div>
+                          {H.restore(entry.version)}
+                        </Button>
+                      ) : null}
                     </div>
-                  ) : null}
+                    {confirming === entry.version ? (
+                      <Card
+                        size="sm"
+                        role="group"
+                        aria-labelledby={`${ids}-c`}
+                        className={NOTICE}
+                      >
+                        <h3
+                          id={`${ids}-c`}
+                          ref={confirmRef}
+                          tabIndex={-1}
+                          className={`${STATUS} focus:outline-none`}
+                        >
+                          {H.confirmHeading(entry.version)}
+                        </h3>
+                        <p className="m-0">
+                          {H.confirmText(entry.version, next)}
+                        </p>
+                        {hasUnsaved ? (
+                          <p className="m-0">{H.confirmUnsaved}</p>
+                        ) : null}
+                        <div className={BUTTONS}>
+                          <Button
+                            type="button"
+                            className={UNAVAILABLE}
+                            aria-disabled={restoring}
+                            onClick={() => {
+                              if (!restoring)
+                                void confirmRestore(entry.version);
+                            }}
+                          >
+                            {restoring
+                              ? H.restoring
+                              : H.confirmYes(entry.version)}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => cancelRestore(entry.version)}
+                          >
+                            {H.confirmCancel}
+                          </Button>
+                        </div>
+                      </Card>
+                    ) : null}
+                  </Card>
                 </li>
               ))}
             </ol>
             {hasMore && oldest !== null ? (
-              <div className={styles.saveButtons}>
-                <button
+              <div className={BUTTONS}>
+                <Button
                   type="button"
-                  className={styles.saveButton}
+                  variant="outline"
+                  className={UNAVAILABLE}
                   aria-disabled={paging}
                   onClick={() => {
                     if (paging) return;
@@ -347,47 +368,48 @@ export function VersionHistoryPanel({
                   }}
                 >
                   {H.more}
-                </button>
+                </Button>
               </div>
             ) : null}
             {shown ? (
-              <div
+              <Card
+                size="sm"
                 role="region"
                 aria-labelledby={`${ids}-d`}
-                className={styles.versionDiff}
+                className="gap-2 px-3 [overflow-wrap:anywhere]"
               >
                 <h3
                   id={`${ids}-d`}
                   ref={diffRef}
                   tabIndex={-1}
-                  className={styles.saveStatus}
+                  className={`${STATUS} focus:outline-none`}
                 >
                   {H.diffHeading(shown.version)}
                 </h3>
-                <p className={styles.help}>
+                <p className={HELP}>
                   {shown.previous === null
                     ? H.diffFirst(shown.version)
                     : H.diffAgainst(shown.version, shown.previous)}
                 </p>
                 {shown.previous !== null && shown.lines.length === 0 ? (
-                  <p>{H.diffNone}</p>
+                  <p className="m-0">{H.diffNone}</p>
                 ) : (
-                  <ul>
+                  <ul className="m-0 grid gap-1 ps-4">
                     {shown.lines.map((line) => (
                       <li key={line}>{line}</li>
                     ))}
                   </ul>
                 )}
-                <div className={styles.saveButtons}>
-                  <button
+                <div className={BUTTONS}>
+                  <Button
                     type="button"
-                    className={styles.saveButton}
+                    variant="outline"
                     onClick={() => setShown(null)}
                   >
                     {H.diffClose}
-                  </button>
+                  </Button>
                 </div>
-              </div>
+              </Card>
             ) : null}
           </>
         ) : null}

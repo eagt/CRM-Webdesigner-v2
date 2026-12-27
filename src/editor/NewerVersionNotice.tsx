@@ -1,7 +1,16 @@
 import { useId } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import {
+  BUTTONS,
+  NOTICE_LIST,
+  PROBLEM,
+  STATUS,
+  UNAVAILABLE,
+} from "./editor-ui";
 import type { MergeResult } from "./merge";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
 
 const N = UI.newer;
 
@@ -29,6 +38,8 @@ export interface NewerVersionNoticeProps {
   onKeep: () => void;
   onLoad: () => void;
   onCombine: () => void;
+  /** Where the notice sits in the editor's grid (the shell's layout class). */
+  className?: string;
 }
 
 /**
@@ -47,6 +58,7 @@ export function NewerVersionNotice({
   onKeep,
   onLoad,
   onCombine,
+  className,
 }: NewerVersionNoticeProps) {
   const headingId = useId();
   const merge = view.kind === "ready" ? view.merge : null;
@@ -55,27 +67,31 @@ export function NewerVersionNotice({
   const canCombine = merge?.ok === true;
   const loadBlocked = unsaved && !canKeepAsDraft;
   return (
-    <div
+    <Card
+      size="sm"
       role="group"
       aria-labelledby={headingId}
-      className={styles.newerNotice}
+      className={cn(
+        "gap-2 px-4 py-3 ring-2 ring-destructive [overflow-wrap:anywhere]",
+        className,
+      )}
     >
-      <p id={headingId} className={styles.saveStatus}>
+      <p id={headingId} className={STATUS}>
         {N.heading}
       </p>
-      <p>{N.summary(newer, version)}</p>
+      <p className="m-0">{N.summary(newer, version)}</p>
 
-      {view.kind === "loading" ? <p>{N.loading}</p> : null}
+      {view.kind === "loading" ? <p className="m-0">{N.loading}</p> : null}
       {view.kind === "unreadable" ? (
-        <p className={styles.errorText}>{N.unreadable}</p>
+        <p className={PROBLEM}>{N.unreadable}</p>
       ) : null}
       {view.kind === "ready" ? (
         <>
-          <p className={styles.saveStatus}>{N.changesHeading(newer)}</p>
+          <p className={STATUS}>{N.changesHeading(newer)}</p>
           {view.changes.length === 0 ? (
-            <p>{N.changesNone}</p>
+            <p className="m-0">{N.changesNone}</p>
           ) : (
-            <ul className={styles.newerList}>
+            <ul className={NOTICE_LIST}>
               {view.changes.map((line) => (
                 <li key={line}>{line}</li>
               ))}
@@ -84,49 +100,49 @@ export function NewerVersionNotice({
         </>
       ) : null}
 
-      {!unsaved && view.kind === "ready" ? <p>{N.noUnsaved}</p> : null}
-      {canCombine ? <p>{N.canCombine(newer)}</p> : null}
+      {!unsaved && view.kind === "ready" ? (
+        <p className="m-0">{N.noUnsaved}</p>
+      ) : null}
+      {canCombine ? <p className="m-0">{N.canCombine(newer)}</p> : null}
       {clashes.length > 0 ? (
         <>
-          <p className={styles.errorText}>{N.blocked(clashes.length, newer)}</p>
-          <ul className={styles.newerList}>
+          <p className={PROBLEM}>{N.blocked(clashes.length, newer)}</p>
+          <ul className={NOTICE_LIST}>
             {clashes.map((clash) => (
               <li key={clash.text}>{clash.text}</li>
             ))}
           </ul>
-          <p>{N.blockedHelp}</p>
+          <p className="m-0">{N.blockedHelp}</p>
         </>
       ) : null}
       {merge && !merge.ok && merge.reason === "invalid" ? (
-        <p className={styles.errorText}>{N.invalid}</p>
+        <p className={PROBLEM}>{N.invalid}</p>
       ) : null}
-      {loadBlocked ? (
-        <p className={styles.errorText}>{N.needsStorage}</p>
-      ) : null}
+      {loadBlocked ? <p className={PROBLEM}>{N.needsStorage}</p> : null}
 
-      <div className={styles.saveButtons}>
-        <button type="button" className={styles.saveButton} onClick={onKeep}>
+      <div className={BUTTONS}>
+        <Button type="button" variant="outline" onClick={onKeep}>
           {N.keep}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={styles.saveButton}
+          className={UNAVAILABLE}
           aria-disabled={loadBlocked || view.kind !== "ready"}
           onClick={onLoad}
         >
           {unsaved ? N.loadKeep(newer) : N.load(newer)}
-        </button>
+        </Button>
         {unsaved && view.kind === "ready" ? (
-          <button
+          <Button
             type="button"
-            className={styles.saveButton}
+            className={UNAVAILABLE}
             aria-disabled={!canCombine}
             onClick={onCombine}
           >
             {N.combine(newer)}
-          </button>
+          </Button>
         ) : null}
       </div>
-    </div>
+    </Card>
   );
 }

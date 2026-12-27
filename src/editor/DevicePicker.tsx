@@ -1,6 +1,8 @@
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { DEVICE_IDS, deviceWidth, type DeviceId } from "./devices";
+import { TOGGLE } from "./editor-ui";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
 
 export interface DevicePickerProps {
   device: DeviceId;
@@ -17,23 +19,27 @@ export function DevicePicker({ device, onChange }: DevicePickerProps) {
     <div
       role="group"
       aria-label={UI.device.group}
-      className={styles.deviceGroup}
+      className="flex flex-wrap gap-2"
     >
       {DEVICE_IDS.map((id) => {
         const width = deviceWidth(id);
         return (
-          <button
+          <Button
             key={id}
             type="button"
-            className={styles.deviceButton}
+            variant="outline"
+            className={cn(TOGGLE)}
             aria-pressed={id === device}
             onClick={() => onChange(id)}
           >
             <span>{UI.device[id]}</span>
-            <span className={styles.deviceWidth}>
+            <span
+              data-meta
+              className="text-sm font-normal text-muted-foreground"
+            >
               {width === null ? UI.device.fitsPane : UI.device.widthNote(width)}
             </span>
-          </button>
+          </Button>
         );
       })}
     </div>
