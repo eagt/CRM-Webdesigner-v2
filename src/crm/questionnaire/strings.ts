@@ -444,3 +444,39 @@ export function fieldLabel(key: string): string {
       return key;
   }
 }
+
+// ---------------------------------------------------------------------------
+// The client's screens (P5.9)
+// ---------------------------------------------------------------------------
+
+/** What a client is told when sending did not work, in plain words. */
+export const CLIENT_PROBLEM = {
+  invalid: "Some answers are not valid. Go back and check them.",
+  not_allowed:
+    "You are not allowed to send answers for this company. Ask the person who invited you.",
+  not_found: "This company could not be found. Ask the person who invited you.",
+  already_done: "Your answers for this company were already sent. Thank you.",
+  failed: "Your answers could not be sent. Nothing was lost: try again.",
+} as const;
+
+/**
+ * Every word of the client's send and thank-you screens. They live here, not
+ * in `ClientQuestionnaire`, so a server page can read them too (a server
+ * component cannot read a value exported from a "use client" module).
+ */
+export const clientStrings = {
+  title: "Tell us about your business",
+  problem: CLIENT_PROBLEM,
+  thanks: {
+    title: "Thank you",
+    body: "Your answers were sent to the team. They will take it from here, and you do not need to do anything else. You can close this page.",
+  },
+  send: {
+    title: "Send your answers",
+    sending: "Sending your answers…",
+    body: "That was the last question. Sending gives your answers to the team.",
+    submit: "Send My Answers",
+    again: "Send Again",
+    back: "Go Back and Change an Answer",
+  },
+} as const;

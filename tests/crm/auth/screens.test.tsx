@@ -7,6 +7,7 @@ import { SetPasswordForm } from "@/crm/auth/SetPasswordForm";
 import { SignInForm } from "@/crm/auth/SignInForm";
 import { authStrings as t } from "@/crm/auth/strings";
 import { expectNoA11yViolations } from "../../helpers/axe";
+import { choose } from "../../helpers/shadcn";
 
 // P5.1: the sign-in, set-password and invitation screens: what they show,
 // that they hand the server only what was typed, and that axe finds nothing.
@@ -30,21 +31,6 @@ const formData = (container: HTMLElement) =>
 /** The second argument of an action mock's first call: the submitted form. */
 const sent = (mock: { mock: { calls: unknown[][] } }) =>
   mock.mock.calls[0][1] as FormData;
-
-/** Open a shadcn Select by its label and choose an option by its text. */
-async function choose(label: string, option: string) {
-  await act(async () => {
-    fireEvent.click(screen.getByRole("combobox", { name: label }));
-  });
-  // The listbox is in a popup jsdom treats as hidden; find it anyway.
-  const item = screen
-    .getAllByRole("option", { hidden: true })
-    .find((node) => node.textContent === option);
-  expect(item, `option "${option}"`).toBeTruthy();
-  await act(async () => {
-    fireEvent.click(item!);
-  });
-}
 
 describe("AuthPage", () => {
   it("draws the page's main, its one h1 and the intro with tokens", () => {

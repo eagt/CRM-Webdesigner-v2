@@ -16,7 +16,9 @@ import {
   QUESTIONNAIRE_STEPS,
   questionnaireAnswersSchema,
 } from "@/spec";
+import oldStyles from "@/crm/questionnaire/questionnaire.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { choose as chooseOption, isChecked } from "../helpers/shadcn";
 import bakery from "../fixtures/questionnaire/bakery.json";
 
 // The screen asks the server step to save the answers when the questionnaire is
@@ -57,7 +59,7 @@ describe("Questionnaire: navigation and progress", () => {
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
     const items = screen
       .getAllByRole("listitem")
-      .filter((li) => li.className.includes("progressItem"));
+      .filter((li) => li.dataset.slot === "progress-item");
     expect(items).toHaveLength(7);
     expect(items[0]?.getAttribute("aria-current")).toBe("step");
     expect(items.filter((li) => li.hasAttribute("aria-current"))).toHaveLength(
@@ -321,9 +323,9 @@ describe("Questionnaire: services", () => {
 
   it("styles the remove button as a destructive action", () => {
     goToServices();
-    expect(
-      screen.getByRole("button", { name: "Remove Service 1" }).className,
-    ).toContain("dangerButton");
+    const remove = screen.getByRole("button", { name: "Remove Service 1" });
+    expect(remove.dataset.slot).toBe("button");
+    expect(remove.className).toContain("text-destructive");
   });
 
   it("keeps the text of the other services when one is removed", () => {
@@ -376,9 +378,9 @@ describe("Questionnaire: pages", () => {
     next();
     next();
     next();
-    const home = screen.getByLabelText(/^Home/) as HTMLInputElement;
-    expect(home.checked).toBe(true);
-    expect(home.disabled).toBe(true);
+    const home = screen.getByLabelText(/^Home/);
+    expect(isChecked(home)).toBe(true);
+    expect((home as HTMLButtonElement).disabled).toBe(true);
     // Untick About and Contact, tick them again in the other order.
     fireEvent.click(screen.getByLabelText(/^About/));
     fireEvent.click(screen.getByLabelText(/^Contact/));
@@ -468,10 +470,10 @@ describe("Questionnaire: brand style", () => {
     type(/^Text colour/, "#1c1917");
     const secondary = screen
       .getByLabelText(/^Secondary colour/)
-      .closest("div[class*='field']") as HTMLElement;
+      .closest("[data-slot=field]") as HTMLElement;
     const text = screen
       .getByLabelText(/^Text colour/)
-      .closest("div[class*='field']") as HTMLElement;
+      .closest("[data-slot=field]") as HTMLElement;
     expect(within(secondary).getByRole("status").textContent).toContain(
       "We will use #",
     );
@@ -611,6 +613,17 @@ describe("QuestionnaireScreen", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
+  it("draws the page frame and the title with tokens, not the old classes", () => {
+    const { container } = render(<QuestionnaireScreen generate={generate} />);
+    const main = screen.getByRole("main");
+    expect(main.id).toBe("main");
+    expect(main.className).toContain("max-w-");
+    expect(screen.getByRole("heading", { level: 1 }).className).toContain(
+      "font-heading",
+    );
+    noOldClasses(container);
+  });
+
   it("saves the finished answers at once, and when that fails Edit answers returns with the values kept", async () => {
     generate.mockResolvedValueOnce({
       ok: false,
@@ -661,16 +674,10 @@ describe("Questionnaire: several first actions", () => {
     expect(within(group).queryAllByRole("radio")).toHaveLength(0);
     fireEvent.click(screen.getByLabelText(/Buy something/));
     fireEvent.click(screen.getByLabelText(/Get in touch/));
-    expect(
-      (screen.getByLabelText(/Buy something/) as HTMLInputElement).checked,
-    ).toBe(true);
-    expect(
-      (screen.getByLabelText(/Get in touch/) as HTMLInputElement).checked,
-    ).toBe(true);
+    expect(isChecked(screen.getByLabelText(/Buy something/))).toBe(true);
+    expect(isChecked(screen.getByLabelText(/Get in touch/))).toBe(true);
     fireEvent.click(screen.getByLabelText(/Buy something/));
-    expect(
-      (screen.getByLabelText(/Buy something/) as HTMLInputElement).checked,
-    ).toBe(false);
+    expect(isChecked(screen.getByLabelText(/Buy something/))).toBe(false);
   });
 
   it("shows the goals in the order they were ticked on the review step", () => {
@@ -941,26 +948,17 @@ describe("Questionnaire: the theme question", () => {
   it("asks which theme the site should have, as Light, Dark or Light and Dark, with Light chosen", () => {
     goToBrand();
     const radios = within(group()).getAllByRole("radio");
-    expect(radios.map((r) => (r as HTMLInputElement).value)).toEqual([
-      "light",
-      "dark",
-      "both",
-    ]);
     expect(
       radios.map(
-        (r) =>
-          document
-            .querySelector(`label[for="${r.id}"]`)
-            ?.textContent?.split(/[A-Z][a-z]+ /)[0],
+        (r) => document.querySelector(`label[for="${r.id}"]`)?.textContent,
       ),
-    ).toBeTruthy();
+    ).toEqual(["Light", "Dark", "Light and Dark"]);
     expect(within(group()).getByLabelText(/^Light(?! and)/)).toBeTruthy();
     expect(within(group()).getByLabelText(/^Dark/)).toBeTruthy();
     expect(within(group()).getByLabelText(/^Light and Dark/)).toBeTruthy();
-    expect(
-      (within(group()).getByLabelText(/^Light(?! and)/) as HTMLInputElement)
-        .checked,
-    ).toBe(true);
+    expect(isChecked(within(group()).getByLabelText(/^Light(?! and)/))).toBe(
+      true,
+    );
   });
 
   it("sits with the colours, directly before the Background colour", () => {
@@ -1009,9 +1007,7 @@ describe("Questionnaire: the theme question", () => {
     fireEvent.click(within(group()).getByLabelText(/^Dark/));
     next();
     back();
-    expect(
-      (within(group()).getByLabelText(/^Dark/) as HTMLInputElement).checked,
-    ).toBe(true);
+    expect(isChecked(within(group()).getByLabelText(/^Dark/))).toBe(true);
   });
 
   it("starts from the stored theme when answers are edited, and from Light for old answers", () => {
@@ -1019,10 +1015,9 @@ describe("Questionnaire: the theme question", () => {
     expect(draft.brand.theme).toBe("light");
     draft.brand.theme = "both";
     goToBrand(draft);
-    expect(
-      (within(group()).getByLabelText(/^Light and Dark/) as HTMLInputElement)
-        .checked,
-    ).toBe(true);
+    expect(isChecked(within(group()).getByLabelText(/^Light and Dark/))).toBe(
+      true,
+    );
   });
 
   it("judges the colours against a dark page when Dark is chosen", () => {
@@ -1201,5 +1196,161 @@ describe("Questionnaire: the logo upload", () => {
     await choose(pngFile());
     await screen.findByAltText("Your uploaded logo");
     await expectNoA11yViolations(container);
+  });
+});
+
+// UI4.4: the questionnaire on the shadcn components.
+
+const slotOf = (node: Element | null | undefined) =>
+  node instanceof HTMLElement ? node.dataset.slot : undefined;
+
+/** No class from `questionnaire.module.css` is left on the page. */
+const OLD_CLASSES = new Set(Object.values(oldStyles));
+const noOldClasses = (container: HTMLElement) => {
+  const old = [...container.querySelectorAll("[class]")]
+    .map((node) => node.getAttribute("class") ?? "")
+    .filter((value) => value.split(/\s+/).some((c) => OLD_CLASSES.has(c)));
+  expect(old).toEqual([]);
+};
+
+describe("Questionnaire: the shadcn components", () => {
+  it("draws the Business step with the Input, Textarea, Select and Field slots", () => {
+    const { container } = setup();
+    const name = screen.getByLabelText(/^Business name/);
+    expect(slotOf(name)).toBe("input");
+    expect(slotOf(screen.getByLabelText(/^What does the business do/))).toBe(
+      "textarea",
+    );
+    expect(slotOf(name.closest("[data-slot=field]"))).toBe("field");
+    expect(
+      container.querySelectorAll("[data-slot=field-description]").length,
+    ).toBeGreaterThan(3);
+    // Each part of the form is a Button, with no native select left.
+    expect(container.querySelector("select")).toBeNull();
+    noOldClasses(container);
+  });
+
+  it("has no native select: the language is the shadcn Select, controlled and posted to the answers", async () => {
+    const { onComplete, container } = setup(true);
+    const trigger = screen.getByRole("combobox", { name: /^Site language/ });
+    expect(slotOf(trigger)).toBe("select-trigger");
+    expect(trigger.textContent).toBe("English (UK)");
+    await chooseOption(/^Site language/, "Spanish");
+    expect(
+      screen.getByRole("combobox", { name: /^Site language/ }).textContent,
+    ).toBe("Spanish");
+    for (let i = 0; i < QUESTIONNAIRE_STEPS.length; i += 1) next();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Finish Questionnaire" }),
+    );
+    expect(onComplete.mock.calls[0]?.[0].business.language).toBe("es");
+    noOldClasses(container);
+  });
+
+  it("draws the buttons as Buttons: Back is outline, Next is solid, remove is destructive", () => {
+    const { container } = setup(true);
+    const nextButton = screen.getByRole("button", { name: "Next" });
+    expect(slotOf(nextButton)).toBe("button");
+    expect((nextButton as HTMLButtonElement).type).toBe("submit");
+    next();
+    const backButton = screen.getByRole("button", { name: "Back" });
+    expect(slotOf(backButton)).toBe("button");
+    expect(backButton.className).toContain("border-border");
+    expect(slotOf(screen.getByRole("button", { name: "Add a Service" }))).toBe(
+      "button",
+    );
+    noOldClasses(container);
+  });
+
+  it("shows the progress as a list of steps, the reached ones as buttons", () => {
+    const { container } = setup(true);
+    const items = screen
+      .getAllByRole("listitem")
+      .filter((li) => li.dataset.slot === "progress-item");
+    expect(items.map((li) => li.dataset.state)).toEqual([
+      "current",
+      "done",
+      "done",
+      "done",
+      "done",
+      "done",
+      "done",
+    ]);
+    const jump = within(items[1]!).getByRole("button");
+    expect(slotOf(jump)).toBe("button");
+    noOldClasses(container);
+  });
+
+  it("draws ticks as the shadcn Checkbox and choices as the Radio Group, with legends", () => {
+    const { container } = setup(true);
+    for (let i = 0; i < 2; i += 1) next();
+    const group = screen.getByRole("group", {
+      name: /What should a visitor do first/,
+    });
+    expect(group.tagName).toBe("FIELDSET");
+    expect(slotOf(group)).toBe("field-set");
+    const boxes = within(group).getAllByRole("checkbox");
+    expect(boxes).toHaveLength(5);
+    expect(boxes.every((box) => slotOf(box) === "checkbox")).toBe(true);
+    for (let i = 0; i < 3; i += 1) next();
+    const look = screen.getByRole("group", { name: /Which look/ });
+    const radios = within(look).getAllByRole("radio");
+    expect(radios.length).toBeGreaterThan(1);
+    expect(radios.every((radio) => radio.tagName === "BUTTON")).toBe(true);
+    expect(radios.filter(isChecked)).toHaveLength(1);
+    noOldClasses(container);
+  });
+
+  it("changes the look and the theme with the Radio Group, keeping one chosen", () => {
+    setup(true);
+    for (let i = 0; i < 5; i += 1) next();
+    const dark = screen.getByRole("radio", { name: /^Dark/ });
+    fireEvent.click(dark);
+    expect(isChecked(screen.getByRole("radio", { name: /^Dark/ }))).toBe(true);
+    expect(isChecked(screen.getByRole("radio", { name: /^Light$/ }))).toBe(
+      false,
+    );
+  });
+
+  it("states a refusal as an Alert that takes focus, with field errors that do not announce twice", () => {
+    const { container } = setup();
+    next();
+    const summary = screen.getByRole("alert");
+    expect(slotOf(summary)).toBe("alert");
+    expect(document.activeElement).toBe(summary);
+    // The summary is the one live announcement: the field's own message is
+    // text tied to the field, not a second alert.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    const fieldError = container.querySelector("[data-slot=field-error]");
+    expect(fieldError?.textContent).toContain("Enter the business name");
+    expect(fieldError?.getAttribute("role")).toBeNull();
+    const name = screen.getByLabelText(/^Business name/);
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(name.getAttribute("aria-describedby")).toContain(
+      fieldError?.id ?? "no-id",
+    );
+    noOldClasses(container);
+  });
+
+  it("draws the review as Cards with an Edit button for each step", () => {
+    const { container } = setup(true);
+    for (let i = 0; i < QUESTIONNAIRE_STEPS.length; i += 1) next();
+    const cards = container.querySelectorAll("[data-slot=card]");
+    expect(cards).toHaveLength(QUESTIONNAIRE_STEPS.length);
+    const edit = screen.getByRole("button", { name: /^Edit Pages$/ });
+    expect(slotOf(edit)).toBe("button");
+    noOldClasses(container);
+  });
+
+  it("has no axe violations on any step with the new controls, and on a refused step", async () => {
+    const { container } = setup(true);
+    for (let i = 0; i <= QUESTIONNAIRE_STEPS.length; i += 1) {
+      await expectNoA11yViolations(container);
+      if (i < QUESTIONNAIRE_STEPS.length) next();
+    }
+    document.body.innerHTML = "";
+    const refused = setup();
+    next();
+    await expectNoA11yViolations(refused.container);
   });
 });

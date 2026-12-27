@@ -16,6 +16,7 @@ import { RoleForm } from "@/crm/admin/RoleForm";
 import { adminStrings as t } from "@/crm/admin/strings";
 import { PageFrame } from "@/crm/PageFrame";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { choose } from "../helpers/shadcn";
 
 // P5.6: the admin forms: what they show, what they hand the server, how a
 // refusal reads, and that the AI key is never on the screen. The rules they
@@ -58,21 +59,6 @@ const sent = (mock: { mock: { calls: unknown[][] } }) =>
 async function submit(name: string | RegExp) {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name }));
-  });
-}
-
-/** Open a shadcn Select by its label and choose an option by its text. */
-async function choose(label: string, option: string) {
-  await act(async () => {
-    fireEvent.click(screen.getByRole("combobox", { name: label }));
-  });
-  // The listbox is in a popup jsdom treats as hidden; find it anyway.
-  const item = screen
-    .getAllByRole("option", { hidden: true })
-    .find((node) => node.textContent === option);
-  expect(item, `option "${option}"`).toBeTruthy();
-  await act(async () => {
-    fireEvent.click(item!);
   });
 }
 

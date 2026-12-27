@@ -9,6 +9,8 @@ import {
 } from "@/crm/questionnaire/ClientQuestionnaire";
 import type { QuestionnaireAnswers } from "@/spec";
 import { expectNoA11yViolations } from "../helpers/axe";
+import oldStyles from "@/crm/questionnaire/questionnaire.module.css";
+import { clientStrings } from "@/crm/questionnaire/strings";
 
 // P5.9: the client's side. The server side is in
 // `tests/integration/client-questionnaire.test.ts`.
@@ -123,6 +125,68 @@ describe("the client's questionnaire", () => {
     await click("Finish the questions");
     await click("Go Back and Change an Answer");
     expect(screen.getByText("form with the earlier answers")).toBeTruthy();
+  });
+});
+
+describe("the client's screens on the shadcn components", () => {
+  const slotOf = (node: Element | null) => node?.getAttribute("data-slot");
+  const OLD = new Set(Object.values(oldStyles));
+  const noOldClasses = (container: HTMLElement) =>
+    expect(
+      [...container.querySelectorAll("[class]")]
+        .map((node) => node.getAttribute("class") ?? "")
+        .filter((value) => value.split(/\s+/).some((c) => OLD.has(c))),
+    ).toEqual([]);
+
+  it("keeps every word in the strings file", () => {
+    expect(clientStrings.send.title).toBe("Send your answers");
+    expect(clientStrings.send.submit).toBe("Send My Answers");
+    expect(clientStrings.send.again).toBe("Send Again");
+    expect(clientStrings.send.back).toBe("Go Back and Change an Answer");
+    expect(clientStrings.problem).toEqual(CLIENT_PROBLEM);
+  });
+
+  it("draws the send panel as a Card with Buttons, and a refusal as a destructive Alert", async () => {
+    const { container } = render(
+      <ClientQuestionnaire
+        companyId={COMPANY}
+        send={async () => ({ ok: false, code: "failed" })}
+      />,
+    );
+    await click("Finish the questions");
+    const card = container.querySelector("[data-slot=card]");
+    expect(card).toBeTruthy();
+    expect(
+      slotOf(screen.getByRole("button", { name: "Send My Answers" })),
+    ).toBe("button");
+    expect(
+      slotOf(
+        screen.getByRole("button", { name: "Go Back and Change an Answer" }),
+      ),
+    ).toBe("button");
+    await click("Send My Answers");
+    const alert = screen.getByRole("alert");
+    expect(slotOf(alert)).toBe("alert");
+    expect(alert.className).toContain("text-destructive");
+    expect(alert.textContent).toBe(CLIENT_PROBLEM.failed);
+    expect(screen.getByRole("button", { name: "Send Again" })).toBeTruthy();
+    noOldClasses(container);
+    await expectNoA11yViolations(container, { page: true });
+  });
+
+  it("says thank you in a Card whose heading takes focus", async () => {
+    const { container } = render(
+      <ClientQuestionnaire
+        companyId={COMPANY}
+        send={async () => ({ ok: true, siteId: "s" })}
+      />,
+    );
+    await click("Finish the questions");
+    await click("Send My Answers");
+    expect(screen.getByRole("heading", { name: "Thank you" })).toBeTruthy();
+    expect(container.querySelector("[data-slot=card]")).toBeTruthy();
+    noOldClasses(container);
+    await expectNoA11yViolations(container, { page: true });
   });
 });
 

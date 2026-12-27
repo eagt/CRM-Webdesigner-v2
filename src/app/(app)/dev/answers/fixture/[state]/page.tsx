@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { devPreviewsEnabled } from "@/app/dev-previews";
 import { EditAnswersScreen } from "@/crm/edit-answers/EditAnswersScreen";
-import styles from "@/crm/questionnaire/questionnaire.module.css";
+import { UI } from "@/crm/edit-answers/strings";
+import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import { PREVIEW_ANSWERS } from "../../../generation/states";
 
 /**
@@ -38,13 +39,13 @@ export default async function AnswersPreviewPage({
   const { state } = await params;
   if (!devPreviewsEnabled() || !STATES.some((s) => s === state)) notFound();
   return (
-    <main id="main" className={styles.page}>
-      <h1 className={styles.title}>Edit the questionnaire answers</h1>
+    <PageFrame width="wide">
+      <PageTitle>{UI.title}</PageTitle>
       <EditAnswersScreen
         siteId="6f1f4c0e-2b1d-4c53-9d1e-0a1b2c3d4e5f"
         version={2}
         answers={state === "none" ? null : PREVIEW_ANSWERS}
       />
-    </main>
+    </PageFrame>
   );
 }

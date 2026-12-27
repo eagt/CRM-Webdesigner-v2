@@ -1,6 +1,15 @@
 "use client";
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import {
   AUDIENCE_GOALS,
   DEFAULT_TEMPLATE,
@@ -21,6 +30,7 @@ import { colorsFeedback, fontFeedback, type ColorFeedback } from "./feedback";
 import {
   CheckboxGroup,
   controlId,
+  OptionalMark,
   RadioGroup,
   SelectField,
   TextAreaField,
@@ -28,7 +38,6 @@ import {
 } from "./fields";
 import { LogoUpload } from "./LogoUpload";
 import type { LogoHost } from "./logo";
-import styles from "./questionnaire.module.css";
 import {
   FIELDS,
   GOAL_LABELS,
@@ -178,61 +187,68 @@ export function ServicesStep({
   return (
     <>
       {listError ? (
-        <p className={styles.error} id={`${controlId("services")}-error`}>
+        <FieldError id={`${controlId("services")}-error`} role={undefined}>
           {listError}
-        </p>
+        </FieldError>
       ) : null}
-      <ol className={styles.serviceList}>
+      <ol className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-4 p-0">
         {value.map((service, index) => (
-          <li key={service.key} className={styles.serviceItem}>
-            <TextField
-              fieldKey={`services.${index}.name`}
-              label={f.name(index + 1)}
-              maxCharacters={QUESTIONNAIRE_LIMITS.serviceName}
-              error={errors[`services.${index}.name`]}
-              value={service.name}
-              onChange={(name) =>
-                onChange(
-                  value.map((s, i) => (i === index ? { ...s, name } : s)),
-                )
-              }
-            />
-            <TextAreaField
-              fieldKey={`services.${index}.description`}
-              label={f.description(index + 1)}
-              maxCharacters={QUESTIONNAIRE_LIMITS.serviceDescription}
-              hint={f.descriptionHint}
-              error={errors[`services.${index}.description`]}
-              optional
-              rows={3}
-              value={service.description}
-              onChange={(description) =>
-                onChange(
-                  value.map((s, i) =>
-                    i === index ? { ...s, description } : s,
-                  ),
-                )
-              }
-            />
-            {value.length > 1 ? (
-              <button
-                type="button"
-                className={styles.dangerButton}
-                onClick={() => remove(index)}
-              >
-                {f.remove(index + 1)}
-              </button>
-            ) : null}
+          <li key={service.key}>
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-4">
+                <TextField
+                  fieldKey={`services.${index}.name`}
+                  label={f.name(index + 1)}
+                  maxCharacters={QUESTIONNAIRE_LIMITS.serviceName}
+                  error={errors[`services.${index}.name`]}
+                  value={service.name}
+                  onChange={(name) =>
+                    onChange(
+                      value.map((s, i) => (i === index ? { ...s, name } : s)),
+                    )
+                  }
+                />
+                <TextAreaField
+                  fieldKey={`services.${index}.description`}
+                  label={f.description(index + 1)}
+                  maxCharacters={QUESTIONNAIRE_LIMITS.serviceDescription}
+                  hint={f.descriptionHint}
+                  error={errors[`services.${index}.description`]}
+                  optional
+                  rows={3}
+                  value={service.description}
+                  onChange={(description) =>
+                    onChange(
+                      value.map((s, i) =>
+                        i === index ? { ...s, description } : s,
+                      ),
+                    )
+                  }
+                />
+                {value.length > 1 ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    className="self-end"
+                    onClick={() => remove(index)}
+                  >
+                    {f.remove(index + 1)}
+                  </Button>
+                ) : null}
+              </CardContent>
+            </Card>
           </li>
         ))}
       </ol>
-      <p role="status" className={styles.status}>
+      {/* Said to screen readers only: the row has gone and focus moves to the add button. */}
+      <p role="status" className="sr-only">
         {status}
       </p>
-      <button
+      <Button
         type="button"
         id={controlId("services")}
-        className={styles.secondaryButton}
+        variant="outline"
+        className="self-start"
         onClick={add}
         disabled={atLimit}
         aria-describedby={
@@ -240,11 +256,11 @@ export function ServicesStep({
         }
       >
         {f.add}
-      </button>
+      </Button>
       {atLimit ? (
-        <p id={`${controlId("services")}-limit`} className={styles.hint}>
+        <FieldDescription id={`${controlId("services")}-limit`}>
           {f.limit(QUESTIONNAIRE_LIMITS.services)}
-        </p>
+        </FieldDescription>
       ) : null}
     </>
   );
@@ -383,23 +399,22 @@ function ColorField({
     ? value.trim().toLowerCase()
     : "#000000";
   return (
-    <div className={styles.field}>
-      <label htmlFor={controlId(key)} className={styles.label}>
+    <Field data-invalid={error ? "true" : undefined}>
+      <FieldLabel htmlFor={controlId(key)}>
         {f.label}
-        <span className={styles.optional}> ({UI.optional})</span>
-      </label>
-      <p id={`${controlId(key)}-hint`} className={styles.hint}>
+        <OptionalMark />
+      </FieldLabel>
+      <FieldDescription id={`${controlId(key)}-hint`}>
         {f.hint}
-      </p>
+      </FieldDescription>
       {error ? (
-        <p id={`${controlId(key)}-error`} className={styles.error}>
+        <FieldError id={`${controlId(key)}-error`} role={undefined}>
           {error}
-        </p>
+        </FieldError>
       ) : null}
-      <div className={styles.colorRow}>
-        <input
+      <div className="flex gap-2">
+        <Input
           id={controlId(key)}
-          className={styles.control}
           type="text"
           inputMode="text"
           autoComplete="off"
@@ -415,49 +430,71 @@ function ColorField({
           aria-invalid={error ? true : undefined}
           onChange={(event) => onChange(event.target.value)}
         />
+        {/* The browser's own colour picker: the shadcn set has none. */}
         <input
           type="color"
-          className={styles.colorPicker}
+          className="size-9 shrink-0 cursor-pointer rounded-4xl border border-border bg-input/30 p-1 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
           aria-label={f.pick}
           value={pickerValue}
           onChange={(event) => onChange(event.target.value)}
         />
       </div>
-      <div id={feedbackId} role="status" className={styles.feedback}>
+      <div id={feedbackId} role="status" className="empty:hidden">
         {feedback.kind === "ok" || feedback.kind === "adjusted" ? (
-          <p
-            className={
-              feedback.kind === "adjusted" ? styles.warning : styles.success
-            }
-            data-feedback={feedback.kind}
-          >
-            {feedback.message}
-          </p>
+          <FeedbackNote kind={feedback.kind}>{feedback.message}</FeedbackNote>
         ) : null}
       </div>
       {feedback.kind === "adjusted" ? (
         // The two colours are the person's own data, shown as they are.
-        <p className={styles.swatches} aria-hidden="true">
+        <p className="m-0 flex gap-2" aria-hidden="true">
           <span
-            className={styles.swatch}
+            className="h-6 w-11 rounded-lg border border-border"
             style={{ backgroundColor: value.trim() }}
           />
           <span
-            className={styles.swatch}
+            className="h-6 w-11 rounded-lg border border-border"
             style={{ backgroundColor: feedback.suggestion }}
           />
         </p>
       ) : null}
       {feedback.kind !== "empty" ? (
-        <button
+        <Button
           type="button"
-          className={styles.linkButton}
+          variant="link"
+          className="justify-start px-0"
           onClick={() => onChange("")}
         >
           {f.clear}
-        </button>
+        </Button>
       ) : null}
-    </div>
+    </Field>
+  );
+}
+
+/**
+ * What a colour or a font will look like. `data-feedback` names the kind
+ * (ok, adjusted, curated, unlisted); a change of colour or font is said by the
+ * live region around it, so the note is plain text on a quiet background.
+ */
+function FeedbackNote({
+  kind,
+  children,
+}: {
+  kind: string;
+  children: ReactNode;
+}) {
+  const warn = kind === "adjusted" || kind === "unlisted";
+  return (
+    <p
+      data-feedback={kind}
+      className={
+        warn
+          ? "m-0 rounded-lg border border-border bg-muted px-3 py-2 text-sm font-medium"
+          : "m-0 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+      }
+    >
+      {children}
+    </p>
   );
 }
 
@@ -573,16 +610,9 @@ export function BrandStep({
         value={value.fontName}
         onChange={(fontName) => set({ fontName })}
       />
-      <div role="status" className={styles.feedback}>
+      <div role="status" className="empty:hidden">
         {font ? (
-          <p
-            className={
-              font.kind === "unlisted" ? styles.warning : styles.success
-            }
-            data-feedback={font.kind}
-          >
-            {font.message}
-          </p>
+          <FeedbackNote kind={font.kind}>{font.message}</FeedbackNote>
         ) : null}
       </div>
     </>
@@ -600,9 +630,13 @@ interface ReviewProps {
 
 function Row({ label, value }: { label: string; value: string | undefined }) {
   return (
-    <div className={styles.reviewRow}>
-      <dt>{label}</dt>
-      <dd>{value ?? <span className={styles.muted}>{UI.notProvided}</span>}</dd>
+    <div className="grid min-w-0 gap-1 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-3">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="m-0 [overflow-wrap:anywhere]">
+        {value ?? (
+          <span className="text-muted-foreground">{UI.notProvided}</span>
+        )}
+      </dd>
     </div>
   );
 }
@@ -610,23 +644,32 @@ function Row({ label, value }: { label: string; value: string | undefined }) {
 export function ReviewStep({ answers, onEdit }: ReviewProps) {
   const { business, services, audience, tone, pages, brand } = answers;
   const section = (step: QuestionnaireStep, rows: ReactNode) => (
-    <section
-      className={styles.reviewSection}
-      aria-labelledby={`review-${step}`}
-    >
-      <div className={styles.reviewHeading}>
-        <h3 id={`review-${step}`}>{STEP_LABELS[step]}</h3>
-        <button
-          type="button"
-          className={styles.linkButton}
-          onClick={() => onEdit(step)}
+    <Card size="sm" key={step}>
+      <CardContent>
+        <section
+          className="flex flex-col gap-3"
+          aria-labelledby={`review-${step}`}
         >
-          {UI.edit}{" "}
-          <span className={styles.visuallyHidden}>{STEP_LABELS[step]}</span>
-        </button>
-      </div>
-      <dl className={styles.reviewRows}>{rows}</dl>
-    </section>
+          <div className="flex items-center justify-between gap-3">
+            <h3
+              id={`review-${step}`}
+              className="m-0 font-heading text-base font-semibold"
+            >
+              {STEP_LABELS[step]}
+            </h3>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onEdit(step)}
+            >
+              {UI.edit} <span className="sr-only">{STEP_LABELS[step]}</span>
+            </Button>
+          </div>
+          <dl className="m-0 grid gap-3">{rows}</dl>
+        </section>
+      </CardContent>
+    </Card>
   );
   const L = REVIEW_LABELS;
   return (

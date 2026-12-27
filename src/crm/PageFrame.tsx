@@ -1,3 +1,4 @@
+import type * as React from "react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -28,19 +29,33 @@ export function PageFrame({
 }
 
 /** The screen's one `h1`. */
-export function PageTitle({ children }: { children: ReactNode }) {
+export function PageTitle({ className, ...props }: React.ComponentProps<"h1">) {
   return (
-    <h1 className="m-0 font-heading text-2xl leading-tight font-semibold [overflow-wrap:anywhere]">
-      {children}
-    </h1>
+    <h1
+      className={cn(
+        "m-0 font-heading text-2xl leading-tight font-semibold [overflow-wrap:anywhere]",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
-/** A heading for a part of the screen. */
-export function SectionTitle({ children }: { children: ReactNode }) {
+/**
+ * A heading for a part of the screen. It takes an `id`, a `ref` and
+ * `tabIndex={-1}` when a screen moves focus to it after a change.
+ */
+export function SectionTitle({
+  className,
+  ...props
+}: React.ComponentProps<"h2">) {
   return (
-    <h2 className="m-0 font-heading text-lg leading-snug font-semibold">
-      {children}
-    </h2>
+    <h2
+      className={cn(
+        "m-0 font-heading text-lg leading-snug font-semibold",
+        className,
+      )}
+      {...props}
+    />
   );
 }

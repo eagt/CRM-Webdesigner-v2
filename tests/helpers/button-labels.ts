@@ -172,10 +172,10 @@ function buttonText(
       if (found.length === 0) unresolved = true;
       else texts.push(...found);
     } else if (ts.isJsxElement(child)) {
-      // Hidden helper text, meta and hint spans describe the button; they are
+      // Hidden helper text (the Tailwind `sr-only` too, UI4.4), meta and hint spans describe the button; they are
       // not its label.
       if (
-        /visuallyHidden|srOnly|[mM]eta|[hH]int|[wW]idth|[nN]umber/.test(
+        /visuallyHidden|srOnly|sr-only|[mM]eta|[hH]int|[wW]idth|[nN]umber/.test(
           child.openingElement.attributes.getText(),
         )
       )

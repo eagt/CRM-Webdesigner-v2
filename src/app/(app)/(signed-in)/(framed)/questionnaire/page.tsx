@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { resolveNoCompany } from "@/crm/generation/actor";
 import { NoCompanyNotice } from "@/crm/generation/NoCompanyNotice";
-import styles from "@/crm/questionnaire/questionnaire.module.css";
+import { PageFrame } from "@/crm/PageFrame";
 import { generateSiteAction } from "@/crm/generation/actions";
 import { prepareMediaUploadAction } from "@/crm/media/actions";
 import { QuestionnaireScreen } from "@/crm/questionnaire/QuestionnaireScreen";
@@ -15,9 +15,9 @@ async function Body() {
   const code = await resolveNoCompany();
   if (code) {
     return (
-      <main id="main" className={styles.page}>
+      <PageFrame width="wide">
         <NoCompanyNotice code={code} />
-      </main>
+      </PageFrame>
     );
   }
   return (

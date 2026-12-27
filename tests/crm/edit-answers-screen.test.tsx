@@ -9,6 +9,7 @@ import {
   type AnswersHost,
 } from "@/crm/edit-answers/EditAnswersScreen";
 import { UI } from "@/crm/edit-answers/strings";
+import oldStyles from "@/crm/questionnaire/questionnaire.module.css";
 import { UI as GEN } from "@/crm/generation/strings";
 import type { GenerationOutcome, SiteView } from "@/crm/generation/types";
 import { expectNoA11yViolations } from "../helpers/axe";
@@ -256,5 +257,67 @@ describe("EditAnswersScreen", () => {
     expect(form.tagName).toBe("FORM");
     fireEvent.submit(form);
     expect(screen.getByText("Step 2 of 7")).toBeTruthy();
+  });
+});
+
+describe("EditAnswersScreen on the shadcn components", () => {
+  const slotOf = (node: Element | null) => node?.getAttribute("data-slot");
+  const OLD = new Set(Object.values(oldStyles));
+  const noOldClasses = (container: HTMLElement) =>
+    expect(
+      [...container.querySelectorAll("[class]")]
+        .map((node) => node.getAttribute("class") ?? "")
+        .filter((value) => value.split(/\s+/).some((c) => OLD.has(c))),
+    ).toEqual([]);
+
+  it("shows a refusal as a destructive Alert that takes focus on its heading", async () => {
+    const { container } = setup({
+      save: async (): Promise<SaveAnswersOutcome> => ({
+        ok: false,
+        reason: "conflict",
+        currentVersion: 5,
+      }),
+    });
+    await submit();
+    const notice = screen.getByTestId("answers-notice");
+    expect(slotOf(notice)).toBe("alert");
+    expect(notice.className).toContain("text-destructive");
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: UI.conflict.title }),
+    );
+    expect(slotOf(screen.getByRole("button", { name: UI.conflict.load }))).toBe(
+      "button",
+    );
+    noOldClasses(container);
+  });
+
+  it("keeps the one live line, hidden from sight, and tells it in words", async () => {
+    const { container } = setup();
+    await submit();
+    const live = screen.getByRole("status");
+    expect(live.className).toContain("sr-only");
+    expect(live.textContent).toBe(UI.saved.status(3));
+    noOldClasses(container);
+  });
+
+  it("draws the saved panel and the none panel with tokens", async () => {
+    const saved = setup();
+    await submit();
+    const section = screen.getByRole("region", { name: UI.saved.title });
+    expect(section.className).toContain("flex");
+    expect(
+      slotOf(screen.getByRole("button", { name: UI.saved.editAgain })),
+    ).toBe("button");
+    // The note is advice, not an alert.
+    expect(
+      screen.getByText(UI.saved.notKept).closest("[role=note]"),
+    ).toBeTruthy();
+    noOldClasses(saved.container);
+    saved.unmount();
+    const none = setup({ answers: null });
+    expect(
+      screen.getByRole("heading", { name: UI.none.title }).className,
+    ).toContain("font-heading");
+    noOldClasses(none.container);
   });
 });
