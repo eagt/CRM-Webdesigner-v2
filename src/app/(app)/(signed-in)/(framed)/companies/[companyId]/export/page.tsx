@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { listSites } from "@/crm/archive";
-import authStyles from "@/crm/auth/auth.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
   closeExportAccessAction,
   declineExportAction,
@@ -13,6 +14,7 @@ import {
 import { exportStatus } from "@/crm/export/export-access";
 import { ExportPanel } from "@/crm/export/ExportPanel";
 import { EXPORT } from "@/crm/export/strings";
+import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import { companyHref } from "@/crm/portal/links";
 import { mayViewCompany } from "@/crm/portal/companies";
 import { resolveViewer } from "@/crm/portal/viewer";
@@ -54,12 +56,12 @@ async function Body({
   if (!viewer || !status?.ok) {
     return (
       <>
-        <h1 className={authStyles.title}>{EXPORT.title}</h1>
-        <p role="alert" className={authStyles.error}>
+        <PageTitle>{EXPORT.title}</PageTitle>
+        <Alert variant="destructive">
           {status && !status.ok && status.code === "failed"
             ? EXPORT.failure.failed
             : EXPORT.notFound}
-        </p>
+        </Alert>
       </>
     );
   }
@@ -80,13 +82,16 @@ async function Body({
   );
   return (
     <>
-      <h1 className={authStyles.title}>{EXPORT.title}</h1>
-      <p className={authStyles.intro}>{EXPORT.intro}</p>
-      <p>
-        <Link className={authStyles.link} href={companyHref(companyId)}>
-          {EXPORT.back}
-        </Link>
-      </p>
+      <PageTitle>{EXPORT.title}</PageTitle>
+      <p className="m-0 text-muted-foreground">{EXPORT.intro}</p>
+      <Button
+        variant="outline"
+        size="lg"
+        className="self-start"
+        render={<Link href={companyHref(companyId)} />}
+      >
+        {EXPORT.back}
+      </Button>
       <ExportPanel
         companyId={companyId}
         role={viewer.role}
@@ -111,10 +116,10 @@ export default function ExportPage({
   searchParams,
 }: PageProps<"/companies/[companyId]/export">) {
   return (
-    <main id="main" className={`${authStyles.page} ${authStyles.wide}`}>
+    <PageFrame width="wide">
       <Suspense fallback={<p role="status">Loading…</p>}>
         <Body params={params} searchParams={searchParams} />
       </Suspense>
-    </main>
+    </PageFrame>
   );
 }

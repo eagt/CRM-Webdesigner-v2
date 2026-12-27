@@ -268,7 +268,7 @@ test.describe("the client", () => {
     expect(direct.status()).toBe(303);
     expect(direct.headers()["location"]).toContain("failed=not_allowed");
     await page.goto(`${EXPORT_URL}?failed=not_allowed`);
-    await expect(page.locator("p[role='alert']")).toHaveText(
+    await expect(page.locator("main [role='alert']")).toHaveText(
       "You cannot export this site.",
     );
 
@@ -303,7 +303,7 @@ test.describe("the administrator lets the client in", () => {
     ).toBeVisible();
     // Declining needs a reason.
     await page.getByRole("button", { name: "Decline Request" }).click();
-    await expect(page.locator("p[role='alert']")).toContainText(
+    await expect(page.locator("main [role='alert']")).toContainText(
       "Reason for declining",
     );
     await page.getByRole("button", { name: "Mark Done" }).click();

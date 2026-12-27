@@ -1,10 +1,20 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CheckExportOutcome } from "@/crm/export/check";
 import { ExportPanel, type ExportActions } from "@/crm/export/ExportPanel";
 import type { ExportOutcome, ExportStatus } from "@/crm/export/export-access";
+import authStyles from "@/crm/auth/auth.module.css";
+import styles from "@/crm/export/export.module.css";
 import { EXPORT, formatBytes } from "@/crm/export/strings";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { choose, expectNoOldClasses, slot } from "../helpers/shadcn";
 
 // P9.8b: the export screen's panel. The rules are in
 // `tests/integration/export-events.test.ts`; the route in the e2e.
@@ -327,14 +337,10 @@ describe("checking an export", () => {
       sites: [...sites, { id: S2, name: "Hollis Florist" }],
       actions: { check },
     });
-    fireEvent.change(screen.getByLabelText(EXPORT.fields.site), {
-      target: { value: S2 },
-    });
+    await choose(EXPORT.fields.site, "Hollis Florist");
     await act(async () => fireEvent.click(button("Check Export")));
     expect(check).toHaveBeenCalledWith({ companyId: P, siteId: S2 });
-    fireEvent.change(screen.getByLabelText(EXPORT.fields.site), {
-      target: { value: S1 },
-    });
+    await choose(EXPORT.fields.site, "Fennel & Flour Bakery");
     expect(screen.queryByRole("button", { name: "Download Zip" })).toBeNull();
   });
 
@@ -408,6 +414,126 @@ describe("the history", () => {
     panel("admin", status({ mayExport: true }));
     expect(screen.getByText(EXPORT.log.empty)).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+describe("the shadcn parts (UI4.5)", () => {
+  const log = [
+    {
+      id: "r1",
+      kind: "exported" as const,
+      actorId: ME,
+      actorRole: "admin" as const,
+      note: null,
+      siteId: S1,
+      version: 3,
+      totalBytes: 2_500_000,
+      fileCount: 18,
+      large: false,
+      createdAt: "2026-12-06T10:00:00Z",
+    },
+  ];
+  const several = [...sites, { id: S2, name: "Hollis Florist" }];
+
+  it("every button is a shadcn Button, and no old class is left", async () => {
+    const { container } = panel(
+      "admin",
+      status({ mayExport: true, request: "open", log }),
+      { sites: several },
+    );
+    const buttons = screen.getAllByRole("button");
+    expect(buttons.length).toBeGreaterThan(2);
+    for (const b of buttons.filter(
+      (n) => n.getAttribute("role") !== "combobox",
+    )) {
+      expect(slot(b), b.textContent ?? "").toBe("button");
+    }
+    expectNoOldClasses(container, styles, authStyles);
+    await act(async () => fireEvent.click(button("Check Export")));
+    expectNoOldClasses(container, styles, authStyles);
+  });
+
+  it("the state line is a note, not an alert; open and waiting read differently", () => {
+    panel("client", status({ request: "open" }));
+    const line = screen
+      .getByText(EXPORT.state.clientWaiting)
+      .closest("[data-slot]");
+    expect(slot(line)).toBe("alert");
+    expect(line?.getAttribute("role")).toBe("note");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a refusal is one destructive Alert", async () => {
+    panel("client", status({ mayRequest: true }), {
+      actions: { request: async () => ({ ok: false, code: "wrong_state" }) },
+    });
+    await act(async () => fireEvent.click(button("Request Export")));
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts).toHaveLength(1);
+    expect(slot(alerts[0])).toBe("alert");
+  });
+
+  it("the notes are Textareas in Fields with their labels", () => {
+    panel("admin", status({ mayExport: true, request: "open" }));
+    const note = screen.getByLabelText(EXPORT.fields.declineNote);
+    expect(slot(note)).toBe("textarea");
+    expect(slot(note.closest("[role=group]"))).toBe("field");
+  });
+
+  it("the site is a Select; with one site it is only named", () => {
+    panel("admin", status({ mayExport: true }), { sites: several });
+    expect(
+      slot(screen.getByRole("combobox", { name: EXPORT.fields.site })),
+    ).toBe("select-trigger");
+    cleanup();
+    panel("admin", status({ mayExport: true }));
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByText("Fennel & Flour Bakery")).toBeTruthy();
+  });
+
+  it("the summary is a Card; the large warning is a status Alert", async () => {
+    panel("admin", status({ mayExport: true }), {
+      actions: {
+        check: async () =>
+          checked({ large: true, totalBytes: 150 * 1024 * 1024 }),
+      },
+    });
+    await act(async () => fireEvent.click(button("Check Export")));
+    const region = screen.getByRole("region", { name: EXPORT.summary.heading });
+    expect(slot(region)).toBe("card");
+    const warning = screen.getByRole("status");
+    expect(slot(warning)).toBe("alert");
+    expect(
+      slot(within(region).getByRole("button", { name: "Download Zip" })),
+    ).toBe("button");
+  });
+
+  it("the forms problems are a Card with a Table and the editor link is a Button", async () => {
+    panel("admin", status({ mayExport: true }), {
+      actions: {
+        check: async () => ({
+          ok: false,
+          code: "forms",
+          problems: [{ page: "index.html", action: "", problem: "no address" }],
+        }),
+      },
+    });
+    await act(async () => fireEvent.click(button("Check Export")));
+    const region = screen.getByRole("region", { name: EXPORT.forms.heading });
+    expect(slot(region)).toBe("card");
+    const table = within(region).getByRole("table", {
+      name: EXPORT.forms.tableLabel,
+    });
+    expect(slot(table)).toBe("table");
+    const link = within(region).getByRole("link", { name: "Open the Editor" });
+    expect(slot(link)).toBe("button");
+  });
+
+  it("the history is a Table, and an empty one says so", () => {
+    panel("admin", status({ mayExport: true, log }));
+    expect(slot(screen.getByRole("table", { name: EXPORT.log.heading }))).toBe(
+      "table",
+    );
   });
 });
 

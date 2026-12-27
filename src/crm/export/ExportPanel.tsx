@@ -3,13 +3,33 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
-import authStyles from "../auth/auth.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { SectionTitle } from "../PageFrame";
 import type { Role } from "../auth/membership";
 import type { CheckExportOutcome } from "./check";
 import { checkExportRequest } from "./check-request";
 import type { ExportOutcome, ExportStatus } from "./export-access";
 import { EXPORT, formatBytes } from "./strings";
-import styles from "./export.module.css";
 
 export interface ExportActions {
   /** Default: the browser's call to the check route (`checkExportRequest`). Tests pass a fake. */
@@ -23,6 +43,23 @@ export interface ExportActions {
 
 /** Where the download form posts (a Pages Router route, `src/pages/api/export/download.ts`). */
 export const DOWNLOAD_PATH = "/api/export/download";
+
+/** Long names and addresses break inside the cell instead of widening the table (320px). */
+const WRAP = "whitespace-normal [overflow-wrap:anywhere]";
+/**
+ * Narrow screens may break a word so the whole row fits (320px); from 640px up
+ * words stay whole (`break-words` does not shrink a column's minimum width).
+ */
+const WORDS = "whitespace-normal [overflow-wrap:anywhere] sm:break-words";
+
+/** Open and waiting read as success and warning, as on the import screens (tokens only). */
+const TONE = {
+  success:
+    "border-[var(--crm-color-success)] bg-[var(--crm-color-success-bg)] text-[var(--crm-color-success)]",
+  warning:
+    "border-[var(--crm-color-warning)] bg-[var(--crm-color-warning-bg)] text-[var(--crm-color-warning)]",
+  successBorder: "ring-2 ring-[var(--crm-color-success)]",
+} as const;
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -72,6 +109,7 @@ export function ExportPanel({
   const shownError = error ?? (checked === null ? returned : null);
   const admin = role === "admin";
   const site = sites.find((s) => s.id === siteId) ?? sites[0];
+  const siteItems = sites.map((s) => ({ value: s.id, label: s.name }));
 
   function step(job: () => Promise<ExportOutcome>) {
     start(async () => {
@@ -110,41 +148,38 @@ export function ExportPanel({
         : status.request === "open"
           ? EXPORT.state.clientWaiting
           : EXPORT.state.clientClosed;
+  const stateTone =
+    !admin && status.mayExport
+      ? TONE.success
+      : !admin && status.request === "open"
+        ? TONE.warning
+        : "";
 
   return (
-    <section aria-labelledby={`${id}-h`} className={styles.panel}>
-      <h2 id={`${id}-h`} className={styles.heading}>
+    <section aria-labelledby={`${id}-h`} className="flex flex-col gap-4">
+      <SectionTitle id={`${id}-h`} className="mt-4">
         {EXPORT.title}
-      </h2>
-      <p
-        className={styles.stateLine}
-        data-open={!admin && status.mayExport ? "true" : undefined}
-        data-waiting={!admin && status.request === "open" ? "true" : undefined}
-      >
+      </SectionTitle>
+      <Alert role="note" className={stateTone}>
         {stateLine}
-      </p>
-      {shownError ? (
-        <p role="alert" className={authStyles.error}>
-          {shownError}
-        </p>
-      ) : null}
+      </Alert>
+      {shownError ? <Alert variant="destructive">{shownError}</Alert> : null}
 
       {admin ? (
         <>
-          <p className={authStyles.hint}>
+          <p className="m-0 text-muted-foreground">
             {status.access === "open"
               ? EXPORT.state.adminAccessOpen
               : EXPORT.state.adminAccessClosed}
           </p>
           {status.request === "open" ? (
-            <p className={authStyles.hint}>
-              <strong>{EXPORT.state.adminRequest}</strong>
-            </p>
+            <p className="m-0 font-semibold">{EXPORT.state.adminRequest}</p>
           ) : null}
-          <div className={styles.actions}>
-            <button
+          <div className="flex flex-wrap items-start gap-3">
+            <Button
               type="button"
-              className={authStyles.secondaryButton}
+              variant="outline"
+              size="lg"
               disabled={pending}
               onClick={() =>
                 step(() =>
@@ -157,27 +192,27 @@ export function ExportPanel({
               {status.access === "open"
                 ? EXPORT.buttons.stop
                 : EXPORT.buttons.allow}
-            </button>
+            </Button>
           </div>
           {status.request === "open" ? (
-            <div className={authStyles.form}>
-              <div className={authStyles.field}>
-                <label htmlFor={`${id}-decline`} className={authStyles.label}>
+            <FieldGroup className="gap-4">
+              <Field>
+                <FieldLabel htmlFor={`${id}-decline`}>
                   {EXPORT.fields.declineNote}
-                </label>
-                <textarea
+                </FieldLabel>
+                <Textarea
                   id={`${id}-decline`}
-                  className={authStyles.control}
                   rows={2}
                   maxLength={2000}
                   value={declineNote}
                   onChange={(e) => setDeclineNote(e.target.value)}
                 />
-              </div>
-              <div className={styles.actions}>
-                <button
+              </Field>
+              <div className="flex flex-wrap items-start gap-3">
+                <Button
                   type="button"
-                  className={authStyles.secondaryButton}
+                  variant="outline"
+                  size="lg"
                   disabled={pending}
                   onClick={() => {
                     const note = declineNote.trim();
@@ -189,24 +224,25 @@ export function ExportPanel({
                   }}
                 >
                   {EXPORT.buttons.decline}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={authStyles.secondaryButton}
+                  variant="outline"
+                  size="lg"
                   disabled={pending}
                   onClick={() => step(() => actions.fulfil({ companyId }))}
                 >
                   {EXPORT.buttons.fulfil}
-                </button>
+                </Button>
               </div>
-            </div>
+            </FieldGroup>
           ) : null}
         </>
       ) : null}
 
       {status.mayRequest ? (
         <form
-          className={authStyles.form}
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
             step(() =>
@@ -217,197 +253,216 @@ export function ExportPanel({
             );
           }}
         >
-          <div className={authStyles.field}>
-            <label htmlFor={`${id}-request`} className={authStyles.label}>
-              {EXPORT.fields.requestNote}
-            </label>
-            <textarea
-              id={`${id}-request`}
-              className={authStyles.control}
-              rows={2}
-              maxLength={2000}
-              value={requestNote}
-              onChange={(e) => setRequestNote(e.target.value)}
-            />
-          </div>
-          <button
-            type="submit"
-            className={authStyles.primaryButton}
-            disabled={pending}
-          >
-            {pending ? EXPORT.buttons.working : EXPORT.buttons.request}
-          </button>
+          <FieldGroup className="gap-4">
+            <Field>
+              <FieldLabel htmlFor={`${id}-request`}>
+                {EXPORT.fields.requestNote}
+              </FieldLabel>
+              <Textarea
+                id={`${id}-request`}
+                rows={2}
+                maxLength={2000}
+                value={requestNote}
+                onChange={(e) => setRequestNote(e.target.value)}
+              />
+            </Field>
+            <Button
+              type="submit"
+              size="lg"
+              disabled={pending}
+              className="self-start"
+            >
+              {pending ? EXPORT.buttons.working : EXPORT.buttons.request}
+            </Button>
+          </FieldGroup>
         </form>
       ) : null}
 
       {status.mayExport ? (
         sites.length === 0 ? (
-          <p className={authStyles.hint}>{EXPORT.noSite}</p>
+          <p className="m-0 text-muted-foreground">{EXPORT.noSite}</p>
         ) : (
-          <div className={authStyles.form}>
+          <FieldGroup className="gap-4">
             {sites.length > 1 ? (
-              <div className={authStyles.field}>
-                <label htmlFor={`${id}-site`} className={authStyles.label}>
+              <Field>
+                <FieldLabel htmlFor={`${id}-site`}>
                   {EXPORT.fields.site}
-                </label>
-                <select
-                  id={`${id}-site`}
-                  className={authStyles.control}
+                </FieldLabel>
+                <Select
+                  items={siteItems}
                   value={siteId}
-                  onChange={(e) => {
-                    setSiteId(e.target.value);
+                  onValueChange={(value) => {
+                    setSiteId(String(value ?? ""));
                     setChecked(null);
                     setError(null);
                   }}
                 >
-                  {sites.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <SelectTrigger id={`${id}-site`} className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sites.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
             ) : (
-              <p className={authStyles.hint}>{site?.name}</p>
+              <p className="m-0 text-muted-foreground [overflow-wrap:anywhere]">
+                {site?.name}
+              </p>
             )}
-            <button
+            <Button
               type="button"
-              className={authStyles.primaryButton}
+              size="lg"
               disabled={pending}
               onClick={check}
+              className="self-start"
             >
               {pending && checked === null
                 ? EXPORT.buttons.checking
                 : EXPORT.buttons.check}
-            </button>
-          </div>
+            </Button>
+          </FieldGroup>
         )
       ) : null}
 
       {checked?.ok && site ? (
-        <section aria-labelledby={`${id}-sum`} className={styles.summary}>
-          <h2 id={`${id}-sum`}>{EXPORT.summary.heading}</h2>
-          <p>{EXPORT.summary.line(checked.siteName, checked.version)}</p>
-          <ul className={styles.facts}>
+        <Card
+          role="region"
+          aria-labelledby={`${id}-sum`}
+          className={`gap-3 px-4 ${TONE.successBorder}`}
+        >
+          <SectionTitle id={`${id}-sum`}>{EXPORT.summary.heading}</SectionTitle>
+          <p className="m-0 [overflow-wrap:anywhere]">
+            {EXPORT.summary.line(checked.siteName, checked.version)}
+          </p>
+          <ul className="m-0 list-disc ps-5">
             <li>{EXPORT.summary.files(checked.fileCount)}</li>
             <li>{EXPORT.summary.media(checked.mediaCount)}</li>
             <li>{EXPORT.summary.size(formatBytes(checked.totalBytes))}</li>
           </ul>
           {checked.large ? (
-            <p role="status" className={styles.large}>
+            <Alert role="status" className={TONE.warning}>
               {EXPORT.summary.large(formatBytes(checked.totalBytes))}
-            </p>
+            </Alert>
           ) : null}
-          <p className={authStyles.hint}>{EXPORT.summary.layout}</p>
+          <p className="m-0 text-muted-foreground">{EXPORT.summary.layout}</p>
           <form method="post" action={DOWNLOAD_PATH}>
             <input type="hidden" name="companyId" value={companyId} />
             <input type="hidden" name="siteId" value={site.id} />
-            <button type="submit" className={authStyles.primaryButton}>
+            <Button type="submit" size="lg">
               {EXPORT.buttons.download}
-            </button>
+            </Button>
           </form>
-        </section>
+        </Card>
       ) : null}
 
       {checked && !checked.ok && checked.code === "forms" && site ? (
-        <section aria-labelledby={`${id}-forms`} className={styles.problems}>
-          <h2 id={`${id}-forms`}>{EXPORT.forms.heading}</h2>
-          <p>{EXPORT.forms.intro}</p>
-          <div
-            className={styles.tableWrap}
-            tabIndex={0}
-            role="region"
-            aria-label={EXPORT.forms.tableLabel}
-          >
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col">{EXPORT.forms.page}</th>
-                  <th scope="col">{EXPORT.forms.address}</th>
-                  <th scope="col">{EXPORT.forms.reason}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {checked.problems.map((p, i) => (
-                  <tr key={`${p.page}-${i}`}>
-                    <td>
-                      <code>{p.page}</code>
-                    </td>
-                    <td>
-                      {p.action ? <code>{p.action}</code> : EXPORT.forms.none}
-                    </td>
-                    <td>{p.problem}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Link
-            className={authStyles.link}
-            href={`/sites/${encodeURIComponent(site.id)}/editor`}
+        <Card
+          role="region"
+          aria-labelledby={`${id}-forms`}
+          className="gap-3 px-4 ring-destructive/40"
+        >
+          <SectionTitle id={`${id}-forms`}>{EXPORT.forms.heading}</SectionTitle>
+          <p className="m-0">{EXPORT.forms.intro}</p>
+          <Table>
+            <TableCaption className="sr-only">
+              {EXPORT.forms.tableLabel}
+            </TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">{EXPORT.forms.page}</TableHead>
+                <TableHead scope="col">{EXPORT.forms.address}</TableHead>
+                <TableHead scope="col">{EXPORT.forms.reason}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {checked.problems.map((p, i) => (
+                <TableRow key={`${p.page}-${i}`}>
+                  <TableCell className={WRAP}>
+                    <code>{p.page}</code>
+                  </TableCell>
+                  <TableCell className={WRAP}>
+                    {p.action ? <code>{p.action}</code> : EXPORT.forms.none}
+                  </TableCell>
+                  <TableCell className={WRAP}>{p.problem}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <Button
+            variant="outline"
+            size="lg"
+            className="self-start"
+            render={
+              <Link href={`/sites/${encodeURIComponent(site.id)}/editor`} />
+            }
           >
             {EXPORT.buttons.openEditor}
-          </Link>
-        </section>
+          </Button>
+        </Card>
       ) : null}
 
       {role !== "team" ? (
-        <section aria-labelledby={`${id}-log`} className={styles.panel}>
-          <h2 id={`${id}-log`} className={styles.heading}>
+        <section aria-labelledby={`${id}-log`} className="flex flex-col gap-3">
+          <SectionTitle id={`${id}-log`} className="mt-4">
             {EXPORT.log.heading}
-          </h2>
+          </SectionTitle>
           {status.log.length === 0 ? (
-            <p className={authStyles.hint}>{EXPORT.log.empty}</p>
+            <p className="m-0 text-muted-foreground">{EXPORT.log.empty}</p>
           ) : (
-            <div
-              className={styles.tableWrap}
-              tabIndex={0}
-              role="region"
-              aria-label={EXPORT.log.tableLabel}
-            >
-              <table className={styles.table} aria-labelledby={`${id}-log`}>
-                <thead>
-                  <tr>
-                    <th scope="col">{EXPORT.log.when}</th>
-                    <th scope="col">{EXPORT.log.who}</th>
-                    <th scope="col">{EXPORT.log.what}</th>
-                    <th scope="col">{EXPORT.log.details}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {status.log.map((row) => (
-                    <tr key={row.id}>
-                      <td>{dateFormat.format(new Date(row.createdAt))}</td>
-                      <td>
-                        {row.actorRole
-                          ? EXPORT.log.roles[row.actorRole]
-                          : EXPORT.log.unknown}
-                      </td>
-                      <td>{EXPORT.log.kinds[row.kind]}</td>
-                      <td>
-                        {[
-                          row.kind === "exported" &&
-                          row.version !== null &&
-                          row.totalBytes !== null &&
-                          row.fileCount !== null &&
-                          row.large !== null
-                            ? EXPORT.log.export(
-                                row.version,
-                                formatBytes(row.totalBytes),
-                                row.fileCount,
-                                row.large,
-                              )
-                            : null,
-                          row.note,
-                        ]
-                          .filter(Boolean)
-                          .join(". ")}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table aria-labelledby={`${id}-log`}>
+              <TableCaption className="sr-only">
+                {EXPORT.log.tableLabel}
+              </TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">{EXPORT.log.when}</TableHead>
+                  <TableHead scope="col">{EXPORT.log.who}</TableHead>
+                  <TableHead scope="col">{EXPORT.log.what}</TableHead>
+                  <TableHead scope="col">{EXPORT.log.details}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {status.log.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell className={WORDS}>
+                      {dateFormat.format(new Date(row.createdAt))}
+                    </TableCell>
+                    <TableCell className={WORDS}>
+                      {row.actorRole
+                        ? EXPORT.log.roles[row.actorRole]
+                        : EXPORT.log.unknown}
+                    </TableCell>
+                    <TableCell className={WORDS}>
+                      {EXPORT.log.kinds[row.kind]}
+                    </TableCell>
+                    <TableCell className={WORDS}>
+                      {[
+                        row.kind === "exported" &&
+                        row.version !== null &&
+                        row.totalBytes !== null &&
+                        row.fileCount !== null &&
+                        row.large !== null
+                          ? EXPORT.log.export(
+                              row.version,
+                              formatBytes(row.totalBytes),
+                              row.fileCount,
+                              row.large,
+                            )
+                          : null,
+                        row.note,
+                      ]
+                        .filter(Boolean)
+                        .join(". ")}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </section>
       ) : null}

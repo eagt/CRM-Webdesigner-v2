@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { chooseOption } from "../e2e/support/select";
 import { blockOtherHosts } from "../e2e/support/questionnaire";
 
 /**
@@ -26,12 +27,24 @@ async function noSideScroll(page: Page) {
   expect(wider, "no horizontal scroll").toBe(false);
 }
 
+/** Every button and link-button is at least 24px (WCAG 2.2 AA 2.5.8). */
+async function targetsOk(page: Page) {
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll("main button, main a")]
+      .map((n) => ({ n: n.textContent, r: n.getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 0 && (r.width < 24 || r.height < 24))
+      .map(({ n }) => n),
+  );
+  expect(small, "targets of at least 24px").toEqual([]);
+}
+
 test("an administrator: the screen, with a request waiting, and with access open", async ({
   page,
 }) => {
   const attempts = await open(page, "admin");
   await shot(page, "admin");
   await noSideScroll(page);
+  await targetsOk(page);
   await open(page, "admin-request");
   await shot(page, "admin-request");
   await noSideScroll(page);
@@ -45,7 +58,8 @@ test("a checked export, a large one, and one with forms that cannot be exported"
   page,
 }) => {
   const attempts = await open(page, "admin");
-  await page.getByLabel("Site to export").selectOption({ index: 0 });
+  await chooseOption(page, "Site to export", "Fennel & Flour Market Stall");
+  await chooseOption(page, "Site to export", "Fennel & Flour Bakery");
   await page.getByRole("button", { name: "Check Export" }).click();
   await expect(
     page.getByRole("button", { name: "Download Zip" }),
@@ -66,6 +80,7 @@ test("a checked export, a large one, and one with forms that cannot be exported"
   ).toBeVisible();
   await shot(page, "forms");
   await noSideScroll(page);
+  await targetsOk(page);
   expect(attempts).toEqual([]);
 });
 
