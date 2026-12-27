@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { sectionEntries } from "@/editor/outline";
 import type { SiteSpec } from "@/spec";
 import { renderPortalDocument } from "../portal/preview-document";
@@ -10,12 +10,20 @@ import type { Pin } from "../portal/preview-dom";
 import { CHOOSE_WIDTH, placeBox } from "./box-place";
 import type { Anchor, Reveal } from "../portal/PortalPreview";
 import { SitePreview, type PreviewPage } from "../portal/SitePreview";
-import authStyles from "../auth/auth.module.css";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { cn } from "@/lib/utils";
 import type { CommentThread } from "./comments";
 import { MAX_QUOTE_LENGTH, SITE_HEADER_ID } from "./comments-limits";
 import { REVIEW } from "./strings";
 import { FormMessage, useFormMessage } from "./FormMessage";
-import styles from "./review.module.css";
+import { FLOATING } from "./review-ui";
 import { CommentBox } from "./CommentBox";
 import {
   CommentsPanel,
@@ -85,6 +93,7 @@ function sectionChoices(spec: SiteSpec): SectionChoice[] {
  */
 export function SiteReview(props: SiteReviewProps) {
   const router = useRouter();
+  const ids = useId();
   const [mode, setMode] = useState<ReviewMode>("ui");
   const [target, setTarget] = useState<Target | null>(null);
   const {
@@ -184,41 +193,53 @@ export function SiteReview(props: SiteReviewProps) {
       : REVIEW.box.sectionTitle;
 
   return (
-    <div className={styles.reviewLayout}>
-      <div className={styles.previewColumn}>
-        <fieldset className={styles.modes}>
-          <legend className={styles.modesLegend}>{REVIEW.modes.legend}</legend>
-          <label className={styles.mode}>
-            <input
-              type="radio"
-              name={`${props.siteId}-mode`}
-              value="ui"
-              checked={mode === "ui"}
-              onChange={() => chooseMode("ui")}
-            />
-            <span>
-              <strong>{REVIEW.modes.ui}</strong>
-              <span className={styles.modeHint}>{REVIEW.modes.uiHint}</span>
-            </span>
-          </label>
-          <label className={styles.mode}>
-            <input
-              type="radio"
-              name={`${props.siteId}-mode`}
-              value="function"
-              checked={mode === "function"}
-              onChange={() => chooseMode("function")}
-            />
-            <span>
-              <strong>{REVIEW.modes.functionality}</strong>
-              <span className={styles.modeHint}>
-                {REVIEW.modes.functionalityHint}
-              </span>
-            </span>
-          </label>
-        </fieldset>
+    <div className="grid gap-3">
+      <div className="grid min-w-0 gap-2">
+        <FieldSet className="min-w-0 gap-1">
+          <FieldLegend id={`${ids}-modes`} variant="label" className="mb-1">
+            {REVIEW.modes.legend}
+          </FieldLegend>
+          <RadioGroup
+            aria-labelledby={`${ids}-modes`}
+            value={mode}
+            onValueChange={(value) => chooseMode(value as ReviewMode)}
+            className="flex flex-row flex-wrap gap-x-5 gap-y-1"
+          >
+            {(
+              [
+                ["ui", REVIEW.modes.ui, REVIEW.modes.uiHint],
+                [
+                  "function",
+                  REVIEW.modes.functionality,
+                  REVIEW.modes.functionalityHint,
+                ],
+              ] as const
+            ).map(([value, label, hint]) => (
+              <Field
+                key={value}
+                orientation="horizontal"
+                className="min-h-9 w-auto items-start gap-2"
+              >
+                <RadioGroupItem
+                  id={`${ids}-mode-${value}`}
+                  value={value}
+                  className="mt-1"
+                />
+                <FieldLabel
+                  htmlFor={`${ids}-mode-${value}`}
+                  className="min-w-0 cursor-pointer flex-col items-start gap-0"
+                >
+                  <strong>{label}</strong>
+                  <span className="block text-sm font-normal text-muted-foreground">
+                    {hint}
+                  </span>
+                </FieldLabel>
+              </Field>
+            ))}
+          </RadioGroup>
+        </FieldSet>
         <FormMessage message={notice} onClose={closeMessage} />
-        <div className={styles.previewArea} data-preview-area ref={area}>
+        <div className="relative" data-preview-area ref={area}>
           <SitePreview
             spec={props.spec}
             slug={props.slug}
@@ -279,28 +300,27 @@ export function SiteReview(props: SiteReviewProps) {
             <div
               role="group"
               aria-label={REVIEW.selection.legend}
-              className={`${styles.floating} ${styles.choose}`}
+              className={cn(FLOATING, "w-max max-w-full md:w-max")}
               data-actions
               style={boxPosition(target.place)}
             >
-              <div className={styles.chooseActions}>
-                <button
+              <div className="flex flex-nowrap gap-2">
+                <Button
                   type="button"
-                  className={authStyles.primaryButton}
                   onClick={() =>
                     setTarget((t) => (t ? { ...t, stage: "write" } : t))
                   }
                 >
                   {REVIEW.selection.comment}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={authStyles.secondaryButton}
+                  variant="outline"
                   disabled={deleting}
                   onClick={deleteThis}
                 >
                   {REVIEW.selection.deleteThis}
-                </button>
+                </Button>
               </div>
             </div>
           ) : null}

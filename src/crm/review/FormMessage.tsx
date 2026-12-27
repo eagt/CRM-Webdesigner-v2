@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import authStyles from "../auth/auth.module.css";
-import styles from "./review.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { TONE as TONE_CLASS } from "./review-ui";
 
 /** How long a message stays before it closes by itself. */
 export const STATUS_SECONDS = 5;
@@ -16,11 +18,6 @@ export interface FormMessageState {
 }
 
 const TONE = { status: "success", warning: "warning", error: "error" } as const;
-const TONE_CLASS = {
-  status: authStyles.success,
-  warning: authStyles.warning,
-  error: authStyles.error,
-} as const;
 
 /**
  * One message at a time for a screen: `show` opens a message (the same text
@@ -38,8 +35,9 @@ export function useFormMessage() {
 }
 
 /**
- * The result line of an action. Every kind closes after 5 seconds and has a
- * close button. Success is green, a warning yellow, an error red.
+ * The result line of an action: an Alert. Every kind closes after 5 seconds
+ * and has a close button. A refusal is `role="alert"` (destructive), a success
+ * and a warning are `role="status"`; success is green, a warning yellow.
  */
 export function FormMessage({
   message,
@@ -56,21 +54,31 @@ export function FormMessage({
   }, [id, onClose]);
 
   if (!message) return null;
+  const isError = message.kind === "error";
+  const tone = TONE[message.kind];
   return (
-    <div
-      role={message.kind === "error" ? "alert" : "status"}
-      data-tone={TONE[message.kind]}
-      className={`${TONE_CLASS[message.kind]} ${styles.formMessage}`}
+    <Alert
+      variant={isError ? "destructive" : "default"}
+      role={isError ? "alert" : "status"}
+      data-tone={tone}
+      className={cn(
+        "flex items-start justify-between gap-3",
+        isError ? "" : TONE_CLASS[tone as "success" | "warning"],
+      )}
     >
-      <span>{message.text}</span>
-      <button
+      <span className="min-w-0 py-1 [overflow-wrap:anywhere]">
+        {message.text}
+      </span>
+      <Button
         type="button"
-        className={styles.formMessageClose}
+        variant="ghost"
+        size="icon-sm"
+        className="-my-1 -me-2 text-lg"
         aria-label="Close Message"
         onClick={onClose}
       >
-        ×
-      </button>
-    </div>
+        <span aria-hidden="true">×</span>
+      </Button>
+    </Alert>
   );
 }

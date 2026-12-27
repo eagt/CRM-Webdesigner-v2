@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import authStyles from "../auth/auth.module.css";
+import { Button } from "@/components/ui/button";
+import { SectionTitle } from "../PageFrame";
 import type { FeedItem } from "./feed";
 import { CardHead } from "./CardHead";
 import { REVIEW, ROLE_LABEL } from "./strings";
-import styles from "./review.module.css";
+import { BODY, CARD_LIST, HINT, PANEL, ReviewCard } from "./review-ui";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -20,26 +21,24 @@ export function FeedPanel({
   const T = REVIEW.feed;
   const [open, setOpen] = useState(false);
   return (
-    <section aria-labelledby="feed-h" className={styles.panel}>
-      <h2 id="feed-h" className={styles.heading}>
-        {T.heading}
-      </h2>
-      <p className={authStyles.hint}>{T.intro}</p>
+    <section aria-labelledby="feed-h" className={PANEL}>
+      <SectionTitle id="feed-h">{T.heading}</SectionTitle>
+      <p className={HINT}>{T.intro}</p>
       <div>
-        <button
+        <Button
           type="button"
-          className={authStyles.secondaryButton}
+          variant="outline"
           aria-expanded={open}
           aria-controls="feed-list"
           onClick={() => setOpen((o) => !o)}
         >
           {T.show}
-        </button>
+        </Button>
       </div>
       {!open ? null : items.length === 0 ? (
-        <p className={authStyles.hint}>{T.none}</p>
+        <p className={HINT}>{T.none}</p>
       ) : (
-        <ol id="feed-list" className={styles.threads}>
+        <ol id="feed-list" className={CARD_LIST}>
           {items.map((item) => {
             const role = item.actorRole
               ? ROLE_LABEL[item.actorRole]
@@ -47,15 +46,15 @@ export function FeedPanel({
             const who =
               item.actorId === viewerId ? `${role} (${REVIEW.you})` : role;
             return (
-              <li key={item.key} className={styles.thread}>
+              <ReviewCard key={item.key}>
                 <CardHead
                   createdAt={item.createdAt}
                   version={item.version}
                   label={capital(T.kind[item.kind])}
                   who={who}
                 />
-                {item.text ? <p className={styles.body}>{item.text}</p> : null}
-              </li>
+                {item.text ? <p className={BODY}>{item.text}</p> : null}
+              </ReviewCard>
             );
           })}
         </ol>

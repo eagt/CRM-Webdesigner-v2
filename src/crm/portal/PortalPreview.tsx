@@ -21,7 +21,6 @@ import {
   type Pin,
 } from "./preview-dom";
 import { PORTAL } from "./strings";
-import styles from "./portal.module.css";
 
 /** Where something happened, in the frame's own window: for placing a box beside it. */
 export interface Anchor {
@@ -419,7 +418,7 @@ export function PortalPreview({
   return (
     <iframe
       ref={frameRef}
-      className={styles.frame}
+      className="block h-[var(--crm-preview-height)] w-full rounded-lg border border-border bg-card lg:h-[var(--crm-preview-height-wide)]"
       title={PORTAL.previewFrame(pageTitle)}
       srcDoc={preview.html}
       sandbox="allow-same-origin"

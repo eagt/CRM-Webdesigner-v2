@@ -2,14 +2,27 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import authStyles from "../auth/auth.module.css";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
+import { SectionTitle } from "../PageFrame";
 import type { AddOutcome, CommentThread, ResolveOutcome } from "./comments";
 import type { ReviewMode } from "../portal/review-modes";
 import { MAX_COMMENT_LENGTH } from "./comments-limits";
 import { CardHead } from "./CardHead";
 import { REVIEW, ROLE_LABEL } from "./strings";
 import { FormMessage, useFormMessage } from "./FormMessage";
-import styles from "./review.module.css";
+import {
+  BODY,
+  CARD_LIST,
+  HINT,
+  PANEL,
+  QUOTE,
+  ReviewCard,
+  SUBTITLE,
+  SUMMARY,
+  META,
+} from "./review-ui";
 
 export interface SectionChoice {
   id: string;
@@ -91,30 +104,24 @@ export function CommentsPanel(props: CommentsPanelProps) {
   const done = threads.filter((t) => t.resolvedAt !== null);
 
   return (
-    <section aria-labelledby={`${ids}-h`} className={styles.panel}>
-      <div className={styles.panelHead}>
-        <h2 id={`${ids}-h`} className={styles.heading}>
-          {REVIEW.heading}
-        </h2>
+    <section aria-labelledby={`${ids}-h`} className={PANEL}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <SectionTitle id={`${ids}-h`}>{REVIEW.heading}</SectionTitle>
         {mode === "ui" && props.onWholeSite ? (
-          <button
-            type="button"
-            className={authStyles.secondaryButton}
-            onClick={props.onWholeSite}
-          >
+          <Button type="button" variant="outline" onClick={props.onWholeSite}>
             {REVIEW.wholeSiteButton}
-          </button>
+          </Button>
         ) : null}
       </div>
-      <p className={authStyles.hint}>{REVIEW.intro}</p>
+      <p className={HINT}>{REVIEW.intro}</p>
 
       {threads.length === 0 ? (
-        <p className={authStyles.hint}>{REVIEW.noComments}</p>
+        <p className={HINT}>{REVIEW.noComments}</p>
       ) : null}
       {open.length > 0 ? (
         <>
-          <h3 className={styles.subheading}>{REVIEW.openHeading}</h3>
-          <ol className={styles.threads}>
+          <h3 className={SUBTITLE}>{REVIEW.openHeading}</h3>
+          <ol className={CARD_LIST}>
             {open.map((thread) => (
               <Thread
                 key={thread.id}
@@ -138,9 +145,11 @@ export function CommentsPanel(props: CommentsPanelProps) {
         </>
       ) : null}
       {done.length > 0 ? (
-        <details className={styles.resolvedBlock}>
-          <summary>{REVIEW.resolvedHeading(done.length)}</summary>
-          <ol className={styles.threads}>
+        <details>
+          <summary className={SUMMARY}>
+            {REVIEW.resolvedHeading(done.length)}
+          </summary>
+          <ol className={`${CARD_LIST} mt-2`}>
             {done.map((thread) => (
               <Thread
                 key={thread.id}
@@ -216,9 +225,8 @@ function Thread({
   }
 
   return (
-    <li
+    <ReviewCard
       ref={card}
-      className={styles.thread}
       data-resolved={isResolved || undefined}
       aria-current={isOpen ? "true" : undefined}
     >
@@ -228,17 +236,17 @@ function Thread({
         label={REVIEW.cardLabel.comment}
         who={who(thread.authorId, thread.authorRole, viewerId)}
       />
-      <p className={styles.place}>
+      <p className={META}>
         {pin !== undefined ? <span>{REVIEW.pin(pin)}: </span> : null}
         {place}
       </p>
       {thread.quote ? (
-        <blockquote className={styles.quote}>“{thread.quote}”</blockquote>
+        <blockquote className={QUOTE}>“{thread.quote}”</blockquote>
       ) : null}
-      <p className={styles.body}>{thread.body}</p>
+      <p className={BODY}>{thread.body}</p>
       {thread.replies.length > 0 ? (
         <ul
-          className={styles.replies}
+          className="m-0 grid list-none gap-2 border-s-[3px] border-border p-0 ps-3"
           aria-label={REVIEW.replies(thread.replies.length)}
         >
           {thread.replies.map((r) => (
@@ -248,13 +256,13 @@ function Thread({
                 label={REVIEW.cardLabel.reply}
                 who={who(r.authorId, r.authorRole, viewerId)}
               />
-              <p className={styles.body}>{r.body}</p>
+              <p className={BODY}>{r.body}</p>
             </li>
           ))}
         </ul>
       ) : null}
       {isResolved ? (
-        <p className={authStyles.hint}>
+        <p className={HINT}>
           {REVIEW.resolvedBy(
             thread.resolvedByRole
               ? ROLE_LABEL[thread.resolvedByRole]
@@ -264,19 +272,19 @@ function Thread({
           <time dateTime={thread.resolvedAt!}>{when(thread.resolvedAt!)}</time>
         </p>
       ) : null}
-      <div className={styles.threadActions}>
+      <div className="flex flex-wrap gap-2">
         {canShow ? (
-          <button
+          <Button
             type="button"
-            className={authStyles.secondaryButton}
+            variant="outline"
             onClick={() => onShow(thread)}
           >
             {REVIEW.showOnPage}
-          </button>
+          </Button>
         ) : null}
-        <button
+        <Button
           type="button"
-          className={authStyles.secondaryButton}
+          variant="outline"
           disabled={pending}
           onClick={() =>
             run(() =>
@@ -289,12 +297,12 @@ function Thread({
           }
         >
           {isResolved ? REVIEW.reopen : REVIEW.resolve}
-        </button>
+        </Button>
       </div>
       <details>
-        <summary>{REVIEW.reply}</summary>
+        <summary className={SUMMARY}>{REVIEW.reply}</summary>
         <form
-          className={authStyles.form}
+          className="mt-2 grid gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             run(() =>
@@ -302,30 +310,23 @@ function Thread({
             );
           }}
         >
-          <div className={authStyles.field}>
-            <label htmlFor={`${id}-r`} className={authStyles.label}>
-              {REVIEW.replyLabel}
-            </label>
-            <textarea
+          <Field>
+            <FieldLabel htmlFor={`${id}-r`}>{REVIEW.replyLabel}</FieldLabel>
+            <Textarea
               id={`${id}-r`}
-              className={authStyles.control}
               rows={3}
               maxLength={MAX_COMMENT_LENGTH}
               required
               value={reply}
               onChange={(e) => setReply(e.target.value)}
             />
-          </div>
-          <button
-            type="submit"
-            className={authStyles.primaryButton}
-            disabled={pending || reply.trim() === ""}
-          >
+          </Field>
+          <Button type="submit" disabled={pending || reply.trim() === ""}>
             {REVIEW.sendReply}
-          </button>
+          </Button>
         </form>
       </details>
       <FormMessage message={message} onClose={close} />
-    </li>
+    </ReviewCard>
   );
 }

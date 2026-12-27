@@ -2,12 +2,21 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
-import authStyles from "../auth/auth.module.css";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import type { ReviewActions } from "./CommentsPanel";
 import { MAX_COMMENT_LENGTH } from "./comments-limits";
 import { REVIEW } from "./strings";
 import { FormMessage, useFormMessage } from "./FormMessage";
-import styles from "./review.module.css";
+import { FLOATING, QUOTE } from "./review-ui";
 
 export interface CommentPlace {
   sectionId: string | null;
@@ -80,7 +89,7 @@ export function CommentBox({
       role="dialog"
       aria-modal="false"
       aria-labelledby={`${ids}-t`}
-      className={styles.floating}
+      className={FLOATING}
       style={
         position
           ? ({
@@ -90,43 +99,54 @@ export function CommentBox({
           : undefined
       }
       onKeyDown={(event) => {
-        if (event.key === "Escape") onCancel();
+        // The Section list opens in a popup outside this box: Escape there
+        // closes the list, not the box.
+        if (
+          event.key === "Escape" &&
+          event.currentTarget.contains(event.target as Node)
+        ) {
+          onCancel();
+        }
       }}
     >
-      <p id={`${ids}-t`} className={styles.target}>
+      <p id={`${ids}-t`} className="m-0 font-bold [overflow-wrap:anywhere]">
         {title}
       </p>
       {place.quote ? (
-        <blockquote className={styles.quote}>“{place.quote}”</blockquote>
+        <blockquote className={QUOTE}>“{place.quote}”</blockquote>
       ) : null}
-      <form onSubmit={send} className={authStyles.form}>
+      <form onSubmit={send} className="grid grid-cols-[minmax(0,1fr)] gap-3">
         {choices ? (
-          <div className={authStyles.field}>
-            <label htmlFor={`${ids}-section`} className={authStyles.label}>
+          <Field>
+            <FieldLabel htmlFor={`${ids}-section`}>
               {REVIEW.box.sectionLabel}
-            </label>
-            <select
-              id={`${ids}-section`}
-              className={authStyles.control}
+            </FieldLabel>
+            <Select
+              items={[
+                { value: "", label: REVIEW.wholeSite },
+                ...choices.map((c) => ({ value: c.id, label: c.label })),
+              ]}
               value={chosen}
-              onChange={(e) => setChosen(e.target.value)}
+              onValueChange={(value) => setChosen(String(value ?? ""))}
             >
-              <option value="">{REVIEW.wholeSite}</option>
-              {choices.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
+              <SelectTrigger id={`${ids}-section`} className="w-full min-w-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">{REVIEW.wholeSite}</SelectItem>
+                {choices.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
         ) : null}
-        <div className={authStyles.field}>
-          <label htmlFor={`${ids}-body`} className={authStyles.label}>
-            {REVIEW.bodyLabel}
-          </label>
-          <textarea
+        <Field>
+          <FieldLabel htmlFor={`${ids}-body`}>{REVIEW.bodyLabel}</FieldLabel>
+          <Textarea
             id={`${ids}-body`}
-            className={authStyles.control}
             rows={4}
             maxLength={MAX_COMMENT_LENGTH}
             required
@@ -134,23 +154,15 @@ export function CommentBox({
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />
-        </div>
+        </Field>
         <FormMessage message={message} onClose={close} />
-        <div className={styles.composeActions}>
-          <button
-            type="submit"
-            className={authStyles.primaryButton}
-            disabled={pending || body.trim() === ""}
-          >
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={pending || body.trim() === ""}>
             {pending ? REVIEW.sending : REVIEW.send}
-          </button>
-          <button
-            type="button"
-            className={authStyles.secondaryButton}
-            onClick={onCancel}
-          >
+          </Button>
+          <Button type="button" variant="outline" onClick={onCancel}>
             {REVIEW.cancel}
-          </button>
+          </Button>
         </div>
       </form>
     </section>

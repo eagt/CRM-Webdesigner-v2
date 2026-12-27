@@ -21,6 +21,8 @@ import {
   type LocalStack,
 } from "./support/e2e-stack";
 import { blockOtherHosts } from "./support/questionnaire";
+import { SCREENSHOT_WIDTHS } from "../screenshots/widths";
+import { chooseOptionAt } from "./support/select";
 import { signInOnce } from "./support/sign-in";
 
 /**
@@ -304,7 +306,7 @@ test.describe("comments (P6.2)", () => {
       .click({ position: { x: 3, y: 3 } });
     await expect(box).toHaveCount(0);
     await page.getByRole("button", { name: "Comment on a Section" }).click();
-    await box.getByLabel("Section", { exact: true }).selectOption({ index: 2 });
+    await chooseOptionAt(page, box, "Section", 2);
     await box
       .getByLabel("Your comment", { exact: true })
       .fill("The banner heading is too small");
@@ -679,6 +681,78 @@ test.describe("review modes (X.25 Part B)", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await client.context.close();
   });
+});
+
+/**
+ * UI4.6: the review screens, drawn from the shadcn components, fit at every
+ * width, have targets of at least 24px and show a focus ring on a Button.
+ * Drawn from the /dev preview (fixed data), so no database is touched.
+ */
+test("the review screens fit at every width, with 24px targets and a focus ring on buttons", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  for (const width of SCREENSHOT_WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const state of ["review", "notes", "state-requested", "state-none"]) {
+      await page.goto(`/dev/portal/${state}`);
+      await expect(
+        page.getByRole("heading", { level: 2 }).first(),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `${state} at ${width}px`,
+      ).toBeLessThanOrEqual(width);
+      for (const target of await page
+        .locator(
+          "main button:not([role=radio]), main label[for*=mode], main summary",
+        )
+        .all()) {
+        if (!(await target.isVisible())) continue;
+        const box = await target.boundingBox();
+        expect(box, `${state} target at ${width}px`).not.toBeNull();
+        expect(box!.width).toBeGreaterThanOrEqual(24);
+        expect(box!.height).toBeGreaterThanOrEqual(24);
+      }
+    }
+  }
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto("/dev/portal/review");
+  const resolve = page.getByRole("button", { name: "Resolve" }).first();
+  await resolve.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(resolve).toBeFocused();
+  // The ring is a box shadow that eases in: poll for it.
+  await expect
+    .poll(() => resolve.evaluate((el) => getComputedStyle(el).boxShadow))
+    .not.toBe("none");
+});
+
+test("the comment box keeps a long section name and the text box inside it", async ({
+  page,
+}) => {
+  for (const width of [320, 768, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/dev/portal/review");
+    await page.getByRole("button", { name: "Comment on a Section" }).click();
+    const box = page.getByRole("dialog");
+    await chooseOptionAt(page, box, "Section", 2);
+    const outer = (await box.boundingBox())!;
+    for (const part of [
+      box.getByRole("combobox", { name: "Section" }),
+      box.getByLabel("Your comment", { exact: true }),
+    ]) {
+      const inner = (await part.boundingBox())!;
+      expect(inner.x, `left edge at ${width}px`).toBeGreaterThanOrEqual(
+        outer.x,
+      );
+      expect(
+        inner.x + inner.width,
+        `right edge at ${width}px`,
+      ).toBeLessThanOrEqual(outer.x + outer.width);
+    }
+  }
 });
 
 test("a visitor who is not signed in is sent to sign-in", async ({

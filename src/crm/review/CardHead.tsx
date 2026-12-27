@@ -1,5 +1,5 @@
 import { REVIEW } from "./strings";
-import styles from "./review.module.css";
+import { META } from "./review-ui";
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -31,13 +31,13 @@ export function CardHead({
   const date = new Date(createdAt);
   return (
     <>
-      <p className={styles.meta}>
+      <p className={META}>
         <time dateTime={createdAt}>
           {Number.isNaN(date.getTime()) ? "" : dayFormat.format(date)}
         </time>
         {version != null ? ` · ${REVIEW.versionTitle(version)}` : ""}
       </p>
-      <p className={styles.meta}>
+      <p className={META}>
         <strong>{label}</strong>: {who}
       </p>
     </>
