@@ -10,7 +10,14 @@ import {
 } from "@/spec";
 import { FoldPanel } from "./FoldPanel";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { ACTION, FIELD, HELP, LABEL, NOTICE_LIST } from "./editor-ui";
+
+/** A heading of the report: small and bold, as the panel's other titles. */
+const REPORT_HEADING = "m-0 text-sm font-bold";
 
 export function DesignMdPanel({
   spec,
@@ -69,21 +76,30 @@ export function DesignMdPanel({
   }
   return (
     <FoldPanel headingId={id} heading={T.heading}>
-      <p className={styles.help}>{T.help}</p>
-      <label htmlFor={`${id}-file`}>{T.file}</label>
-      <input
-        id={`${id}-file`}
-        type="file"
-        className={styles.designMdFile}
-        accept=".md,text/markdown,text/plain"
-        onChange={(event) => choose(event.target.files?.[0])}
-      />
-      {error && <p role="alert">{T.error}</p>}
+      <p className={HELP}>{T.help}</p>
+      <Field className={FIELD}>
+        <FieldLabel htmlFor={`${id}-file`} className={LABEL}>
+          {T.file}
+        </FieldLabel>
+        <Input
+          id={`${id}-file`}
+          type="file"
+          // The file button keeps the 44px touch target it had (e2e/design-md).
+          className="h-auto file:h-auto file:min-h-11"
+          accept=".md,text/markdown,text/plain"
+          onChange={(event) => choose(event.target.files?.[0])}
+        />
+      </Field>
+      {error && (
+        <Alert variant="destructive" role="alert">
+          {T.error}
+        </Alert>
+      )}
       {result && (
         <>
-          <h3>{T.appliedHeading}</h3>
+          <h3 className={REPORT_HEADING}>{T.appliedHeading}</h3>
           {result.report.applied.length ? (
-            <ul className={styles.designMdReport}>
+            <ul className={NOTICE_LIST}>
               {result.report.applied.map((entry, i) => (
                 <li key={i}>
                   {entry.field}: {entry.value}
@@ -91,11 +107,11 @@ export function DesignMdPanel({
               ))}
             </ul>
           ) : (
-            <p>{T.empty}</p>
+            <p className={HELP}>{T.empty}</p>
           )}
-          <h3>{T.adjustedHeading}</h3>
+          <h3 className={REPORT_HEADING}>{T.adjustedHeading}</h3>
           {result.report.adjusted.length ? (
-            <ul className={styles.designMdReport}>
+            <ul className={NOTICE_LIST}>
               {result.report.adjusted.map((entry, i) => (
                 <li key={i}>
                   {entry.field}: {entry.from} → {entry.to} ({entry.reason})
@@ -103,11 +119,11 @@ export function DesignMdPanel({
               ))}
             </ul>
           ) : (
-            <p>{T.empty}</p>
+            <p className={HELP}>{T.empty}</p>
           )}
-          <h3>{T.ignoredHeading}</h3>
+          <h3 className={REPORT_HEADING}>{T.ignoredHeading}</h3>
           {result.report.ignored.length ? (
-            <ul className={styles.designMdReport}>
+            <ul className={NOTICE_LIST}>
               {result.report.ignored.map((entry, i) => (
                 <li key={i}>
                   {entry.field}: {entry.value} ({entry.reason})
@@ -115,11 +131,16 @@ export function DesignMdPanel({
               ))}
             </ul>
           ) : (
-            <p>{T.empty}</p>
+            <p className={HELP}>{T.empty}</p>
           )}
-          <button type="button" className={styles.add} onClick={apply}>
+          <Button
+            type="button"
+            variant="outline"
+            className={ACTION}
+            onClick={apply}
+          >
             {T.apply}
-          </button>
+          </Button>
         </>
       )}
     </FoldPanel>

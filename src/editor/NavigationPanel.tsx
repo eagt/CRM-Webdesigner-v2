@@ -18,7 +18,28 @@ import {
 } from "./seo-transforms";
 import { UI } from "./strings";
 import { FoldPanel } from "./FoldPanel";
-import styles from "./editor.module.css";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { CheckField, EditorSelect } from "./EditorControls";
+import {
+  ACTION,
+  BUTTONS,
+  ENTRY,
+  FIELD,
+  GROUP,
+  HELP,
+  LABEL,
+  LEGEND,
+  UNAVAILABLE,
+} from "./editor-ui";
 
 const T = UI.nav;
 const EXTERNAL = "external";
@@ -41,7 +62,7 @@ export function NavigationPanel({
   const headingId = useId();
   return (
     <FoldPanel headingId={headingId} heading={T.heading}>
-      <p className={styles.help}>{T.help}</p>
+      <p className={HELP}>{T.help}</p>
       {(["header", "footer"] as const).map((area) => (
         <LinkGroup
           key={area}
@@ -52,9 +73,7 @@ export function NavigationPanel({
           canRemove={canRemove}
         />
       ))}
-      {canRemove ? null : (
-        <p className={styles.help}>{UI.rights.removeLinks}</p>
-      )}
+      {canRemove ? null : <p className={HELP}>{UI.rights.removeLinks}</p>}
     </FoldPanel>
   );
 }
@@ -79,24 +98,20 @@ function PageSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
+    <Field className={FIELD}>
+      <FieldLabel htmlFor={id} className={LABEL}>
         {label}
-      </label>
-      <select
+      </FieldLabel>
+      <EditorSelect
         id={id}
-        className={styles.select}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {spec.pages.map((page) => (
-          <option key={page.id} value={page.id}>
-            {page.title}
-          </option>
-        ))}
-        <option value={EXTERNAL}>{T.externalOption}</option>
-      </select>
-    </div>
+        options={[
+          ...spec.pages.map((page) => ({ value: page.id, label: page.title })),
+          { value: EXTERNAL, label: T.externalOption },
+        ]}
+        onChange={onChange}
+      />
+    </Field>
   );
 }
 
@@ -179,15 +194,15 @@ function LinkGroup({
   };
 
   return (
-    <fieldset ref={fieldset} className={styles.group}>
-      <legend className={styles.legend}>{T[area]}</legend>
-      {links.length === 0 ? <p className={styles.empty}>{T.none}</p> : null}
+    <FieldSet ref={fieldset} className={GROUP}>
+      <FieldLegend className={LEGEND}>{T[area]}</FieldLegend>
+      {links.length === 0 ? <p className={HELP}>{T.none}</p> : null}
       {links.map((link, index) => {
         const value =
           link.target.kind === "page" ? link.target.pageId : EXTERNAL;
         return (
           // The index is the identity of a link: it has no id in the spec.
-          <div key={index} className={styles.navRow}>
+          <div key={index} className={ENTRY}>
             <CommitField
               label={T.labelOf(areaTitle, index + 1)}
               value={link.label}
@@ -229,10 +244,11 @@ function LinkGroup({
                 }
               />
             ) : null}
-            <div className={styles.moves}>
-              <button
+            <div className={BUTTONS}>
+              <Button
                 type="button"
-                className={styles.move}
+                variant="outline"
+                className={cn(ACTION, UNAVAILABLE)}
                 aria-disabled={index === 0}
                 aria-label={T.up(link.label)}
                 data-move={`up-${index}`}
@@ -246,10 +262,11 @@ function LinkGroup({
                 }}
               >
                 {UI.moveUp}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={styles.move}
+                variant="outline"
+                className={cn(ACTION, UNAVAILABLE)}
                 aria-disabled={index === links.length - 1}
                 aria-label={T.down(link.label)}
                 data-move={`down-${index}`}
@@ -263,10 +280,11 @@ function LinkGroup({
                 }}
               >
                 {UI.moveDown}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={styles.move}
+                variant="outline"
+                className={ACTION}
                 aria-label={T.remove(link.label, areaName)}
                 disabled={!canRemove}
                 onClick={() =>
@@ -277,28 +295,27 @@ function LinkGroup({
                 }
               >
                 {T.removeShort}
-              </button>
+              </Button>
             </div>
           </div>
         );
       })}
 
-      <div className={styles.navRow}>
-        <div className={styles.field}>
-          <label htmlFor={`${base}-nl`} className={styles.label}>
+      <div className={ENTRY}>
+        <Field className={FIELD}>
+          <FieldLabel htmlFor={`${base}-nl`} className={LABEL}>
             {T.newLabel(areaName)}
-          </label>
-          <input
+          </FieldLabel>
+          <Input
             id={`${base}-nl`}
             type="text"
-            className={styles.input}
             value={newLabel}
             autoComplete="off"
             aria-invalid={problem === T.emptyLabel || undefined}
             aria-describedby={problem ? `${base}-problem` : undefined}
             onChange={(event) => setNewLabel(event.target.value)}
           />
-        </div>
+        </Field>
         <PageSelect
           id={`${base}-nt`}
           label={T.newTarget(areaName)}
@@ -307,15 +324,14 @@ function LinkGroup({
           onChange={setNewChoice}
         />
         {newChoice === EXTERNAL ? (
-          <div className={styles.field}>
-            <label htmlFor={`${base}-nu`} className={styles.label}>
+          <Field className={FIELD}>
+            <FieldLabel htmlFor={`${base}-nu`} className={LABEL}>
               {T.newUrl(areaName)}
-            </label>
-            <input
+            </FieldLabel>
+            <Input
               id={`${base}-nu`}
               type="text"
               inputMode="url"
-              className={styles.input}
               value={newUrl}
               spellCheck={false}
               autoComplete="off"
@@ -323,18 +339,24 @@ function LinkGroup({
               aria-describedby={problem ? `${base}-problem` : undefined}
               onChange={(event) => setNewUrl(event.target.value)}
             />
-          </div>
+          </Field>
         ) : null}
+        {/* Said at once: the Add button keeps focus, so nothing else tells it. */}
         {problem ? (
-          <p id={`${base}-problem`} role="alert" className={styles.errorText}>
+          <FieldError id={`${base}-problem`} className="font-bold">
             {problem}
-          </p>
+          </FieldError>
         ) : null}
-        <button type="button" className={styles.add} onClick={add}>
+        <Button
+          type="button"
+          variant="outline"
+          className={ACTION}
+          onClick={add}
+        >
           {T.add(areaName)}
-        </button>
+        </Button>
       </div>
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -347,28 +369,20 @@ export function OnePageToggle({
   onSpec,
   announce,
 }: Pick<NavigationPanelProps, "spec" | "onSpec" | "announce">) {
-  const onePageId = useId();
   const single = spec.meta.layout === "single";
   return (
-    <div className={styles.field}>
-      <label htmlFor={onePageId} className={styles.check}>
-        <input
-          id={onePageId}
-          type="checkbox"
-          checked={single}
-          onChange={(event) => {
-            const result = setLayout(
-              spec,
-              event.target.checked ? "single" : "pages",
-            );
-            if (!result.ok) return;
-            onSpec(result.spec);
-            announce(T.onePageChanged(event.target.checked));
-          }}
-        />
-        {T.onePage}
-      </label>
-      <p className={styles.help}>{T.onePageHelp}</p>
+    <div className="grid gap-1">
+      <CheckField
+        label={T.onePage}
+        checked={single}
+        onChange={(checked) => {
+          const result = setLayout(spec, checked ? "single" : "pages");
+          if (!result.ok) return;
+          onSpec(result.spec);
+          announce(T.onePageChanged(checked));
+        }}
+      />
+      <p className={HELP}>{T.onePageHelp}</p>
     </div>
   );
 }
@@ -379,24 +393,19 @@ export function StickyHeaderToggle({
   onSpec,
   announce,
 }: Pick<NavigationPanelProps, "spec" | "onSpec" | "announce">) {
-  const stickyId = useId();
   return (
-    <div className={styles.field}>
-      <label htmlFor={stickyId} className={styles.check}>
-        <input
-          id={stickyId}
-          type="checkbox"
-          checked={spec.meta.stickyHeader === true}
-          onChange={(event) => {
-            const result = setStickyHeader(spec, event.target.checked);
-            if (!result.ok) return;
-            onSpec(result.spec);
-            announce(T.stickyHeaderChanged(event.target.checked));
-          }}
-        />
-        {T.stickyHeader}
-      </label>
-      <p className={styles.help}>{T.stickyHeaderHelp}</p>
+    <div className="grid gap-1">
+      <CheckField
+        label={T.stickyHeader}
+        checked={spec.meta.stickyHeader === true}
+        onChange={(checked) => {
+          const result = setStickyHeader(spec, checked);
+          if (!result.ok) return;
+          onSpec(result.spec);
+          announce(T.stickyHeaderChanged(checked));
+        }}
+      />
+      <p className={HELP}>{T.stickyHeaderHelp}</p>
     </div>
   );
 }

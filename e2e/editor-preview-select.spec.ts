@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { blockOtherHosts } from "./support/questionnaire";
+import { chooseOptionIn } from "./support/select";
 
 /**
  * Clicking in the preview selects the section under the click, wherever in the
@@ -91,9 +92,9 @@ test("click the headline, then change its size, colours and font: the preview sh
   const box = page.getByRole("group", { name: /Style of this section/ });
   await expect(box).toBeVisible();
 
-  await box.getByLabel("Heading size").selectOption("lg");
+  await chooseOptionIn(page, box, "Heading size", "lg");
   const small = await sizeOf();
-  await box.getByLabel("Heading size").selectOption("4xl");
+  await chooseOptionIn(page, box, "Heading size", "4xl");
   await expect.poll(sizeOf).toBeGreaterThan(small);
 
   await box
@@ -108,7 +109,7 @@ test("click the headline, then change its size, colours and font: the preview sh
   await expect(wrapper).toHaveCount(1);
   await expect(wrapper).toHaveCSS("background-color", "rgb(16, 24, 32)");
 
-  await box.getByLabel("Heading font").selectOption("Lora");
+  await chooseOptionIn(page, box, "Heading font", "Lora");
   await expect(h1).toHaveCSS("font-family", /Lora/);
 
   // Only this section changed.

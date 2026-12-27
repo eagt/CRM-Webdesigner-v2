@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { blockOtherHosts } from "./support/questionnaire";
+import { chooseOptionIn } from "./support/select";
 
 /**
  * X.14 in a real browser, on the fixed-data editor (no server, no database):
@@ -31,9 +32,7 @@ test("choose the header in the preview and style it", async ({ page }) => {
   await panel
     .getByRole("textbox", { name: "Navbar text colour", exact: true })
     .fill("#ffffff");
-  await panel.getByRole("combobox", { name: "Navbar height" }).selectOption({
-    label: "Tall",
-  });
+  await chooseOptionIn(page, panel, "Navbar height", "Tall");
 
   await expect(header).toHaveCSS("background-color", "rgb(16, 42, 67)");
   await expect(header.locator(".site-header__name")).toHaveCSS(

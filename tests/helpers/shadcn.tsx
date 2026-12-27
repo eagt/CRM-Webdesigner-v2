@@ -33,32 +33,61 @@ export const slot = (node: Element | null) => node?.getAttribute("data-slot");
 /**
  * No class of the given CSS modules is left on the page (UI4.4b: checked
  * against each module's real class names, so a rename cannot hide one).
+ *
+ * UI4.7c: in Vitest a CSS module is a proxy whose keys cannot be listed
+ * (`Object.values` is empty), so until then this found nothing. A module class
+ * is written `_<name>_<hash>`; a class on the page is an old one when the
+ * module gives that same class for `<name>`. Plain objects are still read by
+ * their values.
  */
 export function expectNoOldClasses(
   container: HTMLElement,
   ...modules: Record<string, string>[]
 ) {
-  const old = new Set(modules.flatMap((module) => Object.values(module)));
+  const listed = new Set(modules.flatMap((module) => Object.values(module)));
+  const isOld = (name: string) => {
+    if (listed.has(name)) return true;
+    const key = /^_(.+)_[0-9a-z]+$/i.exec(name)?.[1];
+    return key !== undefined && modules.some((module) => module[key] === name);
+  };
   const found = [...container.querySelectorAll("[class]")]
     .map((node) => node.getAttribute("class") ?? "")
-    .filter((value) => value.split(/\s+/).some((name) => old.has(name)));
+    .filter((value) => value.split(/\s+/).some(isOld));
   expect(found).toEqual([]);
 }
 
 /**
- * The texts of a shadcn Select's options: open it, read the options that appear
- * (other Selects on the page may keep theirs mounted, so only the new ones
- * count), and close it again (UI4.7b).
+ * The options of the Select whose trigger was just opened. An open trigger names
+ * its popup in `aria-controls`; a closed Select keeps its options mounted, so
+ * on a page with several Selects only that popup is read (UI4.7c). Without
+ * `aria-controls`, the options that were not on the page before count.
+ */
+function openedOptions(trigger: HTMLElement, before: Set<HTMLElement>) {
+  const popup = document.getElementById(
+    trigger.getAttribute("aria-controls") ?? "",
+  );
+  const options = popup
+    ? within(popup).queryAllByRole("option", { hidden: true })
+    : [];
+  return options.length > 0
+    ? options
+    : screen
+        .getAllByRole("option", { hidden: true })
+        .filter((node) => !before.has(node));
+}
+
+/**
+ * The texts of a shadcn Select's options: open it, read them, and close it
+ * again (UI4.7b).
  */
 export async function optionTexts(trigger: HTMLElement): Promise<string[]> {
   const before = new Set(screen.queryAllByRole("option", { hidden: true }));
   await act(async () => {
     fireEvent.click(trigger);
   });
-  const texts = screen
-    .getAllByRole("option", { hidden: true })
-    .filter((node) => !before.has(node))
-    .map((node) => node.textContent ?? "");
+  const texts = openedOptions(trigger, before).map(
+    (node) => node.textContent ?? "",
+  );
   await act(async () => {
     fireEvent.keyDown(trigger, { key: "Escape" });
   });
@@ -71,9 +100,9 @@ export async function chooseOn(trigger: HTMLElement, option: string) {
   await act(async () => {
     fireEvent.click(trigger);
   });
-  const item = screen
-    .getAllByRole("option", { hidden: true })
-    .find((node) => !before.has(node) && node.textContent === option);
+  const item = openedOptions(trigger, before).find(
+    (node) => node.textContent === option,
+  );
   expect(item, `option "${option}"`).toBeTruthy();
   await act(async () => {
     fireEvent.click(item!);

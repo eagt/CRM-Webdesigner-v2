@@ -7,6 +7,7 @@ import { readSectionCss } from "@/renderer/section-css";
 import { isAddedPage, siteSpecSchema } from "@/spec";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { fixtureSpec } from "../renderer/helpers";
+import { isChecked } from "../helpers/shadcn";
 
 /** X.13: a page added by hand in the editor, such as a privacy notice. */
 
@@ -173,12 +174,12 @@ describe("AddPagePanel", () => {
 
   it("shows the navbar box first and ticked, then the footer box unticked", () => {
     panel();
-    const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
+    const boxes = screen.getAllByRole("checkbox");
     expect(boxes).toEqual([
       screen.getByRole("checkbox", { name: "Link it from the navbar" }),
       screen.getByRole("checkbox", { name: "Link it from the footer menu" }),
     ]);
-    expect(boxes.map((box) => box.checked)).toEqual([true, false]);
+    expect(boxes.map(isChecked)).toEqual([true, false]);
   });
 
   it("links the page from the navbar unless that is unticked", () => {

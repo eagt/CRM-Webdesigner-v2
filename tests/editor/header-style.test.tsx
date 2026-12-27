@@ -5,6 +5,7 @@ import { PreviewPane } from "@/editor/PreviewPane";
 import { readSectionCss } from "@/renderer/section-css";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { fixtureSpec } from "../renderer/helpers";
+import { chooseWithin } from "../helpers/shadcn";
 
 // X.14: the header's own panel in the editor.
 
@@ -33,16 +34,14 @@ describe("the header style panel", () => {
     expect(srcdoc()).not.toContain("--color-background:#102030");
   });
 
-  it("sets the font, text size, height and width", () => {
+  it("sets the font, text size, height and width", async () => {
     shell();
-    const choose = (name: string, value: string) =>
-      fireEvent.change(within(panel()).getByRole("combobox", { name }), {
-        target: { value },
-      });
-    choose("Navbar font", "Lora");
-    choose("Navbar text size", "xl");
-    choose("Navbar height", "tall");
-    choose("Navbar width", "content");
+    const pick = (name: string, option: string) =>
+      chooseWithin(panel(), name, option);
+    await pick("Navbar font", "Lora");
+    await pick("Navbar text size", "xl");
+    await pick("Navbar height", "Tall");
+    await pick("Navbar width", "Lined up with the sections");
     expect(srcdoc()).toContain("site-header--text-xl");
     expect(srcdoc()).toContain("site-header--tall");
     expect(srcdoc()).toContain("site-header--contained");

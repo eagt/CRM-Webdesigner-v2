@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { DesignTokens, SectionStyle, TextRun } from "@/spec";
 import { TEXT_RUN_SIZES } from "@/spec";
 import { ColourPart, FontPart, SizePart } from "./SectionStylePanel";
 import { textMode, type TextTarget } from "./inline-edit";
 import { runContrast, runsAt, type TextRunPatch } from "./text-style";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
+import { Button } from "@/components/ui/button";
+import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { CheckField } from "./EditorControls";
+import { ACTION, GROUP, HELP, LEGEND } from "./editor-ui";
 
 const T = UI.textStyle;
 
@@ -36,7 +39,6 @@ export function TextStylePanel({
   sectionStyle,
   onPatch,
 }: TextStylePanelProps) {
-  const boldId = useId();
   const box = useRef<HTMLFieldSetElement>(null);
   // Where the panels column scrolls by itself, bring this box to its top for
   // each new text, so the colour changed is the words', not the section's
@@ -56,12 +58,10 @@ export function TextStylePanel({
   // P3.20b: the words' colour against what is behind them.
   const hard = runContrast(has, sectionStyle, siteColors);
   return (
-    <fieldset ref={box} className={styles.group}>
-      <legend className={styles.legend}>{T.legend}</legend>
-      <p className={styles.help}>{T.chosen(target.text, whole)}</p>
-      <p className={styles.help}>
-        {T.typing[textMode(target.path.split("."))]}
-      </p>
+    <FieldSet ref={box} className={GROUP}>
+      <FieldLegend className={LEGEND}>{T.legend}</FieldLegend>
+      <p className={HELP}>{T.chosen(target.text, whole)}</p>
+      <p className={HELP}>{T.typing[textMode(target.path.split("."))]}</p>
 
       <ColourPart
         name={T.colour}
@@ -92,39 +92,35 @@ export function TextStylePanel({
         }
       />
       {/* A live region, but not role="status": the editor's own announcements are the page's one status. */}
-      <div aria-live="polite" className={styles.help}>
-        {hard ? <p>{T.hard(shownRatio(hard.ratio), hard.required)}</p> : null}
+      <div aria-live="polite" className={HELP}>
+        {hard ? (
+          <p className="m-0">{T.hard(shownRatio(hard.ratio), hard.required)}</p>
+        ) : null}
       </div>
       {hard ? (
         <>
-          <button
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={ACTION}
             onClick={() => onPatch({ color: hard.suggestion })}
           >
             {T.shadeButton(hard.suggestion)}
-          </button>
-          <p className={styles.help}>{T.shadeButtonHelp}</p>
+          </Button>
+          <p className={HELP}>{T.shadeButtonHelp}</p>
         </>
       ) : null}
-      <div className={styles.field}>
-        <label htmlFor={boldId} className={styles.check}>
-          <input
-            id={boldId}
-            type="checkbox"
-            checked={has.bold === true}
-            onChange={(event) =>
-              onPatch({ bold: event.target.checked ? true : undefined })
-            }
-          />
-          {T.bold}
-        </label>
-      </div>
+      <CheckField
+        label={T.bold}
+        checked={has.bold === true}
+        onChange={(checked) => onPatch({ bold: checked ? true : undefined })}
+      />
       {any ? (
         <>
-          <button
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={ACTION}
             onClick={() =>
               onPatch({
                 color: undefined,
@@ -136,11 +132,11 @@ export function TextStylePanel({
             }
           >
             {T.clear}
-          </button>
-          <p className={styles.help}>{T.clearHelp}</p>
+          </Button>
+          <p className={HELP}>{T.clearHelp}</p>
         </>
       ) : null}
-    </fieldset>
+    </FieldSet>
   );
 }
 

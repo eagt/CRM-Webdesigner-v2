@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, type MouseEvent } from "react";
-import styles from "./editor.module.css";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { ACTION, HELP } from "./editor-ui";
 import { UI } from "./strings";
 
 /**
@@ -26,6 +28,8 @@ interface Props {
   keepDraft: () => boolean;
   problem: LeaveProblem;
   onProblem: (problem: LeaveProblem) => void;
+  /** Where the shell's grid places it (UI4.7c: placement stays in the shell's CSS). */
+  className?: string;
 }
 
 /**
@@ -43,6 +47,7 @@ export function SiteLinks({
   keepDraft,
   problem,
   onProblem,
+  className,
 }: Props) {
   /** Runs before every move; `false` means stay here. */
   const beforeLeaving = () => {
@@ -78,24 +83,28 @@ export function SiteLinks({
   }, []);
 
   return (
-    <nav ref={navRef} aria-label={UI.site.nav} className={styles.siteLinks}>
-      <ul className={styles.siteLinkList}>
+    <nav
+      ref={navRef}
+      aria-label={UI.site.nav}
+      className={cn("grid gap-2", className)}
+    >
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
         <li>
-          <a
-            className={styles.siteLink}
-            href={host.answersHref}
-            onClick={onLink}
+          <Button
+            variant="outline"
+            className={`${ACTION} underline`}
+            render={<a href={host.answersHref} onClick={onLink} />}
           >
             {UI.site.answers}
-          </a>
+          </Button>
         </li>
       </ul>
       {problem === "draft-not-kept" ? (
-        <p role="alert" className={styles.siteLinkNote}>
+        <p role="alert" className={HELP}>
           {UI.site.notKept}
         </p>
       ) : unsaved ? (
-        <p className={styles.siteLinkNote}>{UI.site.keptOnLeave}</p>
+        <p className={HELP}>{UI.site.keptOnLeave}</p>
       ) : null}
     </nav>
   );

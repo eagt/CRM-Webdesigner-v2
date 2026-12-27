@@ -922,11 +922,6 @@
 }
 
 /* Links to the answers, the account and Sign out (P5.1a). After the skip link in the tab order. */
-.siteLinks {
-  display: grid;
-  gap: var(--crm-space-2);
-}
-
 .siteLinkList {
   display: flex;
   flex-wrap: wrap;

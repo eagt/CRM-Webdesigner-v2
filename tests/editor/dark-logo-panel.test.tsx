@@ -16,6 +16,7 @@ import { readSectionCss } from "@/renderer/section-css";
 import type { SiteSpec } from "@/spec";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { fixtureSpec } from "../renderer/helpers";
+import { isChecked } from "../helpers/shadcn";
 
 // P3.21: the "Logo Dark site" box in the Logo panel. Shown only on a site with
 // a dark theme; unticked it is all there is; ticked, an upload button appears
@@ -52,7 +53,7 @@ const panel = () => screen.getByRole("region", { name: "Logo" });
 const box = () =>
   within(panel()).queryByRole("checkbox", {
     name: "Logo Dark site",
-  }) as HTMLInputElement | null;
+  });
 const uploadDark = () =>
   within(panel()).queryByRole("button", { name: /Dark Logo$/ });
 const status = () => screen.getByRole("status").textContent ?? "";
@@ -82,7 +83,7 @@ describe("the Logo Dark site box", () => {
 
   it("is shown, empty, on a site with a dark theme, and nothing else is", () => {
     open(withDark);
-    expect(box()!.checked).toBe(false);
+    expect(isChecked(box()!)).toBe(false);
     expect(uploadDark()).toBeNull();
     expect(within(panel()).queryByLabelText("Dark logo file")).toBeNull();
   });
@@ -90,7 +91,7 @@ describe("the Logo Dark site box", () => {
   it("shows the upload button once ticked", () => {
     open(withDark);
     fireEvent.click(box()!);
-    expect(box()!.checked).toBe(true);
+    expect(isChecked(box()!)).toBe(true);
     expect(uploadDark()?.textContent).toBe("Upload Dark Logo");
   });
 
@@ -119,7 +120,7 @@ describe("the Logo Dark site box", () => {
     open(withDark);
     await uploadDarkFile();
     fireEvent.click(box()!);
-    expect(box()!.checked).toBe(false);
+    expect(isChecked(box()!)).toBe(false);
     expect(uploadDark()).toBeNull();
     expect(srcdoc()).not.toMatch(DARK_IMG);
     expect(status()).toBe(UI.logo.darkRemoved);
@@ -135,7 +136,7 @@ describe("the Logo Dark site box", () => {
   it("is ticked when the site already has a dark logo", () => {
     const image = withDark.mediaLibrary.find((m) => m.kind === "image")!;
     open({ ...withDark, meta: { ...withDark.meta, darkLogo: image.id } });
-    expect(box()!.checked).toBe(true);
+    expect(isChecked(box()!)).toBe(true);
     expect(uploadDark()?.textContent).toBe("Upload New Dark Logo");
   });
 

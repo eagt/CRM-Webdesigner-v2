@@ -6,9 +6,10 @@ import { applyContrastFixes } from "@/editor/token-transforms";
 import { CURATED_FONTS } from "@/spec";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { at, editedSpec, fixtureSpec } from "../renderer/helpers";
+import { chooseOn, isChecked, optionTexts } from "../helpers/shadcn";
 
-// P4.5: the design panel, as a person uses it. Every control is a native
-// select, checkbox or text field; a valid choice reaches the draft and the
+// P4.5: the design panel, as a person uses it. Every control is a shadcn
+// select or checkbox, or a text field; a valid choice reaches the draft and the
 // preview at once, focus stays on the control, and what happened is announced.
 
 const sectionCss = readSectionCss();
@@ -27,11 +28,11 @@ const srcdoc = () =>
     "srcdoc",
   ) ?? "";
 const select = (name: string) =>
-  within(panel()).getByRole("combobox", { name }) as HTMLSelectElement;
+  within(panel()).getByRole("combobox", { name });
 const hex = (name: string) =>
   within(panel()).getByRole("textbox", { name }) as HTMLInputElement;
-const choose = (el: HTMLElement, value: string) =>
-  fireEvent.change(el, { target: { value } });
+/** Choose an option of one of the panel's selects, by its text. */
+const choose = (name: string, option: string) => chooseOn(select(name), option);
 
 describe("the panel", () => {
   it("has labelled controls only and passes axe", async () => {
@@ -52,41 +53,38 @@ describe("the panel", () => {
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
 
-  it("offers each scale exactly: six ratios, 16 to 24 px, the named steps", () => {
+  it("offers each scale exactly: six ratios, 16 to 24 px, the named steps", async () => {
     shell();
-    const values = (name: string) =>
-      [...select(name).options].map((option) => option.value);
-    expect(values("Heading scale")).toEqual([
-      "1.125",
-      "1.2",
-      "1.25",
-      "1.333",
-      "1.414",
-      "1.5",
+    const texts = (name: string) => optionTexts(select(name));
+    expect(await texts("Heading scale")).toEqual([
+      "Major second (1.125)",
+      "Minor third (1.2)",
+      "Major third (1.25)",
+      "Perfect fourth (1.333)",
+      "Augmented fourth (1.414)",
+      "Perfect fifth (1.5)",
     ]);
-    expect(values("Body text size")).toEqual([
-      "16",
-      "17",
-      "18",
-      "19",
-      "20",
-      "21",
-      "22",
-      "23",
-      "24",
+    expect(await texts("Body text size")).toEqual(
+      [16, 17, 18, 19, 20, 21, 22, 23, 24].map((px) => `${px} px`),
+    );
+    expect(await texts("Corners")).toEqual([
+      "Square",
+      "Slightly rounded",
+      "Rounded",
+      "Very rounded",
+      "Pill",
     ]);
-    expect(values("Corners")).toEqual(["none", "sm", "md", "lg", "full"]);
-    expect(values("Shadows")).toEqual(["none", "sm", "md", "lg"]);
-    expect(values("Buttons")).toEqual(["solid", "outline", "soft"]);
-    expect(values("Motion")).toEqual(["none", "subtle"]);
+    expect(await texts("Shadows")).toEqual(["Flat", "Light", "Medium", "Deep"]);
+    expect(await texts("Buttons")).toEqual(["Solid", "Outline", "Soft"]);
+    expect(await texts("Motion")).toEqual(["None", "Subtle"]);
   });
 
-  it("offers only curated fonts for each role", () => {
+  it("offers only curated fonts for each role", async () => {
     shell();
     const listed = new Set(CURATED_FONTS.map((font) => font.family));
     for (const name of ["Heading font", "Body font"]) {
-      for (const option of select(name).options) {
-        expect(listed.has(option.value)).toBe(true);
+      for (const text of await optionTexts(select(name))) {
+        expect(listed.has(text)).toBe(true);
       }
     }
   });
@@ -96,16 +94,14 @@ describe("the panel", () => {
       at(raw, "design", "tokens", "fonts", "body").family = "Zilla Slab";
     });
     shell(spec);
-    const body = select("Body font");
-    expect(body.value).toBe("Zilla Slab");
-    expect(body.selectedOptions[0].textContent).toBe(
+    expect(select("Body font").textContent).toBe(
       "Zilla Slab (not on the list)",
     );
   });
 });
 
 describe("a choice", () => {
-  it("changes the preview at once, keeps focus, announces it and sets the template to custom", () => {
+  it("changes the preview at once, keeps focus, announces it and sets the template to custom", async () => {
     const spec = editedSpec("valid-studio", (raw) => {
       at(raw, "design").template = "essential";
       at(raw, "design", "tokens").radius = "md";
@@ -115,10 +111,10 @@ describe("a choice", () => {
     const before = srcdoc();
     const corners = select("Corners");
     corners.focus();
-    choose(corners, "full");
+    await chooseOn(corners, "Pill");
     expect(srcdoc()).not.toBe(before);
     expect(document.activeElement).toBe(corners);
-    expect(corners.value).toBe("full");
+    expect(corners.textContent).toBe("Pill");
     expect(status()).toContain("Corners changed to Pill.");
     expect(status()).toContain("Template changed to custom");
     expect(
@@ -126,44 +122,45 @@ describe("a choice", () => {
     ).toBeTruthy();
   });
 
-  it("does not repeat the template note on the second change", () => {
+  it("does not repeat the template note on the second change", async () => {
     shell(clean);
-    choose(select("Shadows"), "lg");
-    choose(select("Shadows"), "none");
+    await choose("Shadows", "Deep");
+    await choose("Shadows", "Flat");
     expect(status()).toBe("Shadows changed to Flat.");
   });
 
-  it("changes the type ratio and body size", () => {
+  it("changes the type ratio and body size", async () => {
     shell();
     const before = srcdoc();
-    choose(select("Heading scale"), "1.5");
-    choose(select("Body text size"), "22");
+    await choose("Heading scale", "Perfect fifth (1.5)");
+    await choose("Body text size", "22 px");
     expect(srcdoc()).not.toBe(before);
-    expect(select("Heading scale").value).toBe("1.5");
-    expect(select("Body text size").value).toBe("22");
+    expect(select("Heading scale").textContent).toBe("Perfect fifth (1.5)");
+    expect(select("Body text size").textContent).toBe("22 px");
   });
 
-  it("changes a font from the list, and a pairing sets both", () => {
+  it("changes a font from the list, and a pairing sets both", async () => {
     shell();
-    choose(select("Heading font"), "Lora");
-    expect(select("Heading font").value).toBe("Lora");
+    await choose("Heading font", "Lora");
+    expect(select("Heading font").textContent).toBe("Lora");
     expect(srcdoc()).toContain("Lora");
-    expect(select("Font pairing").selectedOptions[0].textContent).toBe(
-      "Your own combination",
-    );
-    const pairing = [...select("Font pairing").options].find((o) =>
-      /Playfair Display with/.test(o.textContent ?? ""),
+    expect(select("Font pairing").textContent).toBe("Your own combination");
+    const pairing = (await optionTexts(select("Font pairing"))).find((text) =>
+      /Playfair Display with/.test(text),
     )!;
-    choose(select("Font pairing"), pairing.value);
-    expect(select("Heading font").value).toBe("Playfair Display");
+    await choose("Font pairing", pairing);
+    expect(select("Heading font").textContent).toBe("Playfair Display");
     expect(status()).toContain("Font pairing changed to");
   });
 
-  it("says when a choice is already set", () => {
+  // UI4.7c: a native select sent a change event only for a new value, and so
+  // does the shadcn Select, so "already set that way" cannot come from here.
+  it("does nothing when the current choice is chosen again", async () => {
     shell();
-    const current = select("Corners").value;
-    choose(select("Corners"), current);
-    expect(status()).toBe("Corners: it is already set that way.");
+    const before = srcdoc();
+    await choose("Corners", select("Corners").textContent!);
+    expect(status()).toBe("");
+    expect(srcdoc()).toBe(before);
   });
 });
 
@@ -269,11 +266,11 @@ describe("a large type scale that does not grow", () => {
     );
     expect(within(panel()).queryByText(/on every screen/)).toBeNull();
     expect(
-      (
+      isChecked(
         within(panel()).getByRole("checkbox", {
           name: "Headings grow with the screen width",
-        }) as HTMLInputElement
-      ).checked,
+        }),
+      ),
     ).toBe(true);
   });
 

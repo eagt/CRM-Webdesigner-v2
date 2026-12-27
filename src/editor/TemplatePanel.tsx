@@ -9,7 +9,18 @@ import {
   replacedByHand,
   switchTemplate,
 } from "./template-transforms";
-import styles from "./editor.module.css";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldContent,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { cn } from "@/lib/utils";
+import { CheckField } from "./EditorControls";
+import { ACTION, BUTTONS, GROUP, HELP, LEGEND, UNAVAILABLE } from "./editor-ui";
 
 export interface TemplatePanelProps {
   spec: SiteSpec;
@@ -82,71 +93,86 @@ export function TemplatePanel({ spec, onSpec, announce }: TemplatePanelProps) {
 
   return (
     <FoldPanel headingId={headingId} heading={T.heading}>
-      <p className={styles.help}>{T.help}</p>
-      <p className={styles.help}>{T.current(current?.name ?? null)}</p>
+      <p className={HELP}>{T.help}</p>
+      <p className={HELP}>{T.current(current?.name ?? null)}</p>
 
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{T.choose}</legend>
-        {TEMPLATES.map((template) => (
-          <TemplateChoice
-            key={template.id}
-            id={template.id}
-            name={template.name}
-            description={template.description}
-            checked={picked === template.id}
-            onPick={choose}
-          />
-        ))}
-      </fieldset>
+      <FieldSet className={GROUP}>
+        <FieldLegend className={LEGEND}>{T.choose}</FieldLegend>
+        <RadioGroup
+          aria-label={T.choose}
+          value={picked ?? ""}
+          onValueChange={(next) => {
+            if (typeof next === "string" && next !== "") choose(next);
+          }}
+          className="grid-cols-[minmax(0,1fr)] gap-2"
+        >
+          {TEMPLATES.map((template) => (
+            <TemplateChoice
+              key={template.id}
+              id={template.id}
+              name={template.name}
+              description={template.description}
+            />
+          ))}
+        </RadioGroup>
+      </FieldSet>
 
       {showColours ? (
-        <Check
+        <CheckField
           label={T.keepColours}
           checked={keepColours}
           onChange={setKeepColours}
         />
       ) : null}
       {showFonts ? (
-        <Check
+        <CheckField
           label={T.keepFonts}
           checked={keepFonts}
           onChange={setKeepFonts}
         />
       ) : null}
 
+      {/* The question is said at once: the Apply button keeps focus. */}
       {asking === picked && lost.length > 0 ? (
-        <p role="alert" className={styles.help}>
+        <p role="alert" className={HELP}>
           {confirmText()}
         </p>
       ) : null}
 
       {asking === picked && lost.length > 0 ? (
-        <div className={styles.row}>
-          <button type="button" className={styles.add} onClick={run}>
-            {T.confirmYes}
-          </button>
-          <button
+        <div className={BUTTONS}>
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={ACTION}
+            onClick={run}
+          >
+            {T.confirmYes}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className={ACTION}
             onClick={() => {
               setAsking(null);
               announce(T.cancelled);
             }}
           >
             {T.confirmNo}
-          </button>
+          </Button>
         </div>
       ) : (
-        <button
+        <Button
           type="button"
-          className={styles.add}
+          variant="outline"
+          className={cn(ACTION, UNAVAILABLE)}
           aria-disabled={picked === null}
           onClick={() => {
             if (picked !== null) apply();
           }}
         >
           {T.apply}
-        </button>
+        </Button>
       )}
     </FoldPanel>
   );
@@ -156,55 +182,27 @@ function TemplateChoice({
   id,
   name,
   description,
-  checked,
-  onPick,
 }: {
   id: string;
   name: string;
   description: string;
-  checked: boolean;
-  onPick: (id: string) => void;
 }) {
   const inputId = useId();
   const hintId = `${inputId}-hint`;
   return (
-    <div className={styles.templateChoice}>
-      <input
+    <Field orientation="horizontal" className="min-h-9 items-start">
+      <RadioGroupItem
         id={inputId}
-        type="radio"
-        name="template"
         value={id}
-        checked={checked}
+        className="mt-0.5"
         aria-describedby={hintId}
-        onChange={() => onPick(id)}
       />
-      <label htmlFor={inputId}>{name}</label>
-      <span id={hintId} className={styles.help}>
-        {description}
-      </span>
-    </div>
-  );
-}
-
-function Check({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  const id = useId();
-  return (
-    <div className={styles.check}>
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <label htmlFor={id}>{label}</label>
-    </div>
+      <FieldContent className="gap-0.5">
+        <FieldLabel htmlFor={inputId}>{name}</FieldLabel>
+        <p id={hintId} className={HELP}>
+          {description}
+        </p>
+      </FieldContent>
+    </Field>
   );
 }

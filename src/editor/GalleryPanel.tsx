@@ -13,7 +13,20 @@ import { MediaField } from "./MediaField";
 import { itemName, type MediaEnv } from "./media-types";
 import type { EditResult } from "./transforms";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import {
+  ACTION,
+  BUTTONS,
+  ENTRY,
+  FIELD,
+  HELP,
+  LABEL,
+  LIST,
+  UNAVAILABLE,
+} from "./editor-ui";
 
 const T = UI.gallery;
 
@@ -68,23 +81,22 @@ export function GalleryPanel({
 
   return (
     <FoldPanel headingId={headingId} heading={T.heading}>
-      <p className={styles.help}>{T.help}</p>
-      {items.length === 0 ? <p className={styles.empty}>{T.empty}</p> : null}
-      <ol ref={list} className={styles.galleryItems}>
+      <p className={HELP}>{T.help}</p>
+      {items.length === 0 ? <p className={HELP}>{T.empty}</p> : null}
+      <ol ref={list} className={cn(LIST, "gap-3")}>
         {items.map((item, index) => {
           const name = nameOf(item.mediaId);
           const label = T.itemLabel(index + 1, name);
           const captionId = `${headingId}-caption-${index}`;
           return (
-            <li key={`${index}-${item.mediaId}`} className={styles.navRow}>
-              <p className={styles.label}>{label}</p>
-              <div className={styles.field}>
-                <label htmlFor={captionId} className={styles.label}>
+            <li key={`${index}-${item.mediaId}`} className={ENTRY}>
+              <p className="m-0 font-bold [overflow-wrap:anywhere]">{label}</p>
+              <Field className={FIELD}>
+                <FieldLabel htmlFor={captionId} className={LABEL}>
                   {T.captionOf(index + 1)}
-                </label>
-                <input
+                </FieldLabel>
+                <Input
                   id={captionId}
-                  className={styles.input}
                   value={item.caption ?? ""}
                   onChange={(event) =>
                     take(
@@ -99,11 +111,12 @@ export function GalleryPanel({
                     )
                   }
                 />
-              </div>
-              <div className={styles.moves}>
-                <button
+              </Field>
+              <div className={BUTTONS}>
+                <Button
                   type="button"
-                  className={styles.move}
+                  variant="outline"
+                  className={cn(ACTION, UNAVAILABLE)}
                   aria-disabled={index === 0}
                   aria-label={`${UI.moveUp}: ${label}`}
                   data-move={`up-${index}`}
@@ -117,10 +130,11 @@ export function GalleryPanel({
                   }}
                 >
                   {UI.moveUp}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={styles.move}
+                  variant="outline"
+                  className={cn(ACTION, UNAVAILABLE)}
                   aria-disabled={index === items.length - 1}
                   aria-label={`${UI.moveDown}: ${label}`}
                   data-move={`down-${index}`}
@@ -134,11 +148,12 @@ export function GalleryPanel({
                   }}
                 >
                   {UI.moveDown}
-                </button>
+                </Button>
                 {canRemove ? (
-                  <button
+                  <Button
                     type="button"
-                    className={styles.move}
+                    variant="outline"
+                    className={ACTION}
                     aria-label={`${T.remove}: ${label}`}
                     onClick={() =>
                       take(
@@ -148,14 +163,14 @@ export function GalleryPanel({
                     }
                   >
                     {T.remove}
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             </li>
           );
         })}
       </ol>
-      {canRemove ? null : <p className={styles.help}>{T.noRemove}</p>}
+      {canRemove ? null : <p className={HELP}>{T.noRemove}</p>}
       <MediaField
         label={T.add}
         name={T.add}

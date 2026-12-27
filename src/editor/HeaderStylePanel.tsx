@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ReactNode, type Ref } from "react";
+import { Button } from "@/components/ui/button";
 import {
   adjustShade,
   contrastWarnings,
@@ -13,7 +14,8 @@ import { FoldPanel } from "./FoldPanel";
 import { ColourPart, FontPart, SizePart } from "./SectionStylePanel";
 import { UI } from "./strings";
 import type { HeaderStylePatch } from "./transforms";
-import styles from "./editor.module.css";
+import { SelectField } from "./EditorControls";
+import { ACTION, HELP } from "./editor-ui";
 
 const T = UI.headerStyle;
 
@@ -66,7 +68,7 @@ export function HeaderStylePanel({
       openKey={openKey}
       rootRef={rootRef}
     >
-      <p className={styles.help}>{T.help}</p>
+      <p className={HELP}>{T.help}</p>
       {extra}
 
       <ColourPart
@@ -117,19 +119,25 @@ export function HeaderStylePanel({
         onChange={(value) => onStyle({ width: value ? "content" : undefined })}
       />
 
-      <div aria-live="polite" className={styles.help}>
-        {hard.length > 0 ? <p>{T.textHard}</p> : null}
+      <div aria-live="polite" className={HELP}>
+        {hard.length > 0 ? <p className="m-0">{T.textHard}</p> : null}
       </div>
       {hard.length > 0 ? (
-        <button type="button" className={styles.add} onClick={fix}>
+        <Button
+          type="button"
+          variant="outline"
+          className={ACTION}
+          onClick={fix}
+        >
           {T.fix}
-        </button>
+        </Button>
       ) : null}
 
       {spec.design.navbar ? (
-        <button
+        <Button
           type="button"
-          className={styles.add}
+          variant="outline"
+          className={ACTION}
           onClick={() =>
             onStyle({
               backgroundColor: undefined,
@@ -142,7 +150,7 @@ export function HeaderStylePanel({
           }
         >
           {T.reset}
-        </button>
+        </Button>
       ) : null}
     </FoldPanel>
   );
@@ -162,25 +170,15 @@ function Choice({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const id = useId();
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
-        {label}
-      </label>
-      <select
-        id={id}
-        className={styles.select}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">{none}</option>
-        {options.map(([option, words]) => (
-          <option key={option} value={option}>
-            {words}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField
+      label={label}
+      value={value}
+      options={[
+        { value: "", label: none },
+        ...options.map(([option, words]) => ({ value: option, label: words })),
+      ]}
+      onChange={onChange}
+    />
   );
 }

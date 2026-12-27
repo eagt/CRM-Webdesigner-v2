@@ -21,7 +21,11 @@ import {
 import type { MediaEnv } from "./media-types";
 import { UI } from "./strings";
 import { FoldPanel } from "./FoldPanel";
-import styles from "./editor.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { CheckField, SelectField } from "./EditorControls";
+import { ACTION, HELP, UNAVAILABLE } from "./editor-ui";
 
 const T = UI.logo;
 
@@ -42,7 +46,6 @@ export interface LogoPanelProps {
  */
 export function LogoPanel({ spec, onSpec, announce, media }: LogoPanelProps) {
   const headingId = useId();
-  const sizeId = useId();
   const style = spec.meta.logoStyle;
   const footer = footerLogoState(spec);
   // The newest spec, for the square copy that finishes after a render.
@@ -74,15 +77,15 @@ export function LogoPanel({ spec, onSpec, announce, media }: LogoPanelProps) {
 
   return (
     <FoldPanel headingId={headingId} heading={T.heading}>
-      <p className={styles.help}>{T.help}</p>
-      <p className={styles.help}>{T.fileHint}</p>
+      <p className={HELP}>{T.help}</p>
+      <p className={HELP}>{T.fileHint}</p>
 
       {media.host ? (
-        <div className={styles.field}>
+        <div className="grid gap-1">
           <input
             ref={fileInput}
             type="file"
-            className={styles.visuallyHidden}
+            className="sr-only"
             aria-label={T.fileLabel}
             accept="image/png,image/jpeg,image/webp,image/gif"
             tabIndex={-1}
@@ -91,23 +94,24 @@ export function LogoPanel({ spec, onSpec, announce, media }: LogoPanelProps) {
               event.target.value = "";
             }}
           />
-          <button
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={cn(ACTION, UNAVAILABLE, "justify-self-start")}
             aria-disabled={upload.kind === "busy"}
             onClick={() => {
               if (upload.kind !== "busy") fileInput.current?.click();
             }}
           >
             {hasLogo ? T.uploadReplace : T.upload}
-          </button>
+          </Button>
           {upload.kind === "busy" ? (
-            <p className={styles.help}>{T.uploading}</p>
+            <p className={HELP}>{T.uploading}</p>
           ) : null}
           {upload.kind === "error" ? (
-            <p role="alert" className={styles.errorText}>
+            <Alert variant="destructive" role="alert">
               {upload.message}
-            </p>
+            </Alert>
           ) : null}
         </div>
       ) : null}
@@ -126,11 +130,7 @@ export function LogoPanel({ spec, onSpec, announce, media }: LogoPanelProps) {
         errorId={`${headingId}-error`}
       />
 
-      {isJpeg ? (
-        <p role="note" className={styles.help}>
-          {T.jpegWarning}
-        </p>
-      ) : null}
+      {isJpeg ? <Alert role="note">{T.jpegWarning}</Alert> : null}
 
       {hasLogo ? (
         <>
@@ -149,62 +149,53 @@ export function LogoPanel({ spec, onSpec, announce, media }: LogoPanelProps) {
             }
           />
 
-          <div className={styles.field}>
-            <label htmlFor={sizeId} className={styles.label}>
-              {T.size}
-            </label>
-            <select
-              id={sizeId}
-              className={styles.select}
-              value={style?.size ?? "md"}
-              onChange={(event) =>
-                restyle(
-                  {
-                    size:
-                      event.target.value === "md"
-                        ? undefined
-                        : (event.target.value as (typeof LOGO_SIZES)[number]),
-                  },
-                  T.sizeChanged,
-                  "logo:size",
-                )
-              }
-            >
-              {LOGO_SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {T.sizes[size]}
-                </option>
-              ))}
-            </select>
-            <p className={styles.help}>{T.sizeHelp}</p>
-          </div>
+          <SelectField
+            label={T.size}
+            value={style?.size ?? "md"}
+            options={LOGO_SIZES.map((size) => ({
+              value: size,
+              label: T.sizes[size],
+            }))}
+            onChange={(value) =>
+              restyle(
+                {
+                  size:
+                    value === "md"
+                      ? undefined
+                      : (value as (typeof LOGO_SIZES)[number]),
+                },
+                T.sizeChanged,
+                "logo:size",
+              )
+            }
+          >
+            <p className={HELP}>{T.sizeHelp}</p>
+          </SelectField>
 
-          <label className={styles.check}>
-            <input
-              type="checkbox"
-              checked={footer === "on"}
-              disabled={footer === "no-footer"}
-              onChange={(event) =>
-                take(
-                  setFooterLogo(spec, event.target.checked),
-                  event.target.checked ? T.footerOn : T.footerOff,
-                )
-              }
-            />
-            <span>{T.footer}</span>
-          </label>
-          <p className={styles.help}>
+          <CheckField
+            label={T.footer}
+            checked={footer === "on"}
+            disabled={footer === "no-footer"}
+            onChange={(checked) =>
+              take(
+                setFooterLogo(spec, checked),
+                checked ? T.footerOn : T.footerOff,
+              )
+            }
+          />
+          <p className={HELP}>
             {footer === "no-footer" ? T.noFooter : T.footerHelp}
           </p>
 
-          <button
+          <Button
             type="button"
-            className={styles.add}
+            variant="outline"
+            className={ACTION}
             onClick={() => take(clearLogo(spec), T.removed)}
           >
             {T.remove}
-          </button>
-          <p className={styles.help}>{T.removeHelp}</p>
+          </Button>
+          <p className={HELP}>{T.removeHelp}</p>
         </>
       ) : null}
 
@@ -307,26 +298,19 @@ function DarkLogo({ spec, onSpec, announce, media }: LogoPanelProps) {
 
   return (
     <>
-      <label className={styles.check}>
-        <input
-          type="checkbox"
-          checked={on}
-          onChange={(event) => toggle(event.target.checked)}
-        />
-        <span>{T.darkToggle}</span>
-      </label>
+      <CheckField label={T.darkToggle} checked={on} onChange={toggle} />
       {on ? (
         <>
-          <p className={styles.help}>{T.darkHelp}</p>
+          <p className={HELP}>{T.darkHelp}</p>
           {item?.kind === "image" ? (
-            <p className={styles.help}>{T.darkCurrent(item.alt)}</p>
+            <p className={HELP}>{T.darkCurrent(item.alt)}</p>
           ) : null}
           {media.host ? (
-            <div className={styles.field}>
+            <div className="grid gap-1">
               <input
                 ref={fileInput}
                 type="file"
-                className={styles.visuallyHidden}
+                className="sr-only"
                 aria-label={T.darkFileLabel}
                 accept="image/png,image/jpeg,image/webp,image/gif"
                 tabIndex={-1}
@@ -335,23 +319,24 @@ function DarkLogo({ spec, onSpec, announce, media }: LogoPanelProps) {
                   event.target.value = "";
                 }}
               />
-              <button
+              <Button
                 type="button"
-                className={styles.add}
+                variant="outline"
+                className={cn(ACTION, UNAVAILABLE, "justify-self-start")}
                 aria-disabled={upload.kind === "busy"}
                 onClick={() => {
                   if (upload.kind !== "busy") fileInput.current?.click();
                 }}
               >
                 {item ? T.darkUploadReplace : T.darkUpload}
-              </button>
+              </Button>
               {upload.kind === "busy" ? (
-                <p className={styles.help}>{T.darkUploading}</p>
+                <p className={HELP}>{T.darkUploading}</p>
               ) : null}
               {upload.kind === "error" ? (
-                <p role="alert" className={styles.errorText}>
+                <Alert variant="destructive" role="alert">
                   {upload.message}
-                </p>
+                </Alert>
               ) : null}
             </div>
           ) : null}

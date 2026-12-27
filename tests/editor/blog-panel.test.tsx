@@ -6,6 +6,7 @@ import { UI } from "@/editor/strings";
 import { readSectionCss } from "@/renderer/section-css";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { fixtureSpec } from "../renderer/helpers";
+import { chooseWithin, optionTexts } from "../helpers/shadcn";
 
 // P8.5a: the blog's posts, edited in the editor when the blog's post list is
 // the selected section. A post is site-wide content: closed without
@@ -57,7 +58,10 @@ const openPost = (title: RegExp) =>
 const postForm = () => within(panel()).getByRole("group", { name: /^Post:/ });
 const field = (name: string | RegExp) =>
   within(postForm()).getByLabelText(name) as
-    HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+    HTMLInputElement | HTMLTextAreaElement;
+/** A shadcn Select of the open post: its trigger shows the chosen option. */
+const picker = (name: string) =>
+  within(postForm()).getByRole("combobox", { name });
 
 describe("the blog posts panel", () => {
   it("is there only for the post list, and lists every post, newest first, with its status", async () => {
@@ -82,7 +86,7 @@ describe("the blog posts panel", () => {
     expect(field("Date").value).toBe("2026-06-01");
     expect(field("Author").value).toBe("Marco Esposito");
     expect(field("Tags").value).toBe("menu, seasonal");
-    expect(field("Status").value).toBe("published");
+    expect(picker("Status").textContent).toBe("Published");
     expect(field(/^Text/).value).toMatch(/^## Summer/);
     // The address field says where the post's page is.
     expect(postForm().textContent).toContain("/visit/find-us/summer-menu");
@@ -93,13 +97,13 @@ describe("the blog posts panel", () => {
     await expectNoA11yViolations(container, { page: true, iframes: false });
   });
 
-  it("adds a new post as a draft, opens it with focus on its title, and shows it on the site once published", () => {
+  it("adds a new post as a draft, opens it with focus on its title, and shows it on the site once published", async () => {
     shell();
     selectBlog();
     fireEvent.click(within(panel()).getByRole("button", { name: "New Post" }));
     expect(status()).toBe(UI.blog.added);
     expect(document.activeElement).toBe(field("Title"));
-    expect(field("Status").value).toBe("draft");
+    expect(picker("Status").textContent).toBe("Draft");
     fireEvent.change(field("Title"), {
       target: { value: "Truffle week" },
     });
@@ -111,7 +115,7 @@ describe("the blog posts panel", () => {
     );
     expect(shown()).not.toContain("Truffle week");
     openPost(/^Truffle week/);
-    fireEvent.change(field("Status"), { target: { value: "published" } });
+    await chooseWithin(postForm(), "Status", "Published");
     expect(status()).toMatch(/Truffle week is published/);
     fireEvent.click(
       within(postForm()).getByRole("button", { name: "Close Post" }),
@@ -133,18 +137,17 @@ describe("the blog posts panel", () => {
     expect(shown()).toContain("Our new oven");
   });
 
-  it("files a post under a category of the blog", () => {
+  it("files a post under a category of the blog", async () => {
     shell();
     selectBlog();
     openPost(/^Our new oven/);
-    const category = field("Category") as HTMLSelectElement;
-    expect([...category.options].map((o) => o.textContent)).toEqual([
+    expect(await optionTexts(picker("Category"))).toEqual([
       UI.blog.noCategory,
       "menu",
       "news",
       "seasonal",
     ]);
-    fireEvent.change(category, { target: { value: "news" } });
+    await chooseWithin(postForm(), "Category", "news");
     expect(shown()).toContain("In news");
   });
 
@@ -217,7 +220,7 @@ describe("the blog's settings", () => {
     ).toEqual(["menu", "news", "seasonal", "events"]);
     // File a post under "news", then try to remove "news".
     openPost(/^Our new oven/);
-    fireEvent.change(field("Category"), { target: { value: "news" } });
+    await chooseWithin(postForm(), "Category", "news");
     fireEvent.click(
       within(settings()).getByRole("button", {
         name: "Remove Category: news",

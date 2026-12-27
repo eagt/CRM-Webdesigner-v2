@@ -968,6 +968,7 @@ export function EditorShell({
           keepDraft={keepDraftNow}
           problem={leaveProblem}
           onProblem={setLeaveProblem}
+          className={styles.siteLinks}
         />
       ) : null}
 
