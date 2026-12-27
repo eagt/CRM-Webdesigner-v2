@@ -83,6 +83,9 @@ export function CommentCard({
         if (event.key === "Escape") onClose();
       }}
     >
+      <strong className="text-card-foreground">
+        {UI.comments.pinNumber(number)}
+      </strong>
       <p className={META}>
         <strong className="text-card-foreground">
           {thread.authorRole ? ROLE_LABEL[thread.authorRole] : "Someone"}

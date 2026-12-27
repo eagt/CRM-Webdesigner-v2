@@ -8,6 +8,7 @@ import { renderPortalDocument } from "../portal/preview-document";
 import type { ReviewMode } from "../portal/review-modes";
 import type { Pin } from "../portal/preview-dom";
 import { CHOOSE_WIDTH, placeBox } from "./box-place";
+import { numberThreads } from "./numbering";
 import type { Anchor, Reveal } from "../portal/PortalPreview";
 import { SitePreview, type PreviewPage } from "../portal/SitePreview";
 import { Button } from "@/components/ui/button";
@@ -116,11 +117,11 @@ export function SiteReview(props: SiteReviewProps) {
   ).slug;
   const selected = target?.sectionId ?? null;
 
-  // Numbers run through the open threads that have a point, in order.
+  // Each comment keeps its stored number, also after it is resolved.
   const numbered = props.threads.filter(
     (t) => t.resolvedAt === null && t.sectionId !== null && t.point !== null,
   );
-  const pinNumbers = new Map(numbered.map((t, i) => [t.id, i + 1]));
+  const pinNumbers = numberThreads(props.threads);
   const pins: Pin[] = numbered
     .filter((t) => t.sectionId === SITE_HEADER_ID || t.pageSlug === shownSlug)
     .map((t) => ({

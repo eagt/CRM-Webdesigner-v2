@@ -28,6 +28,7 @@ export function ReviewPreview({
   const threads: CommentThread[] = [
     {
       id: "c1",
+      pinNumber: 1,
       authorId: "44444444-4444-4444-8444-444444444444",
       authorRole: "client",
       body: "The heading is too small on my phone.",
@@ -51,6 +52,7 @@ export function ReviewPreview({
     },
     {
       id: "c2",
+      pinNumber: 2,
       authorId: PREVIEW_VIEWER,
       authorRole: "team",
       body: "Which photo should go here?",
@@ -66,6 +68,7 @@ export function ReviewPreview({
     },
     {
       id: "c3",
+      pinNumber: 3,
       authorId: "44444444-4444-4444-8444-444444444444",
       authorRole: "client",
       body: "Love the colours overall.",

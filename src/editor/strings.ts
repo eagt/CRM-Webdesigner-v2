@@ -119,6 +119,7 @@ export const UI = {
     reply: "Reply",
     cancel: "Cancel",
     cardLabel: (n: number) => `Comment ${n}`,
+    pinNumber: (n: number) => `Pin ${n}`,
     replyLabel: "Your Reply",
     sendReply: "Send Reply",
     goneSection: "This part of the site is no longer on the site.",
