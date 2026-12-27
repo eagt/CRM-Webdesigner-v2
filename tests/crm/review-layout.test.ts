@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 
 // X.25 Part B, layout: the preview fills its column, and Mark Up sits at the
 // top right of the preview. jsdom has no layout, so these read the rules
-// (UI4.6: the classes in the components, since the review CSS module is gone).
+// (UI4.6: the classes in the components, since the review CSS module is gone;
+// UI5.1: `portal.module.css` is one of the three kept layout files, pinned by
+// `tests/lint/old-css.test.ts`).
 
 const siteReview = readFileSync("src/crm/review/SiteReview.tsx", "utf8");
 const reviewUi = readFileSync("src/crm/review/review-ui.tsx", "utf8");
