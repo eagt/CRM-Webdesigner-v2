@@ -192,3 +192,5 @@ What the owner must know:
 
 
 **UI3.3 (2026-12-26):** Added signed-in shell screenshots and browser checks at all seven widths in `e2e/auth.spec.ts`; mobile Sidebar and account menu states have their own macOS baselines. The test first failed for the missing baseline. Typecheck, lint (15 existing warnings), format and changed Vitest passed. The requested Playwright run passed 359 tests and had nine unchanged editor screenshot failures; all nine passed in isolation on retry, consistent with the documented preview capture instability. No existing baselines were updated. The new shell test passed again after adding menu target checks. `/graphify . --update` skipped: this worktree has no graph.
+
+**X.25 close-out (2026-12-27):** the redesign was already on `main` (PR #122, then UI4.6 on shadcn). Checked: 7 review test files, 61 tests pass; owner tried it locally and approved. No code changed. `x.25-company-review` not ported (its permanent comment numbers add a migration; that is X.29). X.25 ticked.
