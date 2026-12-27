@@ -331,8 +331,9 @@ test.describe("comments (P6.2)", () => {
     await expect(
       regionOfComments.getByText("This part needs a photo"),
     ).toBeVisible();
-    await expect(frame.locator("[data-portal-pin='1']")).toBeAttached();
-    await expect(page.getByText(/Pin 1:/)).toBeVisible();
+    // Numbers are permanent per site: the first comment (step 1) is 1.
+    await expect(frame.locator("[data-portal-pin='2']")).toBeAttached();
+    await expect(page.getByText(/Pin 2:/)).toBeVisible();
 
     // 3. The whole site: the drop-down starts on it.
     await page.getByRole("button", { name: "Comment on a Section" }).click();
@@ -657,18 +658,20 @@ test.describe("review modes (X.25 Part B)", () => {
         .getByRole("region", { name: "Comments", exact: true })
         .getByText("Could these words be bolder?"),
     ).toBeVisible();
-    await expect(frame.locator("[data-portal-pin='1']")).toBeAttached();
-    expect(await axeViolations(page), "axe with a quote").toEqual([]);
-
     const stored = await service
       .from("review_comments")
-      .select("quote, section_id, point_x, body")
+      .select("quote, section_id, point_x, body, pin_number")
       .eq("site_id", siteId)
       .eq("body", "Could these words be bolder?")
       .single();
     expect(stored.data?.quote).toBeTruthy();
     expect(stored.data?.section_id).not.toBeNull();
     expect(stored.data?.point_x).not.toBeNull();
+    // The number is permanent, so it depends on the comments before this one.
+    await expect(
+      frame.locator(`[data-portal-pin='${stored.data?.pin_number}']`),
+    ).toBeAttached();
+    expect(await axeViolations(page), "axe with a quote").toEqual([]);
 
     // Check Functionality: the box goes, and a link works in the preview.
     await page.getByRole("radio", { name: /Check Functionality/ }).check();
