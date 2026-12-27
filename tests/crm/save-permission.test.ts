@@ -304,12 +304,41 @@ describe("design, publishing and the rest", () => {
     expect(denials(team(["design_tokens"]), after)).toEqual([]);
   });
 
-  it("changing the status needs publish", () => {
+  it("publishing or unpublishing needs publish", () => {
+    // The fixture is in review: in review to published is publishing.
     const after = copy();
-    after.meta.status =
-      after.meta.status === "published" ? "draft" : "published";
+    after.meta.status = "published";
     expect(denials(team(), after)).toEqual(["publish"]);
     expect(denials(team(["publish"]), after)).toEqual([]);
+  });
+
+  it("asking for a review, or taking a site back to draft, needs no capability", () => {
+    const back = copy();
+    back.meta.status = "draft";
+    expect(denials(team(), back)).toEqual([]);
+    const draftBase = copy();
+    draftBase.meta.status = "draft";
+    const ask = copy();
+    expect(denialsFor(team(), draftBase, ask)).toEqual([]);
+  });
+
+  it("a move the lifecycle does not have is refused to everyone", () => {
+    const live = copy();
+    live.meta.status = "published";
+    const review = copy();
+    expect(denialsFor(team(["publish"]), live, review)).toEqual(["status"]);
+    expect(
+      denialsFor(
+        {
+          role: "admin",
+          assigned: false,
+          capabilities: [],
+          sectionLimit: null,
+        },
+        live,
+        review,
+      ),
+    ).toEqual(["status"]);
   });
 
   it("adding or editing a media item is content: nothing more is needed", () => {

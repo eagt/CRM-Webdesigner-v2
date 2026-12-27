@@ -103,6 +103,7 @@ export const OPTION_LABEL: Record<string, string> = {
 const NOT_ALLOWED_PART: Record<string, string> = {
   design: "change the design",
   publish: "publish or unpublish the site",
+  status: "move the site to a status it cannot go to from here",
   add_reorder: "add or reorder sections and pages",
   delete: "remove sections, pages, media or links",
   section: "change sections you were not given",

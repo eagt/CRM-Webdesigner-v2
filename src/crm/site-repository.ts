@@ -439,8 +439,18 @@ export async function restoreVersion(
   }
 
   const next = current + 1;
+  // The status is the site's state now, not content to roll back: a restore
+  // never publishes or unpublishes (P11.7).
+  const now = await getVersion(db, {
+    organisationId,
+    siteId,
+    version: current,
+  });
   const spec = parseForWrite(
-    stampRevision(old.spec, { version: next, authorId, now: new Date() }),
+    stampRevision(
+      { ...old.spec, meta: { ...old.spec.meta, status: now.spec.meta.status } },
+      { version: next, authorId, now: new Date() },
+    ),
     siteId,
   );
   return insertVersion(
