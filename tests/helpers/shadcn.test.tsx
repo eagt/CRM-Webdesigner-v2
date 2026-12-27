@@ -1,31 +1,32 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import oldStyles from "@/editor/editor.module.css";
-import { expectNoOldClasses } from "./shadcn";
+import { expectNoModuleClasses } from "./shadcn";
 
-// UI4.7c: a CSS module is a proxy in Vitest (`Object.values` of it is empty),
-// so the helper used to find nothing and every check passed. It must see a
-// class of the module, and must not mistake a Tailwind class for one.
+// UI5.1: the helper must see a CSS-module class (`_<name>_<hash>` in Vitest),
+// must let a kept layout class through by name, and must not mistake a
+// Tailwind class for a module class. (UI4.7c: it used to read the module
+// files, which are deleted; the check is now by the shape of the class.)
 
-describe("expectNoOldClasses", () => {
-  it("fails when a class of the CSS module is on the page", () => {
+describe("expectNoModuleClasses", () => {
+  it("fails when a CSS-module class is on the page", () => {
     const { container } = render(
       <div className="grid">
-        <span className={oldStyles.frame}>x</span>
+        <span className="_frame_1a2b3">x</span>
       </div>,
     );
-    expect(() => expectNoOldClasses(container, oldStyles)).toThrow();
+    expect(() => expectNoModuleClasses(container)).toThrow();
   });
 
-  it("fails for a class of a plain object module too", () => {
-    const { container } = render(<span className="old_name">x</span>);
-    expect(() => expectNoOldClasses(container, { name: "old_name" })).toThrow();
+  it("lets a kept class through when it is named", () => {
+    const { container } = render(<span className="_shell_1a2b3">x</span>);
+    expect(() => expectNoModuleClasses(container, ["shell"])).not.toThrow();
+    expect(() => expectNoModuleClasses(container, ["other"])).toThrow();
   });
 
   it("passes when only other classes are on the page", () => {
     const { container } = render(
-      <span className="grid gap-2 text-sm _frame_other">x</span>,
+      <span className="grid gap-2 text-sm [&_svg]:size-4 frame_other">x</span>,
     );
-    expect(() => expectNoOldClasses(container, oldStyles)).not.toThrow();
+    expect(() => expectNoModuleClasses(container)).not.toThrow();
   });
 });

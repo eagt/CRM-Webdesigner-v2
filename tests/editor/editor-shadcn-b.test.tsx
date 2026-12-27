@@ -10,9 +10,13 @@ import type { MediaEnv } from "@/editor/media-types";
 import type { SectionEntry } from "@/editor/outline";
 import { SectionList } from "@/editor/SectionList";
 import { VariantPicker } from "@/editor/VariantPicker";
-import oldStyles from "@/editor/editor.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
-import { choose, expectNoOldClasses, isChecked, slot } from "../helpers/shadcn";
+import {
+  choose,
+  expectNoModuleClasses,
+  isChecked,
+  slot,
+} from "../helpers/shadcn";
 
 // UI4.7b: the editor's content and media forms are shadcn parts. The old
 // CSS-module classes are gone from them; the behaviour is covered by the other
@@ -134,7 +138,7 @@ describe("UI4.7b: editor content and media forms on the shadcn components", () =
     expect(slot(screen.getByRole("button", { name: /^Remove Item 1/ }))).toBe(
       "button",
     );
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
     await expectNoA11yViolations(container);
   });
 
@@ -159,7 +163,7 @@ describe("UI4.7b: editor content and media forms on the shadcn components", () =
         shape: expect.objectContaining({ kind: "square" }),
       }),
     );
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("ContentForm: the blocks kind is a controlled Select that Add Block reads", async () => {
@@ -190,7 +194,7 @@ describe("UI4.7b: editor content and media forms on the shadcn components", () =
         blocks: [expect.objectContaining({ kind: "image" })],
       }),
     );
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("ContentForm: the summary of problems is a destructive Alert that is not live", () => {
@@ -222,7 +226,7 @@ describe("UI4.7b: editor content and media forms on the shadcn components", () =
     );
     expect(slot(screen.getByLabelText("Notes"))).toBe("textarea");
     expect(slot(screen.getByText("Say more."))).toBe("field-description");
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("VariantPicker: a Select named by its label", async () => {
@@ -254,7 +258,7 @@ describe("UI4.7b: editor content and media forms on the shadcn components", () =
       fireEvent.click(other!);
     });
     expect(onChange).toHaveBeenCalledTimes(1);
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("SectionList: a Button each, Badges, and Buttons that keep focus when unavailable", () => {
@@ -300,7 +304,7 @@ describe("UI4.7b: editor content and media forms on the shadcn components", () =
     expect((up as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(up);
     expect(onMove).not.toHaveBeenCalled();
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("MediaField: Buttons, a Card picker with a Radio Group and an Input", async () => {
@@ -334,7 +338,7 @@ describe("UI4.7b: editor content and media forms on the shadcn components", () =
     expect(slot(screen.getByRole("textbox", { name: /Video address/ }))).toBe(
       "input",
     );
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
     await expectNoA11yViolations(container);
   });
 
@@ -377,6 +381,6 @@ describe("UI4.7b: editor content and media forms on the shadcn components", () =
     });
     const alert = screen.getByRole("alert");
     expect(slot(alert)).toBe("alert");
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 });

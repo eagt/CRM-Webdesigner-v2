@@ -16,9 +16,12 @@ import {
   QUESTIONNAIRE_STEPS,
   questionnaireAnswersSchema,
 } from "@/spec";
-import oldStyles from "@/crm/questionnaire/questionnaire.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
-import { choose as chooseOption, isChecked } from "../helpers/shadcn";
+import {
+  choose as chooseOption,
+  expectNoModuleClasses,
+  isChecked,
+} from "../helpers/shadcn";
 import bakery from "../fixtures/questionnaire/bakery.json";
 
 // The screen asks the server step to save the answers when the questionnaire is
@@ -1204,14 +1207,9 @@ describe("Questionnaire: the logo upload", () => {
 const slotOf = (node: Element | null | undefined) =>
   node instanceof HTMLElement ? node.dataset.slot : undefined;
 
-/** No class from `questionnaire.module.css` is left on the page. */
-const OLD_CLASSES = new Set(Object.values(oldStyles));
-const noOldClasses = (container: HTMLElement) => {
-  const old = [...container.querySelectorAll("[class]")]
-    .map((node) => node.getAttribute("class") ?? "")
-    .filter((value) => value.split(/\s+/).some((c) => OLD_CLASSES.has(c)));
-  expect(old).toEqual([]);
-};
+/** No CSS-module class is left on the page (the module file is deleted, UI5.1). */
+const noOldClasses = (container: HTMLElement) =>
+  expectNoModuleClasses(container);
 
 describe("Questionnaire: the shadcn components", () => {
   it("draws the Business step with the Input, Textarea, Select and Field slots", () => {

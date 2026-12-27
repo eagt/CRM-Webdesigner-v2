@@ -8,9 +8,8 @@ import type {
   ReadAgainOutcome,
 } from "@/crm/site-import/types";
 import { bakerySite } from "../ai/scrape-helpers";
-import oldImportStyles from "@/crm/site-import/import-screen.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
-import { expectNoOldClasses, slot } from "../helpers/shadcn";
+import { expectNoModuleClasses, slot } from "../helpers/shadcn";
 
 // P7.11: the Import Again screen. What is kept and replaced, then the stored
 // address is read (step 1) and the site written and saved (step 2) in one go.
@@ -160,7 +159,7 @@ describe("ImportAgainScreen: the shadcn components", () => {
     expect(slot(button(UI.again.submit))).toBe("button");
     const back = screen.getByRole("link", { name: UI.again.back });
     expect(slot(back)).toBe("button");
-    expectNoOldClasses(container, oldImportStyles);
+    expectNoModuleClasses(container);
     await expectNoA11yViolations(container);
   });
 
@@ -173,7 +172,7 @@ describe("ImportAgainScreen: the shadcn components", () => {
     const status = await screen.findByRole("status");
     expect(slot(status)).toBe("alert");
     expect(status.textContent).toBe(UI.reading.status);
-    expectNoOldClasses(container, oldImportStyles);
+    expectNoModuleClasses(container);
     release(READ_OK);
     await screen.findByRole("heading", { name: UI.again.done.title });
   });
@@ -193,7 +192,7 @@ describe("ImportAgainScreen: the shadcn components", () => {
     expect(slot(screen.getByRole("link", { name: UI.again.back }))).toBe(
       "button",
     );
-    expectNoOldClasses(container, oldImportStyles);
+    expectNoModuleClasses(container);
     await expectNoA11yViolations(container);
   });
 
@@ -206,7 +205,7 @@ describe("ImportAgainScreen: the shadcn components", () => {
     expect(slot(screen.getByRole("link", { name: UI.done.openEditor }))).toBe(
       "button",
     );
-    expectNoOldClasses(container, oldImportStyles);
+    expectNoModuleClasses(container);
     await expectNoA11yViolations(container);
   });
 });

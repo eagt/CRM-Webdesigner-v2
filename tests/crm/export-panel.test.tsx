@@ -10,11 +10,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CheckExportOutcome } from "@/crm/export/check";
 import { ExportPanel, type ExportActions } from "@/crm/export/ExportPanel";
 import type { ExportOutcome, ExportStatus } from "@/crm/export/export-access";
-import authStyles from "@/crm/auth/auth.module.css";
-import styles from "@/crm/export/export.module.css";
 import { EXPORT, formatBytes } from "@/crm/export/strings";
 import { expectNoA11yViolations } from "../helpers/axe";
-import { choose, expectNoOldClasses, slot } from "../helpers/shadcn";
+import { choose, expectNoModuleClasses, slot } from "../helpers/shadcn";
 
 // P9.8b: the export screen's panel. The rules are in
 // `tests/integration/export-events.test.ts`; the route in the e2e.
@@ -448,9 +446,9 @@ describe("the shadcn parts (UI4.5)", () => {
     )) {
       expect(slot(b), b.textContent ?? "").toBe("button");
     }
-    expectNoOldClasses(container, styles, authStyles);
+    expectNoModuleClasses(container);
     await act(async () => fireEvent.click(button("Check Export")));
-    expectNoOldClasses(container, styles, authStyles);
+    expectNoModuleClasses(container);
   });
 
   it("the state line is a note, not an alert; open and waiting read differently", () => {

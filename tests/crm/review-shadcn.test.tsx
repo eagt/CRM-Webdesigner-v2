@@ -1,7 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import authStyles from "@/crm/auth/auth.module.css";
-import portalStyles from "@/crm/portal/portal.module.css";
 import { CommentsPanel } from "@/crm/review/CommentsPanel";
 import type { CommentThread } from "@/crm/review/comments";
 import { FeedPanel } from "@/crm/review/FeedPanel";
@@ -9,9 +7,8 @@ import { FormMessage } from "@/crm/review/FormMessage";
 import { NotesPanel } from "@/crm/review/NotesPanel";
 import { ReviewStatusPanel } from "@/crm/review/ReviewStatusPanel";
 import { SiteReview } from "@/crm/review/SiteReview";
-import reviewStyles from "@/crm/review/review.module.css";
 import { fixtureSpec } from "../renderer/helpers";
-import { expectNoOldClasses, slot } from "../helpers/shadcn";
+import { expectNoModuleClasses, slot } from "../helpers/shadcn";
 
 // UI4.6: the review screens (comments, notes, status, activity, the mode
 // choice and the preview frame) use the shadcn components and the design
@@ -70,8 +67,6 @@ const actions = () => ({
   resolve: vi.fn(async () => ({ ok: true as const })),
 });
 
-const OLD = [reviewStyles, authStyles, portalStyles];
-
 beforeEach(() => {
   refresh.mockClear();
   Element.prototype.scrollIntoView = vi.fn();
@@ -99,7 +94,7 @@ describe("FormMessage", () => {
       expect(slot(note)).toBe("alert");
       expect(note.className).toContain("--crm-color-");
     }
-    expectNoOldClasses(container, ...OLD);
+    expectNoModuleClasses(container);
   });
 
   it("closes with a shadcn button that is at least 24px", () => {
@@ -167,7 +162,7 @@ describe("CommentsPanel", () => {
     expect(slot(screen.getAllByRole("button", { name: "Send Reply" })[0])).toBe(
       "button",
     );
-    expectNoOldClasses(container, ...OLD);
+    expectNoModuleClasses(container);
   });
 
   it("names the open and the resolved headings with the title components", () => {
@@ -222,7 +217,7 @@ describe("NotesPanel, FeedPanel", () => {
       "button",
     );
     expect(container.querySelectorAll('[data-slot="card"]')).toHaveLength(1);
-    expectNoOldClasses(container, ...OLD);
+    expectNoModuleClasses(container);
   });
 
   it("the activity history button is a shadcn button and the items are Cards", () => {
@@ -246,7 +241,7 @@ describe("NotesPanel, FeedPanel", () => {
     expect(slot(button)).toBe("button");
     fireEvent.click(button);
     expect(container.querySelectorAll('[data-slot="card"]')).toHaveLength(1);
-    expectNoOldClasses(container, ...OLD);
+    expectNoModuleClasses(container);
   });
 });
 
@@ -283,7 +278,7 @@ describe("ReviewStatusPanel", () => {
     const pill = screen.getByText("Version 3 - Awaiting review");
     expect(slot(pill)).toBe("badge");
     expect(pill.getAttribute("data-state")).toBe("requested");
-    expectNoOldClasses(container, ...OLD);
+    expectNoModuleClasses(container);
     unmount();
     const none = render(
       <ReviewStatusPanel
@@ -302,7 +297,7 @@ describe("ReviewStatusPanel", () => {
     expect(slot(screen.getByLabelText(/Note for the reviewer/))).toBe(
       "textarea",
     );
-    expectNoOldClasses(none.container, ...OLD);
+    expectNoModuleClasses(none.container);
   });
 
   it("the client's three decisions are shadcn buttons, Approve first", () => {
@@ -362,7 +357,7 @@ describe("SiteReview", () => {
     expect(radios).toHaveLength(2);
     for (const radio of radios) expect(slot(radio)).toBe("radio");
     expect(radios[0].getAttribute("aria-checked")).toBe("true");
-    expectNoOldClasses(container, ...OLD);
+    expectNoModuleClasses(container);
   });
 
   it("the page links are link-styled shadcn buttons, the current page marked", () => {
@@ -390,6 +385,6 @@ describe("SiteReview", () => {
     expect(slot(within(box).getByRole("button", { name: "Cancel" }))).toBe(
       "button",
     );
-    expectNoOldClasses(container, ...OLD);
+    expectNoModuleClasses(container);
   });
 });

@@ -22,15 +22,13 @@
  * Components in `src/crm` use these custom properties and no raw values.
  *
  * Contrast on --crm-surface (#fff): text 16.1:1, muted 7.5:1, primary 6.7:1,
- * error 6.5:1, border 4.8:1 (3:1 is needed for a control's edge). On
- * --crm-subtle (#f3f4f6): muted 6.9:1, text 14.7:1.
+ * error 6.5:1. On --crm-subtle (#f3f4f6): muted 6.9:1, text 14.7:1.
  */
 :root {
   --crm-color-text: #1b1f24;
   --crm-color-muted: #4b5563;
   --crm-color-surface: #ffffff;
   --crm-color-subtle: #f3f4f6;
-  --crm-color-border: #6b7280;
   --crm-color-divider: #d1d5db;
   --crm-color-primary: #1d4ed8;
   --crm-color-on-primary: #ffffff;
@@ -48,7 +46,6 @@
   --crm-space-5: 2rem;
   --crm-space-6: 3rem;
 
-  --crm-radius: 0.5rem;
   --crm-target: 2.75rem; /* 44px: the smallest touch target (WCAG 2.2 AA) */
   --crm-focus-width: 3px;
   --crm-content-width: 42rem;

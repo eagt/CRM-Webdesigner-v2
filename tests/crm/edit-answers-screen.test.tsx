@@ -9,10 +9,10 @@ import {
   type AnswersHost,
 } from "@/crm/edit-answers/EditAnswersScreen";
 import { UI } from "@/crm/edit-answers/strings";
-import oldStyles from "@/crm/questionnaire/questionnaire.module.css";
 import { UI as GEN } from "@/crm/generation/strings";
 import type { GenerationOutcome, SiteView } from "@/crm/generation/types";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { expectNoModuleClasses } from "../helpers/shadcn";
 import { bakery, edited } from "../ai/helpers";
 
 // P4.11: the edit-answers screen. The host and the generation step are fakes:
@@ -262,13 +262,8 @@ describe("EditAnswersScreen", () => {
 
 describe("EditAnswersScreen on the shadcn components", () => {
   const slotOf = (node: Element | null) => node?.getAttribute("data-slot");
-  const OLD = new Set(Object.values(oldStyles));
   const noOldClasses = (container: HTMLElement) =>
-    expect(
-      [...container.querySelectorAll("[class]")]
-        .map((node) => node.getAttribute("class") ?? "")
-        .filter((value) => value.split(/\s+/).some((c) => OLD.has(c))),
-    ).toEqual([]);
+    expectNoModuleClasses(container);
 
   it("shows a refusal as a destructive Alert that takes focus on its heading", async () => {
     const { container } = setup({

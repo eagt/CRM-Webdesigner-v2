@@ -9,7 +9,7 @@ import {
 } from "@/crm/questionnaire/ClientQuestionnaire";
 import type { QuestionnaireAnswers } from "@/spec";
 import { expectNoA11yViolations } from "../helpers/axe";
-import oldStyles from "@/crm/questionnaire/questionnaire.module.css";
+import { expectNoModuleClasses } from "../helpers/shadcn";
 import { clientStrings } from "@/crm/questionnaire/strings";
 
 // P5.9: the client's side. The server side is in
@@ -130,13 +130,8 @@ describe("the client's questionnaire", () => {
 
 describe("the client's screens on the shadcn components", () => {
   const slotOf = (node: Element | null) => node?.getAttribute("data-slot");
-  const OLD = new Set(Object.values(oldStyles));
   const noOldClasses = (container: HTMLElement) =>
-    expect(
-      [...container.querySelectorAll("[class]")]
-        .map((node) => node.getAttribute("class") ?? "")
-        .filter((value) => value.split(/\s+/).some((c) => OLD.has(c))),
-    ).toEqual([]);
+    expectNoModuleClasses(container);
 
   it("keeps every word in the strings file", () => {
     expect(clientStrings.send.title).toBe("Send your answers");

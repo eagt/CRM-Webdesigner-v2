@@ -16,7 +16,7 @@ import { RoleForm } from "@/crm/admin/RoleForm";
 import { adminStrings as t } from "@/crm/admin/strings";
 import { PageFrame } from "@/crm/PageFrame";
 import { expectNoA11yViolations } from "../helpers/axe";
-import { choose } from "../helpers/shadcn";
+import { choose, expectNoModuleClasses } from "../helpers/shadcn";
 
 // P5.6: the admin forms: what they show, what they hand the server, how a
 // refusal reads, and that the AI key is never on the screen. The rules they
@@ -67,15 +67,9 @@ const isChecked = (name: string | RegExp) =>
   screen.getByRole("checkbox", { name }).getAttribute("aria-checked") ===
   "true";
 
-/** No class from the old CSS modules (`auth.module.css`, `admin.module.css`). */
-const OLD_CLASSES =
-  /(^|\s)(_?(form|field|label|hint|control|error|success|primaryButton|secondaryButton|check|group|subgroup|notice|issues|table|actions|inviteLink)_[\w-]+)/;
-const noOldClasses = (container: HTMLElement) => {
-  const old = [...container.querySelectorAll("[class]")]
-    .map((node) => node.getAttribute("class") ?? "")
-    .filter((value) => OLD_CLASSES.test(value));
-  expect(old).toEqual([]);
-};
+/** No CSS-module class is left on the page (UI5.1: `admin.module.css` is deleted, `auth.module.css` keeps only layout). */
+const noOldClasses = (container: HTMLElement) =>
+  expectNoModuleClasses(container, ["page", "wide", "title", "intro"]);
 
 describe("the admin words", () => {
   it("keep the labels the screens always had, in Title Case", () => {

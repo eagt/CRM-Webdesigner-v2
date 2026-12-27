@@ -14,9 +14,8 @@ import {
   type SavePanelProps,
 } from "@/editor/SavePanel";
 import { SectionLibrary } from "@/editor/SectionLibrary";
-import oldStyles from "@/editor/editor.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
-import { expectNoOldClasses, slot } from "../helpers/shadcn";
+import { expectNoModuleClasses, slot } from "../helpers/shadcn";
 
 // UI4.7a: the editor's frame pieces (panel fold, gate, device picker, undo and
 // redo, save, draft and newer-version notices, comments strip, page list and
@@ -49,7 +48,7 @@ describe("UI4.7a: editor frame pieces on the shadcn components", () => {
     fireEvent.click(chevron);
     expect(chevron.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByText("Body text").closest("[hidden]")).not.toBeNull();
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("Gate: a closed gate gives its reason as a note Alert", () => {
@@ -64,7 +63,7 @@ describe("UI4.7a: editor frame pieces on the shadcn components", () => {
     expect(
       screen.getByRole("button", { name: "Edit" }).matches(":disabled"),
     ).toBe(true);
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("DevicePicker: three toggle Buttons, one pressed", () => {
@@ -81,7 +80,7 @@ describe("UI4.7a: editor frame pieces on the shadcn components", () => {
     ).toHaveLength(1);
     fireEvent.click(buttons[0]!);
     expect(onChange).toHaveBeenCalledTimes(1);
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("UndoRedo: Buttons that keep focus when unavailable", () => {
@@ -96,7 +95,7 @@ describe("UI4.7a: editor frame pieces on the shadcn components", () => {
     expect((redo as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(undo);
     expect(onUndo).toHaveBeenCalledTimes(1);
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("SavePanel: a Textarea with its Label, the problem tied to it, a Button", () => {
@@ -115,7 +114,7 @@ describe("UI4.7a: editor frame pieces on the shadcn components", () => {
     expect(slot(screen.getByRole("button", { name: "Save Version" }))).toBe(
       "button",
     );
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("DraftPrompt: a card in a group with Buttons, the combine note as text", () => {
@@ -136,7 +135,7 @@ describe("UI4.7a: editor frame pieces on the shadcn components", () => {
     for (const button of within(group).getAllByRole("button"))
       expect(slot(button)).toBe("button");
     expect(screen.getByText("Line A")).toBeTruthy();
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("NewerVersionNotice: a card in a group with Buttons", () => {
@@ -156,7 +155,7 @@ describe("UI4.7a: editor frame pieces on the shadcn components", () => {
     expect(slot(group)).toBe("card");
     for (const button of within(group).getAllByRole("button"))
       expect(slot(button)).toBe("button");
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("CommentsStrip: numbered Buttons with aria-pressed", () => {
@@ -179,7 +178,7 @@ describe("UI4.7a: editor frame pieces on the shadcn components", () => {
     expect(one.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(one);
     expect(onPick).toHaveBeenCalledWith(thread);
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("PageList: each page is a ghost Button, the chosen one aria-current", () => {
@@ -205,7 +204,7 @@ describe("UI4.7a: editor frame pieces on the shadcn components", () => {
     expect(current.getAttribute("aria-current")).toBe("page");
     fireEvent.click(screen.getByRole("button", { name: /About/ }));
     expect(onSelect).toHaveBeenCalledWith("b");
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("SectionLibrary: Buttons; one that cannot be added says why and keeps focus", () => {
@@ -219,7 +218,7 @@ describe("UI4.7a: editor frame pieces on the shadcn components", () => {
     expect((footer as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(footer);
     expect(onAdd).not.toHaveBeenCalled();
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("has no axe violations", async () => {
