@@ -5,9 +5,10 @@ import {
   saveAnswersAction,
 } from "@/crm/edit-answers-action";
 import { EditAnswersScreen } from "@/crm/edit-answers/EditAnswersScreen";
+import { UI } from "@/crm/edit-answers/strings";
 import { prepareMediaUploadAction } from "@/crm/media/actions";
 import { generateSiteAction } from "@/crm/generation/actions";
-import styles from "@/crm/questionnaire/questionnaire.module.css";
+import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import { loadStoredAnswers } from "@/app/(app)/(signed-in)/sites/load";
 
 /**
@@ -47,11 +48,11 @@ export default function EditAnswersStoredPage({
   params,
 }: PageProps<"/sites/[siteId]/answers">) {
   return (
-    <main id="main" className={styles.page}>
-      <h1 className={styles.title}>Edit the questionnaire answers</h1>
+    <PageFrame width="wide">
+      <PageTitle>{UI.title}</PageTitle>
       <Suspense fallback={<p role="status">Loading the answers…</p>}>
         <StoredAnswers params={params} />
       </Suspense>
-    </main>
+    </PageFrame>
   );
 }

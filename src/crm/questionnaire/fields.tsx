@@ -1,7 +1,29 @@
 "use client";
 
 import type { ReactNode } from "react";
-import styles from "./questionnaire.module.css";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  RadioGroup as RadioGroupRoot,
+  RadioGroupItem,
+} from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { CHARACTERS, UI } from "./strings";
 
 /**
@@ -58,6 +80,26 @@ interface Limit {
   value: string;
 }
 
+/** "(optional)" after a label, quieter than the label itself. */
+export function OptionalMark() {
+  return (
+    <span className="font-normal text-muted-foreground"> ({UI.optional})</span>
+  );
+}
+
+/**
+ * The field's message. The error summary above the form is the one live
+ * announcement (`role="alert"`), so the message beside the field is text tied
+ * to the control with `aria-describedby`, not a second alert.
+ */
+function FieldMessage({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <FieldError id={id} role={undefined}>
+      {children}
+    </FieldError>
+  );
+}
+
 function FieldShell({
   fieldKey,
   label,
@@ -93,36 +135,29 @@ function FieldShell({
   }
 
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
+    <Field data-invalid={shown ? "true" : undefined}>
+      <FieldLabel htmlFor={id}>
         {label}
-        {optional ? (
-          <span className={styles.optional}> ({UI.optional})</span>
-        ) : null}
-      </label>
-      {hint ? (
-        <p id={hintId} className={styles.hint}>
-          {hint}
-        </p>
-      ) : null}
-      {shown ? (
-        <p id={errorId} className={styles.error}>
-          {shown}
-        </p>
-      ) : null}
+        {optional ? <OptionalMark /> : null}
+      </FieldLabel>
+      {hint ? <FieldDescription id={hintId}>{hint}</FieldDescription> : null}
+      {shown ? <FieldMessage id={errorId!}>{shown}</FieldMessage> : null}
       {children(describedBy, shown)}
       {limit ? (
-        <p id={countId} className={over ? styles.error : styles.hint}>
+        <FieldDescription
+          id={countId}
+          className={over ? "font-medium text-destructive" : undefined}
+        >
           {count}
-        </p>
+        </FieldDescription>
       ) : null}
       {limit ? (
         // Screen readers hear the limit, not every keystroke.
-        <span className={styles.visuallyHidden} aria-live="polite">
+        <span className="sr-only" aria-live="polite">
           {reached || over ? count : ""}
         </span>
       ) : null}
-    </div>
+    </Field>
   );
 }
 
@@ -166,9 +201,8 @@ export function TextField({
       }
     >
       {(describedBy, shown) => (
-        <input
+        <Input
           id={controlId(fieldKey)}
-          className={styles.control}
           type={type}
           value={value}
           autoComplete={autoComplete}
@@ -220,10 +254,11 @@ export function TextAreaField({
       }
     >
       {(describedBy, shown) => (
-        <textarea
+        <Textarea
           id={controlId(fieldKey)}
-          className={styles.control}
+          // The text box grows with its text (`field-sizing`); rows set the least.
           rows={rows}
+          className="resize-y"
           value={value}
           aria-describedby={describedBy}
           aria-invalid={shown ? true : undefined}
@@ -246,6 +281,11 @@ interface SelectFieldProps {
   options: readonly { value: string; label: string }[];
 }
 
+/**
+ * A choice from a list: the shadcn Select, controlled, so what is shown and
+ * what the answers hold stay together. The questionnaire keeps its answers in
+ * state (nothing is posted from here), so the Select has no `name`.
+ */
 export function SelectField({
   fieldKey,
   label,
@@ -255,23 +295,31 @@ export function SelectField({
   onChange,
   options,
 }: SelectFieldProps) {
+  const items = options.map((option) => ({ ...option }));
   return (
     <FieldShell fieldKey={fieldKey} label={label} hint={hint} error={error}>
       {(describedBy) => (
-        <select
-          id={controlId(fieldKey)}
-          className={styles.control}
+        <Select
+          items={items}
           value={value}
-          aria-describedby={describedBy}
-          aria-invalid={error ? true : undefined}
-          onChange={(event) => onChange(event.target.value)}
+          onValueChange={(next) => onChange(String(next ?? value))}
         >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            id={controlId(fieldKey)}
+            className="w-full"
+            aria-describedby={describedBy}
+            aria-invalid={error ? true : undefined}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {items.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       )}
     </FieldShell>
   );
@@ -291,7 +339,7 @@ interface ChoiceGroupProps {
 
 /**
  * A `fieldset` with its legend, hint and error. The error summary links to the
- * first control of the group (`firstControlId`).
+ * first control of the group (`controlId(fieldKey)`).
  */
 function ChoiceGroup({
   fieldKey,
@@ -305,24 +353,18 @@ function ChoiceGroup({
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
   return (
-    <fieldset
-      className={styles.group}
+    <FieldSet
+      className="gap-3"
       aria-describedby={describedBy}
-      aria-invalid={error ? true : undefined}
+      data-invalid={error ? "true" : undefined}
     >
-      <legend className={styles.legend}>{legend}</legend>
-      {hint ? (
-        <p id={hintId} className={styles.hint}>
-          {hint}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={errorId} className={styles.error}>
-          {error}
-        </p>
-      ) : null}
+      <FieldLegend variant="label" className="mb-0">
+        {legend}
+      </FieldLegend>
+      {hint ? <FieldDescription id={hintId}>{hint}</FieldDescription> : null}
+      {error ? <FieldMessage id={errorId!}>{error}</FieldMessage> : null}
       {children}
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -332,6 +374,30 @@ interface Choice {
   hint?: string;
   disabled?: boolean;
   note?: string;
+}
+
+/** The id of one choice: the first carries the id the error summary links to. */
+const choiceId = (fieldKey: string, value: string, index: number) =>
+  index === 0 ? controlId(fieldKey) : `${controlId(fieldKey)}-${value}`;
+
+/** A choice's label and its hint, beside the box or dot. */
+function ChoiceText({
+  id,
+  label,
+  hint,
+}: {
+  id: string;
+  label: string;
+  hint: string | undefined;
+}) {
+  return (
+    <FieldContent>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      {hint ? (
+        <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>
+      ) : null}
+    </FieldContent>
+  );
 }
 
 interface RadioGroupProps {
@@ -344,6 +410,7 @@ interface RadioGroupProps {
   choices: readonly Choice[];
 }
 
+/** One choice of several: the shadcn Radio Group inside a fieldset. */
 export function RadioGroup({
   fieldKey,
   legend,
@@ -355,25 +422,24 @@ export function RadioGroup({
 }: RadioGroupProps) {
   return (
     <ChoiceGroup fieldKey={fieldKey} legend={legend} hint={hint} error={error}>
-      {choices.map((choice, index) => (
-        <label key={choice.value} className={styles.choice}>
-          <input
-            // The first control carries the id the error summary links to.
-            id={index === 0 ? controlId(fieldKey) : undefined}
-            type="radio"
-            name={fieldKey}
-            value={choice.value}
-            checked={value === choice.value}
-            onChange={() => onChange(choice.value)}
-          />
-          <span>
-            <span className={styles.choiceLabel}>{choice.label}</span>
-            {choice.hint ? (
-              <span className={styles.choiceHint}>{choice.hint}</span>
-            ) : null}
-          </span>
-        </label>
-      ))}
+      <RadioGroupRoot
+        value={value}
+        onValueChange={(next) => onChange(String(next))}
+      >
+        {choices.map((choice, index) => {
+          const id = choiceId(fieldKey, choice.value, index);
+          return (
+            <Field key={choice.value} orientation="horizontal">
+              <RadioGroupItem
+                id={id}
+                value={choice.value}
+                aria-describedby={choice.hint ? `${id}-hint` : undefined}
+              />
+              <ChoiceText id={id} label={choice.label} hint={choice.hint} />
+            </Field>
+          );
+        })}
+      </RadioGroupRoot>
     </ChoiceGroup>
   );
 }
@@ -388,6 +454,7 @@ interface CheckboxGroupProps {
   choices: readonly Choice[];
 }
 
+/** Several choices: one shadcn Checkbox each, inside a fieldset. */
 export function CheckboxGroup({
   fieldKey,
   legend,
@@ -399,31 +466,30 @@ export function CheckboxGroup({
 }: CheckboxGroupProps) {
   return (
     <ChoiceGroup fieldKey={fieldKey} legend={legend} hint={hint} error={error}>
-      {choices.map((choice, index) => (
-        <label key={choice.value} className={styles.choice}>
-          <input
-            id={index === 0 ? controlId(fieldKey) : undefined}
-            type="checkbox"
-            name={fieldKey}
-            value={choice.value}
-            checked={values.includes(choice.value)}
-            disabled={choice.disabled}
-            onChange={(event) =>
-              onChange(
-                event.target.checked
-                  ? [...values, choice.value]
-                  : values.filter((v) => v !== choice.value),
-              )
-            }
-          />
-          <span>
-            <span className={styles.choiceLabel}>{choice.label}</span>
-            {choice.note ? (
-              <span className={styles.choiceHint}>{choice.note}</span>
-            ) : null}
-          </span>
-        </label>
-      ))}
+      <div data-slot="checkbox-group" className="flex flex-col gap-3">
+        {choices.map((choice, index) => {
+          const id = choiceId(fieldKey, choice.value, index);
+          const text = choice.note ?? choice.hint;
+          return (
+            <Field key={choice.value} orientation="horizontal">
+              <Checkbox
+                id={id}
+                checked={values.includes(choice.value)}
+                disabled={choice.disabled}
+                aria-describedby={text ? `${id}-hint` : undefined}
+                onCheckedChange={(checked) =>
+                  onChange(
+                    checked
+                      ? [...values, choice.value]
+                      : values.filter((v) => v !== choice.value),
+                  )
+                }
+              />
+              <ChoiceText id={id} label={choice.label} hint={text} />
+            </Field>
+          );
+        })}
+      </div>
     </ChoiceGroup>
   );
 }

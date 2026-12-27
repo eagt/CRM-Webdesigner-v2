@@ -4,6 +4,7 @@ import { answersToDraft } from "@/crm/questionnaire/draft";
 import { Questionnaire } from "@/crm/questionnaire/Questionnaire";
 import { questionnaireAnswersSchema, TEMPLATES } from "@/spec";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { isChecked } from "../helpers/shadcn";
 import bakery from "../fixtures/questionnaire/bakery.json";
 
 // P10.2: the look is picked on the brand step, before the site is written.
@@ -27,18 +28,18 @@ describe("the template picker on the brand step", () => {
   it("lists every template with its description, the default chosen", () => {
     onBrandStep();
     const radios = within(group()).getAllByRole("radio");
+    // Each radio is a Radio Group item with the template's name as its label.
+    expect(radios.every((r) => r.tagName === "BUTTON")).toBe(true);
     expect(
-      radios.map((r) => (r as HTMLInputElement).labels?.[0]?.textContent),
-    ).toEqual(TEMPLATES.map((t) => expect.stringContaining(t.name)));
+      radios.map(
+        (r) => document.querySelector(`label[for="${r.id}"]`)?.textContent,
+      ),
+    ).toEqual(TEMPLATES.map((t) => t.name));
     for (const template of TEMPLATES) {
       expect(within(group()).getByText(template.description)).toBeTruthy();
     }
     expect(
-      (
-        within(group()).getByRole("radio", {
-          name: /Essential/,
-        }) as HTMLInputElement
-      ).checked,
+      isChecked(within(group()).getByRole("radio", { name: /Essential/ })),
     ).toBe(true);
   });
 

@@ -9,13 +9,15 @@ import {
   GenerationFlow,
   type GenerationFlowProps,
 } from "@/crm/generation/GenerationFlow";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { SectionTitle } from "@/crm/PageFrame";
 import { answersToDraft } from "@/crm/questionnaire/draft";
 import {
   logoHostFor,
   type PrepareUpload,
 } from "@/crm/questionnaire/logo-browser";
 import { Questionnaire } from "@/crm/questionnaire/Questionnaire";
-import styles from "@/crm/questionnaire/questionnaire.module.css";
 import type { SiteView } from "@/crm/generation/types";
 import type { QuestionnaireAnswers } from "@/spec";
 import { UI } from "./strings";
@@ -153,39 +155,39 @@ export function EditAnswersScreen({
   }
 
   const live = (
-    <p role="status" className={styles.visuallyHidden}>
+    <p role="status" className="sr-only">
       {status}
     </p>
   );
 
   if (!stored) {
     return (
-      <section className={styles.page} aria-labelledby="ea-none">
-        <h2 id="ea-none" className={styles.stepHeading}>
+      <section className="flex flex-col gap-3" aria-labelledby="ea-none">
+        <SectionTitle id="ea-none" className="text-xl">
           {UI.none.title}
-        </h2>
-        <p>{UI.none.body}</p>
+        </SectionTitle>
+        <p className="m-0">{UI.none.body}</p>
       </section>
     );
   }
 
   if (saved) {
     return (
-      <section className={styles.page} aria-labelledby="ea-saved">
+      <section className="flex flex-col gap-4" aria-labelledby="ea-saved">
         {live}
-        <h2
+        <SectionTitle
           id="ea-saved"
           ref={savedRef}
           tabIndex={-1}
-          className={styles.stepHeading}
+          className="text-xl outline-none"
         >
           {UI.saved.title}
-        </h2>
-        <p>{UI.saved.body(saved.site.version)}</p>
+        </SectionTitle>
+        <p className="m-0">{UI.saved.body(saved.site.version)}</p>
         {generate ? (
           <>
-            <p>{UI.saved.next}</p>
-            <p role="note">{UI.saved.notKept}</p>
+            <p className="m-0">{UI.saved.next}</p>
+            <Alert role="note">{UI.saved.notKept}</Alert>
             <GenerationFlow
               // A new version after each rewrite is shown by the flow itself.
               answers={saved.answers}
@@ -199,46 +201,53 @@ export function EditAnswersScreen({
             />
           </>
         ) : (
-          <p>{UI.saved.noWrite}</p>
+          <p className="m-0">{UI.saved.noWrite}</p>
         )}
-        <button
+        <Button
           type="button"
-          className={styles.secondaryButton}
+          variant="outline"
+          size="lg"
+          className="self-start"
           onClick={() => {
             setSaved(null);
             setStatus("");
           }}
         >
           {UI.saved.editAgain}
-        </button>
+        </Button>
       </section>
     );
   }
 
   return (
-    <div className={styles.page}>
+    <div className="flex flex-col gap-6">
       {live}
-      <p>{UI.intro(version)}</p>
+      <p className="m-0">{UI.intro(version)}</p>
       {notice ? (
-        <div className={styles.summary} data-testid="answers-notice">
-          <h2 ref={noticeRef} tabIndex={-1} className={styles.summaryTitle}>
+        <Alert variant="destructive" data-testid="answers-notice">
+          <SectionTitle
+            ref={noticeRef}
+            tabIndex={-1}
+            className="text-base outline-none"
+          >
             {noticeTitle(notice)}
-          </h2>
-          <p>{noticeBody(notice)}</p>
+          </SectionTitle>
+          <p className="m-0">{noticeBody(notice)}</p>
           {notice.kind === "conflict" && host ? (
             <>
-              <p>{UI.conflict.loadHint}</p>
-              <button
+              <p className="m-0">{UI.conflict.loadHint}</p>
+              <Button
                 type="button"
-                className={styles.secondaryButton}
+                variant="outline"
+                className="mt-2 self-start"
                 aria-disabled={saving}
                 onClick={loadNewest}
               >
                 {UI.conflict.load}
-              </button>
+              </Button>
             </>
           ) : null}
-        </div>
+        </Alert>
       ) : null}
       <Questionnaire
         key={formKey}

@@ -7,6 +7,9 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { SectionTitle } from "@/crm/PageFrame";
 import {
   QUESTIONNAIRE_STEPS,
   type QuestionnaireAnswers,
@@ -21,7 +24,6 @@ import {
 } from "./draft";
 import { controlId } from "./fields";
 import type { LogoHost } from "./logo";
-import styles from "./questionnaire.module.css";
 import {
   AudienceStep,
   BrandStep,
@@ -231,118 +233,125 @@ export function Questionnaire({
   }
 
   return (
-    <div className={styles.questionnaire}>
+    <div className="grid gap-6">
       <nav aria-label={UI.progressLabel}>
-        <ol className={styles.progress}>
-          {POSITIONS.map((item, i) => (
-            <li
-              key={item}
-              className={styles.progressItem}
-              data-state={
-                i === index ? "current" : i <= furthest ? "done" : "todo"
-              }
-              aria-current={i === index ? "step" : undefined}
-            >
-              {i !== index && i <= furthest ? (
-                <button
-                  type="button"
-                  className={styles.progressLink}
-                  onClick={() => jump(i)}
-                >
-                  <span className={styles.progressNumber} aria-hidden="true">
-                    {i + 1}
-                  </span>
-                  <span className={styles.progressLabel}>
-                    {STEP_LABELS[item]}{" "}
-                    <span className={styles.visuallyHidden}>
-                      ({UI.stepDone})
+        <ol className="m-0 flex list-none flex-wrap gap-2 p-0 lg:gap-4">
+          {POSITIONS.map((item, i) => {
+            const circle =
+              "grid size-8 shrink-0 place-items-center rounded-full border-2 border-border bg-card text-sm font-bold group-data-[state=current]/step:border-primary group-data-[state=current]/step:bg-primary group-data-[state=current]/step:text-primary-foreground group-data-[state=done]/step:border-primary group-data-[state=done]/step:text-primary";
+            // Numbers only on small screens; the labels show from 1024px.
+            const label =
+              "sr-only lg:not-sr-only group-data-[state=current]/step:not-sr-only";
+            return (
+              <li
+                key={item}
+                data-slot="progress-item"
+                className="group/step flex items-center gap-2 text-sm text-muted-foreground data-[state=current]:font-bold data-[state=current]:text-foreground"
+                data-state={
+                  i === index ? "current" : i <= furthest ? "done" : "todo"
+                }
+                aria-current={i === index ? "step" : undefined}
+              >
+                {i !== index && i <= furthest ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-auto min-h-9 gap-2 rounded-xl px-1 py-0.5 whitespace-normal text-inherit"
+                    onClick={() => jump(i)}
+                  >
+                    <span className={circle} aria-hidden="true">
+                      {i + 1}
                     </span>
-                  </span>
-                </button>
-              ) : (
-                <>
-                  <span className={styles.progressNumber} aria-hidden="true">
-                    {i + 1}
-                  </span>
-                  <span className={styles.progressLabel}>
-                    {STEP_LABELS[item]}
-                  </span>
-                </>
-              )}
-            </li>
-          ))}
+                    <span className={label}>
+                      {STEP_LABELS[item]}{" "}
+                      <span className="sr-only">({UI.stepDone})</span>
+                    </span>
+                  </Button>
+                ) : (
+                  <>
+                    <span className={circle} aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <span className={label}>{STEP_LABELS[item]}</span>
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ol>
       </nav>
 
       <form
-        className={styles.form}
+        className="grid gap-4"
         noValidate
         onSubmit={onSubmit}
         aria-labelledby="q-step-heading"
       >
-        <p className={styles.stepCount}>{UI.stepOf(index + 1, total)}</p>
-        <h2
+        <p className="m-0 text-sm text-muted-foreground">
+          {UI.stepOf(index + 1, total)}
+        </p>
+        <SectionTitle
           id="q-step-heading"
           ref={headingRef}
           tabIndex={-1}
-          className={styles.stepHeading}
+          className="text-xl outline-none"
         >
           {STEP_LABELS[position]}
-        </h2>
-        <p className={styles.intro}>{STEP_INTRO[position]}</p>
+        </SectionTitle>
+        <p className="m-0 text-muted-foreground">{STEP_INTRO[position]}</p>
 
         {errorList.length > 0 ? (
-          <div
+          <Alert
             ref={summaryRef}
             tabIndex={-1}
-            role="alert"
-            className={styles.summary}
+            variant="destructive"
+            className="outline-none focus:ring-[3px] focus:ring-ring/50"
           >
-            <p className={styles.summaryTitle}>
+            <p className="m-0 font-medium">
               {UI.errorSummaryTitle(errorList.length)}
             </p>
-            <ul>
+            <ul className="m-0 flex list-disc flex-col gap-2 pl-5">
               {errorList.map(([key, message]) => (
                 <li key={key}>
                   <a
                     href={`#${controlId(key)}`}
+                    className="block py-1 underline underline-offset-4"
                     onClick={(event) => {
                       event.preventDefault();
                       document.getElementById(controlId(key))?.focus();
                     }}
                   >
-                    <span className={styles.summaryField}>
-                      {fieldLabel(key)}
-                    </span>
+                    <span className="block font-medium">{fieldLabel(key)}</span>
                     <span>{message}</span>
                   </a>
                 </li>
               ))}
             </ul>
-          </div>
+          </Alert>
         ) : null}
 
-        <div className={styles.fields}>{stepBody()}</div>
+        <div className="grid gap-6">{stepBody()}</div>
 
-        <div className={styles.actions}>
+        <div className="flex flex-wrap justify-between gap-3 border-t border-border pt-4">
           {index > 0 ? (
-            <button
+            <Button
               type="button"
-              className={styles.secondaryButton}
+              variant="outline"
+              size="lg"
               onClick={() => go(index - 1)}
             >
               {UI.back}
-            </button>
+            </Button>
           ) : (
             <span />
           )}
-          <button type="submit" className={styles.primaryButton}>
+          <Button type="submit" size="lg">
             {position === "review"
               ? (submitLabel ?? UI.finish)
               : index === POSITIONS.length - 2
                 ? UI.review
                 : UI.next}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

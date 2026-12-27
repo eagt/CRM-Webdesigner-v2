@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { chooseOption } from "./select";
 
 /**
  * Helpers for the questionnaire's end-to-end and screenshot tests: a page with
@@ -48,7 +49,7 @@ export async function fillBusiness(page: Page) {
     );
   await page.getByLabel(/^Tagline/).fill("Baked before sunrise");
   await page.getByLabel(/^Where are you based/).fill("Bristol");
-  await page.getByLabel(/^Site language/).selectOption("en-GB");
+  await chooseOption(page, /^Site language/, "English (UK)");
   await page.getByLabel(/^Contact email/).fill("hello@fennelandflour.example");
   await page.getByLabel(/^Contact phone/).fill("+44 117 496 0123");
 }

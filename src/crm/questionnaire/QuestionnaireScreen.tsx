@@ -6,11 +6,11 @@ import {
   GenerationFlow,
   type GenerationFlowProps,
 } from "@/crm/generation/GenerationFlow";
+import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import type { QuestionnaireAnswers } from "@/spec";
 import { answersToDraft } from "./draft";
 import { logoHostFor, type PrepareUpload } from "./logo-browser";
 import { Questionnaire } from "./Questionnaire";
-import styles from "./questionnaire.module.css";
 import { UI } from "./strings";
 
 /**
@@ -40,8 +40,8 @@ export function QuestionnaireScreen({
   const [edited, setEdited] = useState<QuestionnaireAnswers | null>(null);
 
   return (
-    <main id="main" className={styles.page}>
-      <h1 className={styles.title}>{UI.title}</h1>
+    <PageFrame width="wide">
+      <PageTitle>{UI.title}</PageTitle>
       {answers ? (
         <GenerationFlow
           answers={answers}
@@ -66,6 +66,6 @@ export function QuestionnaireScreen({
           logoHost={logoHost}
         />
       )}
-    </main>
+    </PageFrame>
   );
 }

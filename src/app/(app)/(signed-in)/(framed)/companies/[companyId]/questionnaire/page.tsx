@@ -6,8 +6,10 @@ import { questionnaireDone } from "@/crm/client-questionnaire";
 import { submitClientAnswersAction } from "@/crm/client-questionnaire-action";
 import { prepareMediaUploadAction } from "@/crm/media/actions";
 import { ClientQuestionnaire } from "@/crm/questionnaire/ClientQuestionnaire";
-import styles from "@/crm/questionnaire/questionnaire.module.css";
-import authStyles from "@/crm/auth/auth.module.css";
+import { clientStrings } from "@/crm/questionnaire/strings";
+import { Alert } from "@/components/ui/alert";
+import { Card, CardContent } from "@/components/ui/card";
+import { PageFrame, PageTitle, SectionTitle } from "@/crm/PageFrame";
 
 /**
  * A client's questionnaire for one company (P5.9): `/companies/<company id>/questionnaire`.
@@ -45,10 +47,10 @@ async function Body({
       : null;
   if (!actor || !access || !(access.role === "admin" || access.assigned)) {
     return (
-      <p role="alert" className={authStyles.error}>
+      <Alert variant="destructive">
         This questionnaire is not available to you. Ask the person who sent you
         the link.
-      </p>
+      </Alert>
     );
   }
   const done = await questionnaireDone(actor.db, {
@@ -57,10 +59,14 @@ async function Body({
   }).catch(() => false);
   if (done) {
     return (
-      <section aria-labelledby="done">
-        <h2 id="done">Thank you</h2>
-        <p>Your answers for this company were already sent.</p>
-      </section>
+      <Card>
+        <CardContent>
+          <section aria-labelledby="done" className="flex flex-col gap-3">
+            <SectionTitle id="done">{clientStrings.thanks.title}</SectionTitle>
+            <p className="m-0">{clientStrings.problem.already_done}</p>
+          </section>
+        </CardContent>
+      </Card>
     );
   }
   return (
@@ -81,11 +87,11 @@ export default function CompanyQuestionnairePage({
   params,
 }: PageProps<"/companies/[companyId]/questionnaire">) {
   return (
-    <main id="main" className={styles.page}>
-      <h1 className={styles.title}>Tell us about your business</h1>
+    <PageFrame width="wide">
+      <PageTitle>{clientStrings.title}</PageTitle>
       <Suspense fallback={<p role="status">Loading…</p>}>
         <Body params={params} />
       </Suspense>
-    </main>
+    </PageFrame>
   );
 }
