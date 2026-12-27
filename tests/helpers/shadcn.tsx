@@ -31,28 +31,22 @@ export function isChecked(control: HTMLElement): boolean {
 export const slot = (node: Element | null) => node?.getAttribute("data-slot");
 
 /**
- * No class of the given CSS modules is left on the page (UI4.4b: checked
- * against each module's real class names, so a rename cannot hide one).
- *
- * UI4.7c: in Vitest a CSS module is a proxy whose keys cannot be listed
- * (`Object.values` is empty), so until then this found nothing. A module class
- * is written `_<name>_<hash>`; a class on the page is an old one when the
- * module gives that same class for `<name>`. Plain objects are still read by
- * their values.
+ * No CSS-module class is on the page (UI5.1). The old module files are gone,
+ * except the layout ones in `KEPT_MODULES` (`tests/lint/old-css.test.ts`), so
+ * any module class that is not in `keep` is a leftover. In Vitest a module
+ * class is written `_<name>_<hash>`. Tailwind classes never take that shape.
+ * Pass the names (not the hashed classes) a page may still carry.
  */
-export function expectNoOldClasses(
+export function expectNoModuleClasses(
   container: HTMLElement,
-  ...modules: Record<string, string>[]
+  keep: readonly string[] = [],
 ) {
-  const listed = new Set(modules.flatMap((module) => Object.values(module)));
-  const isOld = (name: string) => {
-    if (listed.has(name)) return true;
-    const key = /^_(.+)_[0-9a-z]+$/i.exec(name)?.[1];
-    return key !== undefined && modules.some((module) => module[key] === name);
-  };
   const found = [...container.querySelectorAll("[class]")]
-    .map((node) => node.getAttribute("class") ?? "")
-    .filter((value) => value.split(/\s+/).some(isOld));
+    .flatMap((node) => (node.getAttribute("class") ?? "").split(/\s+/))
+    .filter((name) => {
+      const key = /^_(.+)_[0-9a-z]+$/i.exec(name)?.[1];
+      return key !== undefined && !keep.includes(key);
+    });
   expect(found).toEqual([]);
 }
 

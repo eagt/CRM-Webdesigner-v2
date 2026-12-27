@@ -15,10 +15,8 @@ import type {
 } from "@/crm/site-import/types";
 import { DEFAULT_MAX_PAGES } from "@/scrape";
 import { bakerySite } from "../ai/scrape-helpers";
-import oldImportStyles from "@/crm/site-import/import-screen.module.css";
-import oldConfirmStyles from "@/crm/site-import/style-confirm.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
-import { expectNoOldClasses, slot } from "../helpers/shadcn";
+import { expectNoModuleClasses, slot } from "../helpers/shadcn";
 
 // P7.10: the import screen. The address, then the site is read (server step
 // 1), its colours and fonts are confirmed (P7.5), then it is written and
@@ -299,8 +297,7 @@ describe("ImportScreen words", () => {
 
 // UI4.4b: the import screen on the shadcn components.
 
-const noOld = (container: HTMLElement) =>
-  expectNoOldClasses(container, oldImportStyles, oldConfirmStyles);
+const noOld = (container: HTMLElement) => expectNoModuleClasses(container);
 
 describe("ImportScreen: the shadcn components", () => {
   it("draws the address step with the Field, Input and Button slots, and no old class", () => {

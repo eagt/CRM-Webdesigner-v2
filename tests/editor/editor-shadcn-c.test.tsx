@@ -21,12 +21,16 @@ import { TemplatePanel } from "@/editor/TemplatePanel";
 import { TextBoxPanel } from "@/editor/TextBoxPanel";
 import { TextStylePanel } from "@/editor/TextStylePanel";
 import { TokenPanel } from "@/editor/TokenPanel";
-import oldStyles from "@/editor/editor.module.css";
 import { readSectionCss } from "@/renderer/section-css";
 import type { SiteSpec } from "@/spec";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { fixtureSpec } from "../renderer/helpers";
-import { choose, expectNoOldClasses, isChecked, slot } from "../helpers/shadcn";
+import {
+  choose,
+  expectNoModuleClasses,
+  isChecked,
+  slot,
+} from "../helpers/shadcn";
 
 // UI4.7c: the editor's style panels, navigation, SEO, blog, gallery, logo,
 // template, DESIGN.md, font upload, header style, text style and box, token
@@ -68,7 +72,7 @@ function expectShadcnControls(container: HTMLElement) {
 
 async function expectMigrated(container: HTMLElement) {
   expectShadcnControls(container);
-  expectNoOldClasses(container, oldStyles);
+  expectNoModuleClasses(container);
   await expectNoA11yViolations(container);
 }
 
@@ -296,6 +300,6 @@ describe("UI4.7c: the editor's other panels on the shadcn components", () => {
   it("PreviewPane: the frame and its box are drawn without the old classes", () => {
     render(<EditorShell spec={studio} sectionCss={readSectionCss()} />);
     const frame = screen.getByTitle(/^Preview of the/);
-    expectNoOldClasses(frame.parentElement!, oldStyles);
+    expectNoModuleClasses(frame.parentElement!);
   });
 });

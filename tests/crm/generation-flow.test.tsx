@@ -11,9 +11,8 @@ import {
   type SiteView,
 } from "@/crm/generation/types";
 import { QuestionnaireScreen } from "@/crm/questionnaire/QuestionnaireScreen";
-import oldStyles from "@/crm/generation/generation.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
-import { expectNoOldClasses, slot } from "../helpers/shadcn";
+import { expectNoModuleClasses, slot } from "../helpers/shadcn";
 import { bakery } from "../ai/helpers";
 
 // P3.6: every state of the generation screen (ready, working, failed, done),
@@ -791,8 +790,7 @@ describe("the written site links to its editor", () => {
 
 // UI4.4b: the generation flow on the shadcn components.
 
-const noOld = (container: HTMLElement) =>
-  expectNoOldClasses(container, oldStyles);
+const noOld = (container: HTMLElement) => expectNoModuleClasses(container);
 
 describe("GenerationFlow: the shadcn components", () => {
   it("the ready panel has Buttons and no old class", async () => {

@@ -1,7 +1,7 @@
 /**
  * What the editor's panels share (UI4.7a): the classes of the small texts, a
  * row of buttons, a notice card and a toggle button. Tokens only. Success,
- * warning and error use the `--crm-color-*` tones until UI5.1. The three-column
+ * warning and error use the `--crm-color-*` status tokens (UI5.1 kept them). The three-column
  * layout itself stays in `editor.module.css`.
  */
 

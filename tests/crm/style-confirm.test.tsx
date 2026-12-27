@@ -9,9 +9,13 @@ import {
   templateTokens,
   type ScrapedStyleInput,
 } from "@/spec";
-import oldStyles from "@/crm/site-import/style-confirm.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
-import { choose, expectNoOldClasses, isChecked, slot } from "../helpers/shadcn";
+import {
+  choose,
+  expectNoModuleClasses,
+  isChecked,
+  slot,
+} from "../helpers/shadcn";
 
 // P7.5: the confirm step. The person sees the colours and fonts read from the
 // source (snapped to tokens and contrast-checked), changes them, and accepts.
@@ -246,7 +250,7 @@ describe("StyleConfirm: the shadcn components", () => {
     expect(within(group).getAllByRole("radio").filter(isChecked)).toHaveLength(
       1,
     );
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("draws the fonts as Selects inside Fields, with the note as their description", () => {
@@ -260,7 +264,7 @@ describe("StyleConfirm: the shadcn components", () => {
       );
       expect(slot(note)).toBe("field-description");
     }
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("the other colour is an Input in a Field; a bad code is the field's message, with no role", () => {
@@ -275,7 +279,7 @@ describe("StyleConfirm: the shadcn components", () => {
     expect(field.getAttribute("aria-describedby")).toContain(message.id);
     // The colour picker stays a native colour input, labelled.
     expect(screen.getByLabelText(UI.colours.pick)).toBeTruthy();
-    expectNoOldClasses(container, oldStyles);
+    expectNoModuleClasses(container);
   });
 
   it("a refused submit focuses the code field", () => {

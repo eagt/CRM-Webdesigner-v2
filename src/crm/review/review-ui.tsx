@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 /**
  * What the review screens share (UI4.6): the classes of a card list and of the
  * small texts, the tone colours and the thread card. Tokens only. Success,
- * warning and error use the `--crm-color-*` tokens until UI5.1.
+ * warning and error use the `--crm-color-*` status tokens (UI5.1 kept them: they have no shadcn tone yet).
  */
 
 /** A grid of cards: as many columns as fit, never wider than the screen (320px). */
