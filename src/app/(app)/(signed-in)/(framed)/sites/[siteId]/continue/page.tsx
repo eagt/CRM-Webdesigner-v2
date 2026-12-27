@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import { generateSiteAction } from "@/crm/generation/actions";
 import { ContinueSite } from "@/crm/generation/ContinueSite";
 import { siteIsWritten, siteView } from "@/crm/generation/outcome";
-import styles from "@/crm/questionnaire/questionnaire.module.css";
 import { readQuestionnaireAnswers } from "@/spec";
 import { loadStoredSite } from "@/app/(app)/(signed-in)/sites/load";
 
@@ -47,11 +47,11 @@ export default function ContinuePage({
   params,
 }: PageProps<"/sites/[siteId]/continue">) {
   return (
-    <main id="main" className={styles.page}>
-      <h1 className={styles.title}>Continue your site</h1>
+    <PageFrame width="wide">
+      <PageTitle>Continue your site</PageTitle>
       <Suspense fallback={<p role="status">Loading the site…</p>}>
         <Continue params={params} />
       </Suspense>
-    </main>
+    </PageFrame>
   );
 }

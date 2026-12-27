@@ -1,9 +1,9 @@
 "use client";
 
+import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import { ImportAgainScreen } from "@/crm/site-import/ImportAgainScreen";
 import { ImportScreen } from "@/crm/site-import/ImportScreen";
 import { UI } from "@/crm/site-import/strings";
-import styles from "@/crm/questionnaire/questionnaire.module.css";
 import {
   AGAIN_ADDRESS,
   IMPORT_AGAIN_STATES,
@@ -19,8 +19,8 @@ const never = () => new Promise<never>(() => undefined);
 export function Preview({ state }: { state: ImportScreenPreviewState }) {
   if (isImportAgainState(state)) {
     return (
-      <main id="main" className={styles.page}>
-        <h1 className={styles.title}>{UI.again.pageTitle}</h1>
+      <PageFrame width="wide">
+        <PageTitle>{UI.again.pageTitle}</PageTitle>
         <ImportAgainScreen
           siteId="6f1f4c0e-2b1d-4c53-9d1e-0a1b2c3d4e5f"
           baseVersion={3}
@@ -30,17 +30,17 @@ export function Preview({ state }: { state: ImportScreenPreviewState }) {
           run={never}
           initialState={IMPORT_AGAIN_STATES[state]}
         />
-      </main>
+      </PageFrame>
     );
   }
   return (
-    <main id="main" className={styles.page}>
-      <h1 className={styles.title}>{UI.pageTitle}</h1>
+    <PageFrame width="wide">
+      <PageTitle>{UI.pageTitle}</PageTitle>
       <ImportScreen
         read={never}
         run={never}
         initialState={IMPORT_SCREEN_STATES[state]}
       />
-    </main>
+    </PageFrame>
   );
 }

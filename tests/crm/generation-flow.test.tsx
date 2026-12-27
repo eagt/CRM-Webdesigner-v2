@@ -11,7 +11,9 @@ import {
   type SiteView,
 } from "@/crm/generation/types";
 import { QuestionnaireScreen } from "@/crm/questionnaire/QuestionnaireScreen";
+import oldStyles from "@/crm/generation/generation.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { expectNoOldClasses, slot } from "../helpers/shadcn";
 import { bakery } from "../ai/helpers";
 
 // P3.6: every state of the generation screen (ready, working, failed, done),
@@ -784,5 +786,111 @@ describe("the written site links to its editor", () => {
     }
     setup(done({ did: undefined }));
     expect(screen.getByRole("link", { name: "Open the Editor" })).toBeTruthy();
+  });
+});
+
+// UI4.4b: the generation flow on the shadcn components.
+
+const noOld = (container: HTMLElement) =>
+  expectNoOldClasses(container, oldStyles);
+
+describe("GenerationFlow: the shadcn components", () => {
+  it("the ready panel has Buttons and no old class", async () => {
+    const { container } = setup();
+    expect(slot(button("Write My Site"))).toBe("button");
+    expect(slot(button("Edit Answers"))).toBe("button");
+    noOld(container);
+    await expectNoA11yViolations(container);
+  });
+
+  it("the working panel keeps its live region, hides the bar, and shows the slow line as an Alert", () => {
+    vi.useFakeTimers();
+    const { container } = setup();
+    fireEvent.click(button("Write My Site"));
+    const status = screen.getByRole("status");
+    expect(status.querySelector("[data-slot=alert]")).toBeNull();
+    expect(container.querySelector("[aria-hidden=true]")).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(LONG_WAIT_MS);
+    });
+    // The live region stays one element; the Alert inside it is not a second one.
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(slot(status.querySelector("[data-slot=alert]"))).toBe("alert");
+    expect(status.textContent).toBe(UI.workingLong);
+    noOld(container);
+  });
+
+  it("a failure is a destructive Alert (role alert) holding the heading and the buttons", async () => {
+    const { answer, container } = setup();
+    fireEvent.click(button("Write My Site"));
+    await answer({ ok: false, code: "ai_not_set_up" });
+    const alert = screen.getByRole("alert");
+    expect(slot(alert)).toBe("alert");
+    expect(alert.contains(heading())).toBe(true);
+    expect(alert.contains(button("Try Again"))).toBe(true);
+    expect(slot(button("Try Again"))).toBe("button");
+    noOld(container);
+    await expectNoA11yViolations(container);
+  });
+
+  it("a failure that keeps the site offers the editor as a Button link", async () => {
+    const { container } = setup({
+      phase: "error",
+      code: "ai_not_set_up",
+      request: { kind: "write", siteId: SITE_ID, baseVersion: 1 },
+      site: site(1),
+    });
+    const link = screen.getByRole("link", { name: "Open the Editor" });
+    expect(slot(link)).toBe("button");
+    expect(link.getAttribute("href")).toBe(`/sites/${SITE_ID}/editor`);
+    noOld(container);
+  });
+
+  it("the saved panel has the editor as a Button link", async () => {
+    const { container } = setup({
+      phase: "done",
+      did: "save",
+      site: site(1),
+      warnings: [],
+    });
+    const link = screen.getByRole("link", { name: "Open the Editor" });
+    expect(slot(link)).toBe("button");
+    noOld(container);
+    await expectNoA11yViolations(container);
+  });
+
+  it("the done panel: warnings are an Alert note, each page is a Card, each section has an outline Button", async () => {
+    const { container } = setup(
+      done({ warnings: ["The contact page has no section."] }),
+    );
+    const note = screen.getByRole("note");
+    expect(slot(note)).toBe("alert");
+    expect(note.textContent).toContain(UI.warningsTitle);
+    expect(slot(screen.getByRole("link", { name: "Open the Editor" }))).toBe(
+      "button",
+    );
+    const cards = container.querySelectorAll("[data-slot=card]");
+    expect(cards).toHaveLength(2); // Home and Contact; Gallery has no section
+    for (const rewrite of screen.getAllByRole("button", {
+      name: /^Write Again: /,
+    })) {
+      expect(slot(rewrite)).toBe("button");
+    }
+    noOld(container);
+    await expectNoA11yViolations(container);
+  });
+
+  it("the question before writing everything again is a Card group; its buttons are Buttons", async () => {
+    const { container } = setup(done());
+    fireEvent.click(button("Write the Whole Site Again"));
+    const group = screen.getByRole("group", {
+      name: "Write the whole site again?",
+    });
+    expect(slot(group)).toBe("card");
+    expect(slot(within(group).getByRole("button", { name: "Cancel" }))).toBe(
+      "button",
+    );
+    noOld(container);
+    await expectNoA11yViolations(container);
   });
 });

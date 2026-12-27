@@ -29,3 +29,18 @@ export function isChecked(control: HTMLElement): boolean {
 
 /** The slot a shadcn part carries (`data-slot`). */
 export const slot = (node: Element | null) => node?.getAttribute("data-slot");
+
+/**
+ * No class of the given CSS modules is left on the page (UI4.4b: checked
+ * against each module's real class names, so a rename cannot hide one).
+ */
+export function expectNoOldClasses(
+  container: HTMLElement,
+  ...modules: Record<string, string>[]
+) {
+  const old = new Set(modules.flatMap((module) => Object.values(module)));
+  const found = [...container.querySelectorAll("[class]")]
+    .map((node) => node.getAttribute("class") ?? "")
+    .filter((value) => value.split(/\s+/).some((name) => old.has(name)));
+  expect(found).toEqual([]);
+}

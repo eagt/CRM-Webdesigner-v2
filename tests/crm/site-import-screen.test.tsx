@@ -15,7 +15,10 @@ import type {
 } from "@/crm/site-import/types";
 import { DEFAULT_MAX_PAGES } from "@/scrape";
 import { bakerySite } from "../ai/scrape-helpers";
+import oldImportStyles from "@/crm/site-import/import-screen.module.css";
+import oldConfirmStyles from "@/crm/site-import/style-confirm.module.css";
 import { expectNoA11yViolations } from "../helpers/axe";
+import { expectNoOldClasses, slot } from "../helpers/shadcn";
 
 // P7.10: the import screen. The address, then the site is read (server step
 // 1), its colours and fonts are confirmed (P7.5), then it is written and
@@ -291,5 +294,95 @@ describe("ImportScreen words", () => {
         }
       });
     }
+  });
+});
+
+// UI4.4b: the import screen on the shadcn components.
+
+const noOld = (container: HTMLElement) =>
+  expectNoOldClasses(container, oldImportStyles, oldConfirmStyles);
+
+describe("ImportScreen: the shadcn components", () => {
+  it("draws the address step with the Field, Input and Button slots, and no old class", () => {
+    const { container } = setup();
+    expect(slot(field())).toBe("input");
+    expect(slot(field().closest("[data-slot=field]"))).toBe("field");
+    expect(
+      slot(
+        document.getElementById(field().getAttribute("aria-describedby") ?? ""),
+      ),
+    ).toBe("field-description");
+    expect(slot(button(UI.address.submit))).toBe("button");
+    expect(container.querySelector("input[type=url]")).toBe(field());
+    noOld(container);
+  });
+
+  it("an address problem is the field's own message with no role, tied to the field", async () => {
+    const { container } = setup();
+    fireEvent.click(button(UI.address.submit));
+    const message = await screen.findByText(UI.address.empty);
+    expect(slot(message)).toBe("field-error");
+    // The field is focused and described by it; a role would read it twice.
+    expect(message.getAttribute("role")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(field().getAttribute("aria-describedby")).toContain(message.id);
+    noOld(container);
+  });
+
+  it("the wait is an Alert with role status, and the bar is hidden from assistive tech", async () => {
+    const pending = deferred<ReadOutcome>();
+    const { container } = setup(() => pending.promise);
+    fireEvent.change(field(), { target: { value: "fennel.example" } });
+    fireEvent.click(button(UI.address.submit));
+    const status = await screen.findByRole("status");
+    expect(slot(status)).toBe("alert");
+    expect(status.textContent).toBe(UI.reading.status);
+    expect(container.querySelector("[aria-hidden=true]")).toBeTruthy();
+    noOld(container);
+    await expectNoA11yViolations(container);
+    await act(async () => pending.resolve(READ_OK));
+  });
+
+  it("the confirm step's notes are an Alert with role note, and the colours are a Radio Group", async () => {
+    const { container } = await toConfirm();
+    const note = screen.getByRole("note");
+    expect(slot(note)).toBe("alert");
+    expect(note.textContent).toContain(UI.readNotesTitle);
+    expect(
+      screen.getByRole("radiogroup", { name: UI.colours.legend }),
+    ).toBeTruthy();
+    noOld(container);
+    await expectNoA11yViolations(container);
+  });
+
+  it("a failure is a destructive Alert (role alert) holding the heading and both buttons", async () => {
+    const { container } = setup(async () => ({
+      ok: false,
+      failure: { code: "blocked", ...FAILURE.blocked },
+    }));
+    fireEvent.change(field(), { target: { value: "fennel.example" } });
+    fireEvent.click(button(UI.address.submit));
+    const heading = await screen.findByRole("heading", {
+      name: FAILURE.blocked.title,
+    });
+    const alert = screen.getByRole("alert");
+    expect(slot(alert)).toBe("alert");
+    expect(alert.contains(heading)).toBe(true);
+    expect(alert.contains(button(UI.tryAgain))).toBe(true);
+    expect(slot(button(UI.startAgain))).toBe("button");
+    noOld(container);
+    await expectNoA11yViolations(container);
+  });
+
+  it("the saved site's notes are an Alert with role note; the editor link is a Button link", async () => {
+    const { container } = await toConfirm();
+    fireEvent.click(button(UI.accept));
+    await screen.findByRole("heading", { name: UI.done.title });
+    const notes = screen.getAllByRole("note");
+    expect(notes.every((note) => slot(note) === "alert")).toBe(true);
+    const link = screen.getByRole("link", { name: UI.done.openEditor });
+    expect(slot(link)).toBe("button");
+    expect(slot(button(UI.done.another))).toBe("button");
+    noOld(container);
   });
 });

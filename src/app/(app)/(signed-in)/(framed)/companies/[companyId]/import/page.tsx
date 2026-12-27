@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { Alert } from "@/components/ui/alert";
+import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import { resolveGenerationActor } from "@/crm/generation/actor";
 import { actorForCompany } from "@/crm/generation/company-actor";
 import {
@@ -7,7 +9,6 @@ import {
 } from "@/crm/site-import/actions";
 import { ImportScreen } from "@/crm/site-import/ImportScreen";
 import { UI } from "@/crm/site-import/strings";
-import styles from "@/crm/questionnaire/questionnaire.module.css";
 
 export const maxDuration = 300;
 
@@ -17,7 +18,11 @@ async function Body({ params }: { params: Promise<{ companyId: string }> }) {
     await resolveGenerationActor(),
     companyId,
   );
-  if (!actor) return <p role="alert">This company is not available to you.</p>;
+  if (!actor) {
+    return (
+      <Alert variant="destructive">This company is not available to you.</Alert>
+    );
+  }
   return (
     <ImportScreen
       read={readCompanySiteAction.bind(null, companyId)}
@@ -32,11 +37,11 @@ export default function ImportCompanySitePage({
   params: Promise<{ companyId: string }>;
 }) {
   return (
-    <main id="main" className={styles.page}>
-      <h1 className={styles.title}>{UI.pageTitle}</h1>
+    <PageFrame width="wide">
+      <PageTitle>{UI.pageTitle}</PageTitle>
       <Suspense fallback={<p role="status">Loading…</p>}>
         <Body params={params} />
       </Suspense>
-    </main>
+    </PageFrame>
   );
 }

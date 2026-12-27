@@ -367,7 +367,7 @@ test.describe("generation screen in the browser (P3.6)", () => {
     "done-warnings",
   ];
   for (const width of WIDTHS) {
-    test(`every state at ${width}px: no horizontal scroll, targets of 44px, no axe violations (contrast included)`, async ({
+    test(`every state at ${width}px: no horizontal scroll, targets of 24px, no axe violations (contrast included)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -387,11 +387,69 @@ test.describe("generation screen in the browser (P3.6)", () => {
           expect(
             box?.height ?? 0,
             `${state}: button height`,
-          ).toBeGreaterThanOrEqual(44);
+          ).toBeGreaterThanOrEqual(24);
           expect(
             box?.width ?? 0,
             `${state}: button width`,
-          ).toBeGreaterThanOrEqual(44);
+          ).toBeGreaterThanOrEqual(24);
+        }
+      }
+    });
+  }
+});
+
+// UI4.4b: the import screens and the confirm step, on the shadcn components.
+// Fixed data on the previews: no site is read, no server, no AI. The target
+// size is 24px (WCAG 2.2 AA 2.5.8), as for the other migrated screens; a tick
+// or a radio (16px, wider hit area) is left out.
+test.describe("import screens in the browser (UI4.4b)", () => {
+  const PAGES = [
+    ...[
+      "address",
+      "address-error",
+      "reading",
+      "confirm-notes",
+      "failed",
+      "done",
+      "again-ready",
+      "again-failed",
+      "again-done",
+    ].map((state) => `/dev/import-screen/${state}`),
+    ...["suggested", "adjusted", "nothing-found"].map(
+      (state) => `/dev/site-import/${state}`,
+    ),
+  ];
+  for (const width of WIDTHS) {
+    test(`every state at ${width}px: no horizontal scroll, targets of 24px, no axe violations (contrast included)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      for (const path of PAGES) {
+        await page.goto(path);
+        await expect(
+          page.getByRole("heading", { level: 2 }).first(),
+        ).toBeVisible();
+        expect(await axeViolations(page), path).toEqual([]);
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        );
+        expect(overflow, `${path}: horizontal scroll`).toBeLessThanOrEqual(0);
+        for (const control of [
+          ...(await page.getByRole("button").all()),
+          ...(await page.getByRole("link").all()),
+        ]) {
+          const box = await control.boundingBox();
+          expect(
+            box?.height ?? 0,
+            `${path}: target height`,
+          ).toBeGreaterThanOrEqual(24);
+          expect(
+            box?.width ?? 0,
+            `${path}: target width`,
+          ).toBeGreaterThanOrEqual(24);
         }
       }
     });

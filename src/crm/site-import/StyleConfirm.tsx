@@ -6,8 +6,29 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
   type Ref,
 } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { SectionTitle } from "@/crm/PageFrame";
 import {
   contrastRatio,
   CURATED_FONTS,
@@ -20,7 +41,6 @@ import {
   type ScrapedStyleInput,
   type SiteTemplate,
 } from "@/spec";
-import styles from "./style-confirm.module.css";
 import { UI } from "./strings";
 
 /**
@@ -43,6 +63,18 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const FONTS_FOR: Record<FontRole, typeof CURATED_FONTS> = {
   heading: CURATED_FONTS.filter((f) => f.roles.includes("heading")),
   body: CURATED_FONTS.filter((f) => f.roles.includes("body")),
+};
+
+/** The fonts of each role, as the Select lists them: "Family (category)". */
+const FONT_ITEMS: Record<FontRole, { value: string; label: string }[]> = {
+  heading: FONTS_FOR.heading.map((f) => ({
+    value: f.family,
+    label: UI.fonts.option(f.family, f.category),
+  })),
+  body: FONTS_FOR.body.map((f) => ({
+    value: f.family,
+    label: UI.fonts.option(f.family, f.category),
+  })),
 };
 
 function fontNote(match: FontMatch, role: FontRole): string {
@@ -125,6 +157,7 @@ export function StyleConfirm({
 
   const ids = {
     title: `${id}-title`,
+    legend: `${id}-legend`,
     colourHint: `${id}-colour-hint`,
     other: `${id}-other`,
     otherHint: `${id}-other-hint`,
@@ -134,97 +167,113 @@ export function StyleConfirm({
     fontNote: (role: FontRole) => `${id}-${role}-note`,
   };
 
+  /** One colour to choose: the dot, the colour as it is, and its words. */
+  const choice_ = (
+    value: string,
+    key: string,
+    swatch: string | null,
+    children: ReactNode,
+  ) => {
+    const radioId = `${id}-colour-${key}`;
+    return (
+      <Field
+        key={key}
+        orientation="horizontal"
+        className="min-h-11 items-center rounded-xl border border-border p-3 has-[[aria-checked=true]]:border-primary"
+      >
+        <RadioGroupItem id={radioId} value={value} />
+        <FieldLabel
+          htmlFor={radioId}
+          className="min-w-0 flex-1 cursor-pointer items-center gap-3"
+        >
+          {swatch ? (
+            // The source's own colour, shown as it is.
+            <span
+              className="size-6 flex-none rounded-md border-2 border-border"
+              style={{ backgroundColor: swatch }}
+              aria-hidden="true"
+            />
+          ) : null}
+          <span className="flex min-w-0 flex-wrap gap-x-2">{children}</span>
+        </FieldLabel>
+      </Field>
+    );
+  };
+
   return (
-    <section className={styles.panel} aria-labelledby={ids.title}>
-      <h2
+    <section
+      className="flex min-w-0 flex-col gap-3"
+      aria-labelledby={ids.title}
+    >
+      <SectionTitle
         id={ids.title}
         ref={headingRef}
         tabIndex={-1}
-        className={styles.heading}
+        className="outline-none"
       >
         {UI.title}
-      </h2>
-      <p className={styles.muted}>{UI.intro}</p>
+      </SectionTitle>
+      <p className="m-0 text-muted-foreground">{UI.intro}</p>
 
-      <form className={styles.form} onSubmit={submit} noValidate>
-        <fieldset className={styles.group} aria-describedby={ids.colourHint}>
-          <legend className={styles.legend}>{UI.colours.legend}</legend>
-          <p id={ids.colourHint} className={styles.hint}>
+      <form
+        className="flex min-w-0 flex-col gap-6"
+        onSubmit={submit}
+        noValidate
+      >
+        <FieldSet className="gap-3" aria-describedby={ids.colourHint}>
+          <FieldLegend id={ids.legend} variant="label" className="mb-0">
+            {UI.colours.legend}
+          </FieldLegend>
+          <FieldDescription id={ids.colourHint}>
             {UI.colours.hint}
-          </p>
+          </FieldDescription>
           {suggestion.candidates.length === 0 ? (
-            <p className={styles.note}>{UI.colours.none}</p>
+            <p className="m-0 border-l-4 border-border bg-muted px-3 py-2">
+              {UI.colours.none}
+            </p>
           ) : null}
-          <div className={styles.choices}>
-            {suggestion.candidates.map((candidate) => (
-              <label key={candidate.hex} className={styles.choice}>
-                <input
-                  type="radio"
-                  name={`${id}-colour`}
-                  value={candidate.hex}
-                  checked={colour === candidate.hex}
-                  onChange={() => setColour(candidate.hex)}
-                />
-                {/* The source's own colour, shown as it is. */}
-                <span
-                  className={styles.swatch}
-                  style={{ backgroundColor: candidate.hex }}
-                  aria-hidden="true"
-                />
-                <span className={styles.choiceText}>
-                  <span className={styles.code}>{candidate.hex}</span>{" "}
-                  <span className={styles.choiceHint}>
+          <RadioGroup
+            aria-labelledby={ids.legend}
+            value={colour}
+            onValueChange={(next) => setColour(String(next))}
+          >
+            {suggestion.candidates.map((candidate) =>
+              choice_(
+                candidate.hex,
+                candidate.hex.slice(1),
+                candidate.hex,
+                <>
+                  <span className="font-mono [overflow-wrap:anywhere]">
+                    {candidate.hex}
+                  </span>{" "}
+                  <span className="text-sm text-muted-foreground">
                     {candidate.themeColor
                       ? UI.colours.theme
                       : UI.colours.used(candidate.count)}
                   </span>
-                </span>
-              </label>
-            ))}
-            <label className={styles.choice}>
-              <input
-                type="radio"
-                name={`${id}-colour`}
-                value={TEMPLATE}
-                checked={colour === TEMPLATE}
-                onChange={() => setColour(TEMPLATE)}
-              />
-              <span
-                className={styles.swatch}
-                style={{ backgroundColor: template.tokens.colors.primary }}
-                aria-hidden="true"
-              />
-              <span className={styles.choiceText}>{UI.colours.template}</span>
-            </label>
-            <label className={styles.choice}>
-              <input
-                type="radio"
-                name={`${id}-colour`}
-                value={OTHER}
-                checked={colour === OTHER}
-                onChange={() => setColour(OTHER)}
-              />
-              <span className={styles.choiceText}>{UI.colours.other}</span>
-            </label>
-          </div>
+                </>,
+              ),
+            )}
+            {choice_(
+              TEMPLATE,
+              TEMPLATE,
+              template.tokens.colors.primary,
+              UI.colours.template,
+            )}
+            {choice_(OTHER, OTHER, null, UI.colours.other)}
+          </RadioGroup>
           {colour === OTHER ? (
-            <div className={styles.field}>
-              <label htmlFor={ids.other} className={styles.label}>
+            <Field data-invalid={otherError ? "true" : undefined}>
+              <FieldLabel htmlFor={ids.other}>
                 {UI.colours.otherField}
-              </label>
-              <p id={ids.otherHint} className={styles.hint}>
+              </FieldLabel>
+              <FieldDescription id={ids.otherHint}>
                 {UI.colours.otherHint}
-              </p>
-              {otherError ? (
-                <p id={ids.otherError} className={styles.error}>
-                  {UI.colours.invalid}
-                </p>
-              ) : null}
-              <div className={styles.colorRow}>
-                <input
+              </FieldDescription>
+              <div className="flex gap-2">
+                <Input
                   ref={otherRef}
                   id={ids.other}
-                  className={styles.control}
                   type="text"
                   autoComplete="off"
                   spellCheck={false}
@@ -242,7 +291,7 @@ export function StyleConfirm({
                 />
                 <input
                   type="color"
-                  className={styles.colorPicker}
+                  className="size-9 flex-none cursor-pointer rounded-lg border border-border bg-transparent p-1 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                   aria-label={UI.colours.pick}
                   value={otherValid ? other.trim().toLowerCase() : "#000000"}
                   onChange={(event) => {
@@ -251,35 +300,50 @@ export function StyleConfirm({
                   }}
                 />
               </div>
-            </div>
+              {otherError ? (
+                <FieldError id={ids.otherError} role={undefined}>
+                  {UI.colours.invalid}
+                </FieldError>
+              ) : null}
+            </Field>
           ) : null}
-        </fieldset>
+        </FieldSet>
 
-        <section className={styles.palette} aria-labelledby={ids.palette}>
-          <h3 id={ids.palette} className={styles.subheading}>
+        <Card
+          role="region"
+          aria-labelledby={ids.palette}
+          size="sm"
+          className="gap-3 px-4"
+        >
+          <h3 id={ids.palette} className="m-0 text-base font-semibold">
             {UI.palette.heading}
           </h3>
           {used ? (
             <>
-              <dl className={styles.swatches}>
+              <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
                 {(["primary", "secondary", "background", "text"] as const).map(
                   (key) => {
                     const hex = used.tokens.colors[key];
                     return (
-                      <div key={key} className={styles.paletteItem}>
-                        <dt className={styles.paletteName}>
+                      <div
+                        key={key}
+                        className="grid min-w-0 content-start gap-1"
+                      >
+                        <dt className="font-semibold">
                           {UI.palette.names[key]}
                         </dt>
-                        <dd className={styles.paletteValue}>
+                        <dd className="m-0 grid content-start gap-1">
                           {/* A colour of the palette, shown as it is. */}
                           <span
-                            className={styles.swatchLarge}
+                            className="h-9 w-full rounded-md border-2 border-border"
                             style={{ backgroundColor: hex }}
                             aria-hidden="true"
                           />
-                          <span className={styles.code}>{hex}</span>
+                          <span className="font-mono [overflow-wrap:anywhere]">
+                            {hex}
+                          </span>
                           {key === "background" ? null : (
-                            <span className={styles.choiceHint}>
+                            <span className="text-sm text-muted-foreground">
                               {UI.palette.ratio(
                                 contrastRatio(
                                   hex,
@@ -294,66 +358,71 @@ export function StyleConfirm({
                   },
                 )}
               </dl>
-              <div role="status" className={styles.notes}>
+              <div role="status" className="grid gap-2">
                 {used.adjusted ? (
-                  <p className={styles.warning}>
+                  <p className="m-0 rounded-md border-l-4 border-[var(--crm-color-warning)] bg-[var(--crm-color-warning-bg)] px-3 py-2 text-[var(--crm-color-warning)]">
                     {UI.palette.adjusted(used.adjusted.from, used.adjusted.to)}
                   </p>
                 ) : null}
                 {used.contrast.passes ? (
-                  <p className={styles.success}>{UI.palette.passes}</p>
+                  <p className="m-0 rounded-md border-l-4 border-[var(--crm-color-success)] bg-[var(--crm-color-success-bg)] px-3 py-2 text-[var(--crm-color-success)]">
+                    {UI.palette.passes}
+                  </p>
                 ) : null}
               </div>
             </>
           ) : (
-            <p role="status" className={styles.muted}>
+            <p role="status" className="m-0 text-muted-foreground">
               {UI.palette.waiting}
             </p>
           )}
-        </section>
+        </Card>
 
-        <fieldset className={styles.group}>
-          <legend className={styles.legend}>{UI.fonts.legend}</legend>
+        <FieldSet className="gap-4">
+          <FieldLegend variant="label" className="mb-0">
+            {UI.fonts.legend}
+          </FieldLegend>
           {(["heading", "body"] as const).map((role) => (
-            <div key={role} className={styles.field}>
-              <label htmlFor={ids.font(role)} className={styles.label}>
+            <Field key={role}>
+              <FieldLabel htmlFor={ids.font(role)}>
                 {role === "heading" ? UI.fonts.heading : UI.fonts.body}
-              </label>
-              <p id={ids.fontNote(role)} className={styles.hint}>
+              </FieldLabel>
+              <FieldDescription id={ids.fontNote(role)}>
                 {fontNote(suggestion.fonts[role], role)}
-              </p>
-              <select
-                id={ids.font(role)}
-                className={styles.control}
-                aria-describedby={ids.fontNote(role)}
+              </FieldDescription>
+              <Select
+                items={FONT_ITEMS[role]}
                 value={role === "heading" ? headingFont : bodyFont}
-                onChange={(event) =>
+                onValueChange={(next) =>
                   (role === "heading" ? setHeadingFont : setBodyFont)(
-                    event.target.value,
+                    String(next ?? ""),
                   )
                 }
               >
-                {FONTS_FOR[role].map((f) => (
-                  <option key={f.family} value={f.family}>
-                    {UI.fonts.option(f.family, f.category)}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <SelectTrigger
+                  id={ids.font(role)}
+                  className="w-full"
+                  aria-describedby={ids.fontNote(role)}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FONT_ITEMS[role].map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
           ))}
-        </fieldset>
+        </FieldSet>
 
-        <div className={styles.buttons}>
-          <button type="submit" className={styles.primaryButton}>
-            {UI.accept}
-          </button>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={reset}
-          >
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit">{UI.accept}</Button>
+          <Button type="button" variant="outline" onClick={reset}>
             {UI.reset}
-          </button>
+          </Button>
         </div>
       </form>
     </section>
