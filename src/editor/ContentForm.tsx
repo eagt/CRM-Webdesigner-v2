@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   blankValue,
   blockBlank,
@@ -17,7 +17,38 @@ import { MediaField } from "./MediaField";
 import type { MediaEnv } from "./media-types";
 import type { MediaItem } from "@/spec";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field as FormField,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import {
+  ACTION,
+  FIELD,
+  GROUP,
+  HELP,
+  LABEL,
+  LEGEND,
+  READ_ONLY,
+  REQUIRED_MARK,
+  UNAVAILABLE,
+} from "./editor-ui";
 
 export interface ContentFormProps {
   fields: Field[];
@@ -79,7 +110,9 @@ export function ContentForm({
   const firstControl = (path: Path) => () =>
     document
       .getElementById(idOf(path, "-box"))
-      ?.querySelector<HTMLElement>("input, textarea, select") ?? null;
+      ?.querySelector<HTMLElement>(
+        "input, textarea, [role=combobox], [role=checkbox]",
+      ) ?? null;
   const byId = (id: string) => () => document.getElementById(id);
   /** Removing anything inside a custom section's blocks is a delete. */
   const removeGated = (path: Path) =>
@@ -99,9 +132,9 @@ export function ContentForm({
     const list = problems(path);
     if (list.length === 0) return null;
     return (
-      <p id={idOf(path, "-error")} className={styles.errorText}>
+      <FieldError id={idOf(path, "-error")} role={undefined}>
         {list.join(" ")}
-      </p>
+      </FieldError>
     );
   }
 
@@ -118,9 +151,7 @@ export function ContentForm({
         {field.required ? (
           <>
             {" "}
-            <span className={styles.requiredMark}>
-              ({UI.form.requiredWord})
-            </span>
+            <span className={REQUIRED_MARK}>({UI.form.requiredWord})</span>
           </>
         ) : null}
       </>
@@ -140,47 +171,49 @@ export function ContentForm({
         const id = idOf(path);
         const common = {
           id,
-          className: field.multiline ? styles.textarea : styles.input,
           value: asText(current),
           onBlur: leave(path, label),
           ...describe(path),
           "aria-required": field.required ? true : undefined,
         };
         return (
-          <div className={styles.field} key={pathKey(path)}>
-            <label htmlFor={id} className={styles.label}>
+          <FormField className={FIELD} key={pathKey(path)}>
+            <FieldLabel htmlFor={id} className={LABEL}>
               {options.name ? options.name : labelText(field)}
-            </label>
+            </FieldLabel>
             {field.multiline ? (
-              <textarea
+              <Textarea
                 {...common}
                 rows={4}
                 onChange={(event) => set(path, event.target.value)}
               />
             ) : (
-              <input
+              <Input
                 {...common}
                 type={field.input}
                 onChange={(event) => set(path, event.target.value)}
               />
             )}
             {errorText(path)}
-          </div>
+          </FormField>
         );
       }
 
       case "toggle": {
         const id = idOf(path);
         return (
-          <div className={styles.check} key={pathKey(path)}>
-            <input
+          <FormField
+            orientation="horizontal"
+            className="min-h-9"
+            key={pathKey(path)}
+          >
+            <Checkbox
               id={id}
-              type="checkbox"
               checked={current === true}
-              onChange={(event) => set(path, event.target.checked)}
+              onCheckedChange={(checked) => set(path, checked === true)}
             />
-            <label htmlFor={id}>{field.label}</label>
-          </div>
+            <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
+          </FormField>
         );
       }
 
@@ -212,16 +245,16 @@ export function ContentForm({
         const id = idOf(path);
         const text = typeof current === "string" ? current : null;
         return (
-          <div className={styles.field} key={pathKey(path)}>
-            <span id={`${id}-label`} className={styles.label}>
+          <FormField className={FIELD} key={pathKey(path)}>
+            <FieldTitle id={`${id}-label`} className={LABEL}>
               {labelText(field)}
-            </span>
-            <p aria-labelledby={`${id}-label`} className={styles.readOnly}>
+            </FieldTitle>
+            <p aria-labelledby={`${id}-label`} className={READ_ONLY}>
               {text ? UI.form.referenceCurrent(text) : UI.form.referenceNone}
             </p>
-            <p className={styles.help}>{UI.form.reference[field.refers]}</p>
+            <p className={HELP}>{UI.form.reference[field.refers]}</p>
             {errorText(path)}
-          </div>
+          </FormField>
         );
       }
 
@@ -229,31 +262,38 @@ export function ContentForm({
         const id = idOf(path);
         const known = context.pages.some((page) => page.id === current);
         return (
-          <div className={styles.field} key={pathKey(path)}>
-            <label htmlFor={id} className={styles.label}>
+          <FormField className={FIELD} key={pathKey(path)}>
+            <FieldLabel htmlFor={id} className={LABEL}>
               {labelText(field)}
-            </label>
-            <select
-              id={id}
-              className={styles.select}
-              value={known ? (current as string) : ""}
-              onBlur={leave(path, label)}
-              onChange={(event) => set(path, event.target.value)}
-              {...describe(path)}
+            </FieldLabel>
+            <Select
+              items={context.pages.map((page) => ({
+                value: page.id,
+                label: page.title,
+              }))}
+              value={known ? (current as string) : null}
+              onValueChange={(next) => {
+                if (typeof next === "string") set(path, next);
+              }}
             >
-              {known ? null : (
-                <option value="" disabled>
-                  {UI.form.choosePage}
-                </option>
-              )}
-              {context.pages.map((page) => (
-                <option key={page.id} value={page.id}>
-                  {page.title}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                id={id}
+                className="w-full min-w-0"
+                onBlur={leave(path, label)}
+                {...describe(path)}
+              >
+                <SelectValue placeholder={UI.form.choosePage} />
+              </SelectTrigger>
+              <SelectContent>
+                {context.pages.map((page) => (
+                  <SelectItem key={page.id} value={page.id}>
+                    {page.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {errorText(path)}
-          </div>
+          </FormField>
         );
       }
 
@@ -262,10 +302,11 @@ export function ContentForm({
         if (!field.required && !present) {
           return (
             <div key={pathKey(path)}>
-              <button
+              <Button
+                variant="outline"
                 type="button"
                 id={idOf(path, "-add")}
-                className={styles.add}
+                className={ACTION}
                 onClick={() => {
                   focusAfter.current = firstControl(path);
                   set(path, blankValue(field, context));
@@ -273,20 +314,20 @@ export function ContentForm({
                 }}
               >
                 {UI.form.add(label)}
-              </button>
+              </Button>
             </div>
           );
         }
         return (
-          <fieldset
-            className={styles.group}
+          <FieldSet
+            className={GROUP}
             id={idOf(path, "-box")}
             key={pathKey(path)}
             {...describe(path, false)}
           >
-            <legend className={styles.legend}>
+            <FieldLegend className={LEGEND}>
               {options.name ?? labelText(field)}
-            </legend>
+            </FieldLegend>
             {errorText(path)}
             {field.fields.map((child) =>
               renderField(child, [...path, child.key]),
@@ -294,9 +335,10 @@ export function ContentForm({
             {options.onRemove ? (
               options.onRemove()
             ) : field.required ? null : (
-              <button
+              <Button
+                variant="outline"
                 type="button"
-                className={styles.move}
+                className={ACTION}
                 onClick={() => {
                   focusAfter.current = byId(idOf(path, "-add"));
                   set(path, undefined);
@@ -304,9 +346,9 @@ export function ContentForm({
                 }}
               >
                 {UI.form.remove(label)}
-              </button>
+              </Button>
             )}
-          </fieldset>
+          </FieldSet>
         );
       }
 
@@ -316,12 +358,12 @@ export function ContentForm({
         const atMax = field.max !== undefined && entries.length >= field.max;
         const noRemove = removeGated(path);
         return (
-          <fieldset
-            className={styles.group}
+          <FieldSet
+            className={GROUP}
             key={pathKey(path)}
             {...describe(path, false)}
           >
-            <legend className={styles.legend}>{labelText(field)}</legend>
+            <FieldLegend className={LEGEND}>{labelText(field)}</FieldLegend>
             {errorText(path)}
             {entries.map((_, index) => {
               const entryPath = [...path, index];
@@ -331,9 +373,10 @@ export function ContentForm({
                 if (noRemove) return null;
                 return (
                   <>
-                    <button
+                    <Button
+                      variant="outline"
                       type="button"
-                      className={styles.move}
+                      className={cn(ACTION, UNAVAILABLE)}
                       aria-disabled={atMin ? true : undefined}
                       aria-describedby={
                         atMin ? idOf(entryPath, "-why") : undefined
@@ -349,12 +392,9 @@ export function ContentForm({
                       }}
                     >
                       {UI.form.remove(name)}
-                    </button>
+                    </Button>
                     {atMin ? (
-                      <span
-                        id={idOf(entryPath, "-why")}
-                        className={styles.itemMeta}
-                      >
+                      <span id={idOf(entryPath, "-why")} className={HELP}>
                         {UI.form.removeNeeded(field.min)}
                       </span>
                     ) : null}
@@ -368,17 +408,18 @@ export function ContentForm({
                 });
               }
               return (
-                <div className={styles.entry} key={pathKey(entryPath)}>
+                <div className="grid gap-2" key={pathKey(entryPath)}>
                   {renderField(field.item, entryPath, { name })}
                   {remove()}
                 </div>
               );
             })}
             {atMax ? null : (
-              <button
+              <Button
+                variant="outline"
                 type="button"
                 id={idOf(path, "-add")}
-                className={styles.add}
+                className={ACTION}
                 onClick={() => {
                   const created = blankValue(field.item, context);
                   const at = [...path, entries.length];
@@ -397,9 +438,9 @@ export function ContentForm({
                 {entries.length === 0
                   ? UI.form.add(field.itemName)
                   : UI.form.addAnother(field.itemName)}
-              </button>
+              </Button>
             )}
-          </fieldset>
+          </FieldSet>
         );
       }
 
@@ -415,37 +456,31 @@ export function ContentForm({
           (option) => option.value === chosenValue,
         );
         return (
-          <fieldset
-            className={styles.group}
+          <FieldSet
+            className={GROUP}
             id={idOf(path, "-box")}
             key={pathKey(path)}
             {...describe(path, false)}
           >
-            <legend className={styles.legend}>{labelText(field)}</legend>
+            <FieldLegend className={LEGEND}>{labelText(field)}</FieldLegend>
             {errorText(path)}
-            <div className={styles.field}>
-              <label htmlFor={id} className={styles.label}>
+            <FormField className={FIELD}>
+              <FieldLabel htmlFor={id} className={LABEL}>
                 {UI.form.choiceLabel}
-              </label>
-              <select
+              </FieldLabel>
+              <KindSelect
                 id={id}
-                className={styles.select}
                 value={chosenValue}
-                onChange={(event) =>
-                  set(path, choiceBlank(field, event.target.value, context))
+                options={field.options}
+                onChange={(next) =>
+                  set(path, choiceBlank(field, next, context))
                 }
-              >
-                {field.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+              />
+            </FormField>
             {chosen?.fields.map((child) =>
               renderField(child, [...path, child.key]),
             )}
-          </fieldset>
+          </FieldSet>
         );
       }
     }
@@ -487,13 +522,13 @@ export function ContentForm({
       );
     };
     return (
-      <fieldset
-        className={styles.group}
+      <FieldSet
+        className={GROUP}
         key={pathKey(path)}
         id={idOf(path, "-box")}
         {...describe(path, false)}
       >
-        <legend className={styles.legend}>{field.label}</legend>
+        <FieldLegend className={LEGEND}>{field.label}</FieldLegend>
         {errorText(path)}
         {entries.map((entry, index) => {
           const entryPath = [...path, index];
@@ -501,22 +536,23 @@ export function ContentForm({
           const first = index === 0;
           const last = index === entries.length - 1;
           return (
-            <fieldset
-              className={styles.group}
+            <FieldSet
+              className={GROUP}
               key={pathKey(entryPath)}
               id={idOf(entryPath, "-box")}
               {...describe(entryPath, false)}
             >
-              <legend className={styles.legend}>{name}</legend>
+              <FieldLegend className={LEGEND}>{name}</FieldLegend>
               {errorText(entryPath)}
               {optionOf(entry)?.fields.map((child) =>
                 renderField(child, [...entryPath, child.key]),
               )}
-              <div className={styles.moves}>
-                <button
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
                   type="button"
                   id={idOf(entryPath, "-up")}
-                  className={styles.move}
+                  className={cn(ACTION, UNAVAILABLE)}
                   aria-disabled={first ? true : undefined}
                   aria-label={`${UI.moveUp}: ${name}`}
                   onClick={() => {
@@ -524,11 +560,12 @@ export function ContentForm({
                   }}
                 >
                   {UI.moveUp}
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="outline"
                   type="button"
                   id={idOf(entryPath, "-down")}
-                  className={styles.move}
+                  className={cn(ACTION, UNAVAILABLE)}
                   aria-disabled={last ? true : undefined}
                   aria-label={`${UI.moveDown}: ${name}`}
                   onClick={() => {
@@ -536,11 +573,12 @@ export function ContentForm({
                   }}
                 >
                   {UI.moveDown}
-                </button>
+                </Button>
                 {mayRemove ? (
-                  <button
+                  <Button
+                    variant="outline"
                     type="button"
-                    className={styles.move}
+                    className={ACTION}
                     aria-label={`${UI.blocks.remove}: ${name}`}
                     onClick={() => {
                       focusAfter.current = byId(addId);
@@ -552,48 +590,25 @@ export function ContentForm({
                     }}
                   >
                     {UI.blocks.remove}
-                  </button>
+                  </Button>
                 ) : null}
               </div>
-            </fieldset>
+            </FieldSet>
           );
         })}
-        {mayRemove ? null : <p className={styles.help}>{UI.blocks.noRemove}</p>}
-        <div className={styles.field}>
-          <label htmlFor={kindId} className={styles.label}>
-            {UI.blocks.kindLabel}
-          </label>
-          <select
-            id={kindId}
-            className={styles.select}
-            defaultValue={field.options[0]?.value}
-          >
-            {field.options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="button"
-          id={addId}
-          className={styles.add}
-          onClick={() => {
-            const select = document.getElementById(
-              kindId,
-            ) as HTMLSelectElement | null;
-            const kind = select?.value ?? field.options[0]?.value;
-            if (!kind) return;
+        {mayRemove ? null : <p className={HELP}>{UI.blocks.noRemove}</p>}
+        <BlockAdder
+          kindId={kindId}
+          addId={addId}
+          options={field.options}
+          onAdd={(kind) => {
             const created = blockBlank(field, kind, context);
             focusAfter.current = firstControl([...path, entries.length]);
             set(path, [...entries, created]);
             announce(UI.form.added(nameAt(entries.length, created)));
           }}
-        >
-          {UI.blocks.add}
-        </button>
-      </fieldset>
+        />
+      </FieldSet>
     );
   }
 
@@ -604,21 +619,101 @@ export function ContentForm({
   );
 
   return (
-    <div className={styles.form}>
-      <p className={styles.help}>{UI.form.requiredNote}</p>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <p className={HELP}>{UI.form.requiredNote}</p>
       {total > 0 ? (
-        <div className={styles.problems} id={`${base}-summary`}>
-          <p>{UI.form.problems(total)}</p>
+        <Alert
+          variant="destructive"
+          role={undefined}
+          id={`${base}-summary`}
+          className="font-bold"
+        >
+          <p className="m-0">{UI.form.problems(total)}</p>
           {whole.length > 0 ? (
-            <ul>
+            <ul className="m-0 ps-4">
               {whole.map((text) => (
                 <li key={text}>{text}</li>
               ))}
             </ul>
           ) : null}
-        </div>
+        </Alert>
       ) : null}
       {fields.map((field) => renderField(field, [field.key]))}
     </div>
+  );
+}
+
+/** A Select of kinds (a choice's options, a block's kinds), controlled by its parent. */
+function KindSelect({
+  id,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select
+      items={options.map((o) => ({ value: o.value, label: o.label }))}
+      value={value}
+      onValueChange={(next) => {
+        if (typeof next === "string") onChange(next);
+      }}
+    >
+      <SelectTrigger id={id} className="w-full min-w-0">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** The kind of block to add and the Add Block button: the kind is held here, not read from the page. */
+function BlockAdder({
+  kindId,
+  addId,
+  options,
+  onAdd,
+}: {
+  kindId: string;
+  addId: string;
+  options: { value: string; label: string }[];
+  onAdd: (kind: string) => void;
+}) {
+  const [kind, setKind] = useState(options[0]?.value ?? "");
+  return (
+    <>
+      <FormField className={FIELD}>
+        <FieldLabel htmlFor={kindId} className={LABEL}>
+          {UI.blocks.kindLabel}
+        </FieldLabel>
+        <KindSelect
+          id={kindId}
+          value={kind}
+          options={options}
+          onChange={setKind}
+        />
+      </FormField>
+      <Button
+        type="button"
+        variant="outline"
+        id={addId}
+        className={ACTION}
+        onClick={() => {
+          if (kind) onAdd(kind);
+        }}
+      >
+        {UI.blocks.add}
+      </Button>
+    </>
   );
 }

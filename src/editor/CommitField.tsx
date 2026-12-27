@@ -1,7 +1,15 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode, type Ref } from "react";
-import styles from "./editor.module.css";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { FIELD, LABEL } from "./editor-ui";
 
 export interface CommitFieldProps {
   label: string;
@@ -41,7 +49,6 @@ export function CommitField(props: CommitFieldProps) {
   const { label, value, multiline, help, onCommit, onDone, inputMode } = props;
   const { type = "text", rows = 3, inputRef, same } = props;
   const id = useId();
-  const noteId = `${id}-note`;
   const [typed, setTyped] = useState({ text: value, seen: value, error: "" });
   let { text, error } = typed;
   if (typed.seen !== value) {
@@ -55,45 +62,61 @@ export function CommitField(props: CommitFieldProps) {
     setTyped({ text, seen: value, error });
   }
   const changed = useRef(false);
-  const Tag = multiline ? "textarea" : "input";
-  const described = error !== "" || help ? noteId : undefined;
+  const errorId = `${id}-error`;
+  const helpId = `${id}-help`;
+  const described =
+    [error !== "" ? errorId : "", help ? helpId : ""]
+      .filter(Boolean)
+      .join(" ") || undefined;
+  const shared = {
+    id,
+    value: text,
+    autoComplete: "off",
+    "aria-invalid": error !== "" || undefined,
+    "aria-describedby": described,
+    onBlur: () => {
+      if (changed.current && error === "") onDone?.(text);
+      changed.current = false;
+    },
+  } as const;
+  const commit = (next: string) => {
+    const problem = onCommit(next);
+    if (problem === null) changed.current = true;
+    setTyped({
+      text: next,
+      seen: problem === null ? next : value,
+      error: problem ?? "",
+    });
+  };
 
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
+    <Field className={FIELD}>
+      <FieldLabel htmlFor={id} className={LABEL}>
         {label}
-      </label>
-      <Tag
-        id={id}
-        ref={inputRef}
-        className={multiline ? styles.textarea : styles.input}
-        value={text}
-        {...(multiline ? { rows } : { type, inputMode })}
-        spellCheck={inputMode === "url" ? false : undefined}
-        autoComplete="off"
-        aria-invalid={error !== "" || undefined}
-        aria-describedby={described}
-        onChange={(event) => {
-          const next = event.target.value;
-          const problem = onCommit(next);
-          if (problem === null) changed.current = true;
-          setTyped({
-            text: next,
-            seen: problem === null ? next : value,
-            error: problem ?? "",
-          });
-        }}
-        onBlur={() => {
-          if (changed.current && error === "") onDone?.(text);
-          changed.current = false;
-        }}
-      />
-      {described ? (
-        <div id={noteId}>
-          {error !== "" ? <p className={styles.errorText}>{error}</p> : null}
-          {help ? <p className={styles.help}>{help}</p> : null}
-        </div>
+      </FieldLabel>
+      {multiline ? (
+        <Textarea
+          {...shared}
+          ref={inputRef as Ref<HTMLTextAreaElement>}
+          rows={rows}
+          onChange={(event) => commit(event.target.value)}
+        />
+      ) : (
+        <Input
+          {...shared}
+          ref={inputRef as Ref<HTMLInputElement>}
+          type={type}
+          inputMode={inputMode}
+          spellCheck={inputMode === "url" ? false : undefined}
+          onChange={(event) => commit(event.target.value)}
+        />
+      )}
+      {error !== "" ? (
+        <FieldError id={errorId} role={undefined}>
+          {error}
+        </FieldError>
       ) : null}
-    </div>
+      {help ? <FieldDescription id={helpId}>{help}</FieldDescription> : null}
+    </Field>
   );
 }

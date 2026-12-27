@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { blockOtherHosts } from "../e2e/support/questionnaire";
+import { chooseOption } from "../e2e/support/select";
 import { settled } from "./preview-frame";
 
 /**
@@ -151,7 +152,7 @@ test("the layout of a selected section changed", async ({ page }) => {
   await sectionsRegion(page)
     .getByRole("button", { name: /^Contact/ })
     .click();
-  await page.getByLabel("Layout of Contact").selectOption("split");
+  await chooseOption(page, "Layout of Contact", "Split");
   await expect(page.getByRole("status")).toHaveText(
     "Contact layout changed to Split.",
   );
@@ -190,9 +191,10 @@ test("a custom section's blocks: a columns block added, one text changed (P8.3b)
   const form = page.getByRole("region", { name: /^Edit Custom section/ });
   const blocks = form.getByRole("group", { name: "Blocks" }).first();
   await blocks
-    .getByLabel("Kind of block to add")
+    .getByRole("combobox", { name: "Kind of block to add" })
     .last()
-    .selectOption("columns");
+    .click();
+  await page.getByRole("option", { name: "Columns", exact: true }).click();
   await blocks.getByRole("button", { name: "Add Block" }).last().click();
   await expect(page.getByRole("status")).toHaveText("Block 3: Columns added.");
   await blocks

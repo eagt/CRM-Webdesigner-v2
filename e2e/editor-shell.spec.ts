@@ -22,6 +22,7 @@ import {
 } from "./support/e2e-stack";
 import { ANONYMOUS, signInOnce } from "./support/sign-in";
 import { blockOtherHosts } from "./support/questionnaire";
+import { chooseOption, chooseOptionAt } from "./support/select";
 
 /**
  * P4.1 and P4.2: the editor shell, and its edits, on a STORED site, in a real browser, against the real
@@ -467,10 +468,9 @@ test("add a section after the selected one, then change its layout", async ({
 
   // The layout of the new section, by keyboard.
   const before = await shownHtml(page);
-  const layout = page.getByLabel("Layout of Services");
-  await expect(layout).toHaveValue("grid");
-  await layout.focus();
-  await layout.selectOption("list");
+  const layout = page.getByRole("combobox", { name: "Layout of Services" });
+  await expect(layout).toHaveText("Grid");
+  await chooseOption(page, "Layout of Services", "List");
   await expect(page.getByRole("status")).toHaveText(
     "Services layout changed to List.",
   );
@@ -568,7 +568,7 @@ test("the edited editor and the edited site meet WCAG 2.2 AA (axe, with contrast
   await sections.getByRole("button", { name: "Add Services" }).click();
   await sections.getByRole("button", { name: "Add Contact" }).click();
   await sections.getByRole("button", { name: /^Move up: Contact/ }).click();
-  await page.getByLabel(/^Layout of/).selectOption({ index: 1 });
+  await chooseOptionAt(page, page, /^Layout of/, 1);
   expect(await axeViolations(page), "axe on the edited editor").toEqual([]);
 
   // The edited preview (starter content included), in a page of its own.

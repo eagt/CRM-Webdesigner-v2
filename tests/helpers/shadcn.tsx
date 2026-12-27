@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { expect } from "vitest";
 
 /**
@@ -43,4 +43,48 @@ export function expectNoOldClasses(
     .map((node) => node.getAttribute("class") ?? "")
     .filter((value) => value.split(/\s+/).some((name) => old.has(name)));
   expect(found).toEqual([]);
+}
+
+/**
+ * The texts of a shadcn Select's options: open it, read the options that appear
+ * (other Selects on the page may keep theirs mounted, so only the new ones
+ * count), and close it again (UI4.7b).
+ */
+export async function optionTexts(trigger: HTMLElement): Promise<string[]> {
+  const before = new Set(screen.queryAllByRole("option", { hidden: true }));
+  await act(async () => {
+    fireEvent.click(trigger);
+  });
+  const texts = screen
+    .getAllByRole("option", { hidden: true })
+    .filter((node) => !before.has(node))
+    .map((node) => node.textContent ?? "");
+  await act(async () => {
+    fireEvent.keyDown(trigger, { key: "Escape" });
+  });
+  return texts;
+}
+
+/** Choose an option on a Select whose trigger you already hold (several Selects share a label). */
+export async function chooseOn(trigger: HTMLElement, option: string) {
+  const before = new Set(screen.queryAllByRole("option", { hidden: true }));
+  await act(async () => {
+    fireEvent.click(trigger);
+  });
+  const item = screen
+    .getAllByRole("option", { hidden: true })
+    .find((node) => !before.has(node) && node.textContent === option);
+  expect(item, `option "${option}"`).toBeTruthy();
+  await act(async () => {
+    fireEvent.click(item!);
+  });
+}
+
+/** Like `choose`, for a Select found inside `scope` when the label is not unique on the page. */
+export function chooseWithin(
+  scope: HTMLElement,
+  label: string | RegExp,
+  option: string,
+) {
+  return chooseOn(within(scope).getByRole("combobox", { name: label }), option);
 }
