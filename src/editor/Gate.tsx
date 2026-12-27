@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import styles from "./editor.module.css";
+import { Alert } from "@/components/ui/alert";
 
 /**
  * Closes a part of the editor to someone who may not use it (P5.7). Open, it
@@ -21,9 +21,18 @@ export function Gate({
 }) {
   if (open) return <>{children}</>;
   return (
-    <fieldset disabled className={styles.gate}>
-      {reason ? <p className={styles.gateReason}>{reason}</p> : null}
+    <fieldset disabled className="m-0 grid min-w-0 gap-2 border-0 p-0">
+      {reason ? <GateNote>{reason}</GateNote> : null}
       {children}
     </fieldset>
+  );
+}
+
+/** A note that something is closed to this person: advice, not a refusal. */
+export function GateNote({ children }: { children: ReactNode }) {
+  return (
+    <Alert role="note" className="bg-muted py-2 text-foreground">
+      {children}
+    </Alert>
   );
 }

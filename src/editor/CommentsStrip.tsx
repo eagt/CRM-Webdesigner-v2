@@ -2,8 +2,10 @@
 
 import { useId } from "react";
 import type { CommentThread } from "@/crm/review/comments";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
 
 /**
  * The open comments of the review, in the editor (agency only): a heading and
@@ -16,7 +18,10 @@ export function CommentsStrip({
   numbers,
   activeId,
   onPick,
+  className,
 }: {
+  /** Where the strip sits in the editor's grid (the shell's own layout class). */
+  className?: string;
   /** The open comments still to show. */
   threads: readonly CommentThread[];
   numbers: ReadonlyMap<string, number>;
@@ -26,29 +31,36 @@ export function CommentsStrip({
   const ids = useId();
   if (threads.length === 0) return null;
   return (
-    <section aria-labelledby={`${ids}-h`} className={styles.commentsStrip}>
-      <div className={styles.commentsHead}>
-        <h2 id={`${ids}-h`} className={styles.heading}>
+    <Card
+      size="sm"
+      className={cn("gap-3 px-3", className)}
+      aria-labelledby={`${ids}-h`}
+      role="region"
+    >
+      <div className="flex flex-wrap items-baseline gap-3">
+        <h2 id={`${ids}-h`} className="m-0 font-heading text-lg leading-snug">
           {UI.comments.heading}
         </h2>
-        <span className={styles.commentsCount}>
+        <span className="text-sm text-muted-foreground">
           {UI.comments.open(threads.length)}
         </span>
       </div>
-      <ul className={styles.commentsNumbers}>
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0" role="list">
         {threads.map((thread) => (
           <li key={thread.id}>
-            <button
+            <Button
               type="button"
-              className={styles.commentNumber}
+              variant="outline"
+              size="icon"
+              className="aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:inset-ring-2 aria-pressed:inset-ring-ring"
               aria-pressed={thread.id === activeId}
               onClick={() => onPick(thread)}
             >
               {numbers.get(thread.id)}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

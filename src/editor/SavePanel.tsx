@@ -1,7 +1,24 @@
 import { useId, type Ref } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import {
+  BUTTONS,
+  NOTICE,
+  NOTICE_LIST,
+  PROBLEM,
+  STATUS,
+  UNAVAILABLE,
+} from "./editor-ui";
 import { statusIsProblem, statusText, type SaveStatus } from "./save-status";
 import { UI } from "./strings";
-import styles from "./editor.module.css";
 
 export type DraftNote = "none" | "kept" | "not-kept";
 
@@ -21,11 +38,18 @@ export interface SavePanelProps {
 
 const MAX_SUMMARY = 500;
 
+/** Filled in the primary colour; an unavailable one is dashed and faded, not colour alone. */
+const UNDO = "h-auto min-h-9 gap-2 rounded-xl py-1 font-semibold";
+const UNAVAILABLE_FILLED = cn(
+  UNAVAILABLE,
+  "aria-disabled:bg-card aria-disabled:text-muted-foreground aria-disabled:hover:bg-card",
+);
+
 /** A curved arrow in the text colour. Drawn for the eye only: the label says it. */
 function ArrowIcon({ flip }: { flip: boolean }) {
   return (
     <svg
-      className={styles.undoArrow}
+      className="flex-none"
       viewBox="0 0 24 24"
       width="20"
       height="20"
@@ -74,26 +98,30 @@ export function UndoRedo({
   undoRef,
 }: UndoRedoProps) {
   return (
-    <div role="group" aria-label={UI.save.undoRedo} className={styles.undoRedo}>
-      <button
+    <div
+      role="group"
+      aria-label={UI.save.undoRedo}
+      className="ms-auto flex flex-wrap gap-2"
+    >
+      <Button
         ref={undoRef}
         type="button"
-        className={`${styles.undoButton}`}
+        className={cn(UNDO, UNAVAILABLE_FILLED)}
         aria-disabled={!canUndo}
         onClick={onUndo}
       >
         <ArrowIcon flip={false} />
         {UI.save.undo}
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className={`${styles.undoButton}`}
+        className={cn(UNDO, UNAVAILABLE_FILLED)}
         aria-disabled={!canRedo}
         onClick={onRedo}
       >
         <ArrowIcon flip />
         {UI.save.redo}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -122,19 +150,22 @@ export function SavePanel({
   const errorId = `${ids}-error`;
   const saving = status.kind === "saving";
   return (
-    <div role="group" aria-label={UI.save.region} className={styles.saveBar}>
-      <p className={styles.saveStatus}>
+    <Card
+      size="sm"
+      role="group"
+      aria-label={UI.save.region}
+      className="gap-2 px-3"
+    >
+      <p className={STATUS}>
         <span
           aria-hidden="true"
-          className={
-            statusIsProblem(status) ? styles.saveStatusError : undefined
-          }
+          className={statusIsProblem(status) ? "text-destructive" : undefined}
         >
           {status.kind === "clean" && status.version !== null
             ? "No unsaved changes."
             : statusText(status)}
         </span>{" "}
-        <span>
+        <span className="font-normal">
           {draftNote === "kept"
             ? UI.save.draft.kept
             : draftNote === "not-kept"
@@ -144,48 +175,52 @@ export function SavePanel({
       </p>
       {showForm ? (
         <form
-          className={`${styles.field} ${styles.saveSummary}`}
+          className="grid max-w-2xl gap-2"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
             onSave();
           }}
         >
-          <label htmlFor={`${ids}-summary`} className={styles.label}>
-            {UI.save.summaryLabel}
-          </label>
-          <textarea
-            ref={summaryRef}
-            id={`${ids}-summary`}
-            className={styles.input}
-            rows={3}
-            value={summary}
-            maxLength={MAX_SUMMARY}
-            aria-required="true"
-            aria-invalid={summaryProblem ? true : undefined}
-            aria-describedby={summaryProblem ? `${helpId} ${errorId}` : helpId}
-            onChange={(event) => onSummary(event.target.value)}
-          />
-          <p id={helpId} className={styles.help}>
-            {UI.save.summaryHelp}
-          </p>
-          {summaryProblem ? (
-            <p id={errorId} className={styles.errorText}>
-              {summaryProblem}
-            </p>
-          ) : null}
-          <div className={styles.saveButtons}>
-            <button
+          <Field data-invalid={summaryProblem ? "true" : undefined}>
+            <FieldLabel htmlFor={`${ids}-summary`}>
+              {UI.save.summaryLabel}
+            </FieldLabel>
+            <Textarea
+              ref={summaryRef}
+              id={`${ids}-summary`}
+              className="resize-y"
+              rows={3}
+              value={summary}
+              maxLength={MAX_SUMMARY}
+              aria-required="true"
+              aria-invalid={summaryProblem ? true : undefined}
+              aria-describedby={
+                summaryProblem ? `${helpId} ${errorId}` : helpId
+              }
+              onChange={(event) => onSummary(event.target.value)}
+            />
+            <FieldDescription id={helpId}>
+              {UI.save.summaryHelp}
+            </FieldDescription>
+            {summaryProblem ? (
+              <FieldError id={errorId} role={undefined}>
+                {summaryProblem}
+              </FieldError>
+            ) : null}
+          </Field>
+          <div className={BUTTONS}>
+            <Button
               type="submit"
-              className={styles.saveButton}
+              className={UNAVAILABLE}
               aria-disabled={!canSave || saving}
             >
               {saving ? UI.save.saving : UI.save.saveVersion}
-            </button>
+            </Button>
           </div>
         </form>
       ) : null}
-    </div>
+    </Card>
   );
 }
 
@@ -202,6 +237,8 @@ export interface DraftPromptProps {
   combining?: boolean;
   /** Why the last combine did not happen, with the clashes in words. */
   combineNote?: { text: string; lines: string[] } | null;
+  /** Where the prompt sits in the editor's grid (the shell's layout class). */
+  className?: string;
 }
 
 /** A draft kept on this device was found: restore it or discard it. Never applied by itself. */
@@ -215,15 +252,17 @@ export function DraftPrompt({
   onCombine,
   combining = false,
   combineNote = null,
+  className,
 }: DraftPromptProps) {
   return (
-    <div
+    <Card
+      size="sm"
       role="group"
       aria-label={UI.save.draftFound.heading}
-      className={styles.draftPrompt}
+      className={cn(NOTICE, className)}
     >
-      <p className={styles.saveStatus}>{UI.save.draftFound.heading}</p>
-      <p>
+      <p className={STATUS}>{UI.save.draftFound.heading}</p>
+      <p className="m-0">
         {usable
           ? UI.save.draftFound.usable(when)
           : UI.save.draftFound.stale(
@@ -235,9 +274,9 @@ export function DraftPrompt({
       </p>
       {combineNote ? (
         <>
-          <p className={styles.errorText}>{combineNote.text}</p>
+          <p className={PROBLEM}>{combineNote.text}</p>
           {combineNote.lines.length > 0 ? (
-            <ul className={styles.newerList}>
+            <ul className={NOTICE_LIST}>
               {combineNote.lines.map((line) => (
                 <li key={line}>{line}</li>
               ))}
@@ -245,32 +284,28 @@ export function DraftPrompt({
           ) : null}
         </>
       ) : null}
-      <div className={styles.saveButtons}>
+      <div className={BUTTONS}>
         {!usable && onCombine ? (
-          <button
+          <Button
             type="button"
-            className={styles.saveButton}
+            className={UNAVAILABLE}
             aria-disabled={combining}
             onClick={onCombine}
           >
             {combining
               ? UI.save.draftFound.combining
               : UI.save.draftFound.combine}
-          </button>
+          </Button>
         ) : null}
         {usable ? (
-          <button
-            type="button"
-            className={styles.saveButton}
-            onClick={onRestore}
-          >
+          <Button type="button" onClick={onRestore}>
             {UI.save.draftFound.restore}
-          </button>
+          </Button>
         ) : null}
-        <button type="button" className={styles.saveButton} onClick={onDiscard}>
+        <Button type="button" variant="outline" onClick={onDiscard}>
           {UI.save.draftFound.discard}
-        </button>
+        </Button>
       </div>
-    </div>
+    </Card>
   );
 }

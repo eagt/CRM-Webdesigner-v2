@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode, type Ref } from "react";
-import styles from "./editor.module.css";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export interface FoldPanelProps {
   /** `nav` for the page list; every other panel is a `section`. */
@@ -48,22 +49,27 @@ export function FoldPanel({
     <Tag
       ref={rootRef as Ref<HTMLElement>}
       aria-labelledby={headingId}
-      className={styles.panel}
+      className="grid min-w-0 content-start gap-2"
     >
       <div
-        className={`${styles.foldHead} ${compactHeading ? styles.foldHeadCompact : ""}`}
+        className={cn(
+          "flex items-center gap-2",
+          compactHeading ? "justify-start" : "justify-between",
+        )}
       >
         <h2
           id={headingId}
           ref={headingRef}
           tabIndex={headingTabIndex}
-          className={styles.heading}
+          className="m-0 font-heading text-lg leading-snug [overflow-wrap:anywhere] focus:outline-none"
         >
           {heading}
         </h2>
-        <button
+        <Button
           type="button"
-          className={styles.foldButton}
+          variant="ghost"
+          size="icon"
+          className="flex-none"
           aria-labelledby={headingId}
           aria-expanded={open}
           aria-controls={bodyId}
@@ -75,7 +81,7 @@ export function FoldPanel({
             viewBox="0 0 16 16"
             width="16"
             height="16"
-            className={styles.foldChevron}
+            className="transition-transform group-aria-[expanded=false]/button:-rotate-90 motion-reduce:transition-none"
           >
             <path
               d="M4 6l4 4 4-4"
@@ -86,9 +92,13 @@ export function FoldPanel({
               strokeLinejoin="round"
             />
           </svg>
-        </button>
+        </Button>
       </div>
-      <div id={bodyId} hidden={!open} className={styles.foldBody}>
+      <div
+        id={bodyId}
+        hidden={!open}
+        className="grid min-w-0 content-start gap-2 [&[hidden]]:hidden"
+      >
         {children}
       </div>
     </Tag>

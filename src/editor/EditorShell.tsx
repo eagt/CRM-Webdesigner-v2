@@ -68,7 +68,9 @@ import {
 } from "@/crm/save-permission";
 import { GalleryPanel } from "./GalleryPanel";
 import { BlogPanel } from "./BlogPanel";
-import { Gate } from "./Gate";
+import { Button } from "@/components/ui/button";
+import { Gate, GateNote } from "./Gate";
+import { HELP, TOGGLE } from "./editor-ui";
 import { FoldPanel } from "./FoldPanel";
 import { HeaderStylePanel } from "./HeaderStylePanel";
 import { HEADER_SELECTION } from "./preview-dom";
@@ -898,7 +900,7 @@ export function EditorShell({
     return (
       <main className={styles.shell}>
         <h1 className={styles.title}>{UI.title(spec.meta.name)}</h1>
-        <p className={styles.empty}>{UI.noPages}</p>
+        <p className={HELP}>{UI.noPages}</p>
       </main>
     );
   }
@@ -971,6 +973,7 @@ export function EditorShell({
 
       {found ? (
         <DraftPrompt
+          className={styles.span}
           usable={version !== null && draftIsCurrent(found, version)}
           when={new Date(found.keptAt).toLocaleString("en")}
           base={found.baseVersion}
@@ -988,6 +991,7 @@ export function EditorShell({
       dismissed !== newer &&
       version !== null ? (
         <NewerVersionNotice
+          className={styles.span}
           version={version}
           newer={newer}
           view={newerView}
@@ -1000,11 +1004,11 @@ export function EditorShell({
       ) : null}
 
       {rights.readOnly ? (
-        <p role="note" className={styles.gateReason}>
+        <GateNote>
           {rights.readOnly === "client"
             ? UI.rights.readOnlyClient
             : UI.rights.readOnlyUnassigned}
-        </p>
+        </GateNote>
       ) : null}
 
       <span
@@ -1056,6 +1060,7 @@ export function EditorShell({
 
       {openComments.length > 0 && comments ? (
         <CommentsStrip
+          className={styles.commentsStrip}
           threads={openComments}
           numbers={commentNumbers}
           activeId={activeComment}
@@ -1141,8 +1146,8 @@ export function EditorShell({
         <h2 id={previewId} tabIndex={-1} className={styles.heading}>
           {UI.previewHeading}
         </h2>
-        <p className={styles.help}>{UI.previewHelp}</p>
-        {/* Stays in view below the sticky account header while the page scrolls. */}
+        <p className={HELP}>{UI.previewHelp}</p>
+        {/* Stays in view below the account bar while the page scrolls. */}
         <div className={styles.previewTools}>
           <DevicePicker
             device={device}
@@ -1161,9 +1166,10 @@ export function EditorShell({
             undoRef={undoRef}
           />
           {hasDarkTheme ? (
-            <button
+            <Button
               type="button"
-              className={styles.deviceButton}
+              variant="outline"
+              className={TOGGLE}
               aria-pressed={previewDark}
               onClick={() => {
                 setPreviewDark(!previewDark);
@@ -1171,7 +1177,7 @@ export function EditorShell({
               }}
             >
               {UI.previewTheme.toggle}
-            </button>
+            </Button>
           ) : null}
         </div>
         <PreviewPane
