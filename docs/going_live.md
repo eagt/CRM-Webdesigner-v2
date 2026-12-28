@@ -22,7 +22,7 @@ If a client wants their own domain, they do not need their own hosting. If a cli
 - [ ] Hosting for published sites works (P11.2).
 - [ ] SEO output and redirects work (P11.4).
 - [ ] Security review done (X.3).
-- [ ] Error monitoring running (X.2).
+- [ ] Error monitoring running (X.2): the code is merged; still needs the owner to create the Sentry project, set `SENTRY_DSN` on Vercel and see one test error arrive (steps in `docs/deployment.md`, "Error monitoring").
 - [ ] Custom domains work, including SSL (P11.3).
 
 ## Before the first paying client

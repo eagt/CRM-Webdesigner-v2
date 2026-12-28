@@ -11,6 +11,7 @@ import {
   servePublicSeo,
   slugFromSegments,
 } from "@/crm/public-site";
+import { reportError } from "@/monitoring";
 import { readSectionCss } from "@/renderer/section-css";
 
 /**
@@ -49,7 +50,12 @@ export default async function handler(
   let published;
   try {
     published = await loadPublishedSite(db, lookup);
-  } catch {
+  } catch (error) {
+    // The one place this route swallows an error: tell monitoring (X.2).
+    await reportError(error, {
+      where: "live:load-published-site",
+      path: "/live/:id",
+    });
     // A database outage is not "not found": do not let a CDN keep it.
     res.setHeader("Cache-Control", "no-store");
     res.status(503).send("Unavailable");

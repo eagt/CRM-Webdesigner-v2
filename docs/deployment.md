@@ -88,6 +88,15 @@ Supabase Free has no automatic backups, so `pnpm run backup` makes them. It is f
 - **To restore for real:** start a Supabase database, run the three files in this order with `psql`: `platform.sql`, `schema.sql`, `platform.sql` again (the storage policies need functions that `schema.sql` creates), then `data.sql`. The restore test does exactly this in `tools/backup/backup.mjs`.
 - **Not covered:** Vault secrets and the `pg_cron` job settings are not in the dump (re-create them as in "Transactional email" above). The backup is only as safe as the folder it is in.
 
+## Error monitoring (X.2)
+
+Server errors go through `src/monitoring` (see its `README.md`). With no `SENTRY_DSN` they are one JSON line in the Vercel log (search for `"monitoring":true`). With a DSN they also go to Sentry.
+
+- **Chosen: Sentry, Developer plan.** Free, one user, 5,000 errors a month, 30 days kept, email alerts, unlimited projects. Source: <https://sentry.io/pricing/> (checked 2026-12-28). The plan has no card on file, so there is no charge path; if the 5,000 run out, events are dropped, not billed (confirm in the sign-up screen). One user means only the owner gets alerts. The reporter sends one problem once a minute and at most 60 an hour per server instance, so a loop cannot use the month's quota in minutes.
+- **What is sent:** error class, a scrubbed message and stack, a fixed label for where, the route with ids as `:id`, Next.js's digest, the Vercel environment and the first 12 characters of the commit. **Never sent:** headers, cookies, request bodies, user, IP, spec content, client text, secrets. Written by hand against the envelope API (no SDK, no browser code): <https://develop.sentry.dev/sdk/foundations/transport/envelopes/>. Residual: a message is cleaned by pattern, so a short piece of text inside an error message could still pass.
+- **Not covered:** errors in the visitor's browser; Supabase, Vercel or Resend outages (their own status pages); the `pg_cron` outbox job.
+- **To turn it on (owner):** create a Sentry account and one project (platform "Node.js"), copy the DSN, run `vercel env add SENTRY_DSN production`, deploy, then trigger a test (see `docs/going_live.md`). In the project's Alerts, keep "new issue" email on.
+
 ## Transactional email (P6.5b)
 
 Email is off until `EMAIL_PROVIDER` is set. Set these in Vercel for Production only (never put `SMTP_USER` or `SMTP_PASS` in the Preview scope: see "Vercel" above), then redeploy; a variable change only applies to a new deployment:

@@ -211,7 +211,11 @@ What the owner must know:
 
 **X.3i upload review (2026-12-30):** branch `x.3i-upload-review` from `main` (2e5b50b5), in the worktree `CRM-Webdesiner-x3i`. Inventory and results are in `docs/security-matrix.md` ("Uploads"). Tests first (all failed for the right reason: the module was missing, and four policy cells let a bad name through). Migration `20261230120000_media_name_extension.sql`; new `media/sniff.ts`, `media/verify.ts` and `verifyMediaUploadsAction`; the editor's host calls it after sending. The integration run reset the local database.
 
+**X.2 error monitoring (2026-12-28):** branch `x.2-error-monitoring` from `main` (257c56df). Tests first (`tests/monitoring/*` failed on the missing modules and on the unreported 503), then `src/monitoring`, `src/instrumentation.ts`, the `/live` catch. No migration, no new dependency.
+
 ## Waiting for the owner
+
+- **X.2:** create a Sentry account and one Node.js project (free Developer plan), set `SENTRY_DSN` on Vercel (production), run `pnpm run deploy`, and confirm a test error shows up in Sentry. Until then errors only reach the Vercel log. Needed before the first live site.
 
 - **P11.2:** `PUBLIC_SITES_ENABLED` is off everywhere. Set it to `true` on Vercel only after **X.3** (security review) and when a site should be public. Until then every `/live/...` address answers 404.
 - **X.3 is done (all of X.3a to X.3i).** Before any site is opened to the public the owner decides: (1) turn on `PUBLIC_SITES_ENABLED=true` on Vercel when a site should be public (it stays off until then); (2) whether to accept the three residuals listed under "Uploads" in `docs/security-matrix.md` (a signed-in team member writing straight to storage, the font reference not tied to a company, the questionnaire logo form without the read-back); (3) the privacy statement for Google Fonts on served pages (P2.7), and rate limits on `/live` (not in X.3's sub-tasks; add a task if wanted).

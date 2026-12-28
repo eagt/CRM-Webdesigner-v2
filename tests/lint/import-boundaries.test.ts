@@ -59,6 +59,19 @@ const forbidden: [string, string][] = [
   ["src/sections/hero/Hero.tsx", `import { x } from "@/scrape";`],
   ["src/renderer/page.tsx", `import { x } from "../scrape/crawl";`],
   ["src/export/build.ts", `import { x } from "@/scrape";`],
+  // X.2: monitoring is a leaf; it knows no other src folder.
+  ...["spec", "crm", "ai", "renderer", "scrape", "components/ui"].map(
+    (target): [string, string] => [
+      "src/monitoring/report.ts",
+      `import { x } from "@/${target}";`,
+    ],
+  ),
+  ["src/monitoring/report.ts", `import { x } from "../crm/db";`],
+  // What an export needs never depends on monitoring.
+  ["src/spec/a.ts", `import { x } from "@/monitoring";`],
+  ["src/sections/hero/Hero.tsx", `import { x } from "@/monitoring";`],
+  ["src/renderer/page.tsx", `import { x } from "@/monitoring";`],
+  ["src/export/build.ts", `import { x } from "../monitoring";`],
 ];
 
 const allowed: [string, string][] = [
@@ -81,6 +94,8 @@ const allowed: [string, string][] = [
   ["src/scrape/crawl.ts", `import { x } from "@/spec";`],
   ["src/ai/map.ts", `import type { ScrapedPage } from "@/scrape";`],
   ["src/crm/import.ts", `import { crawlSite } from "@/scrape";`],
+  ["src/crm/public-site.ts", `import { reportError } from "@/monitoring";`],
+  ["src/monitoring/report.ts", `import { x } from "./scrub";`],
 ];
 
 describe("src import boundaries", () => {
