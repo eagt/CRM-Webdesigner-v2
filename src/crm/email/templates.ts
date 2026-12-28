@@ -14,7 +14,8 @@ export type NotificationKind =
   | "review_requested"
   | "comment_added"
   | "review_approved"
-  | "changes_requested";
+  | "changes_requested"
+  | "text_edit_rejected";
 
 export interface EmailBrand {
   agencyName: string;
@@ -112,6 +113,12 @@ const WORDS: Record<
     heading: "Changes were requested",
     line: "{actor} has sent changes for {site} (Version {v}){of}, for your review and implementation.",
     button: "See what is asked",
+  },
+  text_edit_rejected: {
+    subject: "Text change not approved",
+    heading: "A text change was not approved",
+    line: "{actor} could not approve your change to the words of {site}{of}. The note says why.",
+    button: "Open the company",
   },
 };
 

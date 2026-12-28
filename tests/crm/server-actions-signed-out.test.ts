@@ -93,6 +93,7 @@ import {
 } from "@/crm/review/actions";
 import { saveVersionAction } from "@/crm/save-version-action";
 import {
+  decideTextEditAction,
   setClientTextEditsAction,
   submitTextEditAction,
 } from "@/crm/text-edits/actions";
@@ -272,6 +273,10 @@ const ACTIONS: Record<
   },
   setClientTextEditsAction: {
     run: () => setClientTextEditsAction({}),
+    refused: (o) => (o as { ok: boolean }).ok === false,
+  },
+  decideTextEditAction: {
+    run: () => decideTextEditAction({}),
     refused: (o) => (o as { ok: boolean }).ok === false,
   },
   addNoteAction: {

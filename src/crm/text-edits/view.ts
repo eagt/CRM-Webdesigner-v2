@@ -5,12 +5,14 @@ import type { Viewer } from "../portal/viewer";
 import { getSite } from "../site-repository";
 import { listEditableTexts } from "./editable";
 import type { PanelText } from "./TextEditsPanel";
-import { listTextEdits, type TextEdit } from "./text-edits";
+import type { QueueEdit } from "./TextEditsQueue";
+import { listTextEdits } from "./text-edits";
 
 /**
  * What the text-edit screen shows (P11.5), read for one person. A client of a
  * company that has opted in gets the texts they may change (the boxes); the
- * administrator and the team get the changes only (deciding them is P11.6).
+ * administrator and the team get the changes, each with the words on the site
+ * now so they can decide (P11.6).
  */
 
 export type TextEditsView =
@@ -24,7 +26,9 @@ export type TextEditsView =
       /** For a client of an opted-in company: the texts they may change. */
       texts: PanelText[];
       /** The changes sent for the site, newest first, each described by page and text. */
-      edits: (TextEdit & { where: string })[];
+      edits: QueueEdit[];
+      /** The person may approve and reject: the administrator and the team, never a client. */
+      canDecide: boolean;
     }
   | { ok: false; code: "not_found" | "failed" };
 
@@ -72,7 +76,10 @@ export async function loadTextEditsView(
     });
     const chosen =
       sites.find((s) => s.id === parsed.data.siteId) ?? sites[0] ?? null;
-    if (!chosen) return { ...base, site: null, texts: [], edits: [] };
+    const canDecide = viewer.role !== "client";
+    if (!chosen) {
+      return { ...base, site: null, texts: [], edits: [], canDecide };
+    }
 
     const site = await getSite(viewer.db, {
       organisationId: viewer.organisationId,
@@ -112,10 +119,20 @@ export async function loadTextEditsView(
       ...base,
       site: { id: site.id, name: site.current.spec.meta.name },
       texts: boxes,
-      edits: changes.edits.map((e) => ({
-        ...e,
-        where: where(e.sectionId, e.path),
-      })),
+      canDecide,
+      edits: changes.edits.map((e) => {
+        const text = all.find(
+          (t) => t.sectionId === e.sectionId && t.path === e.path,
+        );
+        const live = text?.text ?? null;
+        return {
+          ...e,
+          where: where(e.sectionId, e.path),
+          live,
+          // The site's words are not the ones the client read.
+          stale: live !== null && live !== e.before,
+        };
+      }),
     };
   } catch {
     return { ok: false, code: "failed" };
