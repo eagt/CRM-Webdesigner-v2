@@ -195,14 +195,17 @@ describe("table shape", () => {
     // and export_events (P9.8): the same five; and sites (P11.1): the
     // published version (clears only that column when a version is deleted,
     // which the erasure functions need) and who changed it (clears when the
-    // person is erased).
-    expect(rows).toHaveLength(48);
+    // person is erased); and site_domains (P11.3): the organisation and the
+    // site, the second of which cascades (the erasure functions delete sites,
+    // and a site's domain claims go with it; they are not history).
+    expect(rows).toHaveLength(50);
     expect(
       rows
         .filter((r) => r.confdeltype !== "r")
         .map((r) => r.conname)
         .sort(),
     ).toEqual([
+      "site_domains_site_fkey",
       "sites_published_changed_by_fkey",
       "sites_published_version_fkey",
     ]);
