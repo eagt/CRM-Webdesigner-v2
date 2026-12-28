@@ -349,7 +349,7 @@ describe("proving control", () => {
     });
   });
 
-  it("says so when another project holds the domain, without reporting an error", async () => {
+  it("says so when another account holds the domain, without reporting an error", async () => {
     reported.mockClear();
     const out = await add("admin", "other.proof.example", siteP);
     if (!out.ok) throw new Error("add failed");

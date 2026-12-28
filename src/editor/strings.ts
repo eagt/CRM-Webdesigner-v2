@@ -369,7 +369,7 @@ export const UI = {
       noRecord:
         "The TXT record was not found yet. DNS changes can take a while: try again later.",
       hostingTaken:
-        "Ownership is proved, but the hosting project already holds this domain somewhere else. Ask the site owner.",
+        "Ownership is proved, but hosting already holds this domain somewhere else. Ask the site owner.",
       hostingUnavailable:
         "Ownership is proved, but hosting could not be reached. Check again in a few minutes.",
     },

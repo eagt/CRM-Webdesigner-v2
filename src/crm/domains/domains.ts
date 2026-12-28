@@ -43,7 +43,7 @@ import {
  * sites may both have a pending claim, and the first to prove control wins.
  *
  * Unexpected errors go to `reportError` with a fixed `where`; "no record yet",
- * "another project holds it" and a refused request are normal answers.
+ * "another account holds it" and a refused request are normal answers.
  */
 
 export const MAX_DOMAINS_PER_SITE = 10;

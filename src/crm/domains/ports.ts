@@ -24,7 +24,7 @@ export type HostingStatus =
     };
 
 export type DomainHostErrorCode =
-  /** Another project (or account) already holds the domain. */
+  /** Another hosting account already holds the domain. */
   | "taken-elsewhere"
   /** Hosting refused the request (bad name, no access). */
   | "rejected"

@@ -8,7 +8,7 @@
  * `APP_URL`, `localhost`, `127.0.0.1`, and the hosting provider's own
  * addresses (`*.vercel.app`, which also covers preview deployments). A client
  * domain only reaches the app at all after it was verified and attached to the
- * hosting project, which is what `checkDomainFor` does.
+ * hosting, which is what `checkDomainFor` does.
  *
  * Next matches a `has` host value as the regular expression `^value$` against
  * the host without its port. Used as `beforeFiles`, so the rule wins over the
