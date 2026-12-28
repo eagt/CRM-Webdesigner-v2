@@ -34,9 +34,11 @@ import type { Role } from "./auth/membership";
  * the listed sections; with none they may change every section.
  *
  * Clients: the brief lets a client edit text only, as an opt-in that goes to a
- * pending state for approval. That state does not exist yet, so a client's
- * save is refused outright (a client still views, comments and completes the
- * questionnaire). The database also refuses a client removing content (P5.4).
+ * pending state for approval. That state is `text_edits` (P11.5, `text-edits/`):
+ * a client's words wait there and change nothing. A client's save is still
+ * refused outright; approving a change (P11.6) is what writes a version, by
+ * the team member's own save. A client still views, comments and completes the
+ * questionnaire. The database also refuses a client removing content (P5.4).
  *
  * `restore` is its own right: `canRestore`. Publishing is its own right too,
  * and is not a save: `publishDenialsFor` (P11.1; the gate is in `publish-site.ts`).

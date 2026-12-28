@@ -197,6 +197,7 @@ export type Database = {
       companies: {
         Row: {
           archived_at: string | null
+          client_text_edits: boolean
           created_at: string
           id: string
           name: string
@@ -204,6 +205,7 @@ export type Database = {
         }
         Insert: {
           archived_at?: string | null
+          client_text_edits?: boolean
           created_at?: string
           id?: string
           name: string
@@ -211,6 +213,7 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
+          client_text_edits?: boolean
           created_at?: string
           id?: string
           name?: string
@@ -896,6 +899,96 @@ export type Database = {
           {
             foreignKeyName: "sites_published_version_fkey"
             columns: ["id", "published_version"]
+            isOneToOne: false
+            referencedRelation: "site_versions"
+            referencedColumns: ["site_id", "version"]
+          },
+        ]
+      }
+      text_edits: {
+        Row: {
+          after_text: string
+          author_id: string
+          base_version: number
+          before_text: string
+          company_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          id: string
+          organisation_id: string
+          path: string
+          section_id: string
+          site_id: string
+          status: string
+        }
+        Insert: {
+          after_text: string
+          author_id: string
+          base_version: number
+          before_text: string
+          company_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          organisation_id: string
+          path: string
+          section_id: string
+          site_id: string
+          status?: string
+        }
+        Update: {
+          after_text?: string
+          author_id?: string
+          base_version?: number
+          before_text?: string
+          company_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          organisation_id?: string
+          path?: string
+          section_id?: string
+          site_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "text_edits_author_member_fkey"
+            columns: ["organisation_id", "author_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["organisation_id", "user_id"]
+          },
+          {
+            foreignKeyName: "text_edits_company_same_organisation_fkey"
+            columns: ["company_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id", "organisation_id"]
+          },
+          {
+            foreignKeyName: "text_edits_decider_member_fkey"
+            columns: ["organisation_id", "decided_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["organisation_id", "user_id"]
+          },
+          {
+            foreignKeyName: "text_edits_site_same_company_fkey"
+            columns: ["site_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "text_edits_version_fkey"
+            columns: ["site_id", "base_version"]
             isOneToOne: false
             referencedRelation: "site_versions"
             referencedColumns: ["site_id", "version"]
