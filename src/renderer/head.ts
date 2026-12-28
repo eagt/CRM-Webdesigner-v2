@@ -19,6 +19,11 @@ export interface PageHead {
   /** Page-level `seo.noIndex`. */
   noIndex: boolean;
   siteName: string;
+  /**
+   * The page's own absolute address (P11.4), or `null` when the site has
+   * neither a domain nor a `siteUrl`.
+   */
+  canonical: string | null;
   /** Social preview image: an image of the media library, or none. */
   ogImage: { url: string; alt: string } | null;
   /** The site's favicon (an image of the media library), or none. */
@@ -69,6 +74,13 @@ export interface HeadOptions {
    * (P9.10) and makes no request to Google.
    */
   fonts?: "google" | "none";
+  /**
+   * The address the site is served at, no trailing slash (the live site,
+   * P11.4: `https://app.example/live/<id>`, later a verified domain). It wins
+   * over `meta.domain`: the canonical address and the social image are written
+   * under it, and a page's address has no trailing slash.
+   */
+  siteUrl?: string;
 }
 
 /** `seo.titleTemplate` with `%s` replaced by the page title (no `%s`: used as is). */
@@ -89,9 +101,16 @@ function imageUrl(spec: SiteSpec, id: string | undefined): string | null {
  * An address relative to the page (the export's copied file, P9.2) is resolved
  * from the page's own address on the domain.
  */
-function socialUrl(spec: SiteSpec, page: Page, url: string): string {
+function socialUrl(
+  spec: SiteSpec,
+  page: Page,
+  url: string,
+  siteUrl?: string,
+): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return url;
+  if (siteUrl && url.startsWith("/")) return `${new URL(siteUrl).origin}${url}`;
   const domain = spec.meta.domain;
-  if (!domain || /^[a-z][a-z0-9+.-]*:/i.test(url)) return url;
+  if (!domain) return url;
   if (url.startsWith("/")) return `https://${domain}${url}`;
   const pageUrl = `https://${domain}/${page.slug === "" ? "" : `${page.slug}/`}`;
   return new URL(url, pageUrl).href;
@@ -123,6 +142,18 @@ function darkLogoOf(spec: SiteSpec): PageHead["darkLogo"] {
       : spec.mediaLibrary.find((m) => m.id === spec.meta.darkLogo);
   if (item?.kind !== "image") return null;
   return { url: item.url, width: item.width, height: item.height };
+}
+
+/** The page's absolute address, or `null` when the site has no address. */
+function canonicalOf(
+  spec: SiteSpec,
+  page: Page,
+  siteUrl?: string,
+): string | null {
+  if (siteUrl) return page.slug === "" ? siteUrl : `${siteUrl}/${page.slug}`;
+  const domain = spec.meta.domain;
+  if (!domain) return null;
+  return `https://${domain}/${page.slug === "" ? "" : `${page.slug}/`}`;
 }
 
 export function pageHead(
@@ -166,12 +197,13 @@ export function pageHead(
     ),
     description: seo?.description ?? spec.meta.seo.description,
     noIndex: seo?.noIndex ?? false,
+    canonical: canonicalOf(spec, page, options.siteUrl),
     siteName: spec.meta.name,
     ogImage:
       ogUrl === null
         ? null
         : {
-            url: socialUrl(spec, page, ogUrl),
+            url: socialUrl(spec, page, ogUrl, options.siteUrl),
             alt: ogItem?.kind === "image" ? ogItem.alt : "",
           },
     favicon: imageUrl(spec, spec.meta.favicon),

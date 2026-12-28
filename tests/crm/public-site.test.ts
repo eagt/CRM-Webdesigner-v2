@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   PUBLIC_SITE_BASE,
+  publicRedirect,
+  publicSiteUrl,
+  servePublicSeo,
   lookupFromRequest,
   loadPublishedSite,
   publicHeaders,
@@ -148,5 +151,98 @@ describe("loading the published spec", () => {
     expect(
       await loadPublishedSite(dbWith([bad]), { by: "id", siteId: SITE }),
     ).toBeNull();
+  });
+});
+
+// P11.4: SEO output of the served site.
+
+describe("the site's own address", () => {
+  it("is APP_URL plus /live/<id>, without a trailing slash", () => {
+    expect(publicSiteUrl(SITE, { APP_URL: "https://app.example" })).toBe(
+      `https://app.example/live/${SITE}`,
+    );
+    expect(publicSiteUrl(SITE, { APP_URL: " https://app.example/ " })).toBe(
+      `https://app.example/live/${SITE}`,
+    );
+  });
+  it("is null when APP_URL is missing or not an http(s) address", () => {
+    expect(publicSiteUrl(SITE, {})).toBeNull();
+    expect(publicSiteUrl(SITE, { APP_URL: "javascript:alert(1)" })).toBeNull();
+    expect(publicSiteUrl(SITE, { APP_URL: "not a url" })).toBeNull();
+  });
+});
+
+describe("canonical address on a served page", () => {
+  const siteUrl = `https://app.example/live/${SITE}`;
+  it("is written when the site has an address, and not otherwise", () => {
+    const withUrl =
+      servePublicPage(studio, SITE, "", { sectionCss: css, siteUrl }) ?? "";
+    expect(withUrl).toContain(`<link rel="canonical" href="${siteUrl}"/>`);
+    const noDomain = structuredClone(studio);
+    delete noDomain.meta.domain;
+    const without =
+      servePublicPage(noDomain, SITE, "", { sectionCss: css }) ?? "";
+    expect(without).not.toContain('rel="canonical"');
+  });
+});
+
+describe("sitemap.xml and robots.txt", () => {
+  const siteUrl = `https://app.example/live/${SITE}`;
+  it("lists every served page at its absolute address", () => {
+    const xml = servePublicSeo(studio, "sitemap.xml", siteUrl) ?? "";
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(xml).toContain(`<loc>${siteUrl}</loc>`);
+    expect(xml).toContain(`<loc>${siteUrl}/services</loc>`);
+  });
+  it("leaves out a page marked noindex", () => {
+    const spec = structuredClone(studio);
+    spec.pages.find((p) => p.slug === "services")!.seo = { noIndex: true };
+    const xml = servePublicSeo(spec, "sitemap.xml", siteUrl) ?? "";
+    expect(xml).not.toContain("/services<");
+    expect(xml).toContain(`<loc>${siteUrl}</loc>`);
+  });
+  it("lists only the home page of a one-page site", () => {
+    const spec = structuredClone(studio);
+    spec.meta.layout = "single";
+    const xml = servePublicSeo(spec, "sitemap.xml", siteUrl) ?? "";
+    expect(xml.match(/<loc>/g)).toHaveLength(1);
+  });
+  it("robots.txt allows crawling and names the sitemap", () => {
+    expect(servePublicSeo(studio, "robots.txt", siteUrl)).toBe(
+      `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`,
+    );
+  });
+  it("has no sitemap without an address, and robots.txt then names none", () => {
+    expect(servePublicSeo(studio, "sitemap.xml", null)).toBeNull();
+    expect(servePublicSeo(studio, "robots.txt", null)).toBe(
+      "User-agent: *\nAllow: /\n",
+    );
+  });
+});
+
+describe("redirects of the served site", () => {
+  const withRedirects = () => {
+    const spec = structuredClone(studio);
+    spec.redirects = [
+      { from: "/old-services", to: "/services" },
+      { from: "/moved", to: "https://new.example/moved" },
+    ];
+    return spec;
+  };
+  it("sends an old path to the new page under the site's address, status 301", () => {
+    expect(publicRedirect(withRedirects(), SITE, "old-services")).toEqual({
+      status: 301,
+      location: `${PUBLIC_SITE_BASE}/${SITE}/services`,
+    });
+  });
+  it("sends a domain move to its full address", () => {
+    expect(publicRedirect(withRedirects(), SITE, "moved")).toEqual({
+      status: 301,
+      location: "https://new.example/moved",
+    });
+  });
+  it("is null for a path with no rule", () => {
+    expect(publicRedirect(withRedirects(), SITE, "services")).toBeNull();
+    expect(publicRedirect(withRedirects(), SITE, "")).toBeNull();
   });
 });

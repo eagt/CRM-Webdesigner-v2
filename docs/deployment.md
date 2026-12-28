@@ -85,7 +85,7 @@ Email is off until `EMAIL_PROVIDER` is set. Set these in Vercel for Production o
 | `EMAIL_PROVIDER` | `smtp` (empty keeps email off; `local` is for Mailpit in development only) |
 | `SMTP_HOST`, `SMTP_PORT` | your provider's SMTP host, and `587` (STARTTLS) or `465` |
 | `SMTP_USER`, `SMTP_PASS` | the SMTP login. Set both or neither. Mark `SMTP_PASS` Sensitive. |
-| `APP_URL` | the public address of the app, for example `https://your-app.vercel.app`. Used for the links in emails; without it an email says "sign in" instead. |
+| `APP_URL` | the public address of the app, for example `https://your-app.vercel.app`. Used for the links in emails (without it an email says "sign in" instead) and, for a published site, the canonical address, social image and sitemap (without it those are left out). |
 
 - **There is no `EMAIL_FROM`.** The sender comes from `organisation_settings`: `email_sender_name` (else `agency_name`) and `email_sender_address`. With no sender address nothing is sent. The address must be on a domain the provider has verified.
 - **Live check:** sign in as an administrator, open People and access (`/admin`), press "Send test email". It sends to your own address and then sends any queued emails that were waiting (retries). The page says in one sentence what happened and how many queued emails were sent, are waiting for a retry, or failed. No secret or raw provider error is shown.

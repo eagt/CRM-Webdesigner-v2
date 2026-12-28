@@ -177,6 +177,8 @@ export default defineConfig({
         // Published sites are served here (P11.2); the second server leaves
         // it off, which is the "nothing is public until opened" check.
         PUBLIC_SITES_ENABLED: "true",
+        // The address the canonical tags and the sitemap are written under (P11.4).
+        APP_URL: `http://localhost:${PORT}`,
         AI_ALLOW_LOCAL_SERVICE: "true",
         // The site importer reads the e2e's fixture site on this machine
         // instead of the internet (P7.10, src/crm/site-import/network.ts); the

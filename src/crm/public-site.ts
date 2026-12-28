@@ -1,6 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { pageSlugs, siteSlugs } from "@/renderer";
 import { renderPageHtml } from "@/renderer/html";
+import { planPage } from "@/renderer";
+import { robotsTxt, sitemapXml } from "@/renderer/seo";
+import { redirectRules, REDIRECT_STATUS } from "@/export/redirects";
 import { siteSpecSchema, type SiteSpec } from "@/spec";
 import type { Database } from "@/types/database.types";
 import { supabaseEnv } from "./auth/env";
@@ -29,6 +32,29 @@ export function publicSitesEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return env.PUBLIC_SITES_ENABLED === "true";
+}
+
+/**
+ * The address a site is served at, `<APP_URL>/live/<id>` (P11.4), or `null`
+ * when `APP_URL` is not an http(s) address. Used for the canonical address,
+ * the social image and the sitemap. It is our own address on purpose: a custom
+ * domain (P11.3) takes over only once it is verified and serving the site,
+ * otherwise the canonical would point at an address that does not answer.
+ */
+export function publicSiteUrl(
+  siteId: string,
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  const raw = env.APP_URL?.trim();
+  if (!raw) return null;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  return `${url.origin}${PUBLIC_SITE_BASE}/${siteId}`;
 }
 
 export type SiteLookup =
@@ -71,17 +97,19 @@ export function slugFromSegments(
 
 /** The cache rule. The browser always asks again; the CDN keeps a page 30 s. */
 export function publicHeaders(
-  kind: "page" | "missing",
+  kind: "page" | "missing" | "sitemap" | "robots" | "redirect",
 ): Record<string, string> {
+  const cached = "public, max-age=0, s-maxage=30, stale-while-revalidate=0";
+  const types = {
+    page: "text/html; charset=utf-8",
+    sitemap: "application/xml; charset=utf-8",
+    robots: "text/plain; charset=utf-8",
+    redirect: "text/plain; charset=utf-8",
+    missing: "text/plain; charset=utf-8",
+  } as const;
   return {
-    "Cache-Control":
-      kind === "page"
-        ? "public, max-age=0, s-maxage=30, stale-while-revalidate=0"
-        : "no-store",
-    "Content-Type":
-      kind === "page"
-        ? "text/html; charset=utf-8"
-        : "text/plain; charset=utf-8",
+    "Cache-Control": kind === "missing" ? "no-store" : cached,
+    "Content-Type": types[kind],
     "X-Content-Type-Options": "nosniff",
   };
 }
@@ -138,11 +166,58 @@ export function servePublicPage(
   spec: SiteSpec,
   siteId: string,
   slug: string,
-  options: { sectionCss: readonly string[] },
+  options: { sectionCss: readonly string[]; siteUrl?: string | null },
 ): string | null {
   if (!servedSlugs(spec).has(slug)) return null;
   return renderPageHtml(spec, slug, {
     sectionCss: options.sectionCss,
     basePath: `${PUBLIC_SITE_BASE}/${siteId}`,
+    ...(options.siteUrl ? { siteUrl: options.siteUrl } : {}),
   });
+}
+
+/**
+ * `sitemap.xml` or `robots.txt` of the served site (P11.4), or `null` for a
+ * sitemap when the site has no address (a sitemap needs absolute addresses).
+ * The sitemap lists the pages that are served and not marked `noindex`.
+ * Crawlers read `robots.txt` only at the root of a host, so it matters once a
+ * custom domain serves the site (P11.3); on the path address the pages'
+ * `noindex` and canonical tags do the work.
+ */
+export function servePublicSeo(
+  spec: SiteSpec,
+  file: "sitemap.xml" | "robots.txt",
+  siteUrl: string | null,
+): string | null {
+  if (file === "robots.txt") return robotsTxt(siteUrl);
+  if (!siteUrl) return null;
+  const urls = [...servedSlugs(spec)]
+    .filter((slug) => !planPage(spec, slug).head.noIndex)
+    .sort()
+    .map((slug) => (slug === "" ? siteUrl : `${siteUrl}/${slug}`));
+  return sitemapXml(urls);
+}
+
+/**
+ * The redirect the site's spec asks for at this page address, or `null`.
+ * Same rules as the export (`redirectRules`); a path target stays under the
+ * site's own address, a full address is kept. Checked before the pages, so an
+ * explicit rule wins.
+ */
+export function publicRedirect(
+  spec: SiteSpec,
+  siteId: string,
+  slug: string,
+): { status: typeof REDIRECT_STATUS; location: string } | null {
+  const wanted = `/${slug}`;
+  const bare = (path: string) =>
+    path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+  for (const rule of redirectRules(spec)) {
+    if (bare(rule.from) !== wanted) continue;
+    const location = /^https?:\/\//i.test(rule.to)
+      ? rule.to
+      : `${PUBLIC_SITE_BASE}/${siteId}${rule.to === "/" ? "" : rule.to}`;
+    return { status: REDIRECT_STATUS, location };
+  }
+  return null;
 }

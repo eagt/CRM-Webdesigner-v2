@@ -382,6 +382,7 @@ export function PageDocument({
           <meta name="description" content={head.description} />
         ) : null}
         {head.noIndex ? <meta name="robots" content="noindex" /> : null}
+        {head.canonical ? <link rel="canonical" href={head.canonical} /> : null}
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content={head.siteName} />
         <meta property="og:title" content={head.title} />
