@@ -989,6 +989,8 @@ export const UI = {
       unreadable: "This image could not be read. Try another file.",
       storageFull:
         "The free storage is full. Remove files or use a video link.",
+      content:
+        "This file is not what its type says, so it was removed. Try another file.",
       failed: "The upload did not work. Try again.",
       signedOut: "You are not signed in, so nothing can be uploaded.",
       invalid: "The upload was refused.",

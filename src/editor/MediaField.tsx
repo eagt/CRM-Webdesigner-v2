@@ -335,6 +335,8 @@ export function failureText(reason: MediaFailure, limitBytes?: number): string {
       return T.errors.signedOut;
     case "invalid":
       return T.errors.invalid;
+    case "content":
+      return T.errors.content;
     default:
       return T.errors.failed;
   }

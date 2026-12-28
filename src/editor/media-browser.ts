@@ -59,6 +59,7 @@ export interface BrowserHostOptions {
   prepare: (
     request: PrepareRequest,
   ) => Promise<PrepareOutcome | { ok: false; reason: "signed-out" }>;
+  verify?: MediaHost["verify"];
 }
 
 /** The real host: the server's `prepare`, then a PUT from the browser. */

@@ -357,3 +357,82 @@ describe("video addresses", () => {
     ).toMatchObject({ ok: false, reason: "signed-out" });
   });
 });
+
+// X.3i: after the files are sent, the server reads them back.
+describe("verifying what was sent", () => {
+  it("asks the server about every path that was sent, once, after the last send", async () => {
+    const order: string[] = [];
+    const verify = vi.fn(async (paths: string[]) => {
+      order.push(`verify ${paths.join(",")}`);
+      return { ok: true as const };
+    });
+    const { fake } = host({
+      verify,
+      send: vi.fn(async () => {
+        order.push("send");
+        return { ok: true };
+      }),
+    });
+    const result = await uploadImage(
+      fake,
+      { file: file("Shop.jpg", "image/jpeg"), alt: "Shop" },
+      "image-1",
+    );
+    expect(result.ok).toBe(true);
+    expect(verify).toHaveBeenCalledTimes(1);
+    expect(order.at(-1)).toBe("verify org/x/0,org/x/1,org/x/2,org/x/3");
+    expect(order.filter((o) => o === "send")).toHaveLength(4);
+  });
+
+  it.each(["content", "too-large", "failed"] as const)(
+    "fails with %s when the server says the stored file is not right",
+    async (reason) => {
+      const { fake } = host({
+        verify: vi.fn(async () => ({ ok: false as const, reason })),
+      });
+      expect(
+        await uploadImage(
+          fake,
+          { file: file("a.jpg", "image/jpeg"), alt: "a" },
+          "image-1",
+        ),
+      ).toMatchObject({ ok: false, reason });
+      expect(
+        await uploadVideo(
+          fake,
+          { file: file("a.mp4", "video/mp4"), title: "Clip" },
+          "v1",
+        ),
+      ).toMatchObject({ ok: false, reason });
+    },
+  );
+
+  it("fails when the check itself throws", async () => {
+    const { fake } = host({
+      verify: vi.fn(async () => {
+        throw new Error("network");
+      }),
+    });
+    expect(
+      await uploadImage(
+        fake,
+        { file: file("a.jpg", "image/jpeg"), alt: "a" },
+        "image-1",
+      ),
+    ).toMatchObject({ ok: false, reason: "failed" });
+  });
+
+  it("works with a host that has no check (the questionnaire's logo form)", async () => {
+    const { fake } = host();
+    expect(fake.verify).toBeUndefined();
+    expect(
+      (
+        await uploadImage(
+          fake,
+          { file: file("a.jpg", "image/jpeg"), alt: "a" },
+          "image-1",
+        )
+      ).ok,
+    ).toBe(true);
+  });
+});

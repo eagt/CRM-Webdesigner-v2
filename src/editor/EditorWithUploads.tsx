@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { prepareMediaUploadAction } from "@/crm/media/actions";
+import {
+  prepareMediaUploadAction,
+  verifyMediaUploadsAction,
+} from "@/crm/media/actions";
 import { publishSiteAction, unpublishSiteAction } from "@/crm/publish-action";
 import { publishReviewAction } from "@/crm/publish-review-action";
 import { latestVersionAction } from "@/crm/latest-version-action";
@@ -71,6 +74,8 @@ export function EditorWithUploads({
         usedBytes,
         prepare: (request) =>
           prepareMediaUploadAction(siteId ? { siteId } : null, request),
+        verify: (paths) =>
+          verifyMediaUploadsAction(siteId ? { siteId } : null, { paths }),
       }),
     [maxUploadBytes, usedBytes, siteId],
   );

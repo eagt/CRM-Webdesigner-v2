@@ -209,8 +209,11 @@ What the owner must know:
 
 **X.3h auth and RLS sweep (2026-12-29):** branch `x.3h-auth-rls-sweep` from `main` (e0d81f1f), in the worktree `CRM-Webdesiner-x3h` (the main folder is on `ui0-spike`, the ui1 folder holds `main`). Tests first: the new integration file failed on 2 cells (`latestVersionFor` answered a team member not on the company), then the check was added. No migration. The matrix is `docs/security-matrix.md`. The integration run reset the local database.
 
+**X.3i upload review (2026-12-30):** branch `x.3i-upload-review` from `main` (2e5b50b5), in the worktree `CRM-Webdesiner-x3i`. Inventory and results are in `docs/security-matrix.md` ("Uploads"). Tests first (all failed for the right reason: the module was missing, and four policy cells let a bad name through). Migration `20261230120000_media_name_extension.sql`; new `media/sniff.ts`, `media/verify.ts` and `verifyMediaUploadsAction`; the editor's host calls it after sending. The integration run reset the local database.
+
 ## Waiting for the owner
 
 - **P11.2:** `PUBLIC_SITES_ENABLED` is off everywhere. Set it to `true` on Vercel only after **X.3** (security review) and when a site should be public. Until then every `/live/...` address answers 404.
+- **X.3 is done (all of X.3a to X.3i).** Before any site is opened to the public the owner decides: (1) turn on `PUBLIC_SITES_ENABLED=true` on Vercel when a site should be public (it stays off until then); (2) whether to accept the three residuals listed under "Uploads" in `docs/security-matrix.md` (a signed-in team member writing straight to storage, the font reference not tied to a company, the questionnaire logo form without the read-back); (3) the privacy statement for Google Fonts on served pages (P2.7), and rate limits on `/live` (not in X.3's sub-tasks; add a task if wanted).
 - **P11.4:** `APP_URL` must be set on Vercel (it is, for emails) for the canonical tag and the sitemap of a published site.
 

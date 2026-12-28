@@ -74,7 +74,7 @@ const uploadTargetSchema = z.union([
 export type UploadTarget = z.infer<typeof uploadTargetSchema>;
 
 /** The company the files go under, or `null` when the person may not upload for `target`. */
-async function uploadCompany(
+export async function uploadCompany(
   actor: GenerationActor,
   target: unknown,
 ): Promise<string | null> {

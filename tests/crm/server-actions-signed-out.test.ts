@@ -70,7 +70,10 @@ import {
   generateSiteAction,
 } from "@/crm/generation/actions";
 import { latestVersionAction } from "@/crm/latest-version-action";
-import { prepareMediaUploadAction } from "@/crm/media/actions";
+import {
+  prepareMediaUploadAction,
+  verifyMediaUploadsAction,
+} from "@/crm/media/actions";
 import { companyAction } from "@/crm/portal/company-actions";
 import { publishReviewAction } from "@/crm/publish-review-action";
 import { publishSiteAction, unpublishSiteAction } from "@/crm/publish-action";
@@ -203,6 +206,10 @@ const ACTIONS: Record<
   },
   prepareMediaUploadAction: {
     run: () => prepareMediaUploadAction({ siteId: SITE }, { files: [] }),
+    refused: (o) => (o as { ok: boolean }).ok === false,
+  },
+  verifyMediaUploadsAction: {
+    run: () => verifyMediaUploadsAction({ siteId: SITE }, { paths: [] }),
     refused: (o) => (o as { ok: boolean }).ok === false,
   },
   companyAction: {
