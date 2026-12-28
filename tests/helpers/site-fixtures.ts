@@ -163,6 +163,17 @@ export class SiteFixtures {
         await db.query(
           "alter table public.review_comments enable trigger review_comments_resolve_only",
         );
+        // Text edits (P11.5): same door.
+        await db.query(
+          "alter table public.text_edits disable trigger text_edits_decide_only",
+        );
+        await db.query(
+          "delete from public.text_edits where company_id = any($1::uuid[]) or organisation_id = any($2::uuid[])",
+          [this.companies, this.orgs],
+        );
+        await db.query(
+          "alter table public.text_edits enable trigger text_edits_decide_only",
+        );
         // Review steps (P6.4): same door.
         await db.query(
           "alter table public.review_events disable trigger review_events_immutable_row",

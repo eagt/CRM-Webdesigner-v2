@@ -184,6 +184,16 @@ export async function removeTestOrganisation(stack: LocalStack) {
         "alter table public.export_events enable trigger export_events_immutable_row",
       );
       await db.query(
+        "alter table public.text_edits disable trigger text_edits_decide_only",
+      );
+      await db.query(
+        "delete from public.text_edits where organisation_id = $1",
+        [E2E_ORGANISATION_ID],
+      );
+      await db.query(
+        "alter table public.text_edits enable trigger text_edits_decide_only",
+      );
+      await db.query(
         "alter table public.company_notes disable trigger company_notes_immutable_row",
       );
       await db.query(

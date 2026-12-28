@@ -18,6 +18,7 @@ import { listCommentThreads } from "@/crm/review/comments";
 import { listFeed } from "@/crm/review/feed";
 import { listNotes } from "@/crm/review/notes";
 import { getReviewStatus } from "@/crm/review/review-state";
+import { textEditsOpen } from "@/crm/text-edits/view";
 import { resolveViewer } from "@/crm/portal/viewer";
 import { readSectionCss } from "@/renderer/section-css";
 
@@ -81,6 +82,7 @@ async function Body({
       : null;
   const notes = outcome.ok ? await listNotes(viewer, { companyId }) : null;
   const feed = outcome.ok ? await listFeed(viewer, { companyId }) : null;
+  const textEdits = outcome.ok ? await textEditsOpen(viewer, companyId) : false;
   return (
     <>
       {outcome.ok ? null : (
@@ -88,6 +90,7 @@ async function Body({
       )}
       <CompanyScreen
         role={viewer.role}
+        textEdits={textEdits}
         reviewState={
           reviewStatus?.ok
             ? {

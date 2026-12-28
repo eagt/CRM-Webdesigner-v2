@@ -31,6 +31,8 @@ export interface CompanyScreenProps {
   sectionCss: readonly string[];
   /** Whether the viewer can open the questionnaire (a company with no site yet). */
   questionnaireHref?: string;
+  /** Show the link to the text-edit screen (P11.5). */
+  textEdits?: boolean;
   /**
    * Who is looking. The team and the administrator get the company's and the
    * site's buttons (P3.15, X.25); a client, the default, gets none of them.
@@ -87,6 +89,7 @@ export function CompanyScreen({
   page,
   sectionCss,
   questionnaireHref,
+  textEdits = false,
   role = "client",
   review,
   reviewState,
@@ -116,7 +119,7 @@ export function CompanyScreen({
   if (!site) {
     return (
       <>
-        <CompanyHeader company={company} role={role} />
+        <CompanyHeader company={company} role={role} textEdits={textEdits} />
         <SiteTabs companyId={company.id} sites={sites} role={role} />
         <p className="text-muted-foreground">{PORTAL.noSite}</p>
         {questionnaireHref ? (
@@ -148,7 +151,12 @@ export function CompanyScreen({
   const siteNumber = sites.findIndex((s) => s.id === site.id) + 1;
   return (
     <>
-      <CompanyHeader company={company} siteId={site.id} role={role} />
+      <CompanyHeader
+        company={company}
+        siteId={site.id}
+        role={role}
+        textEdits={textEdits}
+      />
       <SiteTabs
         companyId={company.id}
         sites={sites}

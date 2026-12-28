@@ -11,13 +11,14 @@ Who may do what, and which test proves it. People: **A** administrator, **T** te
 | organisations | own organisation's people | none (server only) | nobody | rls-policies |
 | memberships | own row; A the organisation's | none (server only) | nobody | rls-policies, access-model |
 | organisation_settings | A | none (server only) | nobody | rls-policies, organisation-settings |
-| companies | A all; T and C their companies | A inserts; name only | nobody (archive is server only) | rls-policies, company-lifecycle |
+| companies | A all; T and C their companies | A inserts; name only (`client_text_edits` is server only) | nobody (archive is server only) | rls-policies, company-lifecycle |
 | company_assignments | own rows; A all | A | A | rls-policies, access-model |
 | capability_grants | own rows; A all | A (never delete to a client) | A | rls-policies, client-no-delete |
 | section_grants | own rows; A all | A | A | rls-policies, access-model |
 | sites | by company | none (server only) | nobody | rls-policies, site-repository |
 | site_domains | by company (same rule as the site) | none (server only) | nobody (the server removes one, after rights) | domains, auth-rls-sweep |
 | site_versions | by company | none (server only, trigger on clients) | nobody | rls-policies, client-no-delete, permissions-table |
+| text_edits | by company | none (server only; a client of an opted-in company, trigger checks the opt-in) | nobody (append only; a decision once) | text-edits, auth-rls-sweep |
 | company_notes | by company | by company, as oneself | nobody (append only) | company-notes |
 | review_comments | by company | by company, as oneself; resolve columns only | nobody | review-comments |
 | review_events | by company | by company, as oneself, trigger checks the walk | nobody | review-states |
@@ -36,6 +37,8 @@ A server action is found by its id, so hiding a page protects nothing. `tests/cr
 | invite | A | `createInvite` | auth |
 | submitClientAnswers | A, T, C on the company | `submitClientAnswers` | client-questionnaire, permissions-table |
 | readAnswers, saveAnswers | A, T on the company, C by diff check | `edit-answers.ts` | edit-answers-permissions |
+| submitTextEdit | C on the company, only when it has opted in; never A or T (they edit directly) | `text-edits.ts`, trigger `text_edits_check_insert` | text-edits |
+| setClientTextEdits | A of the organisation | `text-edits.ts` | text-edits |
 | saveVersion, restoreVersion | by capability; C never removes | `save-permission.ts` | save-permissions, permissions-table |
 | listHistory, compareVersion | A, T and C on the company | `version-history.ts` | version-history, permissions-table |
 | latestVersion | A, T and C on the company (T-, C-, O: not found) | `latest-version.ts`; **fixed in X.3h** | auth-rls-sweep |

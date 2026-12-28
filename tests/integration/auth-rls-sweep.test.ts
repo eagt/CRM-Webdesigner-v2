@@ -73,6 +73,7 @@ const TABLES: Record<string, { org: string; adminMayDelete: boolean }> = {
   section_grants: { org: "organisation_id", adminMayDelete: true },
   site_domains: { org: "organisation_id", adminMayDelete: false },
   site_versions: { org: "organisation_id", adminMayDelete: false },
+  text_edits: { org: "organisation_id", adminMayDelete: false },
   sites: { org: "organisation_id", adminMayDelete: false },
 };
 
@@ -145,6 +146,15 @@ beforeAll(async () => {
       `insert into public.company_notes (organisation_id, company_id, author_id, body)
        values ($1, $2, $3, 'a note')`,
       [orgA, companyA1, ids.admin],
+    );
+    await pg.query(
+      "update public.companies set client_text_edits = true where id = $1",
+      [companyA1],
+    );
+    await pg.query(
+      `insert into public.text_edits (organisation_id, company_id, site_id, base_version, section_id, path, before_text, after_text, author_id)
+       values ($1, $2, $3, 1, 'hero', 'heading', 'old', 'new', $4)`,
+      [orgA, companyA1, siteA1, ids.client],
     );
     await pg.query(
       `insert into public.site_domains (organisation_id, site_id, host, verification_token)

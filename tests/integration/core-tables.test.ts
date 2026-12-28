@@ -122,6 +122,7 @@ describe("table shape", () => {
   it("companies", async () => {
     expect(await columns("companies")).toEqual({
       archived_at: "timestamp with time zone",
+      client_text_edits: "boolean not null",
       created_at: "timestamp with time zone not null",
       id: "uuid not null",
       name: "text not null",
@@ -197,8 +198,10 @@ describe("table shape", () => {
     // which the erasure functions need) and who changed it (clears when the
     // person is erased); and site_domains (P11.3): the organisation and the
     // site, the second of which cascades (the erasure functions delete sites,
-    // and a site's domain claims go with it; they are not history).
-    expect(rows).toHaveLength(50);
+    // and a site's domain claims go with it; they are not history); and
+    // text_edits (P11.5): company, site, version, author membership, decider
+    // membership, author, decider.
+    expect(rows).toHaveLength(57);
     expect(
       rows
         .filter((r) => r.confdeltype !== "r")
