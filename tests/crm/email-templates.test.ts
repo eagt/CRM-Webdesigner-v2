@@ -25,7 +25,35 @@ const kinds: NotificationKind[] = [
   "comment_added",
   "review_approved",
   "changes_requested",
+  "text_edit_rejected",
 ];
+
+describe("renderNotification: a rejected text change (P11.6)", () => {
+  const rejected: NotificationContext = {
+    ...base,
+    kind: "text_edit_rejected",
+    excerpt: "Please keep <b>our</b> tagline.",
+  };
+
+  it("says the change was not approved, names the site and quotes the note, escaped", () => {
+    const out = renderNotification(rejected);
+    expect(out.subject).toBe(
+      "Text change not approved: Bakery site, Site 1 (Acme Studio)",
+    );
+    expect(out.text).toContain(
+      "Acme Studio could not approve your change to the words of Site 1 of Bakery site.",
+    );
+    expect(out.text).toContain("> Please keep <b>our</b> tagline.");
+    expect(out.html).toContain("Please keep &lt;b&gt;our&lt;/b&gt; tagline.");
+    expect(out.html).not.toContain("<b>our</b>");
+  });
+
+  it("does not mention a version", () => {
+    const out = renderNotification(rejected);
+    expect(out.subject).not.toMatch(/Version/);
+    expect(out.text).not.toMatch(/Version 4/);
+  });
+});
 
 describe("renderNotification: who, which site, which version", () => {
   it("a review request names the agency, the site and the version", () => {

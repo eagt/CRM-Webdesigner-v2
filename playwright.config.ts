@@ -32,6 +32,7 @@ const ORG_SPECS = [
   /company-lifecycle\.spec\.ts$/, // company create, rename, delete, restore
   /security-headers\.spec\.ts$/, // X.3d
   /public-site\.spec\.ts$/, // P11.2
+  /text-edits\.spec\.ts$/, // P11.5, P11.6
 ];
 
 export default defineConfig({
@@ -137,6 +138,13 @@ export default defineConfig({
       testDir: "./e2e",
       testMatch: ORG_SPECS[11],
       dependencies: ["e2e-headers"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "e2e-text-edits",
+      testDir: "./e2e",
+      testMatch: ORG_SPECS[12],
+      dependencies: ["e2e-public-site"],
       use: { ...devices["Desktop Chrome"] },
     },
     // Screenshot tests, one project per width: `pnpm test:screenshots`.

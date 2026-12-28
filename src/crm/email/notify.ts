@@ -32,7 +32,10 @@ type Db = SupabaseClient<Database>;
 type Env = Record<string, string | undefined>;
 
 export type NotificationSource =
-  { type: "review_event"; id: string } | { type: "comment"; id: string };
+  | { type: "review_event"; id: string }
+  | { type: "comment"; id: string }
+  /** A text change the team rejected (P11.6): the client who sent it is told. */
+  | { type: "text_edit"; id: string };
 
 export type NotifyOutcome =
   | {
@@ -57,6 +60,8 @@ interface Loaded {
   version: number;
   actorId: string;
   excerpt: string | null;
+  /** Tell this person only, instead of everyone on the other side. */
+  onlyRecipientId?: string;
 }
 
 async function load(
@@ -86,6 +91,27 @@ async function load(
       version: data.version,
       actorId: data.actor_id,
       excerpt: data.note,
+    };
+  }
+  if (source.type === "text_edit") {
+    const { data } = await db
+      .from("text_edits")
+      .select(
+        "status, organisation_id, company_id, site_id, base_version, decided_by, decision_note, author_id",
+      )
+      .eq("id", source.id)
+      .maybeSingle();
+    // Only a rejection is mailed; an approval shows on the screen.
+    if (!data || data.status !== "rejected" || !data.decided_by) return null;
+    return {
+      kind: "text_edit_rejected",
+      organisationId: data.organisation_id,
+      companyId: data.company_id,
+      siteId: data.site_id,
+      version: data.base_version,
+      actorId: data.decided_by,
+      excerpt: data.decision_note,
+      onlyRecipientId: data.author_id,
     };
   }
   const { data } = await db
@@ -188,7 +214,11 @@ export async function notify(
     const recipients = people.filter(
       (p) =>
         p.userId !== loaded.actorId &&
-        (actorIsClient ? p.role !== "client" : p.role === "client"),
+        (loaded.onlyRecipientId
+          ? p.userId === loaded.onlyRecipientId
+          : actorIsClient
+            ? p.role !== "client"
+            : p.role === "client"),
     );
     if (recipients.length === 0) {
       return { status: "skipped", reason: "no_recipients" };

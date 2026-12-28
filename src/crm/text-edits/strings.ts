@@ -1,4 +1,5 @@
 /** Every word the text-edit screen shows (P11.5), in one place. Button labels are Title Case. */
+import type { DecideFailure } from "./decide";
 import type { TextEditFailure, TextEditStatus } from "./text-edits";
 
 export const TEXT_EDITS = {
@@ -11,7 +12,7 @@ export const TEXT_EDITS = {
   intro:
     "Change the words of your site here. A team member checks each change before it goes live.",
   teamIntro:
-    "Changes a client has sent for the site. Nothing changes on the site until a change is approved.",
+    "Changes a client has sent for the site. Nothing changes on the site until you approve a change. Approving saves a new version.",
   noTexts: "There is no text on the site that you can change yet.",
   off: "Text edits are not turned on for this company. Ask the agency if you would like to change the words yourself.",
   buttons: {
@@ -42,6 +43,43 @@ export const TEXT_EDITS = {
     now: "Change",
     status: "Status",
     sent: "Sent",
+    note: "Note",
+  },
+  /** The team's queue of pending changes (P11.6). */
+  queue: {
+    heading: "Waiting for Approval",
+    empty: "No changes are waiting for approval.",
+    decidedHeading: "Decided Changes",
+    wasLabel: "The client read",
+    liveLabel: "On the site now",
+    newLabel: "The client's new words",
+    sentBy: (when: string) => `Sent ${when}`,
+    staleNotice:
+      "The site has changed since the client read this text. Compare the words, then decide.",
+    goneNotice:
+      "This text can no longer be changed here, because the site has changed. You can reject it with a note.",
+    noteLabel: "Note to the client",
+    noteHelp: "The client reads this note on the screen and in an email.",
+    buttons: {
+      approve: "Approve",
+      reject: "Reject",
+      sendRejection: "Send Rejection",
+      cancel: "Cancel",
+      working: "Working…",
+    },
+    failure: {
+      invalid: "That decision could not be read. Reload the page.",
+      not_found: "This change is not available to you. Reload the page.",
+      not_allowed:
+        "You cannot approve this change. Ask an administrator, or check which sections you may edit.",
+      not_pending: "Someone has already decided this change. Reload the page.",
+      not_editable:
+        "This text can no longer be changed here. Reload the page, or reject the change.",
+      note_required: "Write a note for the client before you reject.",
+      conflict:
+        "The site was saved by someone else while you decided. Reload the page and try again.",
+      failed: "Something went wrong. Try again in a moment.",
+    } satisfies Record<DecideFailure, string>,
   },
   failure: {
     invalid: "That change could not be read. Check it and try again.",

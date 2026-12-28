@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { createSite } from "../src/crm/site-repository";
 import type { Database } from "../src/types/database.types";
@@ -21,6 +21,9 @@ import { signInOnce } from "./support/sign-in";
  * change waits as a pending change; nothing changes on the site; the
  * administrator reads it. Before the switch the client has no link and the
  * screen says it is off.
+ *
+ * P11.6: the administrator approves the change, and a new version holds the
+ * words; a second change is rejected with a note, and the client reads it.
  */
 
 const SERVER = "http://localhost:3100";
@@ -33,6 +36,33 @@ const TEXT_URL = `/companies/${E2E_COMPANY_ID}/text`;
 test.describe.configure({ mode: "serial" });
 
 let stack: LocalStack;
+let service: SupabaseClient<Database>;
+let siteId: string;
+
+/** The newest version of the site: its number and the hero's words. */
+async function newest(): Promise<{
+  version: number;
+  heading: string;
+  subheading: string;
+}> {
+  const row = await service
+    .from("site_versions")
+    .select("version, spec")
+    .eq("site_id", siteId)
+    .order("version", { ascending: false })
+    .limit(1)
+    .single();
+  if (row.error) throw row.error;
+  const spec = row.data.spec as {
+    pages: { sections: { content: Record<string, string> }[] }[];
+  };
+  const hero = spec.pages[0]!.sections[0]!.content;
+  return {
+    version: row.data.version,
+    heading: hero.heading!,
+    subheading: hero.subheading!,
+  };
+}
 
 test.beforeAll(async ({ browser }) => {
   stack = requireLocalStack();
@@ -40,7 +70,7 @@ test.beforeAll(async ({ browser }) => {
     baseUrl: "http://127.0.0.1:9/v1",
     model: "unused",
   });
-  const service = createClient<Database>(stack.apiUrl, stack.secretKey, {
+  service = createClient<Database>(stack.apiUrl, stack.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const spec: unknown = JSON.parse(
@@ -49,13 +79,14 @@ test.beforeAll(async ({ browser }) => {
       "utf8",
     ).replaceAll("https://assets.studio-north.example/", "/media/"),
   );
-  await createSite(service, {
+  const created = await createSite(service, {
     organisationId: E2E_ORGANISATION_ID,
     companyId: E2E_COMPANY_ID,
     authorId: E2E_AUTHOR_ID,
     spec,
     changeSummary: "First draft",
   });
+  siteId = created.id;
   const made = await service.auth.admin.createUser({
     email: CLIENT_EMAIL,
     password: CLIENT_PASSWORD,
@@ -182,18 +213,90 @@ test.describe("the client", () => {
   });
 });
 
-test.describe("the administrator reads the change", () => {
+test.describe("the administrator decides", () => {
   test.use({ storageState: ADMIN_STATE });
 
-  test("it waits, and the site still has the old words", async ({ page }) => {
+  test("reads the change in the queue, and the site still has the old words", async ({
+    page,
+  }) => {
     await page.goto(TEXT_URL);
-    const table = page.getByRole("table");
-    await expect(table.getByText("Home › Heading")).toBeVisible();
-    await expect(table.getByText("Design that gets remembered")).toBeVisible();
-    await expect(table.getByText("Design that people remember")).toBeVisible();
-    await expect(table.getByText("Waiting")).toBeVisible();
+    const item = page.getByRole("article", { name: "Home › Heading" });
+    await expect(item.getByText("Design that gets remembered")).toBeVisible();
+    await expect(item.getByText("Design that people remember")).toBeVisible();
     await expect(page.getByRole("button", { name: "Send Edit" })).toHaveCount(
       0,
     );
+    expect(await axeViolations(page), "axe, queue").toEqual([]);
+    const live = await newest();
+    expect(live.version).toBe(1);
+    expect(live.heading).toBe("Design that gets remembered");
+  });
+
+  test("approves it: a new version holds the words", async ({ page }) => {
+    await page.goto(TEXT_URL);
+    const item = page.getByRole("article", { name: "Home › Heading" });
+    await item.getByRole("button", { name: "Approve" }).click();
+    await expect(
+      page.getByText("No changes are waiting for approval."),
+    ).toBeVisible();
+    const table = page.getByRole("table");
+    await expect(table.getByText("Approved")).toBeVisible();
+    const live = await newest();
+    expect(live.version).toBe(2);
+    expect(live.heading).toBe("Design that people remember");
+    expect(await axeViolations(page), "axe, after approving").toEqual([]);
+  });
+});
+
+test.describe("a second change", () => {
+  test("the client sends it", async ({ browser }) => {
+    const context = await browser.newContext({ storageState: CLIENT_STATE });
+    const page = await context.newPage();
+    await page.goto(`${SERVER}${TEXT_URL}`);
+    const row = page.locator("[data-text-edit]", {
+      has: page.getByRole("textbox", { name: "Subheading" }),
+    });
+    const box = row.getByRole("textbox", { name: "Subheading" });
+    await box.fill("Words the team will not take");
+    await row.getByRole("button", { name: "Send Edit" }).click();
+    await expect(
+      page.getByText("Sent. A team member will check it before it goes live."),
+    ).toBeVisible();
+    await context.close();
+  });
+
+  test("the administrator rejects it with a note, and the site does not change", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ storageState: ADMIN_STATE });
+    const page = await context.newPage();
+    await page.goto(`${SERVER}${TEXT_URL}`);
+    const item = page.getByRole("article", { name: "Home › Subheading" });
+    await item.getByRole("button", { name: "Reject" }).click();
+    await expect(
+      item.getByRole("button", { name: "Send Rejection" }),
+    ).toBeDisabled();
+    await item
+      .getByRole("textbox", { name: "Note to the client" })
+      .fill("Please keep our subheading.");
+    expect(await axeViolations(page), "axe, rejecting").toEqual([]);
+    await item.getByRole("button", { name: "Send Rejection" }).click();
+    await expect(
+      page.getByText("No changes are waiting for approval."),
+    ).toBeVisible();
+    expect((await newest()).version).toBe(2);
+    await context.close();
+  });
+
+  test("the client reads the note", async ({ browser }) => {
+    const context = await browser.newContext({ storageState: CLIENT_STATE });
+    const page = await context.newPage();
+    await page.goto(`${SERVER}${TEXT_URL}`);
+    const table = page.getByRole("table");
+    await expect(table.getByText("Not approved")).toBeVisible();
+    await expect(table.getByText("Please keep our subheading.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
+    expect(await axeViolations(page), "axe, client sees the note").toEqual([]);
+    await context.close();
   });
 });

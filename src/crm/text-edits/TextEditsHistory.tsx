@@ -23,7 +23,7 @@ function when(iso: string): string {
   return Number.isNaN(date.getTime()) ? "" : `${dateFormat.format(date)} UTC`;
 }
 
-/** The changes a client has sent and where each stands (P11.5). Deciding them is P11.6. */
+/** The changes a client has sent and where each stands (P11.5), with the team's note on a rejection (P11.6). */
 export function TextEditsHistory({
   edits,
 }: {
@@ -44,6 +44,7 @@ export function TextEditsHistory({
           <TableHead>{TEXT_EDITS.columns.now}</TableHead>
           <TableHead>{TEXT_EDITS.columns.status}</TableHead>
           <TableHead>{TEXT_EDITS.columns.sent}</TableHead>
+          <TableHead>{TEXT_EDITS.columns.note}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -54,6 +55,7 @@ export function TextEditsHistory({
             <TableCell className={WRAP}>{edit.after}</TableCell>
             <TableCell>{TEXT_EDITS.status[edit.status]}</TableCell>
             <TableCell>{when(edit.createdAt)}</TableCell>
+            <TableCell className={WRAP}>{edit.decisionNote ?? ""}</TableCell>
           </TableRow>
         ))}
       </TableBody>

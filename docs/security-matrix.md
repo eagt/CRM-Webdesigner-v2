@@ -39,6 +39,7 @@ A server action is found by its id, so hiding a page protects nothing. `tests/cr
 | readAnswers, saveAnswers | A, T on the company, C by diff check | `edit-answers.ts` | edit-answers-permissions |
 | submitTextEdit | C on the company, only when it has opted in; never A or T (they edit directly) | `text-edits.ts`, trigger `text_edits_check_insert` | text-edits |
 | setClientTextEdits | A of the organisation | `text-edits.ts` | text-edits |
+| decideTextEdit | A, and T on the company; never C (C: not allowed; others: not found); a team member's section limit still applies | `decide.ts`, `save-version.ts`, trigger `text_edits_decide_only` | text-edit-decisions |
 | saveVersion, restoreVersion | by capability; C never removes | `save-permission.ts` | save-permissions, permissions-table |
 | listHistory, compareVersion | A, T and C on the company | `version-history.ts` | version-history, permissions-table |
 | latestVersion | A, T and C on the company (T-, C-, O: not found) | `latest-version.ts`; **fixed in X.3h** | auth-rls-sweep |
