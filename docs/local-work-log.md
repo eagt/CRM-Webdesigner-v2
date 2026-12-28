@@ -205,7 +205,10 @@ What the owner must know:
 
 **P11.2 serving published sites (2026-12-29):** branch `p11.2-serve-published-sites` from `main` (904a8640), folder `CRM-Webdesiner-ui1`. Tests first (unit `tests/crm/public-site.test.ts` failed on the missing module; integration `tests/integration/public-site.test.ts`; e2e `e2e/public-site.spec.ts`). Migration `20261229120000_published_site_read.sql` applied locally with `supabase migration up` (no reset), types regenerated. The owner agreed to the integration run, which reset the local database; `pnpm db:dev-setup` restored it. Decisions are under the task in `docs/tasks.md`.
 
+**P11.4 SEO output (2026-12-29):** branch `p11.4-seo-output` from `main` (ad38ecd2), in a separate worktree (`CRM-Webdesiner-p11.4`) because the main folder was on `ui0-spike` with uncommitted work. Tests first (`tests/renderer/seo.test.ts`, additions to `head.test.ts` and `public-site.test.ts`; failing for the right reason), then `src/renderer/seo.ts`, `head.ts`, `SitePage.tsx`, `public-site.ts` and the live route. Decisions are under the task in `docs/tasks.md`.
+
 ## Waiting for the owner
 
 - **P11.2:** `PUBLIC_SITES_ENABLED` is off everywhere. Set it to `true` on Vercel only after **X.3** (security review) and when a site should be public. Until then every `/live/...` address answers 404.
+- **P11.4:** `APP_URL` must be set on Vercel (it is, for emails) for the canonical tag and the sitemap of a published site.
 

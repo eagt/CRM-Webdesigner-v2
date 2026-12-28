@@ -113,6 +113,33 @@ test("a published site opens for a visitor with no sign-in, as its live version"
   ).toBe(404);
 });
 
+test("a published site has its canonical address, sitemap, robots.txt and redirects (P11.4)", async ({
+  request,
+}) => {
+  const base = `${ON}/live/${siteId}`;
+  const home = await (await request.get(`${base}/`)).text();
+  expect(home).toContain(`<link rel="canonical" href="${base}"/>`);
+
+  const sitemap = await request.get(`${base}/sitemap.xml`);
+  expect(sitemap.status()).toBe(200);
+  expect(sitemap.headers()["content-type"]).toContain("application/xml");
+  const xml = await sitemap.text();
+  expect(xml).toContain(`<loc>${base}</loc>`);
+  expect(xml).toContain(`<loc>${base}/services</loc>`);
+
+  const robots = await request.get(`${base}/robots.txt`);
+  expect(robots.status()).toBe(200);
+  expect(robots.headers()["content-type"]).toContain("text/plain");
+  expect(await robots.text()).toContain(`Sitemap: ${base}/sitemap.xml`);
+
+  // The fixture redirects /old-services to /services: a 301 under the site.
+  const moved = await request.get(`${base}/old-services`, {
+    maxRedirects: 0,
+  });
+  expect(moved.status()).toBe(301);
+  expect(moved.headers()["location"]).toBe(`/live/${siteId}/services`);
+});
+
 test("unpublishing stops serving at once", async ({ request }) => {
   expect((await unpublishSiteFor(actor, { siteId })).ok).toBe(true);
   const res = await request.get(`${ON}/live/${siteId}/`);

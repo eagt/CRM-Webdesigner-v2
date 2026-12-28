@@ -4,8 +4,11 @@ import {
   loadPublishedSite,
   lookupFromRequest,
   publicHeaders,
+  publicRedirect,
+  publicSiteUrl,
   publicSitesEnabled,
   servePublicPage,
+  servePublicSeo,
   slugFromSegments,
 } from "@/crm/public-site";
 import { readSectionCss } from "@/renderer/section-css";
@@ -53,12 +56,36 @@ export default async function handler(
     return;
   }
   if (!published) return missing();
+  const send = (kind: "page" | "sitemap" | "robots", body: string) => {
+    for (const [key, value] of Object.entries(publicHeaders(kind))) {
+      res.setHeader(key, value);
+    }
+    res.status(200).send(req.method === "HEAD" ? "" : body);
+  };
+
+  // The spec's redirects first (P11.4): an explicit rule wins.
+  const redirect = publicRedirect(published.spec, published.siteId, slug);
+  if (redirect) {
+    for (const [key, value] of Object.entries(publicHeaders("redirect"))) {
+      res.setHeader(key, value);
+    }
+    res.setHeader("Location", redirect.location);
+    res.status(redirect.status).send("");
+    return;
+  }
+
+  const siteUrl = publicSiteUrl(published.siteId);
   const html = servePublicPage(published.spec, published.siteId, slug, {
     sectionCss: readSectionCss(),
+    siteUrl,
   });
-  if (html === null) return missing();
-  for (const [key, value] of Object.entries(publicHeaders("page"))) {
-    res.setHeader(key, value);
+  if (html !== null) return send("page", html);
+
+  // Not a page: the search-engine files (a page of that name would win).
+  if (slug === "sitemap.xml" || slug === "robots.txt") {
+    const text = servePublicSeo(published.spec, slug, siteUrl);
+    if (text !== null)
+      return send(slug === "sitemap.xml" ? "sitemap" : "robots", text);
   }
-  res.status(200).send(req.method === "HEAD" ? "" : html);
+  return missing();
 }

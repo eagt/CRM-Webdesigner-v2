@@ -99,6 +99,47 @@ describe("pageHead", () => {
     );
   });
 
+  it("has a canonical address only when the site has a domain or is given an address (P11.4)", () => {
+    expect(pageHead(small, home).canonical).toBeNull();
+    const withDomain = editedSpec("valid-studio", (raw) => {
+      at(raw, "meta").domain = "acme-bakery.example";
+    });
+    const about = withDomain.pages.find((p) => p.slug !== "")!;
+    expect(pageHead(withDomain, withDomain.pages[0]).canonical).toBe(
+      "https://acme-bakery.example/",
+    );
+    expect(pageHead(withDomain, about).canonical).toBe(
+      `https://acme-bakery.example/${about.slug}/`,
+    );
+  });
+
+  it("builds the canonical address from siteUrl, without a trailing slash, and it wins over the domain", () => {
+    const withDomain = editedSpec("valid-studio", (raw) => {
+      at(raw, "meta").domain = "acme-bakery.example";
+    });
+    const about = withDomain.pages.find((p) => p.slug !== "")!;
+    const siteUrl = "https://app.example/live/abc";
+    expect(
+      pageHead(withDomain, withDomain.pages[0], { siteUrl }).canonical,
+    ).toBe(siteUrl);
+    expect(pageHead(withDomain, about, { siteUrl }).canonical).toBe(
+      `${siteUrl}/${about.slug}`,
+    );
+  });
+
+  it("writes a path og image under the origin of siteUrl", () => {
+    const spec = editedSpec("valid-small", (raw) => {
+      const hero = (raw.mediaLibrary as Record<string, unknown>[]).find(
+        (m) => m.id === "media_hero",
+      )!;
+      hero.url = "/media/hero.jpg";
+    });
+    expect(
+      pageHead(spec, spec.pages[0], { siteUrl: "https://app.example/live/abc" })
+        .ogImage?.url,
+    ).toBe("https://app.example/media/hero.jpg");
+  });
+
   it("has no favicon unless the site sets one", () => {
     expect(pageHead(small, home).favicon).toBeNull();
     const studio = fixtureSpec("valid-studio");
