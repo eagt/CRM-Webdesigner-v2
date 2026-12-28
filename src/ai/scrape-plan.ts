@@ -10,9 +10,7 @@ import type {
 } from "@/scrape";
 import type { ContactDetails } from "./apply";
 import {
-  faqAndCtaShapes,
-  plainText,
-  seoSchema,
+  scrapedText as plainText,
   TEXT_LIMITS,
   type ContentPlan,
   type GeneratedContent,
@@ -911,7 +909,13 @@ export function scrapedContentSchema(plan: ScrapePlan): ScrapedContentSchema {
   // declared (`ScrapedContent`) and the tests check that they agree.
   return z.strictObject({
     siteName: plainText(TEXT_LIMITS.heading),
-    ...(plan.writeSeo ? { seo: seoSchema } : {}),
+    ...(plan.writeSeo
+      ? {
+          seo: z.strictObject({
+            description: plainText(TEXT_LIMITS.seoDescription),
+          }),
+        }
+      : {}),
     ...wanted,
     ...(own.length > 0 ? { pages: z.strictObject(pages) } : {}),
   }) as unknown as ScrapedContentSchema;
@@ -963,7 +967,11 @@ function slotShapes(
       heading: plainText(TEXT_LIMITS.heading),
       intro: plainText(TEXT_LIMITS.intro),
     }),
-    cta: faqAndCtaShapes.cta,
+    cta: z.strictObject({
+      heading: plainText(TEXT_LIMITS.heading),
+      body: plainText(TEXT_LIMITS.intro),
+      buttonLabel: plainText(TEXT_LIMITS.buttonLabel),
+    }),
     faq: z.strictObject({
       heading: plainText(TEXT_LIMITS.heading),
       items: list(

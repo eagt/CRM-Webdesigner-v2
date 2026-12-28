@@ -194,6 +194,54 @@ export const plainText = (max: number) =>
 
 const text = plainText;
 
+/**
+ * What a page can try to smuggle into text that is shown on the new site
+ * (X.3g): addresses, Markdown links, email addresses, phone numbers, markup
+ * (also written as entities, or as a comment) and characters that hide or
+ * reorder text. Links, contact details and pictures are added by code, never
+ * by the model, so none of these belongs in written text.
+ */
+const SMUGGLED: Array<[RegExp, string]> = [
+  [
+    /(?:\b[a-z][a-z0-9+.-]*:\/\/|\b(?:www\.|mailto:|tel:|javascript:|data:|vbscript:|file:))/i,
+    "Write no links or addresses",
+  ],
+  [
+    /\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|uk|info|biz|xyz|app|dev|me|us|eu|ru|cn|top|site|online|shop|ly|gl|cc|tk)\b(?:\/|\b)/i,
+    "Write no web addresses",
+  ],
+  [/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\/\S/i, "Write no web addresses"],
+  [/\]\(/, "Write no Markdown links"],
+  [/[^\s@]+@[^\s@]+\.[a-z]{2,}/i, "Write no email addresses"],
+  [
+    /(?:\+\s?\d[\d\s().-]{5,}\d|\b\d(?:[\s().-]?\d){8,}\b)/,
+    "Write no phone numbers",
+  ],
+  [
+    /<\/?[a-z!?\d]|&(?:lt|gt|quot|apos);|&#x?0*(?:60|62|3c|3e);/i,
+    "Use plain text: no HTML tags or entities",
+  ],
+  [
+    // Control characters (but not tab or line breaks), zero-width and
+    // bidirectional-override characters.
+    // eslint-disable-next-line no-control-regex
+    /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/,
+    "Use no hidden or control characters",
+  ],
+];
+
+/**
+ * `plainText` for text a scraped page influenced (X.3g): also refuses what
+ * `SMUGGLED` lists, so a hostile page cannot get a link, a contact detail or
+ * markup into the spec through the model.
+ */
+export const scrapedText = (max: number) =>
+  SMUGGLED.reduce<z.ZodType<string>>(
+    (schema, [pattern, message]) =>
+      schema.refine((value) => !pattern.test(value), { message }),
+    plainText(max),
+  ) as z.ZodType<string>;
+
 export const seoSchema = z.strictObject({
   description: text(TEXT_LIMITS.seoDescription),
 });
