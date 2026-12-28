@@ -802,7 +802,10 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 
 - [x] **X.1** Resolve open questions (brief section 9): client edits plan gating, hosting model, paid plans. (Single vs multi-agency: decided, see tenancy decision at the top.)
   - Decisions (owner, 2026-12-17): hosted by us by default, export for clients who want their own hosting; client text edits opt-in per company; paid plans yes, designed later, not blocking Phase 11. Recorded in brief section 9; checklist in `docs/going_live.md`. Backups split out as **X.22**.
-- [ ] **X.22** Backup routine for the hosted database, stored outside Supabase, with a tested restore. Must be running before real client data goes in (see `docs/going_live.md`).
+- [x] **X.22** Backup routine for the hosted database, stored outside Supabase, with a tested restore. Must be running before real client data goes in (see `docs/going_live.md`).
+  - Decisions (2026-12-28): `pnpm run backup` (`tools/backup/`) uses the Supabase CLI login and Docker, so no new account, key or cost, and no GitHub Actions minutes. It writes to `BACKUP_DIR` outside the repo (refused inside it) and keeps 14. A launchd job runs it daily at 03:30. `--restore-test` restores into a throwaway Docker database and compares row counts, including `auth.users`. The first restore test failed on the sign-in accounts (the bare image has older `auth` and `storage` tables), which is why the dump also holds those two schemas.
+  - Verified: a real backup of the hosted project (4 accounts, 1 company, 0 stored files) and a restore test that passed, both run 2026-12-28. Unit tests for the decisions: `tests/tools/backup.test.ts`.
+  - Left (owner): a backup on this laptop is one copy. Point `BACKUP_DIR` at iCloud Drive or an external disk, or copy the folder elsewhere, before real client data goes in. The Mac must be on at 03:30 (a missed run happens on wake).
 - [x] **X.26** Move the email outbox timer off GitHub Actions to Supabase Cron (owner, 2026-12-17). At 15 minutes it would not fit a private repo's free Actions minutes.
   - Decisions: `pg_cron` + `pg_net`, address and secret in Vault; same endpoint, no app code change. The GitHub workflow is removed only after scheduled runs are seen working in production.
   - Verified in production 2026-12-17: scheduled runs at 16:52 and 17:07 UTC, both answered 200. Workflow removed in X.27.
@@ -972,7 +975,7 @@ Agreed order of work (2026-12-17). Work top to bottom. When an item is done, tic
 - [x] 9. **P11.2** Hosting for published sites.
 - [x] 10. **P11.4** SEO output and redirects.
 - [x] 11. **X.3** Security review. Must be done before any site or domain is opened to the public.
-- [ ] 12. **X.2** Error monitoring (free tier only) and **X.22** backups, both running before the first live site.
+- [ ] 12. **X.2** Error monitoring (free tier only) and **X.22** backups (X.22 done), both running before the first live site.
 - [ ] 13. **P11.3** Custom domains.
 - [ ] 14. **P11.5** Client text edits.
 - [ ] 15. **P11.6** Approval queue for client edits. Then check Phase 11's "Done when" and tag `phase-11-done`.

@@ -189,6 +189,7 @@ e2e:            pnpm test:e2e       (Playwright; builds and serves the app on po
 screenshots:    pnpm test:screenshots   (Playwright at 320/360/390/430/768/1024/1280px; update baselines: pnpm test:screenshots:update)
 full suite:     pnpm test:all       (typecheck, lint, format check, all tests; slow. See "Scoped test runs" for when to run it locally)
 deploy:         pnpm run deploy     (production; checks a fresh copy of main first. Checks only: pnpm run deploy -- --check)
+backup:         pnpm run backup    (hosted database and files to BACKUP_DIR, outside the repo; --list, --restore-test. Daily by launchd. See docs/deployment.md)
 db:start:       pnpm db:start       (local Supabase in Docker; needs Docker running)
 db:stop:        pnpm db:stop
 db:status:      pnpm db:status      (prints the local URLs and keys for .env.local)
