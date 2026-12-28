@@ -55,6 +55,12 @@ import {
 } from "@/crm/auth/actions";
 import { submitClientAnswersAction } from "@/crm/client-questionnaire-action";
 import {
+  addDomainAction,
+  checkDomainAction,
+  listDomainsAction,
+  removeDomainAction,
+} from "@/crm/domains/action";
+import {
   readAnswersAction,
   saveAnswersAction,
 } from "@/crm/edit-answers-action";
@@ -170,6 +176,22 @@ const ACTIONS: Record<
   },
   saveAnswersAction: {
     run: () => saveAnswersAction({ siteId: SITE }),
+    refused: (o) => (o as { reason?: string }).reason === "signed-out",
+  },
+  listDomainsAction: {
+    run: () => listDomainsAction({ siteId: SITE }),
+    refused: (o) => (o as { reason?: string }).reason === "signed-out",
+  },
+  addDomainAction: {
+    run: () => addDomainAction({ siteId: SITE, host: "a.example" }),
+    refused: (o) => (o as { reason?: string }).reason === "signed-out",
+  },
+  checkDomainAction: {
+    run: () => checkDomainAction({ siteId: SITE, domainId: COMPANY }),
+    refused: (o) => (o as { reason?: string }).reason === "signed-out",
+  },
+  removeDomainAction: {
+    run: () => removeDomainAction({ siteId: SITE, domainId: COMPANY }),
     refused: (o) => (o as { reason?: string }).reason === "signed-out",
   },
   openExportAccessAction: {

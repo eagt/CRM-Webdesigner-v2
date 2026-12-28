@@ -67,6 +67,7 @@ import {
   type TextRunPatch,
 } from "./text-style";
 import { PreviewPane } from "./PreviewPane";
+import { DomainsPanel } from "./DomainsPanel";
 import { PublishPanel } from "./PublishPanel";
 import {
   FULL_RIGHTS,
@@ -1155,6 +1156,9 @@ export function EditorShell({
             onPublish={() => void movePointer("publish")}
             onUnpublish={() => void movePointer("unpublish")}
           />
+        ) : null}
+        {saveHost?.domains && version !== null && !rights.readOnly ? (
+          <DomainsPanel host={saveHost.domains} canManage={rights.publish} />
         ) : null}
         <Gate open={rights.siteWide}>
           <OnePageToggle

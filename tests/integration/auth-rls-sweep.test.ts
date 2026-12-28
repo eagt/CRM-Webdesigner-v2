@@ -71,6 +71,7 @@ const TABLES: Record<string, { org: string; adminMayDelete: boolean }> = {
   review_comments: { org: "organisation_id", adminMayDelete: false },
   review_events: { org: "organisation_id", adminMayDelete: false },
   section_grants: { org: "organisation_id", adminMayDelete: true },
+  site_domains: { org: "organisation_id", adminMayDelete: false },
   site_versions: { org: "organisation_id", adminMayDelete: false },
   sites: { org: "organisation_id", adminMayDelete: false },
 };
@@ -144,6 +145,11 @@ beforeAll(async () => {
       `insert into public.company_notes (organisation_id, company_id, author_id, body)
        values ($1, $2, $3, 'a note')`,
       [orgA, companyA1, ids.admin],
+    );
+    await pg.query(
+      `insert into public.site_domains (organisation_id, site_id, host, verification_token)
+       values ($1, $2, 'sweep.example', $3)`,
+      [orgA, siteA1, "s".repeat(48)],
     );
     await pg.query(
       `insert into public.ai_usage (organisation_id, company_id, site_id, author_id, kind, reserved_tokens)

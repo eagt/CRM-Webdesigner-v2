@@ -16,6 +16,7 @@ Who may do what, and which test proves it. People: **A** administrator, **T** te
 | capability_grants | own rows; A all | A (never delete to a client) | A | rls-policies, client-no-delete |
 | section_grants | own rows; A all | A | A | rls-policies, access-model |
 | sites | by company | none (server only) | nobody | rls-policies, site-repository |
+| site_domains | by company (same rule as the site) | none (server only) | nobody (the server removes one, after rights) | domains, auth-rls-sweep |
 | site_versions | by company | none (server only, trigger on clients) | nobody | rls-policies, client-no-delete, permissions-table |
 | company_notes | by company | by company, as oneself | nobody (append only) | company-notes |
 | review_comments | by company | by company, as oneself; resolve columns only | nobody | review-comments |
@@ -39,6 +40,7 @@ A server action is found by its id, so hiding a page protects nothing. `tests/cr
 | listHistory, compareVersion | A, T and C on the company | `version-history.ts` | version-history, permissions-table |
 | latestVersion | A, T and C on the company (T-, C-, O: not found) | `latest-version.ts`; **fixed in X.3h** | auth-rls-sweep |
 | publishSite, unpublishSite | A, or T with the right | `publish-site.ts` | publish-site, permissions-table |
+| listDomains, addDomain, checkDomain, removeDomain | A, or T with the `publish` right; never C | `domains/domains.ts` (`publishDenialsFor`) | domains |
 | publishReview | A, T on the company | `publish-review.ts` | publish-review |
 | generateSite, generateCompanySite | A, T on the company; never C | `mayStartWriting` | generation, permissions-table |
 | readSite, importSite, readCompanySite, importCompanySite, readSiteAgain, importSiteAgain | A, T on the company; never C | `mayStartWriting` | site-import, site-import-again |
@@ -51,7 +53,7 @@ A server action is found by its id, so hiding a page protects nothing. `tests/cr
 | openExportAccess, closeExportAccess, declineExport, fulfilExport | A (requestExport: C) | `export-access.ts` and trigger | export-events |
 | signIn, signOut, setPassword | the person's own session | Supabase Auth | auth |
 
-Route handlers: `/api/font-upload` (same origin, signed in, `uploadFontFor`: font-upload), `/api/export/check` and `/download` (same origin, signed in, A or C with access: export-download), `/api/email/drain` (bearer secret from the database job, refused when unset: email-outbox-cron), `/live/...` (public by design, off until X.3 is done).
+Route handlers: `/api/font-upload` (same origin, signed in, `uploadFontFor`: font-upload), `/api/export/check` and `/download` (same origin, signed in, A or C with access: export-download), `/api/email/drain` (bearer secret from the database job, refused when unset: email-outbox-cron), `/live/...` and, for a verified custom domain, the root of that host (`/api/live-host`, reached by a rewrite on the `Host` header; public by design, off until X.3 is done; an unverified host is the same plain 404).
 
 ## Uploads: every way a file enters (X.3i)
 

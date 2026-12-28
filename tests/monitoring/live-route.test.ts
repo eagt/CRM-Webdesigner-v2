@@ -7,7 +7,10 @@ vi.mock("@/crm/public-site", () => ({
   loadPublishedSite: async () => {
     throw new Error("database down for a@b.com");
   },
-  lookupFromRequest: () => ({ siteId: "x" }),
+  lookupFromRequest: () => ({ by: "id", siteId: "x" }),
+  liveHostFor: async () => null,
+  siteUrlFor: () => null,
+  PUBLIC_SITE_BASE: "/live",
   publicHeaders: () => ({}),
   publicRedirect: () => null,
   publicSiteUrl: () => null,

@@ -329,6 +329,68 @@ export const UI = {
     },
   },
   // P4.10: a newer version was saved by someone else.
+  // The custom domains panel (P11.3).
+  domains: {
+    heading: "Custom Domains",
+    intro:
+      "Show the live site at your own address. Add the domain, create the DNS records shown, then check.",
+    emailWarning:
+      "Do not change MX records or email TXT records at your DNS provider. That can stop your email.",
+    noRight: "You do not have the right to manage domains for this site.",
+    loading: "Loading domains.",
+    none: "No domains yet.",
+    addLabel: "Domain",
+    addHelp:
+      "For example www.example.com. Add the bare domain and the www address one at a time.",
+    add: "Add Domain",
+    check: "Check Now",
+    remove: "Remove",
+    removeConfirm: "Remove Domain",
+    keep: "Keep Domain",
+    removeAsk: (host: string) =>
+      `Remove ${host}? The site stops answering at this address.`,
+    state: {
+      pending: "Waiting for proof that you own it",
+      verified: "Ownership proved. Waiting for DNS",
+      live: "Live",
+    },
+    ssl: {
+      waiting: "Certificate: issued once DNS is right",
+      automatic: "Certificate: issued automatically by hosting",
+    },
+    step1:
+      "Step 1: create this TXT record at your DNS provider to prove you own the domain.",
+    step2:
+      "Step 2: point the domain to us. Create this record at your DNS provider.",
+    record: { type: "Type", name: "Name", value: "Value" },
+    hostingOff:
+      "Hosting is not connected yet, so nothing is served at this address. The site owner has to finish setup.",
+    notices: {
+      noRecord:
+        "The TXT record was not found yet. DNS changes can take a while: try again later.",
+      hostingTaken:
+        "Ownership is proved, but the hosting project already holds this domain somewhere else. Ask the site owner.",
+      hostingUnavailable:
+        "Ownership is proved, but hosting could not be reached. Check again in a few minutes.",
+    },
+    problems: {
+      invalid: "That is not a domain name. Use a name such as www.example.com.",
+      reserved:
+        "That address belongs to hosting or to this computer. Use your own domain.",
+      own: "That is this application's own address. Use your own domain.",
+      exists: "This domain is already on this site.",
+      taken: "Another site has already proved that it owns this domain.",
+      takenAtCheck:
+        "Another site proved that it owns this domain first. Remove it here.",
+      limit: "This site has the most domains it can have. Remove one first.",
+      notAllowed: "You do not have the right to manage domains for this site.",
+      failed: "Not done: something went wrong. Try again.",
+      removeFailed:
+        "Not removed: hosting could not drop the domain. The domain is still here. Try again.",
+      listFailed:
+        "The domains could not be loaded. Reload the page to try again.",
+    },
+  },
   // The publish panel (P11.1).
   publish: {
     heading: "Publishing",

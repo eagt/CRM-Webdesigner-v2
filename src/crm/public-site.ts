@@ -16,8 +16,9 @@ import { supabaseEnv } from "./auth/env";
  * newest version. It is read as the `anon` role through the database function
  * `published_site(site)`, which returns that one spec and nothing else, so the
  * public route holds no `service_role` key and reads nothing that is not
- * public. A site is found by a `SiteLookup`: by id now, by host when P11.3 adds
- * custom domains (`loadPublishedSite` finds nothing for a host yet).
+ * public. A site is found by a `SiteLookup`: by id (`/live/<id>`), or by host
+ * (P11.3): a custom domain whose owner has proved control of it with a DNS
+ * record, served at the root of that host (`published_site_by_host`).
  *
  * Nothing is public until the owner opens it: `PUBLIC_SITES_ENABLED=true`
  * (default off) is checked on every request, and X.3 (security review) comes
@@ -40,6 +41,7 @@ export function publicSitesEnabled(
  * the social image and the sitemap. It is our own address on purpose: a custom
  * domain (P11.3) takes over only once it is verified and serving the site,
  * otherwise the canonical would point at an address that does not answer.
+ * `siteUrlFor` makes that switch.
  */
 export function publicSiteUrl(
   siteId: string,
@@ -57,10 +59,39 @@ export function publicSiteUrl(
   return `${url.origin}${PUBLIC_SITE_BASE}/${siteId}`;
 }
 
+/**
+ * The address a site names as its own (canonical, sitemap, robots.txt): its
+ * live custom domain, once DNS has been seen to point at us (`liveHostFor`),
+ * else our own `/live/<id>` address.
+ */
+export function siteUrlFor(
+  siteId: string,
+  liveHost: string | null,
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  return liveHost ? `https://${liveHost}` : publicSiteUrl(siteId, env);
+}
+
 export type SiteLookup =
   { by: "id"; siteId: string } | { by: "host"; host: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const HOSTNAME =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+/**
+ * The hostname of a `Host` header: lower-case, port and trailing dot dropped.
+ * `null` when it is missing or is not a hostname with at least two labels (an
+ * address, `localhost`, anything with a space or a comma).
+ */
+export function hostFromHeader(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const host = raw.trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
+  if (host.length > 253 || !HOSTNAME.test(host)) return null;
+  // A last label of digits only is an address, not a name.
+  return /\.\d+$/.test(host) ? null : host;
+}
 
 /** A lookup from what a request carries; `null` when it is not one. */
 export function lookupFromRequest(input: {
@@ -72,7 +103,10 @@ export function lookupFromRequest(input: {
       ? { by: "id", siteId: input.siteId.toLowerCase() }
       : null;
   }
-  if (input.host) return { by: "host", host: input.host.toLowerCase() };
+  if (input.host !== undefined) {
+    const host = hostFromHeader(input.host);
+    return host ? { by: "host", host } : null;
+  }
   return null;
 }
 
@@ -138,16 +172,31 @@ export async function loadPublishedSite(
   db: SupabaseClient<Database>,
   lookup: SiteLookup,
 ): Promise<PublishedSite | null> {
-  if (lookup.by !== "id") return null; // P11.3 adds the domain lookup.
-  const { data, error } = await db.rpc("published_site", {
-    p_site_id: lookup.siteId,
-  });
+  const { data, error } =
+    lookup.by === "id"
+      ? await db.rpc("published_site", { p_site_id: lookup.siteId })
+      : await db.rpc("published_site_by_host", { p_host: lookup.host });
   if (error) throw new Error(`Reading the published site: ${error.message}`);
   const row = data?.[0];
   if (!row) return null;
   const spec = siteSpecSchema.safeParse(row.spec);
   if (!spec.success) return null;
   return { siteId: row.site_id, version: row.version, spec: spec.data };
+}
+
+/**
+ * The custom domain a site is reached at (verified, and DNS seen pointing at
+ * us), or `null`. A database error throws.
+ */
+export async function liveHostFor(
+  db: SupabaseClient<Database>,
+  siteId: string,
+): Promise<string | null> {
+  const { data, error } = await db.rpc("site_live_host", {
+    p_site_id: siteId,
+  });
+  if (error) throw new Error(`Reading the live host: ${error.message}`);
+  return data ?? null;
 }
 
 /** The slugs a visitor can open: as the export writes them. */
@@ -166,12 +215,17 @@ export function servePublicPage(
   spec: SiteSpec,
   siteId: string,
   slug: string,
-  options: { sectionCss: readonly string[]; siteUrl?: string | null },
+  options: {
+    sectionCss: readonly string[];
+    siteUrl?: string | null;
+    /** Where the site is mounted; `""` at the root of its own host. Default `/live/<id>`. */
+    basePath?: string;
+  },
 ): string | null {
   if (!servedSlugs(spec).has(slug)) return null;
   return renderPageHtml(spec, slug, {
     sectionCss: options.sectionCss,
-    basePath: `${PUBLIC_SITE_BASE}/${siteId}`,
+    basePath: options.basePath ?? `${PUBLIC_SITE_BASE}/${siteId}`,
     ...(options.siteUrl ? { siteUrl: options.siteUrl } : {}),
   });
 }
@@ -201,13 +255,14 @@ export function servePublicSeo(
 /**
  * The redirect the site's spec asks for at this page address, or `null`.
  * Same rules as the export (`redirectRules`); a path target stays under the
- * site's own address, a full address is kept. Checked before the pages, so an
- * explicit rule wins.
+ * site's own address (`basePath`, `""` at the root of its host), a full address
+ * is kept. Checked before the pages, so an explicit rule wins.
  */
 export function publicRedirect(
   spec: SiteSpec,
   siteId: string,
   slug: string,
+  basePath: string = `${PUBLIC_SITE_BASE}/${siteId}`,
 ): { status: typeof REDIRECT_STATUS; location: string } | null {
   const wanted = `/${slug}`;
   const bare = (path: string) =>
@@ -216,7 +271,7 @@ export function publicRedirect(
     if (bare(rule.from) !== wanted) continue;
     const location = /^https?:\/\//i.test(rule.to)
       ? rule.to
-      : `${PUBLIC_SITE_BASE}/${siteId}${rule.to === "/" ? "" : rule.to}`;
+      : `${basePath}${rule.to === "/" ? "" : rule.to}` || "/";
     return { status: REDIRECT_STATUS, location };
   }
   return null;
