@@ -103,6 +103,7 @@ export const OPTION_LABEL: Record<string, string> = {
 const NOT_ALLOWED_PART: Record<string, string> = {
   design: "change the design",
   publish: "publish or unpublish the site",
+  not_ready: "publish a site that still has problems to fix",
   status: "move the site to a status it cannot go to from here",
   add_reorder: "add or reorder sections and pages",
   delete: "remove sections, pages, media or links",
@@ -328,6 +329,51 @@ export const UI = {
     },
   },
   // P4.10: a newer version was saved by someone else.
+  // The publish panel (P11.1).
+  publish: {
+    heading: "Publishing",
+    // Which version is live, and which one is being edited.
+    live: (live: number | null, editing: number) =>
+      live === null
+        ? `Not published. Editing Version ${editing}.`
+        : live === editing
+          ? `Live: Version ${live}`
+          : `Live: Version ${live}, editing Version ${editing}`,
+    publish: "Publish This Version",
+    unpublish: "Unpublish Site",
+    blockersHeading: "Fix before publishing",
+    warningsHeading: "Check before publishing",
+    blocked: (n: number) =>
+      n === 1
+        ? "Publishing is off until the problem above is fixed."
+        : `Publishing is off until the ${n} problems above are fixed.`,
+    saveFirst:
+      "Save your changes as a version first. Publishing uses the saved version.",
+    noRight: "You do not have the right to publish or unpublish this site.",
+    refused: (denied: readonly string[]) =>
+      denied.includes("not_ready")
+        ? "Not published: the site still has problems to fix. Nothing was changed."
+        : denied.includes("publish")
+          ? "Not published: you may not publish or unpublish this site. Nothing was changed."
+          : "Not changed: the server refused the move. Nothing was changed.",
+    failed: "Not changed: the live version could not be saved. Try again.",
+    finding: (f: { code: string; where: string; detail: string }): string => {
+      switch (f.code) {
+        case "contrast":
+          return `A colour is too faint to read (${f.where}): ${f.detail}. Fix it in Design.`;
+        case "placeholder":
+          return `Page "${f.where}" still says "${f.detail}". Replace it, or hide the section.`;
+        case "alt":
+          return `An image has no real alt text (${f.where}). Describe it in the media library.`;
+        case "captions":
+          return `The video "${f.detail}" has no captions. Add them, unless it has no sound.`;
+        case "privacy":
+          return "The site has a contact form but no privacy notice page. Add the client's privacy notice as a page.";
+        default:
+          return f.detail;
+      }
+    },
+  },
   newer: {
     heading: "A newer version was saved",
     found: (newer: number) =>

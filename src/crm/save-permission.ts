@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { involvesPublishing, statusMoveAllowed, type SiteSpec } from "@/spec";
+import { statusMoveAllowed, type SiteSpec } from "@/spec";
 import type { Database } from "@/types/database.types";
 import { getCompanyAccess, type Capability } from "./access";
 import type { Role } from "./auth/membership";
@@ -24,9 +24,9 @@ import type { Role } from "./auth/membership";
  * | add a section or page, reorder sections or pages  | `add_reorder`                      |
  * | remove a section, page, media item, gallery, post, form, navigation link or block of a custom section | `delete` (and the section, if limited) |
  * | the design (`design.*`)                           | `design_tokens`                    |
- * | `meta.status` to or from `published`              | `publish`                          |
  * | `meta.status` between draft and in review         | nothing more (any assigned team)   |
- * | a status move the lifecycle lacks, by anyone      | not possible (`status`)            |
+ * | `meta.status` to `published`, by anyone           | not possible (`status`)            |
+ * | publish or unpublish (the pointer, not a save)    | `publish`: `publishDenialsFor`     |
  * | add or edit a media item                          | nothing more (it is content)       |
  * | everything site-wide (page titles and SEO, navigation, forms, galleries, blog, redirects, source, the other `meta`) | no section limit |
  *
@@ -38,7 +38,8 @@ import type { Role } from "./auth/membership";
  * save is refused outright (a client still views, comments and completes the
  * questionnaire). The database also refuses a client removing content (P5.4).
  *
- * `restore` is its own right: `canRestore`.
+ * `restore` is its own right: `canRestore`. Publishing is its own right too,
+ * and is not a save: `publishDenialsFor` (P11.1; the gate is in `publish-site.ts`).
  */
 
 export interface SaveRights {
@@ -58,6 +59,8 @@ export type Denial =
   | "publish"
   /** The status move is not in the lifecycle (P11.7); refused to everyone. */
   | "status"
+  /** The version to publish fails the pre-publish gate (P11.1); refused to everyone. */
+  | "not_ready"
   | "add_reorder"
   | "delete"
   | "section"
@@ -270,18 +273,12 @@ export function denialsFor(
   )
     denied.add("delete");
 
-  // The design, and publishing.
+  // The design.
   if (
     canonical(before.design) !== canonical(after.design) &&
     !has("design_tokens")
   ) {
     denied.add("design");
-  }
-  if (
-    involvesPublishing(before.meta.status, after.meta.status) &&
-    !has("publish")
-  ) {
-    denied.add("publish");
   }
 
   // Site-wide content needs an unlimited person (media items are content for all).
@@ -299,6 +296,18 @@ export function canRestore(rights: SaveRights): boolean {
     rights.assigned &&
     rights.capabilities.includes("restore")
   );
+}
+
+/**
+ * What stops this person publishing or unpublishing (P11.1). Empty when they
+ * may: an administrator, or a team member on the company with `publish`. A
+ * section limit does not matter, publishing is the whole site.
+ */
+export function publishDenialsFor(rights: SaveRights): Denial[] {
+  if (rights.role === "admin") return [];
+  if (rights.role === "client") return ["client"];
+  if (!rights.assigned) return ["unassigned"];
+  return rights.capabilities.includes("publish") ? [] : ["publish"];
 }
 
 /** What `loadSaveRights` found. */
@@ -369,6 +378,8 @@ export interface EditorRights {
   delete: boolean;
   /** Restore an earlier version. */
   restore: boolean;
+  /** Publish and unpublish the site (P11.1). */
+  publish: boolean;
   /** Page titles and search, navigation, and other content that belongs to no one section. */
   siteWide: boolean;
   /** The sections that may be changed, or `null` for every section. */
@@ -382,6 +393,7 @@ export const FULL_RIGHTS: EditorRights = {
   addReorder: true,
   delete: true,
   restore: true,
+  publish: true,
   siteWide: true,
   sections: null,
 };
@@ -393,6 +405,7 @@ export function editorRights(rights: SaveRights): EditorRights {
     addReorder: false,
     delete: false,
     restore: false,
+    publish: false,
     siteWide: false,
     sections: [] as readonly string[],
   };
@@ -405,6 +418,7 @@ export function editorRights(rights: SaveRights): EditorRights {
     addReorder: has("add_reorder"),
     delete: has("delete"),
     restore: has("restore"),
+    publish: has("publish"),
     siteWide: rights.sectionLimit === null,
     sections: rights.sectionLimit,
   };

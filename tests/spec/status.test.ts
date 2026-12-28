@@ -1,43 +1,30 @@
 import { describe, expect, it } from "vitest";
-import {
-  SITE_STATUSES,
-  involvesPublishing,
-  statusMoveAllowed,
-  type SiteStatus,
-} from "@/spec";
+import { SITE_STATUSES, siteStatusSchema, statusMoveAllowed } from "@/spec";
 
-// P11.7: the lifecycle of `meta.status`. A pure table, so every pair is named.
-
-const ALLOWED: Record<SiteStatus, SiteStatus[]> = {
-  draft: ["in_review", "published"],
-  in_review: ["draft", "published"],
-  published: ["draft"],
-};
+// The lifecycle of `meta.status` (P11.7, reworked in P11.1): draft and in
+// review. Going live is `sites.published_version`, not a status.
 
 describe("the status lifecycle", () => {
-  it("lists the three states in order", () => {
-    expect(SITE_STATUSES).toEqual(["draft", "in_review", "published"]);
+  it("lists the two states a spec can be moved between", () => {
+    expect(SITE_STATUSES).toEqual(["draft", "in_review"]);
   });
 
-  for (const from of ["draft", "in_review", "published"] as const) {
-    for (const to of ["draft", "in_review", "published"] as const) {
-      const ok = from === to || ALLOWED[from].includes(to);
-      it(`${from} to ${to} is ${ok ? "allowed" : "refused"}`, () => {
-        expect(statusMoveAllowed(from, to)).toBe(ok);
-      });
-    }
-  }
-
-  it("a live site goes back to draft before it can be reviewed again", () => {
-    expect(statusMoveAllowed("published", "in_review")).toBe(false);
+  it("moves between draft and in review, both ways, and may stay put", () => {
+    expect(statusMoveAllowed("draft", "in_review")).toBe(true);
+    expect(statusMoveAllowed("in_review", "draft")).toBe(true);
+    expect(statusMoveAllowed("draft", "draft")).toBe(true);
+    expect(statusMoveAllowed("in_review", "in_review")).toBe(true);
   });
 
-  it("only a move to or from published is publishing", () => {
-    expect(involvesPublishing("draft", "in_review")).toBe(false);
-    expect(involvesPublishing("in_review", "draft")).toBe(false);
-    expect(involvesPublishing("draft", "published")).toBe(true);
-    expect(involvesPublishing("in_review", "published")).toBe(true);
-    expect(involvesPublishing("published", "draft")).toBe(true);
-    expect(involvesPublishing("draft", "draft")).toBe(false);
+  it("never moves into published: that is the pointer now", () => {
+    expect(statusMoveAllowed("draft", "published")).toBe(false);
+    expect(statusMoveAllowed("in_review", "published")).toBe(false);
+  });
+
+  it("can still read a stored published status, and lets it leave", () => {
+    expect(siteStatusSchema.parse("published")).toBe("published");
+    expect(statusMoveAllowed("published", "published")).toBe(true);
+    expect(statusMoveAllowed("published", "draft")).toBe(true);
+    expect(statusMoveAllowed("published", "in_review")).toBe(true);
   });
 });

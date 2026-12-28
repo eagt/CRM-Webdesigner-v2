@@ -7,6 +7,7 @@ import { assignToCompany, setCapabilities } from "@/crm/access";
 import type { GenerationActor } from "@/crm/generation/actor";
 import { submitClientAnswers } from "@/crm/client-questionnaire";
 import { runGeneration } from "@/crm/generation/run";
+import { publishSiteFor, unpublishSiteFor } from "@/crm/publish-site";
 import { saveVersionFor } from "@/crm/save-version";
 import { createSite, getSite } from "@/crm/site-repository";
 import {
@@ -57,6 +58,11 @@ const studio: unknown = JSON.parse(
     "utf8",
   ),
 );
+// The fixture's warning colour is a hair under AA (4.44:1), which the
+// pre-publish gate blocks; this table is about who may publish.
+(
+  studio as { design: { tokens: { colors: { states: { warning: string } } } } }
+).design.tokens.colors.states.warning = "#8f4d00";
 
 const PERSONAS = [
   "admin",
@@ -431,14 +437,11 @@ describe("Delete sections or content (SERVER, and POSTGRES for a client)", () =>
 
 describe("Publish or unpublish (SERVER)", () => {
   it("admin always, team only if granted", async () => {
-    const got = await probe((who) =>
-      saves(
-        who,
-        (s) =>
-          void (s.meta.status =
-            s.meta.status === "published" ? "draft" : "published"),
-      ),
-    );
+    const got = await probe(async (who) => {
+      const out = await publishSiteFor(actor(who), { siteId, version: 1 });
+      if (out.ok) await unpublishSiteFor(actor(who), { siteId });
+      return out.ok;
+    });
     expectAll("publish", got, {
       admin: yes,
       team: no,

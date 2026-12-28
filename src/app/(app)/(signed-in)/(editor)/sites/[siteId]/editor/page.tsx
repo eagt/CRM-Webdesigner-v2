@@ -31,7 +31,8 @@ async function StoredEditor({
   params: PageProps<"/sites/[siteId]/editor">["params"];
 }) {
   const { siteId } = await params;
-  const { spec, version, companyId } = await loadStoredSite(siteId);
+  const { spec, version, publishedVersion, companyId } =
+    await loadStoredSite(siteId);
   const limits = await loadMediaLimits();
   const rights = await loadEditorRights(siteId);
   const threads = await loadEditorComments(siteId, companyId);
@@ -39,7 +40,7 @@ async function StoredEditor({
     <EditorWithUploads
       spec={spec}
       sectionCss={readSectionCss()}
-      site={{ siteId, version }}
+      site={{ siteId, version, publishedVersion }}
       rights={rights}
       comments={threads ? { threads, companyId, shownVersion: version } : null}
       siteLinks={{

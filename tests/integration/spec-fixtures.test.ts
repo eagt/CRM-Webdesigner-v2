@@ -204,8 +204,11 @@ describe.each(validFixtureNames())("%s through the repository", (name) => {
     expect(restored.version).toBe(4);
     expect(restored.changeSummary).toBe("Restored version 1");
     expect(restored.spec.meta.version).toBe(4);
-    // Same content as version 1, only the revision fields differ.
-    expect(isSpecDiffEmpty(diffSpecs(v1.spec, restored.spec))).toBe(true);
+    // Same content as version 1, only the revision fields differ. A stored
+    // `published` status (written before P11.1) is restored as `draft`.
+    const expected = structuredClone(v1.spec) as SiteSpec;
+    if (expected.meta.status === "published") expected.meta.status = "draft";
+    expect(isSpecDiffEmpty(diffSpecs(expected, restored.spec))).toBe(true);
     expect(isSpecDiffEmpty(diffSpecs(read3.spec, restored.spec))).toBe(false);
 
     const afterRestore = await listVersions(db, { ...ids, siteId });

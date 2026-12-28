@@ -10,7 +10,13 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from "react";
-import { diffSpecs, type MediaItem, type SiteSpec } from "@/spec";
+import {
+  diffSpecs,
+  publishFindings,
+  reviewFinding,
+  type MediaItem,
+  type SiteSpec,
+} from "@/spec";
 import type { CommentThread } from "@/crm/review/comments";
 import { SITE_HEADER_ID } from "@/crm/review/comments-limits";
 import { numberThreads } from "@/crm/review/numbering";
@@ -61,6 +67,7 @@ import {
   type TextRunPatch,
 } from "./text-style";
 import { PreviewPane } from "./PreviewPane";
+import { PublishPanel } from "./PublishPanel";
 import {
   FULL_RIGHTS,
   mayEditSection,
@@ -678,6 +685,72 @@ export function EditorShell({
     }
   };
 
+  // Publish and unpublish (P11.1): a pointer to a saved version, not a
+  // version. The server holds the same rights and the same gate. Editing a
+  // newer version never changes what is live.
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishMessage, setPublishMessage] = useState<{
+    kind: "ok" | "problem";
+    text: string;
+  } | null>(null);
+  const [liveVersion, setLiveVersion] = useState<number | null>(
+    saveHost?.publishedVersion ?? null,
+  );
+  const [reviewFacts, setReviewFacts] = useState<{
+    version: number;
+    approvedVersion: number | null;
+    changesRequested: boolean;
+  } | null>(null);
+  const askReview = saveHost?.review;
+  useEffect(() => {
+    if (!askReview || version === null) return;
+    let live = true;
+    void askReview({ version })
+      .then((found) => {
+        if (live && found.ok) setReviewFacts({ version, ...found });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [askReview, version]);
+  const publishFindingsList = useMemo(() => {
+    const found = publishFindings(saved);
+    const review =
+      reviewFacts && reviewFacts.version === version && version !== null
+        ? reviewFinding({
+            version,
+            approvedVersion: reviewFacts.approvedVersion,
+            changesRequested: reviewFacts.changesRequested,
+          })
+        : null;
+    return review ? [...found, review] : found;
+  }, [saved, reviewFacts, version]);
+  const movePointer = async (to: "publish" | "unpublish") => {
+    const P = UI.publish;
+    const call =
+      to === "publish"
+        ? version === null
+          ? undefined
+          : () => saveHost?.publish?.({ version })
+        : () => saveHost?.unpublish?.();
+    if (!call || publishBusy || (to === "publish" && dirty)) return;
+    setPublishBusy(true);
+    setPublishMessage(null);
+    const outcome = await Promise.resolve(call()).catch(
+      (): { ok: false; reason: "failed" } => ({ ok: false, reason: "failed" }),
+    );
+    setPublishBusy(false);
+    if (outcome?.ok) {
+      // The panel's live line is the result; only a problem gets a message.
+      setLiveVersion(outcome.publishedVersion);
+      return;
+    }
+    const text =
+      outcome?.reason === "not-allowed" ? P.refused(outcome.denied) : P.failed;
+    setPublishMessage({ kind: "problem", text });
+  };
+
   const saveVersion = async () => {
     if (!saveHost || version === null || saving) return;
     if (!dirty) {
@@ -1070,6 +1143,19 @@ export function EditorShell({
       ) : null}
 
       <div className={styles.sidebar}>
+        {saveHost !== null && version !== null && !rights.readOnly ? (
+          <PublishPanel
+            liveVersion={liveVersion}
+            editingVersion={version}
+            findings={publishFindingsList}
+            canPublish={rights.publish}
+            unsaved={dirty}
+            busy={publishBusy}
+            message={publishMessage}
+            onPublish={() => void movePointer("publish")}
+            onUnpublish={() => void movePointer("unpublish")}
+          />
+        ) : null}
         <Gate open={rights.siteWide}>
           <OnePageToggle
             spec={spec}

@@ -136,6 +136,9 @@ describe("table shape", () => {
       id: "uuid not null",
       organisation_id: "uuid not null",
       company_id: "uuid not null",
+      published_changed_at: "timestamp with time zone",
+      published_changed_by: "uuid",
+      published_version: "integer",
     });
   });
 
@@ -189,9 +192,20 @@ describe("table shape", () => {
     // (P6.2): company, site, version, author membership, parent, author, resolver;
     // company_notes (P6.3): company, author membership, author; and
     // review_events (P6.4): company, site, version, actor membership, actor;
-    // and export_events (P9.8): the same five.
-    expect(rows).toHaveLength(46);
-    expect(rows.filter((r) => r.confdeltype !== "r")).toEqual([]);
+    // and export_events (P9.8): the same five; and sites (P11.1): the
+    // published version (clears only that column when a version is deleted,
+    // which the erasure functions need) and who changed it (clears when the
+    // person is erased).
+    expect(rows).toHaveLength(48);
+    expect(
+      rows
+        .filter((r) => r.confdeltype !== "r")
+        .map((r) => r.conname)
+        .sort(),
+    ).toEqual([
+      "sites_published_changed_by_fkey",
+      "sites_published_version_fkey",
+    ]);
   });
 
   it("every table in public has RLS on", async () => {

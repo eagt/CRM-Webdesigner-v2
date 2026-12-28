@@ -1,32 +1,24 @@
 import { siteStatusSchema, type SiteStatus } from "./schema";
 
 /**
- * The lifecycle of `meta.status` (P11.7): draft, in review, published.
+ * The lifecycle of `meta.status`: draft and in review.
  *
  * Pure rules only. Who may make a move is decided on the server
  * (`src/crm/save-permission.ts`); this says which moves exist.
  *
- *   draft      -> in_review, published
- *   in_review  -> draft (changes asked for, or withdrawn), published
- *   published  -> draft (unpublish)
+ *   draft      <-> in_review
  *
- * A live site never goes straight back to review: unpublish it first. Staying
- * where you are is not a move.
+ * Going live is not a status (P11.1). It is `sites.published_version`, a pointer
+ * to one saved version, so publishing writes no spec version and a live site
+ * can be edited without going live. The schema still reads `published`, which
+ * earlier builds wrote; a save can no longer move a site into it, and a spec
+ * that has it may leave it, to either state. Staying where you are is not a move.
  */
-export const SITE_STATUSES = siteStatusSchema.options;
-
-const MOVES: Record<SiteStatus, readonly SiteStatus[]> = {
-  draft: ["in_review", "published"],
-  in_review: ["draft", "published"],
-  published: ["draft"],
-};
+export const SITE_STATUSES = siteStatusSchema.options.filter(
+  (status) => status !== "published",
+);
 
 /** Is going from `from` to `to` a move the lifecycle has (or no move at all)? */
 export function statusMoveAllowed(from: SiteStatus, to: SiteStatus): boolean {
-  return from === to || MOVES[from].includes(to);
-}
-
-/** Does the move publish or unpublish the site? Those need the publish right. */
-export function involvesPublishing(from: SiteStatus, to: SiteStatus): boolean {
-  return from !== to && (from === "published" || to === "published");
+  return from === to || to !== "published";
 }

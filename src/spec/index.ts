@@ -11,6 +11,7 @@ export * from "./media";
 export * from "./migrate";
 export * from "./migrations";
 export * from "./palette";
+export * from "./publish-check";
 export * from "./questionnaire";
 export * from "./schema";
 export * from "./source-url";
