@@ -12,7 +12,7 @@ If a client wants their own domain, they do not need their own hosting. If a cli
 
 ## Before any real client data goes in
 
-- [ ] **Backups running and a restore tested** (X.22). Supabase Free has no automatic backups, so lost data could not be recovered. Keep the backups outside Supabase and never in this repo.
+- [x] **Backups running and a restore tested** (X.22, 2026-12-28: daily job installed, restore test passed; see `docs/deployment.md`). Supabase Free has no automatic backups, so lost data could not be recovered. Keep the backups outside Supabase and never in this repo.
 - [ ] **A plan for Supabase pausing.** A Free project can be paused after about a week of low activity. A keep-alive runs every 3 days, but it is not guaranteed to prevent this. Check that it is green.
 - [ ] **Separate test data from client data.** Vercel previews currently use the same hosted database as production.
 
