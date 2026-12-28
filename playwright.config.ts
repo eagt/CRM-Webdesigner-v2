@@ -31,6 +31,7 @@ const ORG_SPECS = [
   /export\.spec\.ts$/, // P9.8b
   /company-lifecycle\.spec\.ts$/, // company create, rename, delete, restore
   /security-headers\.spec\.ts$/, // X.3d
+  /public-site\.spec\.ts$/, // P11.2
 ];
 
 export default defineConfig({
@@ -131,6 +132,13 @@ export default defineConfig({
       dependencies: ["e2e-company"],
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      name: "e2e-public-site",
+      testDir: "./e2e",
+      testMatch: ORG_SPECS[11],
+      dependencies: ["e2e-headers"],
+      use: { ...devices["Desktop Chrome"] },
+    },
     // Screenshot tests, one project per width: `pnpm test:screenshots`.
     // Baselines are stored per project and platform next to each spec.
     ...SCREENSHOT_WIDTHS.map((width) => ({
@@ -166,6 +174,9 @@ export default defineConfig({
       timeout: 180_000,
       env: {
         ENABLE_DEV_PREVIEWS: "true",
+        // Published sites are served here (P11.2); the second server leaves
+        // it off, which is the "nothing is public until opened" check.
+        PUBLIC_SITES_ENABLED: "true",
         AI_ALLOW_LOCAL_SERVICE: "true",
         // The site importer reads the e2e's fixture site on this machine
         // instead of the internet (P7.10, src/crm/site-import/network.ts); the
@@ -193,6 +204,7 @@ export default defineConfig({
       timeout: 60_000,
       env: {
         ENABLE_DEV_PREVIEWS: "",
+        PUBLIC_SITES_ENABLED: "",
         ANTHROPIC_API_KEY: "",
         AI_KEY_ENCRYPTION_SECRET: "",
         NEXT_PUBLIC_SUPABASE_URL: stack?.apiUrl ?? "",

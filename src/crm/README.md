@@ -241,3 +241,7 @@ Table `review_events` (migration `20261130110000_review_events.sql`): one row pe
 ## Custom font upload (P10.5)
 
 `font-upload.ts` checks the site's design permission, explicit licence confirmation, WOFF2 header, table directory and bounded Brotli stream, organisation limits and storage quota before writing a server-chosen path. The authenticated route bounds the request and checks its origin. The media bucket permits WOFF2 but its RLS policies reserve direct WOFF2 writes to the server. `saveVersionFor` checks uploaded font references against the organisation and configured storage origin. The 4 MiB file cap bounds request sizes; WOFF2 collections are not accepted.
+
+## Serving a published site (P11.2)
+
+`public-site.ts`: the switch (`PUBLIC_SITES_ENABLED`, off by default), `SiteLookup` (by id now, by host in P11.3), `loadPublishedSite` (reads through the database function `published_site(site)` as the `anon` role: the spec of `sites.published_version` only), `servePublicPage` (the renderer's `renderPageHtml`) and the cache headers. The route is `src/pages/api/live`. Never read the newest version for the public, and never use `service_role` for this read.

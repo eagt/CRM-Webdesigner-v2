@@ -947,6 +947,15 @@ export type Database = {
       media_object_company: { Args: { name: string }; Returns: string }
       media_object_org: { Args: { name: string }; Returns: string }
       member_role: { Args: { org: string; person: string }; Returns: string }
+      published_site: {
+        Args: { p_site_id: string }
+        Returns: {
+          organisation_id: string
+          site_id: string
+          spec: Json
+          version: number
+        }[]
+      }
       spec_content_keys: { Args: { spec: Json }; Returns: string[] }
       spec_nav_count: { Args: { list: string; spec: Json }; Returns: number }
     }
