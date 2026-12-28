@@ -971,7 +971,7 @@ Agreed order of work (2026-12-17). Work top to bottom. When an item is done, tic
 - [x] 8. **P11.1** Publish/unpublish with the pre-publish checks.
 - [x] 9. **P11.2** Hosting for published sites.
 - [x] 10. **P11.4** SEO output and redirects.
-- [ ] 11. **X.3** Security review. Must be done before any site or domain is opened to the public.
+- [x] 11. **X.3** Security review. Must be done before any site or domain is opened to the public.
 - [ ] 12. **X.2** Error monitoring (free tier only) and **X.22** backups, both running before the first live site.
 - [ ] 13. **P11.3** Custom domains.
 - [ ] 14. **P11.5** Client text edits.
