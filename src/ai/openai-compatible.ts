@@ -38,6 +38,7 @@ import {
   type ClaudeMessage,
   type ClaudeMessageParams,
 } from "./client";
+import { guardedFetch, type Resolver } from "@/scrape";
 import { localFetch } from "./local-fetch";
 import { isLocalBaseUrl } from "./providers";
 
@@ -48,6 +49,8 @@ export interface OpenAiCompatibleOptions {
   apiKey?: string;
   /** For tests: replaces the global `fetch`. */
   fetch?: typeof fetch;
+  /** For tests: replaces the machine's DNS in the address check (X.3f). */
+  resolve?: Resolver;
   timeoutMs?: number;
 }
 
@@ -319,7 +322,18 @@ export function createOpenAiCompatibleClient(
   // A model on this machine is slow, and sending a request again after it ran
   // out of time would only start the answer from nothing.
   const local = isLocalBaseUrl(options.baseUrl);
-  const doFetch = options.fetch ?? (local ? localFetch : fetch);
+  // A service on the internet is called through the scraper's guard (X.3f):
+  // the name is resolved and checked at call time, the connection is pinned to
+  // the checked address, and a redirect is refused (it could carry the key).
+  const doFetch = local
+    ? (options.fetch ?? localFetch)
+    : options.fetch && !options.resolve
+      ? options.fetch
+      : guardedFetch({
+          maxRedirects: 0,
+          ...(options.fetch ? { fetch: options.fetch } : {}),
+          ...(options.resolve ? { resolve: options.resolve } : {}),
+        });
   const baseUrl = options.baseUrl.replace(/\/+$/, "");
   const apiKey = options.apiKey?.trim();
   const gemini = isGemini(baseUrl);
