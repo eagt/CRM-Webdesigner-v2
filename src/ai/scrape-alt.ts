@@ -4,7 +4,7 @@ import {
   type ClaudeClient,
   type ClaudeMessageParams,
 } from "./client";
-import { plainText } from "./content";
+import { scrapedText as plainText } from "./content";
 import { runForcedTool, type TokenUsage } from "./generate";
 
 /**
