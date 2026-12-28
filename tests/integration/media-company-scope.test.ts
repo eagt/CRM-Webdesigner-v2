@@ -241,6 +241,42 @@ describe("adding a file", () => {
     },
   );
 
+  // X.3i: a name says what a file is. The app only ever makes names that end
+  // in the extension of the checked type, so the policies refuse the rest
+  // (a page or a script stored under an image's type).
+  it.each(["admin", "team"] as const)(
+    "%s cannot add a file whose name is not an image, video or caption name",
+    async (who) => {
+      for (const file of [
+        "page.html",
+        "x.svg",
+        "x.js",
+        "noextension",
+        "x.png.html",
+      ]) {
+        expect(await uploads(who, inCompany(file))).toBe(false);
+      }
+    },
+  );
+
+  it.each(["admin", "team"] as const)(
+    "%s can still add every kind the app makes",
+    async (who) => {
+      for (const file of ["a.jpg", "a.PNG", "a-480w.webp", "a.avif", "a.gif"]) {
+        expect(await uploads(who, inCompany(file))).toBe(true);
+      }
+    },
+  );
+
+  it.each(["admin", "team"] as const)(
+    "%s cannot rename or copy a file to a name that is not a media name",
+    async (who) => {
+      const from = await put(inCompany("source.png"));
+      expect(await moves(who, from, inCompany("moved.html"))).toBe(false);
+      expect(await copies(who, from, inCompany("copied.svg"))).toBe(false);
+    },
+  );
+
   it("nobody adds to an archived company", async () => {
     const archived = await fixtures.company(org);
     await withPg((pg) =>

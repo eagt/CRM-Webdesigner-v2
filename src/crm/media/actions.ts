@@ -2,6 +2,7 @@
 
 import { resolveGenerationActor } from "../generation/actor";
 import { prepareUploads, type PrepareOutcome } from "./uploads";
+import { verifyUploads, type VerifyOutcome } from "./verify";
 
 /**
  * The server action the media picker calls (P4.4): "I want to send these
@@ -22,4 +23,18 @@ export async function prepareMediaUploadAction(
   const apiUrl = env.NEXT_PUBLIC_SUPABASE_URL;
   if (!apiUrl) return { ok: false, reason: "failed" };
   return prepareUploads(actor, target, request, apiUrl);
+}
+
+/**
+ * The second step of an upload (X.3i): the files are sent, now the server
+ * reads them back and removes them if the content or the size is not right.
+ * Same person check as `prepareMediaUploadAction`, with the same `target`.
+ */
+export async function verifyMediaUploadsAction(
+  target: unknown,
+  request: unknown,
+): Promise<VerifyOutcome | { ok: false; reason: "signed-out" }> {
+  const actor = await resolveGenerationActor();
+  if (!actor) return { ok: false, reason: "signed-out" };
+  return verifyUploads(actor, target, request);
 }

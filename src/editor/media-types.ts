@@ -19,6 +19,14 @@ export interface MediaHost {
   ): Promise<PrepareOutcome | { ok: false; reason: "signed-out" }>;
   /** Send one file to an address `prepare` returned. */
   send(signedUrl: string, file: Blob): Promise<{ ok: boolean }>;
+  /**
+   * Ask the server to read back what was sent (X.3i): it removes the files
+   * and says why when the content or the size is not right. Optional: a
+   * host without it (the questionnaire's logo form) skips the step.
+   */
+  verify?(
+    paths: string[],
+  ): Promise<{ ok: true } | { ok: false; reason: string; limitBytes?: number }>;
   /** The pixel size of an image file. Rejects when it cannot be read. */
   readImage(file: File): Promise<{ width: number; height: number }>;
   /** A copy of the image `width` pixels wide, or `null` when it cannot be made. */

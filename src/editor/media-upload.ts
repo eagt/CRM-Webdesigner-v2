@@ -23,6 +23,7 @@ export type MediaFailure =
   | "storage-full"
   | "signed-out"
   | "invalid"
+  | "content"
   | "failed";
 
 export type Built<T> =
@@ -65,6 +66,16 @@ async function sendAll(
       sent = false;
     }
     if (!sent) return fail("failed");
+  }
+  if (host.verify) {
+    try {
+      const checked = await host.verify(prepared.uploads.map((u) => u.path));
+      if (!checked.ok) {
+        return fail(checked.reason as MediaFailure, checked.limitBytes);
+      }
+    } catch {
+      return fail("failed");
+    }
   }
   return { ok: true, urls: prepared.uploads.map((u) => u.publicUrl) };
 }
