@@ -88,6 +88,22 @@ Supabase Free has no automatic backups, so `pnpm run backup` makes them. It is f
 - **To restore for real:** start a Supabase database, run the three files in this order with `psql`: `platform.sql`, `schema.sql`, `platform.sql` again (the storage policies need functions that `schema.sql` creates), then `data.sql`. The restore test does exactly this in `tools/backup/backup.mjs`.
 - **Not covered:** Vault secrets and the `pg_cron` job settings are not in the dump (re-create them as in "Transactional email" above). The backup is only as safe as the folder it is in.
 
+## Custom domains (P11.3)
+
+**How it works.** A team member adds a domain in the editor's Domains panel. The domain is `pending` until the server finds our own record: `TXT _webdesigner.<host>` = `webdesigner-verify=<token>`. Vercel marks a domain verified as soon as it is added, so its answer proves nothing about who typed the name. Only after our proof is the host added to the Vercel project (domains API, REST, token). The site then answers on that host once DNS points at Vercel and the certificate is issued (automatic, free). A request whose `Host` is not ours is rewritten to `src/pages/api/live-host/[[...slug]].ts`, which looks the host up with `published_site_by_host(host)`; any unknown host is a plain 404. Nothing is added to Vercel before proof.
+
+**Limits.** Hobby allows 50 custom domains per project (<https://vercel.com/docs/limits>, read 2026-12-28). Our cap is 10 per site. The bare name and `www` count as two. Whether a Hobby token may call the domains API is unconfirmed by Vercel's pages.
+
+**To turn it on (owner):**
+
+1. Create a Vercel access token at <https://vercel.com/account/tokens> (free).
+2. Set `VERCEL_DOMAINS_TOKEN` and `VERCEL_PROJECT_ID` (and `VERCEL_TEAM_ID` if the project is in a team) on Vercel production: `vercel env add <NAME> production`.
+3. Run `pnpm run deploy`. The migration `20261231120000_site_domains.sql` must be on the hosted project first.
+4. Try one real domain: add it, create the TXT record, press Check Now, then create the A or CNAME record Vercel shows, and open it over HTTPS.
+5. Check both the `www` name and the bare name.
+
+Do not add a domain to the Vercel project by hand. Published sites also need `PUBLIC_SITES_ENABLED=true`.
+
 ## Error monitoring (X.2)
 
 Server errors go through `src/monitoring` (see its `README.md`). With no `SENTRY_DSN` they are one JSON line in the Vercel log (search for `"monitoring":true`). With a DSN they also go to Sentry.

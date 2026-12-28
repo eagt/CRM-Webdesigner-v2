@@ -751,6 +751,54 @@ export type Database = {
           },
         ]
       }
+      site_domains: {
+        Row: {
+          created_at: string
+          host: string
+          id: string
+          live_at: string | null
+          organisation_id: string
+          site_id: string
+          verification_token: string
+          verified_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          host: string
+          id?: string
+          live_at?: string | null
+          organisation_id: string
+          site_id: string
+          verification_token: string
+          verified_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          host?: string
+          id?: string
+          live_at?: string | null
+          organisation_id?: string
+          site_id?: string
+          verification_token?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_domains_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_domains_site_fkey"
+            columns: ["site_id", "organisation_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "organisation_id"]
+          },
+        ]
+      }
       site_versions: {
         Row: {
           author_id: string
@@ -956,6 +1004,16 @@ export type Database = {
           version: number
         }[]
       }
+      published_site_by_host: {
+        Args: { p_host: string }
+        Returns: {
+          organisation_id: string
+          site_id: string
+          spec: Json
+          version: number
+        }[]
+      }
+      site_live_host: { Args: { p_site_id: string }; Returns: string }
       spec_content_keys: { Args: { spec: Json }; Returns: string[] }
       spec_nav_count: { Args: { list: string; spec: Json }; Returns: number }
     }

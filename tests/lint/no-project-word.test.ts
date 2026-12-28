@@ -34,6 +34,8 @@ const SKIP_FILES = [
   /^tests\/fixtures\/spec\//, // sample site copy (a design studio's projects)
   /^src\/app\/\(site\)\/dev\/site\/variants\.ts$/, // sample site copy
   /^tools\/deploy\//, // a Supabase project id
+  /^src\/crm\/domains\/adapters\.ts$/, // the Vercel API's own project (URL paths, VERCEL_PROJECT_ID)
+  /^tests\/crm\/domains\/adapters\.test\.ts$/, // the same, as a fake Vercel API
   /^supabase\/seed\.sql$/, // "the hosted\n-- project"
   /^supabase\/migrations/,
   /^supabase\/config\.toml$/,

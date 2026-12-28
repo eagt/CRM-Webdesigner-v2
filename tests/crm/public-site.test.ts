@@ -3,8 +3,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   PUBLIC_SITE_BASE,
+  hostFromHeader,
+  liveHostFor,
   publicRedirect,
   publicSiteUrl,
+  siteUrlFor,
   servePublicSeo,
   lookupFromRequest,
   loadPublishedSite,
@@ -50,11 +53,40 @@ describe("the lookup", () => {
       expect(lookupFromRequest({ siteId })).toBeNull();
     }
   });
-  it("has a seam for a host (P11.3), which finds nothing yet", () => {
+  it("finds a site by the host of the request (P11.3)", () => {
     expect(lookupFromRequest({ host: "example.com" })).toEqual({
       by: "host",
       host: "example.com",
     });
+    expect(lookupFromRequest({ host: "WWW.Example.com:443" })).toEqual({
+      by: "host",
+      host: "www.example.com",
+    });
+  });
+  it("refuses a host that is not a hostname", () => {
+    for (const host of [
+      "",
+      "a b.com",
+      "x/y.com",
+      "[::1]",
+      "a..com",
+      "localhost",
+    ]) {
+      expect(lookupFromRequest({ host })).toBeNull();
+    }
+  });
+});
+
+describe("the Host header", () => {
+  it("is lower-cased, with the port and a trailing dot dropped", () => {
+    expect(hostFromHeader("WWW.Example.com:3000")).toBe("www.example.com");
+    expect(hostFromHeader("example.com.")).toBe("example.com");
+  });
+  it("is null when missing, empty or not a hostname", () => {
+    expect(hostFromHeader(undefined)).toBeNull();
+    expect(hostFromHeader("")).toBeNull();
+    expect(hostFromHeader("a b")).toBeNull();
+    expect(hostFromHeader("a,b.com")).toBeNull();
   });
 });
 
@@ -133,9 +165,21 @@ describe("loading the published spec", () => {
       await loadPublishedSite(dbWith([]), { by: "id", siteId: SITE }),
     ).toBeNull();
   });
-  it("returns null for a host, until P11.3", async () => {
+  it("reads a host through published_site_by_host", async () => {
+    const asked: Array<[string, unknown]> = [];
+    const db = {
+      rpc: async (name: string, args: unknown) => {
+        asked.push([name, args]);
+        return { data: [row], error: null };
+      },
+    } as never;
+    const got = await loadPublishedSite(db, { by: "host", host: "a.com" });
+    expect(got?.siteId).toBe(SITE);
+    expect(asked).toEqual([["published_site_by_host", { p_host: "a.com" }]]);
+  });
+  it("returns null for a host nobody has verified", async () => {
     expect(
-      await loadPublishedSite(dbWith([row]), { by: "host", host: "a.com" }),
+      await loadPublishedSite(dbWith([]), { by: "host", host: "a.com" }),
     ).toBeNull();
   });
   it("throws on a database error, so it is never read as not found", async () => {
@@ -244,5 +288,95 @@ describe("redirects of the served site", () => {
   it("is null for a path with no rule", () => {
     expect(publicRedirect(withRedirects(), SITE, "services")).toBeNull();
     expect(publicRedirect(withRedirects(), SITE, "")).toBeNull();
+  });
+});
+
+// P11.3: a site served at the root of its own host.
+
+describe("serving at the root of a host", () => {
+  const siteUrl = "https://www.client.example";
+  it("links pages from the root, with no /live/<id> in front", () => {
+    const html =
+      servePublicPage(studio, SITE, "", {
+        sectionCss: css,
+        siteUrl,
+        basePath: "",
+      }) ?? "";
+    expect(html).toContain(`<link rel="canonical" href="${siteUrl}"/>`);
+    expect(html).toContain('href="/services"');
+    expect(html).not.toContain(`/live/${SITE}`);
+  });
+  it("redirects to a path at the root, a full address kept", () => {
+    const spec = structuredClone(studio);
+    spec.redirects = [
+      { from: "/old-services", to: "/services" },
+      { from: "/moved", to: "https://new.example/moved" },
+    ];
+    expect(publicRedirect(spec, SITE, "old-services", "")).toEqual({
+      status: 301,
+      location: "/services",
+    });
+    expect(publicRedirect(spec, SITE, "moved", "")).toEqual({
+      status: 301,
+      location: "https://new.example/moved",
+    });
+  });
+  it("sends the root's own redirect to / for a rule that targets the home page", () => {
+    const spec = structuredClone(studio);
+    spec.redirects = [{ from: "/start", to: "/" }];
+    expect(publicRedirect(spec, SITE, "start", "")?.location).toBe("/");
+  });
+  it("lists the host's pages in the sitemap and names it in robots.txt", () => {
+    expect(servePublicSeo(studio, "sitemap.xml", siteUrl)).toContain(
+      `<loc>${siteUrl}/services</loc>`,
+    );
+    expect(servePublicSeo(studio, "robots.txt", siteUrl)).toContain(
+      `Sitemap: ${siteUrl}/sitemap.xml`,
+    );
+  });
+});
+
+describe("the address a site names as its own", () => {
+  const env = { APP_URL: "https://app.example" };
+  it("is the live host when there is one", () => {
+    expect(siteUrlFor(SITE, "www.client.example", env)).toBe(
+      "https://www.client.example",
+    );
+  });
+  it("is our own address when there is no live host", () => {
+    expect(siteUrlFor(SITE, null, env)).toBe(
+      `https://app.example/live/${SITE}`,
+    );
+    expect(siteUrlFor(SITE, null, {})).toBeNull();
+  });
+});
+
+describe("the live host of a site", () => {
+  it("is what site_live_host answers", async () => {
+    const asked: Array<[string, unknown]> = [];
+    const db = {
+      rpc: async (name: string, args: unknown) => {
+        asked.push([name, args]);
+        return { data: "www.client.example", error: null };
+      },
+    } as never;
+    expect(await liveHostFor(db, SITE)).toBe("www.client.example");
+    expect(asked).toEqual([["site_live_host", { p_site_id: SITE }]]);
+  });
+  it("is null when there is none, and throws on a database error", async () => {
+    expect(
+      await liveHostFor(
+        { rpc: async () => ({ data: null, error: null }) } as never,
+        SITE,
+      ),
+    ).toBeNull();
+    await expect(
+      liveHostFor(
+        {
+          rpc: async () => ({ data: null, error: { message: "down" } }),
+        } as never,
+        SITE,
+      ),
+    ).rejects.toThrow();
   });
 });

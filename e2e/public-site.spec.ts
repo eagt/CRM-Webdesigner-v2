@@ -153,3 +153,118 @@ test("the server with the switch off serves nothing, even a published site", asy
   expect((await request.get(`${OFF}/live/${siteId}/`)).status()).toBe(404);
   expect((await request.get(`${ON}/live/${siteId}/`)).status()).toBe(200);
 });
+
+// P11.3: a custom domain. The Host header stands in for DNS: a request that
+// carries a verified host is served at the root of that host, one that
+// carries an unverified host gets a plain 404, and the CRM's own address is
+// untouched.
+
+test.describe("custom domains", () => {
+  const VERIFIED = "www.client-verified.test";
+  const PENDING = "www.client-pending.test";
+  let db: ReturnType<typeof createClient<Database>>;
+
+  test.beforeAll(async () => {
+    db = createClient<Database>(stack.apiUrl, stack.secretKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    expect((await publishSiteFor(actor, { siteId, version: 1 })).ok).toBe(true);
+    const rows = [
+      { host: VERIFIED, verified_at: new Date().toISOString() },
+      { host: PENDING, verified_at: null },
+    ];
+    for (const row of rows) {
+      const { error } = await db.from("site_domains").insert({
+        organisation_id: E2E_ORGANISATION_ID,
+        site_id: siteId,
+        verification_token: "e".repeat(48),
+        ...row,
+      });
+      expect(error).toBeNull();
+    }
+  });
+
+  test("a verified host serves the site at its root, canonical to the host", async ({
+    request,
+  }) => {
+    const home = await request.get(`${ON}/`, { headers: { host: VERIFIED } });
+    expect(home.status()).toBe(200);
+    const html = await home.text();
+    expect(html).toContain("Live Studio Name");
+    expect(html).toContain(
+      `<link rel="canonical" href="https://${VERIFIED}"/>`,
+    );
+    expect(html).not.toContain(`/live/${siteId}`);
+
+    const inner = await request.get(`${ON}/services`, {
+      headers: { host: VERIFIED },
+    });
+    expect(inner.status()).toBe(200);
+  });
+
+  test("robots.txt, sitemap.xml and redirects are at the root of the host", async ({
+    request,
+  }) => {
+    const headers = { host: VERIFIED };
+    const robots = await request.get(`${ON}/robots.txt`, { headers });
+    expect(await robots.text()).toContain(
+      `Sitemap: https://${VERIFIED}/sitemap.xml`,
+    );
+    const sitemap = await (
+      await request.get(`${ON}/sitemap.xml`, { headers })
+    ).text();
+    expect(sitemap).toContain(`<loc>https://${VERIFIED}/services</loc>`);
+    const moved = await request.get(`${ON}/old-services`, {
+      headers,
+      maxRedirects: 0,
+    });
+    expect(moved.status()).toBe(301);
+    expect(moved.headers()["location"]).toBe("/services");
+  });
+
+  test("a host that has not proved control, or is unknown, is a plain 404, not the CRM", async ({
+    request,
+  }) => {
+    for (const host of [PENDING, "nobody.test"]) {
+      const res = await request.get(`${ON}/`, { headers: { host } });
+      expect(res.status()).toBe(404);
+      expect(res.headers()["cache-control"]).toBe("no-store");
+      expect(await res.text()).toBe("Not found");
+    }
+  });
+
+  test("the site's own id address now names the domain only once it is live", async ({
+    request,
+  }) => {
+    const before = await (await request.get(`${ON}/live/${siteId}/`)).text();
+    expect(before).toContain(`${ON}/live/${siteId}`);
+    await db
+      .from("site_domains")
+      .update({ live_at: new Date().toISOString() })
+      .eq("host", VERIFIED);
+    const after = await (await request.get(`${ON}/live/${siteId}/`)).text();
+    expect(after).toContain(
+      `<link rel="canonical" href="https://${VERIFIED}"/>`,
+    );
+  });
+
+  test("the CRM's own address is untouched, and an unpublished site's host is a 404", async ({
+    request,
+  }) => {
+    const own = await request.get(`${ON}/sign-in`);
+    expect(own.status()).toBe(200);
+    expect(await own.text()).not.toContain("Live Studio Name");
+    expect((await unpublishSiteFor(actor, { siteId })).ok).toBe(true);
+    expect(
+      (await request.get(`${ON}/`, { headers: { host: VERIFIED } })).status(),
+    ).toBe(404);
+  });
+
+  test("the switched-off server serves no custom domain either", async ({
+    request,
+  }) => {
+    expect((await publishSiteFor(actor, { siteId, version: 1 })).ok).toBe(true);
+    const res = await request.get(`${OFF}/`, { headers: { host: VERIFIED } });
+    expect(res.status()).toBe(404);
+  });
+});

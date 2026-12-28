@@ -23,7 +23,7 @@ If a client wants their own domain, they do not need their own hosting. If a cli
 - [ ] SEO output and redirects work (P11.4).
 - [ ] Security review done (X.3).
 - [ ] Error monitoring running (X.2): the code is merged; still needs the owner to create the Sentry project, set `SENTRY_DSN` on Vercel and see one test error arrive (steps in `docs/deployment.md`, "Error monitoring").
-- [ ] Custom domains work, including SSL (P11.3).
+- [ ] Custom domains work, including SSL (P11.3): the code is merged and tested with fakes; still needs the owner to create a Vercel token, set `VERCEL_DOMAINS_TOKEN` and `VERCEL_PROJECT_ID` on Vercel and try one real domain (steps in `docs/deployment.md`, "Custom domains"). Hobby allows 50 domains per project.
 
 ## Before the first paying client
 

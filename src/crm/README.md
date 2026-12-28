@@ -245,3 +245,7 @@ Table `review_events` (migration `20261130110000_review_events.sql`): one row pe
 ## Serving a published site (P11.2)
 
 `public-site.ts`: the switch (`PUBLIC_SITES_ENABLED`, off by default), `SiteLookup` (by id now, by host in P11.3), `loadPublishedSite` (reads through the database function `published_site(site)` as the `anon` role: the spec of `sites.published_version` only), `servePublicPage` (the renderer's `renderPageHtml`) and the cache headers. The route is `src/pages/api/live`. Never read the newest version for the public, and never use `service_role` for this read.
+
+## Custom domains (P11.3)
+
+`domains/`: `host.ts` (normalising a name, the TXT proof and its token), `ports.ts` (the seams `DnsResolver` and `DomainHost`), `adapters.ts` (the system resolver, the Vercel REST adapter, a manual adapter that calls nothing), `domains.ts` (add, check, remove, list: who may, the three states `pending`, `verified`, `live`), `action.ts` (server actions), `rewrites.ts` (the `Host` rewrite for `next.config.ts`). Table `site_domains` (migration `20261231120000_site_domains.sql`); the public read is `published_site_by_host(host)`, as `anon`, verified hosts only. A domain is sent to hosting only after our TXT proof. `public-site-route.ts` is the code the two live routes share. Never use `service_role` for the public read.

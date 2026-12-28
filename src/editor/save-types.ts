@@ -9,6 +9,7 @@ import type {
 } from "@/crm/version-history";
 import type { SiteSpec } from "@/spec";
 import type { DraftStorage } from "./drafts";
+import type { DomainsHost } from "./DomainsPanel";
 
 export type {
   LatestOutcome,
@@ -83,4 +84,6 @@ export interface SaveHost {
   publish?(request: { version: number }): Promise<PublishOutcome>;
   /** Take the site down. */
   unpublish?(): Promise<PublishOutcome>;
+  /** Custom domains (P11.3). Absent when this host cannot manage them. */
+  domains?: DomainsHost;
 }

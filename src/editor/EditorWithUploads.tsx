@@ -5,6 +5,12 @@ import {
   prepareMediaUploadAction,
   verifyMediaUploadsAction,
 } from "@/crm/media/actions";
+import {
+  addDomainAction,
+  checkDomainAction,
+  listDomainsAction,
+  removeDomainAction,
+} from "@/crm/domains/action";
 import { publishSiteAction, unpublishSiteAction } from "@/crm/publish-action";
 import { publishReviewAction } from "@/crm/publish-review-action";
 import { latestVersionAction } from "@/crm/latest-version-action";
@@ -122,6 +128,12 @@ export function EditorWithUploads({
             publishedVersion,
             publish: ({ version }) => publishSiteAction({ siteId, version }),
             unpublish: () => unpublishSiteAction({ siteId }),
+            domains: {
+              list: () => listDomainsAction({ siteId }),
+              add: (host) => addDomainAction({ siteId, host }),
+              check: (domainId) => checkDomainAction({ siteId, domainId }),
+              remove: (domainId) => removeDomainAction({ siteId, domainId }),
+            },
             history: {
               list: ({ before }) => listHistoryAction({ siteId, before }),
               compare: ({ version }) =>

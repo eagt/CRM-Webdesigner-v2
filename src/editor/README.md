@@ -146,3 +146,7 @@ The design-gated `FontUploadPanel` asks for a family, heading or body slot, WOFF
 ## Publishing (P11.1)
 
 `PublishPanel` (top of the left column) says which version is live and which is being edited ("Live: version 2, editing version 5", or "Not published. Editing version 5."), lists the gate's findings in two lists (fix before publishing, check before publishing) and offers **Publish This Version** and, while a version is live, **Unpublish Site**. Publishing is a pointer, not a version (`sites.published_version`): neither button writes a spec version, so editing and saving a newer version never changes what is live. Publish acts on the saved version being edited (with unsaved changes it asks for a save first, and it is off while that version is already live or has a blocker). Unpublish needs no saved draft and is never held up by findings. The server holds the same rights (`EditorRights.publish`) and runs the same gate on the spec of the version; the panel only says so early. `saveHost.publishedVersion`, `saveHost.publish` and `saveHost.unpublish` carry the pointer; `saveHost.review` (optional) adds the review warning for the version being published. "Request Review" and "Request Changes" do not save `in_review` or `draft`: a new version voids an open review request.
+
+## Custom domains (P11.3)
+
+`DomainsPanel` (left column) adds a domain, shows the TXT record to create, checks it ("Check Now") and shows the state (`pending`, `verified`, `live`). The rules and the calls are in `src/crm/domains` (see `src/crm/README.md`); the panel only shows them.
