@@ -52,6 +52,12 @@ export function createReporter({ adapter, now = Date.now }: Options) {
 
 type Env = Record<string, string | undefined>;
 
+/** Where `reportError` sends: "sentry" for a valid https `SENTRY_DSN`, else "log". */
+export function monitoringMode(env: Env): "sentry" | "log" {
+  const dsn = env.SENTRY_DSN?.trim();
+  return dsn && parseDsn(dsn) ? "sentry" : "log";
+}
+
 /** Sentry when `SENTRY_DSN` is a valid https address, else the log. */
 export function reporterFromEnv(env: Env, fetchImpl?: typeof fetch) {
   const dsn = env.SENTRY_DSN?.trim();

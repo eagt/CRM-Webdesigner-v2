@@ -47,6 +47,7 @@ import {
   saveProviderAction,
   savePersonAccessAction,
   sendTestEmailAction,
+  sendTestErrorAction,
 } from "@/crm/admin/actions";
 import {
   inviteAction,
@@ -143,6 +144,10 @@ const ACTIONS: Record<
   },
   sendTestEmailAction: {
     run: () => sendTestEmailAction(state, form()),
+    refused: (o) => (o as { status: string }).status === "error",
+  },
+  sendTestErrorAction: {
+    run: () => sendTestErrorAction(state, form()),
     refused: (o) => (o as { status: string }).status === "error",
   },
   // `signInAction` is the one action meant for a visitor (rate-limited and

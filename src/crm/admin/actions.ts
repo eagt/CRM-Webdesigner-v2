@@ -9,6 +9,7 @@ import {
   savePersonAccess,
   saveProvider,
 } from "./admin";
+import { monitoringMode, reportError } from "@/monitoring";
 import { sendTestEmail, type TestEmailOutcome } from "../email/test-email";
 import { resolveAdminContext } from "./context";
 import { NOT_ADMIN, type AdminFormState } from "./form-state";
@@ -194,4 +195,27 @@ export async function sendTestEmailAction(
   }
   const outcome = await sendTestEmail(ctx.db, ctx.organisationId, address);
   return describeTestEmail(outcome);
+}
+
+/**
+ * Report one fixed test error (X.2), so the owner can see monitoring work
+ * after setting `SENTRY_DSN`. The message and label are fixed: nothing the
+ * caller sends goes into the report. The reporter sends the same problem once
+ * a minute, which the answer says.
+ */
+export async function sendTestErrorAction(
+  _previous: AdminFormState,
+  _data: FormData,
+): Promise<AdminFormState> {
+  const ctx = await resolveAdminContext();
+  if (!ctx) return failed(NOT_ADMIN);
+  await reportError(new Error("Test error from the admin page"), {
+    where: "admin:test-error",
+  });
+  const again = "The same test is sent only once a minute.";
+  return monitoringMode(process.env) === "sentry"
+    ? saved(`The test error was sent to Sentry. ${again}`)
+    : saved(
+        `The test error reached the server log only, because SENTRY_DSN is not set (or is not a valid https address). ${again}`,
+      );
 }
