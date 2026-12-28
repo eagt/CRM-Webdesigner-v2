@@ -207,6 +207,8 @@ What the owner must know:
 
 **P11.4 SEO output (2026-12-29):** branch `p11.4-seo-output` from `main` (ad38ecd2), in a separate worktree (`CRM-Webdesiner-p11.4`) because the main folder was on `ui0-spike` with uncommitted work. Tests first (`tests/renderer/seo.test.ts`, additions to `head.test.ts` and `public-site.test.ts`; failing for the right reason), then `src/renderer/seo.ts`, `head.ts`, `SitePage.tsx`, `public-site.ts` and the live route. Decisions are under the task in `docs/tasks.md`.
 
+**X.3h auth and RLS sweep (2026-12-29):** branch `x.3h-auth-rls-sweep` from `main` (e0d81f1f), in the worktree `CRM-Webdesiner-x3h` (the main folder is on `ui0-spike`, the ui1 folder holds `main`). Tests first: the new integration file failed on 2 cells (`latestVersionFor` answered a team member not on the company), then the check was added. No migration. The matrix is `docs/security-matrix.md`. The integration run reset the local database.
+
 ## Waiting for the owner
 
 - **P11.2:** `PUBLIC_SITES_ENABLED` is off everywhere. Set it to `true` on Vercel only after **X.3** (security review) and when a site should be public. Until then every `/live/...` address answers 404.
