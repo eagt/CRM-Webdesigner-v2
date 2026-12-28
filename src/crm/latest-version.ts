@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { GenerationActor } from "./generation/actor";
+import { loadSaveRights } from "./save-permission";
 import { listVersions } from "./site-repository";
 import { SiteRepositoryError } from "./sites";
 
@@ -11,7 +12,11 @@ import { SiteRepositoryError } from "./sites";
  *
  * It reads one row of the history (`listVersions` with a limit of 1) inside
  * the actor's organisation, so another organisation's site is `not-found`,
- * never a number. It never throws and never writes. The check that actually
+ * never a number. Inside the organisation the person must be able to see the
+ * site's company (an administrator, or a team member or client assigned to
+ * it), like the history panel (X.3h): anyone else gets `not-found`, the same
+ * answer as for a site that does not exist. It never throws and never
+ * writes. The check that actually
  * protects the data is still the repository's `baseVersion` check on save.
  */
 
@@ -28,6 +33,17 @@ export async function latestVersionFor(
   const parsed = requestSchema.safeParse(request);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   try {
+    const loaded = await loadSaveRights(actor.db, {
+      organisationId: actor.organisationId,
+      siteId: parsed.data.siteId,
+      userId: actor.authorId,
+    });
+    if (
+      loaded.kind !== "ok" ||
+      (loaded.rights.role !== "admin" && !loaded.rights.assigned)
+    ) {
+      return { ok: false, reason: "not-found" };
+    }
     const [newest] = await listVersions(actor.db, {
       organisationId: actor.organisationId,
       siteId: parsed.data.siteId,
