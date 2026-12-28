@@ -2,6 +2,8 @@
 
 import { useMemo } from "react";
 import { prepareMediaUploadAction } from "@/crm/media/actions";
+import { publishSiteAction, unpublishSiteAction } from "@/crm/publish-action";
+import { publishReviewAction } from "@/crm/publish-review-action";
 import { latestVersionAction } from "@/crm/latest-version-action";
 import {
   replyToCommentAction,
@@ -37,7 +39,12 @@ export interface EditorWithUploadsProps extends Omit<
    * (a server action) and keep drafts on this device. Without it (a fixed
    * example) saving is unavailable.
    */
-  site?: { siteId: string; version: number };
+  site?: {
+    siteId: string;
+    version: number;
+    /** The live version (P11.1), or `null`. */
+    publishedVersion?: number | null;
+  };
   /** The organisation's per-file limit and what it has stored (read on the server). */
   maxUploadBytes: number;
   usedBytes: number | null;
@@ -68,6 +75,7 @@ export function EditorWithUploads({
     [maxUploadBytes, usedBytes, siteId],
   );
   const version = site?.version;
+  const publishedVersion = site?.publishedVersion ?? null;
   const fontUpload = useMemo(
     () =>
       siteId
@@ -105,6 +113,10 @@ export function EditorWithUploads({
               saveVersionAction({ siteId, baseVersion, summary, spec }),
             drafts: browserDraftStorage(),
             latest: () => latestVersionAction({ siteId }),
+            review: ({ version }) => publishReviewAction({ siteId, version }),
+            publishedVersion,
+            publish: ({ version }) => publishSiteAction({ siteId, version }),
+            unpublish: () => unpublishSiteAction({ siteId }),
             history: {
               list: ({ before }) => listHistoryAction({ siteId, before }),
               compare: ({ version }) =>
@@ -113,7 +125,7 @@ export function EditorWithUploads({
                 restoreVersionAction({ siteId, version, baseVersion }),
             },
           },
-    [siteId, version],
+    [siteId, version, publishedVersion],
   );
   return (
     <EditorShell

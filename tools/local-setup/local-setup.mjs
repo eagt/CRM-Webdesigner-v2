@@ -1,8 +1,9 @@
-// Local development setup: a local admin, one company, an email sender and the local
+// Local development setup: a local admin, one company with one sample site, an email sender and the local
 // AI service, so a fresh `pnpm db:reset` is usable after one command
 // (`pnpm db:dev-setup`).
 // Safe to run again. Refuses to run unless .env.local points at this machine.
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { setUpLocalAi } from "./ai-provider.mjs";
 
@@ -69,6 +70,32 @@ sql(
 sql(
   `insert into companies (organisation_id, name) select '${org}', 'First company' where not exists (select 1 from companies where organisation_id='${org}' and archived_at is null)`,
 );
+// A sample site, so a fresh reset leaves something to open and edit. Only when
+// the company has no site at all, so it never adds a second one or touches a
+// site you built. It is an ordinary site: edit it, publish it, delete it.
+const company = sql(
+  `select id from companies where organisation_id='${org}' and archived_at is null order by created_at limit 1`,
+);
+if (!sql(`select id from sites where company_id='${company}' limit 1`)) {
+  const siteId = randomUUID();
+  const spec = JSON.parse(
+    readFileSync("tests/fixtures/spec/valid-small.json", "utf8"),
+  );
+  spec.meta = {
+    ...spec.meta,
+    id: siteId,
+    name: "First site",
+    version: 1,
+    status: "draft",
+    updatedBy: userId,
+    updatedAt: new Date().toISOString(),
+  };
+  const json = JSON.stringify(spec).replaceAll("'", "''");
+  sql(
+    `select public.create_site('${org}', '${company}', '${siteId}', '${json}'::jsonb, '${userId}', 'Sample site')`,
+  );
+  console.log("Sample site created: First site.");
+}
 sql(
   `update organisation_settings set email_sender_address='crm@example.com', email_sender_name=coalesce(email_sender_name,'Webdesigner CRM') where organisation_id='${org}'`,
 );

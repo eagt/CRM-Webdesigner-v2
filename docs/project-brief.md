@@ -78,7 +78,7 @@ The project runs on free plans only (Vercel Hobby, Supabase Free). Sources and d
 ```
 site
 ├── meta
-│   ├── id, name, language, status (draft / in review / published)
+│   ├── id, name, language, status (draft / in review; what is live is the site's `published_version` pointer, P11.1)
 │   ├── domain, favicon, SEO defaults (title template, description, og image)
 │   └── version, updatedAt, updatedBy
 ├── source

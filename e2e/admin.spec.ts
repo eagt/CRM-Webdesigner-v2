@@ -831,10 +831,12 @@ test("an administrator invites a client to a company; the client answers and the
   // Version 1, by the client, from the questionnaire; nothing was written by an AI.
   const sites = await service
     .from("sites")
-    .select("id, site_versions(version, author_id, change_summary)")
+    .select(
+      "id, site_versions!site_versions_site_same_organisation_fkey(version, author_id, change_summary)",
+    )
     .eq("company_id", companyId);
   expect(sites.data).toHaveLength(1);
-  const versions = sites.data![0].site_versions as {
+  const versions = sites.data![0].site_versions as unknown as {
     version: number;
     author_id: string;
     change_summary: string;

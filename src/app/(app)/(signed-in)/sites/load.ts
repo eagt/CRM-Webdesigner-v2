@@ -56,6 +56,7 @@ export async function loadStoredSite(siteId: string) {
     return {
       spec: site.current.spec,
       version: site.current.version,
+      publishedVersion: site.publishedVersion,
       companyId: site.companyId,
     };
   } catch {

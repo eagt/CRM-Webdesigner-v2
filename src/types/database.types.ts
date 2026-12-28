@@ -806,6 +806,9 @@ export type Database = {
           created_at: string
           id: string
           organisation_id: string
+          published_changed_at: string | null
+          published_changed_by: string | null
+          published_version: number | null
         }
         Insert: {
           archived_at?: string | null
@@ -813,6 +816,9 @@ export type Database = {
           created_at?: string
           id?: string
           organisation_id: string
+          published_changed_at?: string | null
+          published_changed_by?: string | null
+          published_version?: number | null
         }
         Update: {
           archived_at?: string | null
@@ -820,6 +826,9 @@ export type Database = {
           created_at?: string
           id?: string
           organisation_id?: string
+          published_changed_at?: string | null
+          published_changed_by?: string | null
+          published_version?: number | null
         }
         Relationships: [
           {
@@ -835,6 +844,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "organisations"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sites_published_version_fkey"
+            columns: ["id", "published_version"]
+            isOneToOne: false
+            referencedRelation: "site_versions"
+            referencedColumns: ["site_id", "version"]
           },
         ]
       }

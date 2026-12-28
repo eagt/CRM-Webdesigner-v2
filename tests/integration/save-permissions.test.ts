@@ -144,17 +144,6 @@ describe("saving", () => {
       reason: "not-allowed",
       denied: ["delete"],
     });
-    const publish = await send(
-      "team",
-      (s) =>
-        void (s.meta.status =
-          s.meta.status === "published" ? "draft" : "published"),
-    );
-    expect(publish).toEqual({
-      ok: false,
-      reason: "not-allowed",
-      denied: ["publish"],
-    });
     expect((await current()).version).toBe(before);
   });
 
@@ -306,48 +295,24 @@ describe("the status lifecycle (P11.7)", () => {
     expect((await current()).spec.meta.status).toBe("in_review");
   });
 
-  it("publishing is refused to the team member, and allowed to an administrator", async () => {
+  it("a save can no longer make a site published, for anyone: going live is the pointer (P11.1)", async () => {
     const before = (await current()).version;
-    expect(
-      await send("team", (s) => void (s.meta.status = "published")),
-    ).toEqual({ ok: false, reason: "not-allowed", denied: ["publish"] });
+    for (const who of ["team", "admin"] as const) {
+      expect(
+        await send(who, (s) => void (s.meta.status = "published")),
+      ).toEqual({ ok: false, reason: "not-allowed", denied: ["status"] });
+    }
     expect((await current()).version).toBe(before);
-    expect(
-      await send("admin", (s) => void (s.meta.status = "published")),
-    ).toMatchObject({ ok: true });
-  });
-
-  it("a live site cannot go straight back to in review, even for an administrator, and nothing is written", async () => {
-    const before = (await current()).version;
-    expect(
-      await send("admin", (s) => void (s.meta.status = "in_review")),
-    ).toEqual({ ok: false, reason: "not-allowed", denied: ["status"] });
-    expect((await current()).version).toBe(before);
-    expect(
-      await send("admin", (s) => void (s.meta.status = "draft")),
-    ).toMatchObject({ ok: true });
-  });
-
-  it("a restore keeps the status the site has now, so it can neither publish nor unpublish", async () => {
-    expect(
-      await send("admin", (s) => void (s.meta.status = "published")),
-    ).toMatchObject({ ok: true });
-    // Version 1 is in review; the team member may restore but not publish.
-    const out = await restoreVersionFor(actor("team"), {
-      siteId,
-      version: 1,
-      baseVersion: (await current()).version,
-    });
-    expect(out).toMatchObject({ ok: true });
-    expect((await current()).spec.meta.status).toBe("published");
-    expect(
-      await send("admin", (s) => void (s.meta.status = "draft")),
-    ).toMatchObject({ ok: true });
   });
 
   it("a client cannot change the status", async () => {
     expect(
-      await send("client", (s) => void (s.meta.status = "published")),
+      await send(
+        "client",
+        (s) =>
+          void (s.meta.status =
+            s.meta.status === "draft" ? "in_review" : "draft"),
+      ),
     ).toEqual({ ok: false, reason: "not-allowed", denied: ["client"] });
   });
 });

@@ -34,6 +34,11 @@ export interface Site {
   companyId: string;
   createdAt: string;
   current: SiteVersion;
+  /**
+   * The version that is live (P11.1), or `null` when the site is not
+   * published. Not a version of its own: publishing writes no spec version.
+   */
+  publishedVersion: number | null;
 }
 
 export type SiteErrorCode =

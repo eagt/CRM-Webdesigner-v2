@@ -1,5 +1,7 @@
 import type { SaveFailure, SaveOutcome } from "@/crm/save-version";
 import type { LatestOutcome } from "@/crm/latest-version";
+import type { PublishOutcome } from "@/crm/publish-site";
+import type { ReviewNoteOutcome } from "@/crm/publish-review";
 import type {
   CompareOutcome,
   ListOutcome,
@@ -15,6 +17,8 @@ export type {
   CompareOutcome,
   ListOutcome,
   RestoreOutcome,
+  PublishOutcome,
+  ReviewNoteOutcome,
 };
 
 /** What the editor asks its host to save (P4.7). */
@@ -64,4 +68,19 @@ export interface SaveHost {
    * (the fixture); the save's own version check still protects the data.
    */
   latest?(): Promise<LatestOutcome>;
+  /**
+   * What the review of the site says about `version` (P11.1), for a warning
+   * in the publish panel. Read-only. Absent when this host cannot say.
+   */
+  review?(request: { version: number }): Promise<ReviewNoteOutcome>;
+  /**
+   * The version that is live (P11.1), or `null` when the site is not
+   * published. Publishing is a pointer, not a version: it never goes through
+   * `save`. Absent when this host cannot say.
+   */
+  publishedVersion?: number | null;
+  /** Make `version` the live version. The server runs the rights and the gate. */
+  publish?(request: { version: number }): Promise<PublishOutcome>;
+  /** Take the site down. */
+  unpublish?(): Promise<PublishOutcome>;
 }

@@ -5,6 +5,7 @@ import {
   denialsFor,
   editorRights,
   mayEditSection,
+  publishDenialsFor,
   type Denial,
   type SaveRights,
 } from "@/crm/save-permission";
@@ -33,7 +34,7 @@ describe("who is held to what", () => {
     const after = copy();
     after.pages.pop();
     after.design.template = "other";
-    after.meta.status = "published";
+    after.meta.status = "draft";
     expect(
       denials(
         {
@@ -304,12 +305,21 @@ describe("design, publishing and the rest", () => {
     expect(denials(team(["design_tokens"]), after)).toEqual([]);
   });
 
-  it("publishing or unpublishing needs publish", () => {
-    // The fixture is in review: in review to published is publishing.
+  it("going live is not a save: a status of published is refused to everyone (P11.1)", () => {
     const after = copy();
     after.meta.status = "published";
-    expect(denials(team(), after)).toEqual(["publish"]);
-    expect(denials(team(["publish"]), after)).toEqual([]);
+    expect(denials(team(["publish"]), after)).toEqual(["status"]);
+    expect(
+      denials(
+        {
+          role: "admin",
+          assigned: false,
+          capabilities: [],
+          sectionLimit: null,
+        },
+        after,
+      ),
+    ).toEqual(["status"]);
   });
 
   it("asking for a review, or taking a site back to draft, needs no capability", () => {
@@ -322,23 +332,14 @@ describe("design, publishing and the rest", () => {
     expect(denialsFor(team(), draftBase, ask)).toEqual([]);
   });
 
-  it("a move the lifecycle does not have is refused to everyone", () => {
-    const live = copy();
-    live.meta.status = "published";
+  it("a stored published status (before P11.1) may leave, to draft or in review, by anyone allowed to save", () => {
+    const old = copy();
+    old.meta.status = "published";
     const review = copy();
-    expect(denialsFor(team(["publish"]), live, review)).toEqual(["status"]);
-    expect(
-      denialsFor(
-        {
-          role: "admin",
-          assigned: false,
-          capabilities: [],
-          sectionLimit: null,
-        },
-        live,
-        review,
-      ),
-    ).toEqual(["status"]);
+    expect(denialsFor(team(), old, review)).toEqual([]);
+    const draft = copy();
+    draft.meta.status = "draft";
+    expect(denialsFor(team(), old, draft)).toEqual([]);
   });
 
   it("adding or editing a media item is content: nothing more is needed", () => {
@@ -378,10 +379,8 @@ describe("design, publishing and the rest", () => {
   it("reports every rule that was broken, not just the first", () => {
     const after = copy();
     after.design.template = "changed";
-    after.meta.status =
-      after.meta.status === "published" ? "draft" : "published";
     after.pages[0].sections.pop();
-    expect(denials(team(), after)).toEqual(["delete", "design", "publish"]);
+    expect(denials(team(), after)).toEqual(["delete", "design"]);
   });
 });
 
@@ -531,5 +530,78 @@ describe("the header's style (X.14)", () => {
     expect(
       denialsFor({ ...team, role: "client", capabilities: [] }, before, after),
     ).toEqual(["client"]);
+  });
+});
+
+// P11.1: who may publish and unpublish. A pointer on the site, not a save, so
+// the rule is its own function. The gate runs in `publishSiteFor`.
+describe("who may publish and unpublish", () => {
+  const admin: SaveRights = {
+    role: "admin",
+    assigned: false,
+    capabilities: [],
+    sectionLimit: null,
+  };
+
+  it("an administrator always; a team member on the company only with the right", () => {
+    expect(publishDenialsFor(admin)).toEqual([]);
+    expect(publishDenialsFor(team(["publish"]))).toEqual([]);
+    expect(publishDenialsFor(team([]))).toEqual(["publish"]);
+    expect(publishDenialsFor(team(["delete", "restore"]))).toEqual(["publish"]);
+  });
+
+  it("a section limit does not matter: publishing is the whole site", () => {
+    expect(publishDenialsFor(team(["publish"], ["x"]))).toEqual([]);
+  });
+
+  it("a team member not on the company, and a client, never", () => {
+    expect(
+      publishDenialsFor({ ...team(["publish"]), assigned: false }),
+    ).toEqual(["unassigned"]);
+    expect(
+      publishDenialsFor({
+        role: "client",
+        assigned: true,
+        capabilities: ["publish"],
+        sectionLimit: null,
+      }),
+    ).toEqual(["client"]);
+  });
+
+  it("shows the Publish buttons only to those who hold the right", () => {
+    expect(editorRights(admin).publish).toBe(true);
+    expect(editorRights(team(["publish"])).publish).toBe(true);
+    expect(editorRights(team([])).publish).toBe(false);
+    expect(
+      editorRights({ ...team(["publish"]), assigned: false }).publish,
+    ).toBe(false);
+    expect(
+      editorRights({
+        role: "client",
+        assigned: true,
+        capabilities: ["publish"],
+        sectionLimit: null,
+      }).publish,
+    ).toBe(false);
+    expect(FULL_RIGHTS.publish).toBe(true);
+  });
+
+  it("the editor's flag agrees with the server's rule for every combination", () => {
+    for (const role of ["admin", "team", "client"] as const) {
+      for (const assigned of [true, false]) {
+        for (const capabilities of [[], ["publish"]] as Capability[][]) {
+          const rights: SaveRights = {
+            role,
+            assigned,
+            capabilities,
+            sectionLimit: null,
+          };
+          expect(
+            publishDenialsFor(rights).length === 0,
+            JSON.stringify(rights),
+          ).toBe(editorRights(rights).publish);
+        }
+      }
+    }
   });
 });

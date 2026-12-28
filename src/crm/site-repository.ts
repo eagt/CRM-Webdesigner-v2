@@ -54,6 +54,12 @@ function checkFontReferences(spec: SiteSpec, organisationId: string): void {
   }
 }
 
+/**
+ * The foreign key that joins a version to its site. `sites` also points at a
+ * version (`published_version`, P11.1), so an embed must name which join it
+ * means.
+ */
+const VERSIONS_OF_SITE = "site_versions_site_same_organisation_fkey";
 const VERSION_COLUMNS = "version, spec, author_id, change_summary, created_at";
 const SUMMARY_COLUMNS = "version, author_id, change_summary, created_at";
 
@@ -90,7 +96,7 @@ export async function getSite(
   const { data, error } = await db
     .from("sites")
     .select(
-      `id, organisation_id, company_id, created_at, site_versions(${VERSION_COLUMNS})`,
+      `id, organisation_id, company_id, created_at, published_version, site_versions!${VERSIONS_OF_SITE}(${VERSION_COLUMNS})`,
     )
     .eq("id", siteId)
     .eq("organisation_id", organisationId)
@@ -114,6 +120,7 @@ export async function getSite(
     companyId: data.company_id,
     createdAt: data.created_at,
     current: toSiteVersion(row, `Version ${row.version} of site ${siteId}`),
+    publishedVersion: data.published_version,
   };
 }
 
@@ -182,7 +189,7 @@ export async function listVersions(
 
   let query = db
     .from("sites")
-    .select(`id, site_versions(${SUMMARY_COLUMNS})`)
+    .select(`id, site_versions!${VERSIONS_OF_SITE}(${SUMMARY_COLUMNS})`)
     .eq("id", siteId)
     .eq("organisation_id", organisationId);
   if (before !== undefined) {
@@ -280,6 +287,7 @@ export async function createSite(
     organisationId,
     companyId,
     createdAt: data,
+    publishedVersion: null,
     current: {
       version: 1,
       spec,
@@ -439,16 +447,22 @@ export async function restoreVersion(
   }
 
   const next = current + 1;
-  // The status is the site's state now, not content to roll back: a restore
-  // never publishes or unpublishes (P11.7).
-  const now = await getVersion(db, {
-    organisationId,
-    siteId,
-    version: current,
-  });
+  // A restore copies the old spec. It never publishes or unpublishes: that is
+  // the pointer, which it leaves alone (P11.1). A stored `published` status,
+  // which earlier builds wrote, is written as `draft`: a save can no longer
+  // move a site into it.
   const spec = parseForWrite(
     stampRevision(
-      { ...old.spec, meta: { ...old.spec.meta, status: now.spec.meta.status } },
+      {
+        ...old.spec,
+        meta: {
+          ...old.spec.meta,
+          status:
+            old.spec.meta.status === "published"
+              ? "draft"
+              : old.spec.meta.status,
+        },
+      },
       { version: next, authorId, now: new Date() },
     ),
     siteId,
