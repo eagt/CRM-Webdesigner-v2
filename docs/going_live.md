@@ -22,8 +22,22 @@ If a client wants their own domain, they do not need their own hosting. If a cli
 - [ ] Hosting for published sites works (P11.2).
 - [ ] SEO output and redirects work (P11.4).
 - [ ] Security review done (X.3).
-- [ ] Error monitoring running (X.2): the code is merged; still needs the owner to create the Sentry project, set `SENTRY_DSN` on Vercel and see one test error arrive (steps in `docs/deployment.md`, "Error monitoring").
+- [ ] Error monitoring running (X.2): the code is merged; still needs the owner to create the Sentry project, set `SENTRY_DSN` on Vercel and see one test error arrive (steps below).
 - [ ] Custom domains work, including SSL (P11.3): the code is merged and tested with fakes; still needs the owner to create a Vercel token, set `VERCEL_DOMAINS_TOKEN` and `VERCEL_PROJECT_ID` on Vercel and try one real domain (steps in `docs/deployment.md`, "Custom domains"). Hobby allows 50 domains per project.
+
+### Turn on error monitoring (X.2), step by step
+
+1. Open <https://sentry.io/signup/> and create a free account (Developer plan; no card). Ask Claude first: creating an account needs your OK.
+2. Create one project. Platform: "Node.js". Name: anything.
+3. Copy the project's DSN (starts with `https://`).
+4. In a terminal in the project folder, run `vercel env add SENTRY_DSN production` and paste the DSN.
+5. Run `pnpm run deploy` from a clean `main`.
+6. Open the live app, sign in as an administrator, go to People and Access, and click "Send Test Error" under "Error Monitoring".
+7. The page should say "The test error was sent to Sentry." If it says "server log only", the DSN is missing or not a valid https address: redo steps 3 to 5.
+8. In Sentry, open the project's Issues. "Test error from the admin page" should appear within a minute. Keep "new issue" email on under Alerts.
+9. Tick the X.2 box above and in `docs/tasks.md`.
+
+The button sends the same test once a minute at most. It sends no client data.
 
 ## Before the first paying client
 

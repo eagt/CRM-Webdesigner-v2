@@ -119,6 +119,12 @@ export const adminStrings = {
     submit: "Send Test Email",
     pending: "Sending…",
   },
+  testError: {
+    heading: "Error Monitoring",
+    hint: "Sends one test error to the error monitor, to check that it is set up. It holds no client data.",
+    submit: "Send Test Error",
+    pending: "Sending…",
+  },
   copyLink: {
     copy: "Copy the Link",
     copied: "Copied",

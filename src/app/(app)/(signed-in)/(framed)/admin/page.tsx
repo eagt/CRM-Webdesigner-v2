@@ -8,6 +8,7 @@ import { resolveAdminContext } from "@/crm/admin/context";
 import { PeopleTable } from "@/crm/admin/PeopleTable";
 import { adminStrings } from "@/crm/admin/strings";
 import { TestEmailForm } from "@/crm/admin/TestEmailForm";
+import { TestErrorForm } from "@/crm/admin/TestErrorForm";
 import { PageFrame, PageTitle, SectionTitle } from "@/crm/PageFrame";
 
 export const metadata: Metadata = {
@@ -40,6 +41,10 @@ async function People() {
       <div className="flex flex-col gap-3">
         <SectionTitle>{t.emailHeading}</SectionTitle>
         <TestEmailForm />
+      </div>
+      <div className="flex flex-col gap-3">
+        <SectionTitle>{adminStrings.testError.heading}</SectionTitle>
+        <TestErrorForm />
       </div>
     </>
   );
