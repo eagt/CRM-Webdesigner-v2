@@ -151,7 +151,6 @@ describe("DomainsPanel", () => {
       D.problems.reserved,
     ],
     [{ ok: false, reason: "invalid", problem: "own" }, D.problems.own],
-    [{ ok: false, reason: "exists" }, D.problems.exists],
     [{ ok: false, reason: "taken" }, D.problems.taken],
     [{ ok: false, reason: "limit" }, D.problems.limit],
     [
@@ -173,6 +172,65 @@ describe("DomainsPanel", () => {
     expect((screen.getByLabelText(D.addLabel) as HTMLInputElement).value).toBe(
       "x.example.com",
     );
+  });
+
+  it("keeps the field empty after an add and after removing that domain", async () => {
+    const host = fakeHost({
+      list: vi.fn<DomainsHost["list"]>(async () => ({ ok: true, domains: [] })),
+    });
+    await show(host);
+    const field = () => screen.getByLabelText(D.addLabel) as HTMLInputElement;
+    fireEvent.change(field(), { target: { value: "www.example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: D.add }));
+    await screen.findByRole("listitem", { name: "www.example.com" });
+    expect(field().value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: D.remove }));
+    fireEvent.click(screen.getByRole("button", { name: D.removeConfirm }));
+    await screen.findByText(D.none);
+    expect(field().value).toBe("");
+  });
+
+  it("clears the field when the domain is already on the site", async () => {
+    const host = fakeHost({
+      add: vi.fn<DomainsHost["add"]>(async () => ({
+        ok: false,
+        reason: "exists",
+      })),
+    });
+    await show(host);
+    fireEvent.change(screen.getByLabelText(D.addLabel), {
+      target: { value: "www.example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: D.add }));
+    expect((await screen.findByRole("status")).textContent).toBe(
+      D.problems.exists,
+    );
+    expect((screen.getByLabelText(D.addLabel) as HTMLInputElement).value).toBe(
+      "",
+    );
+  });
+
+  it("clears the field when the list shows the typed domain, even if the add answer never came", async () => {
+    // The add answer can be lost while the list is read again (a new host).
+    const add = vi.fn<DomainsHost["add"]>(() => new Promise(() => {}));
+    const first = fakeHost({
+      list: vi.fn<DomainsHost["list"]>(async () => ({ ok: true, domains: [] })),
+      add,
+    });
+    const view = await show(first);
+    const field = () => screen.getByLabelText(D.addLabel) as HTMLInputElement;
+    fireEvent.change(field(), { target: { value: "Test2.Example.com " } });
+    fireEvent.click(screen.getByRole("button", { name: D.add }));
+    await waitFor(() => expect(add).toHaveBeenCalled());
+    const second = fakeHost({
+      list: vi.fn<DomainsHost["list"]>(async () => ({
+        ok: true,
+        domains: [{ ...pending, id: "d9", host: "test2.example.com" }],
+      })),
+    });
+    view.rerender(<DomainsPanel host={second} canManage />);
+    await screen.findByRole("listitem", { name: "test2.example.com" });
+    expect(field().value).toBe("");
   });
 
   it("does not send an empty domain", async () => {

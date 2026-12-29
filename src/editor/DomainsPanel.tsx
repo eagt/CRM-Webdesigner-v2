@@ -116,8 +116,14 @@ export function DomainsPanel({ host, canManage }: DomainsPanelProps) {
     let live = true;
     void host.list().then((outcome) => {
       if (!live) return;
-      if (outcome.ok) setDomains(outcome.domains);
-      else setListFailed(true);
+      if (outcome.ok) {
+        setDomains(outcome.domains);
+        // A name already in the list is not "typed" any more, whatever the add answer was.
+        const listed = new Set(
+          outcome.domains.map((d) => d.host.toLowerCase()),
+        );
+        setTyped((now) => (listed.has(now.trim().toLowerCase()) ? "" : now));
+      } else setListFailed(true);
     });
     return () => {
       live = false;
@@ -142,6 +148,8 @@ export function DomainsPanel({ host, canManage }: DomainsPanelProps) {
       setTyped("");
     } else {
       setMessage(addProblem(outcome));
+      // "Exists" means the domain is already in the list: nothing left to fix.
+      if (outcome.reason === "exists") setTyped("");
     }
   };
 
