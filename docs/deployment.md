@@ -92,7 +92,7 @@ Supabase Free has no automatic backups, so `pnpm run backup` makes them. It is f
 
 **How it works.** A team member adds a domain in the editor's Domains panel. The domain is `pending` until the server finds our own record: `TXT _webdesigner.<host>` = `webdesigner-verify=<token>`. Vercel marks a domain verified as soon as it is added, so its answer proves nothing about who typed the name. Only after our proof is the host added to the Vercel project (domains API, REST, token). The site then answers on that host once DNS points at Vercel and the certificate is issued (automatic, free). A request whose `Host` is not ours is rewritten to `src/pages/api/live-host/[[...slug]].ts`, which looks the host up with `published_site_by_host(host)`; any unknown host is a plain 404. Nothing is added to Vercel before proof.
 
-**Limits.** Hobby allows 50 custom domains per project (<https://vercel.com/docs/limits>, read 2026-12-28). Our cap is 10 per site. The bare name and `www` count as two. Whether a Hobby token may call the domains API is unconfirmed by Vercel's pages.
+**Limits.** Hobby allows 50 custom domains per project (<https://vercel.com/docs/limits>, read 2026-12-28). Our cap is 10 per site. The bare name and `www` count as two. A Hobby token can call the domains API: confirmed on 2026-12-29 with a real subdomain.
 
 **To turn it on (owner):**
 
