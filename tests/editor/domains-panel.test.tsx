@@ -226,6 +226,26 @@ describe("DomainsPanel", () => {
     expect((await screen.findByRole("status")).textContent).toBe(text);
   });
 
+  it("shows a check result in orange, inside the domain, above its buttons", async () => {
+    const host = fakeHost({
+      check: vi.fn<DomainsHost["check"]>(async () => ({
+        ok: true,
+        domain: pending,
+        notice: "no-record",
+      })),
+    });
+    await show(host);
+    const row = item("www.example.com");
+    const check = within(row).getByRole("button", { name: D.check });
+    fireEvent.click(check);
+    const status = await screen.findByRole("status");
+    expect(row.contains(status)).toBe(true);
+    expect(
+      status.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(status.className).toContain("--crm-color-warning");
+  });
+
   it("says when another site got the domain first", async () => {
     const host = fakeHost({
       check: vi.fn<DomainsHost["check"]>(async () => ({

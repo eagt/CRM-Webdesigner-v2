@@ -21,6 +21,7 @@ import {
   NOTICE_LIST,
   STATUS,
   UNAVAILABLE,
+  WARNING,
 } from "./editor-ui";
 import { UI } from "./strings";
 
@@ -106,6 +107,8 @@ export function DomainsPanel({ host, canManage }: DomainsPanelProps) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
+  /** The domain a check result belongs to: shown inside it, above its buttons. */
+  const [messageFor, setMessageFor] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
 
   useEffect(() => {
@@ -131,6 +134,7 @@ export function DomainsPanel({ host, canManage }: DomainsPanelProps) {
     if (!value || busy) return;
     setBusy(true);
     setMessage(null);
+    setMessageFor(null);
     const outcome = await host.add(value);
     setBusy(false);
     if (outcome.ok) {
@@ -145,6 +149,7 @@ export function DomainsPanel({ host, canManage }: DomainsPanelProps) {
     if (busy) return;
     setBusy(true);
     setMessage(null);
+    setMessageFor(id);
     const outcome = await host.check(id);
     setBusy(false);
     if (!outcome.ok) {
@@ -165,6 +170,7 @@ export function DomainsPanel({ host, canManage }: DomainsPanelProps) {
     if (busy) return;
     setBusy(true);
     setMessage(null);
+    setMessageFor(null);
     const outcome = await host.remove(id);
     setBusy(false);
     setRemoving(null);
@@ -262,25 +268,32 @@ export function DomainsPanel({ host, canManage }: DomainsPanelProps) {
                       </div>
                     </>
                   ) : (
-                    <div className={BUTTONS}>
-                      {domain.state === "live" ? null : (
+                    <>
+                      {message && messageFor === domain.id ? (
+                        <p role="status" className={WARNING}>
+                          {message}
+                        </p>
+                      ) : null}
+                      <div className={BUTTONS}>
+                        {domain.state === "live" ? null : (
+                          <Button
+                            type="button"
+                            className={UNAVAILABLE}
+                            aria-disabled={busy}
+                            onClick={press(() => void check(domain.id))}
+                          >
+                            {D.check}
+                          </Button>
+                        )}
                         <Button
                           type="button"
-                          className={UNAVAILABLE}
-                          aria-disabled={busy}
-                          onClick={press(() => void check(domain.id))}
+                          variant="outline"
+                          onClick={() => setRemoving(domain.id)}
                         >
-                          {D.check}
+                          {D.remove}
                         </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setRemoving(domain.id)}
-                      >
-                        {D.remove}
-                      </Button>
-                    </div>
+                      </div>
+                    </>
                   )}
                 </li>
               ))}
@@ -319,7 +332,7 @@ export function DomainsPanel({ host, canManage }: DomainsPanelProps) {
             </Button>
           </div>
           <p className={HELP}>{D.emailWarning}</p>
-          {message ? (
+          {message && messageFor === null ? (
             <p role="status" className="m-0">
               {message}
             </p>
