@@ -10,12 +10,8 @@ import { orgStorageUsage } from "./media/uploads";
 import { MEDIA_BUCKET, companyPrefix, publicUrl } from "./media/paths";
 import type { FontSlot, SiteSpec } from "@/spec";
 
-/** Check every font reference, including hidden sections, against the tenant and storage origin. */
-export function fontReferencesBelongTo(
-  spec: SiteSpec,
-  organisationId: string,
-  storageOrigin: string | undefined,
-): boolean {
+/** Every font slot a spec can hold: tokens, navbar, section styles and styled text, hidden sections included. */
+function fontSlotsOf(spec: SiteSpec): FontSlot[] {
   const fonts: FontSlot[] = [
     spec.design.tokens.fonts.heading,
     spec.design.tokens.fonts.body,
@@ -28,6 +24,24 @@ export function fontReferencesBelongTo(
       for (const runs of Object.values(section.textStyles ?? {}))
         for (const run of runs) if (run.font) fonts.push(run.font);
     }
+  return fonts;
+}
+
+/** The storage paths of every uploaded font file the spec names. */
+export function fontPathsOf(spec: SiteSpec): Set<string> {
+  const paths = new Set<string>();
+  for (const font of fontSlotsOf(spec))
+    if (font.file) paths.add(font.file.path);
+  return paths;
+}
+
+/** Check every font reference, including hidden sections, against the tenant and storage origin. */
+export function fontReferencesBelongTo(
+  spec: SiteSpec,
+  organisationId: string,
+  storageOrigin: string | undefined,
+): boolean {
+  const fonts = fontSlotsOf(spec);
   return fonts.every((font) => {
     if (!font.file) return true;
     try {

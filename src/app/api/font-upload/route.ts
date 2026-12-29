@@ -1,3 +1,6 @@
+import { after } from "next/server";
+import { reportError } from "@/monitoring";
+import { sweepOrphanedFonts } from "@/crm/font-cleanup";
 import { resolveGenerationActor } from "@/crm/generation/actor";
 import { uploadFontFor } from "@/crm/font-upload";
 import { sameOrigin } from "@/crm/export/same-origin";
@@ -70,9 +73,16 @@ export async function POST(request: Request): Promise<Response> {
       },
       apiUrl,
     );
-    return result.ok
-      ? Response.json(result.file)
-      : new Response(null, { status: 400 });
+    if (!result.ok) return new Response(null, { status: 400 });
+    // X.20: tidy this organisation's unused old font files, after the answer.
+    after(async () => {
+      try {
+        await sweepOrphanedFonts(actor.db, actor.organisationId);
+      } catch (error) {
+        await reportError(error, { where: "fonts:sweep" });
+      }
+    });
+    return Response.json(result.file);
   } catch {
     return new Response(null, { status: 400 });
   }
