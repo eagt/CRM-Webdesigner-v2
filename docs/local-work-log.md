@@ -218,7 +218,6 @@ What the owner must know:
 
 ## Waiting for the owner
 
-- **X.2:** create a Sentry account and one Node.js project (free Developer plan), set `SENTRY_DSN` on Vercel (production), run `pnpm run deploy`, and confirm a test error shows up in Sentry (click "Send Test Error" on People and Access; steps in `docs/going_live.md`). Until then errors only reach the Vercel log. Needed before the first live site.
 
 - **P11.2:** `PUBLIC_SITES_ENABLED` is off everywhere. Set it to `true` on Vercel only after **X.3** (security review) and when a site should be public. Until then every `/live/...` address answers 404.
 - **X.3 is done (all of X.3a to X.3i).** Before any site is opened to the public the owner decides: (1) turn on `PUBLIC_SITES_ENABLED=true` on Vercel when a site should be public (it stays off until then); (2) whether to accept the three residuals listed under "Uploads" in `docs/security-matrix.md` (a signed-in team member writing straight to storage, the font reference not tied to a company, the questionnaire logo form without the read-back); (3) the privacy statement for Google Fonts on served pages (P2.7), and rate limits on `/live` (not in X.3's sub-tasks; add a task if wanted).
