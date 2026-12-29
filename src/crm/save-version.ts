@@ -4,7 +4,8 @@ import { siteSpecSchema } from "@/spec";
 import { getSite, saveSite } from "./site-repository";
 import { denialsFor, loadSaveRights, type Denial } from "./save-permission";
 import { SiteRepositoryError } from "./sites";
-import { fontReferencesBelongTo } from "./font-upload";
+import { fontPathsOf, fontReferencesBelongTo } from "./font-upload";
+import { ensureFontFiles } from "./font-cleanup";
 
 /**
  * Saving a version from the editor (P4.7): the server half, as a plain
@@ -71,6 +72,10 @@ export async function saveVersionFor(
       )
     )
       return { ok: false, reason: "invalid" };
+    // A font the cleanup (X.20) took out of use comes back, or the save is refused.
+    const fonts = fontPathsOf(next.data);
+    if (!(await ensureFontFiles(actor.db, actor.organisationId, fonts)))
+      return { ok: false, reason: "invalid" };
     // Everyone, an administrator too, is held to the status lifecycle (P11.7).
     const current = await getSite(actor.db, {
       organisationId: actor.organisationId,
@@ -86,6 +91,9 @@ export async function saveVersionFor(
       authorId: actor.authorId,
       changeSummary: summary,
     });
+    // The cleanup may have run between the check above and the write.
+    if (!(await ensureFontFiles(actor.db, actor.organisationId, fonts)))
+      return { ok: false, reason: "failed" };
     return { ok: true, version: saved.version };
   } catch (error) {
     if (error instanceof SiteRepositoryError) {

@@ -946,7 +946,11 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
 
 - [ ] **X.19** Investigate the macOS 320px editor copy-edited screenshot baseline. During P10.3, `screenshots/editor.spec.ts` ("the copy form after an edit") differed by 19,924 pixels both on the task branch and on an unmodified main build, in an isolated local stack. Determine the cause and fix the test or baseline with evidence; the Linux CI screenshots are a separate check. During P10.4 the panel addition required a new screenshot; the P10.3 main capture and P10.4 capture are pixel-identical above the new panel, including the existing discrepancy in the preview. The old baseline remains in git history for the investigation.
 
-- [ ] **X.20** Manage orphaned uploaded files safely. Uploading a custom font stores the object before Save Version, so an abandoned or undone draft can leave an unreferenced file. Design cleanup that preserves objects referenced by any saved version or retained draft, and cover concurrency and organisation isolation.
+- [x] **X.20** Manage orphaned uploaded files safely. Uploading a custom font stores the object before Save Version, so an abandoned or undone draft can leave an unreferenced file. Design cleanup that preserves objects referenced by any saved version or retained draft, and cover concurrency and organisation isolation.
+  - Done (2026-12-29). `src/crm/font-cleanup.ts`: `sweepOrphanedFonts(db, organisationId)`. A font file is taken out of use only when it is a `.woff2` under that organisation's own prefix, older than 30 days, and named by **no** saved version of the organisation (any version, any age; a plain text search of the stored spec, so older schema versions are covered). Nothing is deleted at once: the file moves to `org/<id>/fonts-trash/` and is removed after 7 more days.
+  - Decisions: **(1)** Drafts live in the browser (P4.7), so the server cannot see them: the 30-day grace is the guard for unsaved work. **(2)** Race between a sweep and a save: a save calls `ensureFontFiles` before and after it writes the version (a trashed font is moved back, a missing one refuses the save); the sweep re-reads versions saved since it began and moves back any font they name. The move comes before the sweep's re-read and the save's check after its write, so one always sees the other. **(3)** The sweep runs after a font upload succeeds (`after`, uploader's own organisation, errors go to monitoring as `fonts:sweep`). No cron, no migration, no new setting. **(4)** `exists` of storage-js answers `data: false` together with an error for a missing file; `has()` reads only `data`.
+  - Left (residual, accepted): a draft left unsaved for more than 37 days (grace plus trash) that uses an uploaded font loses the file; saving it is refused and the font is uploaded again. Orphans of an organisation that never uploads a font again are not swept (small files, 4 MiB at most each).
+  - Tests: `tests/integration/font-cleanup.test.ts` (grace, current and earlier versions, other organisation, non-font files, invalid id, two sweeps at once, sweep racing a save five times, restore on save, purge after the trash period, save of a gone font refused), `tests/crm/font-upload-sweep.test.ts` (route), `tests/crm/font-paths.test.ts`. The editor font e2e passes.
 
 - [ ] **X.21** Investigate intermittent sticky-toolbar capture in `screenshots/editor.spec.ts`. A full macOS Playwright run during P10.5 differed at 768px and 1280px for "another page with a section selected", around the preview toolbar; another full run differed at 390px. All three widths passed when run separately on the task branch and clean main. Determine the cause without masking a real layout change.
 
@@ -996,7 +1000,7 @@ Agreed order of work (2026-12-17). Work top to bottom. When an item is done, tic
 
 **Cleanup: any quiet moment**
 
-- [ ] 16. **X.20** Delete orphaned font uploads safely.
+- [x] 16. **X.20** Delete orphaned font uploads safely.
 - [ ] 17. **X.8** Flaky portal screenshot.
 - [ ] 18. **X.21** Flaky editor toolbar screenshot.
 - [ ] 19. **X.19** macOS 320px editor baseline mismatch (same spec file as X.21).
