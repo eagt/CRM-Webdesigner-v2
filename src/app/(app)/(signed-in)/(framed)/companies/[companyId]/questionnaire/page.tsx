@@ -4,7 +4,12 @@ import { getCompanyAccess } from "@/crm/access";
 import { resolveSessionActor } from "@/crm/auth/resolve-actor";
 import { questionnaireDone } from "@/crm/client-questionnaire";
 import { submitClientAnswersAction } from "@/crm/client-questionnaire-action";
-import { prepareMediaUploadAction } from "@/crm/media/actions";
+import {
+  prepareClientLogoAction,
+  prepareMediaUploadAction,
+  verifyClientLogoAction,
+  verifyMediaUploadsAction,
+} from "@/crm/media/actions";
 import { ClientQuestionnaire } from "@/crm/questionnaire/ClientQuestionnaire";
 import { clientStrings } from "@/crm/questionnaire/strings";
 import { Alert } from "@/components/ui/alert";
@@ -73,11 +78,19 @@ async function Body({
     <ClientQuestionnaire
       companyId={companyId}
       send={submitClientAnswersAction}
-      // Clients do not add files: they paste a link to their logo instead.
+      // A client's logo goes through its own two steps (X.32): a signed
+      // address only under the company's client-logo folder, PNG, JPEG or
+      // WebP up to 2 MB, then a read-back of the stored file. The team's
+      // upload is the media library's, with the same read-back.
       prepareUpload={
         access.role === "client"
-          ? undefined
+          ? prepareClientLogoAction.bind(null, companyId)
           : prepareMediaUploadAction.bind(null, { companyId })
+      }
+      verifyUpload={
+        access.role === "client"
+          ? verifyClientLogoAction.bind(null, companyId)
+          : verifyMediaUploadsAction.bind(null, { companyId })
       }
     />
   );

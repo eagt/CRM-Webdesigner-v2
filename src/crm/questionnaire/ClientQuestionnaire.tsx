@@ -8,7 +8,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SectionTitle } from "@/crm/PageFrame";
 import type { QuestionnaireAnswers } from "@/spec";
 import { answersToDraft } from "./draft";
-import { logoHostFor, type PrepareUpload } from "./logo-browser";
+import {
+  logoHostFor,
+  type PrepareUpload,
+  type VerifyUpload,
+} from "./logo-browser";
 import { Questionnaire } from "./Questionnaire";
 import { CLIENT_PROBLEM, clientStrings as t } from "./strings";
 
@@ -30,13 +34,19 @@ export function ClientQuestionnaire({
   companyId,
   send,
   prepareUpload,
+  verifyUpload,
 }: {
   companyId: string;
   send: Send;
   /** The server step that prepares a logo upload (P3.14); absent: no upload. */
   prepareUpload?: PrepareUpload;
+  /** The server step that reads the stored logo back (X.32). */
+  verifyUpload?: VerifyUpload;
 }) {
-  const logoHost = useMemo(() => logoHostFor(prepareUpload), [prepareUpload]);
+  const logoHost = useMemo(
+    () => logoHostFor(prepareUpload, verifyUpload),
+    [prepareUpload, verifyUpload],
+  );
   const [answers, setAnswers] = useState<QuestionnaireAnswers | null>(null);
   // The answers being changed after "Go back": the form starts from them.
   const [edited, setEdited] = useState<QuestionnaireAnswers | null>(null);

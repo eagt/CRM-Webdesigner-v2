@@ -4,7 +4,10 @@ import { resolveNoCompany } from "@/crm/generation/actor";
 import { NoCompanyNotice } from "@/crm/generation/NoCompanyNotice";
 import { PageFrame } from "@/crm/PageFrame";
 import { generateSiteAction } from "@/crm/generation/actions";
-import { prepareMediaUploadAction } from "@/crm/media/actions";
+import {
+  prepareMediaUploadAction,
+  verifyMediaUploadsAction,
+} from "@/crm/media/actions";
 import { QuestionnaireScreen } from "@/crm/questionnaire/QuestionnaireScreen";
 
 export const metadata: Metadata = {
@@ -24,6 +27,7 @@ async function Body() {
     <QuestionnaireScreen
       generate={generateSiteAction}
       prepareUpload={prepareMediaUploadAction.bind(null, null)}
+      verifyUpload={verifyMediaUploadsAction.bind(null, null)}
       autoSave
     />
   );

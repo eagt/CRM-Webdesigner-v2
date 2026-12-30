@@ -107,9 +107,11 @@ export async function uploadCompany(
 
 /**
  * How deep a file can lie under `org/<organisation_id>`:
- * `company/<company_id>/<unique>/<file>`. A file under an older name is two deep.
+ * `company/<company_id>/client-logo/<slot>/<file>` (X.32) is the deepest; the
+ * usual `company/<company_id>/<unique>/<file>` is one less, and a file under an
+ * older name is two deep.
  */
-const MAX_FOLDER_DEPTH = 3;
+const MAX_FOLDER_DEPTH = 4;
 
 /**
  * Bytes stored under the organisation's prefix, over all its companies. `db`

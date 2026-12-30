@@ -31,6 +31,18 @@ describe("logoHostFor", () => {
     });
     expect(prepare).toHaveBeenCalledTimes(1);
   });
+
+  it("passes the read-back on to the host (X.32)", async () => {
+    const prepare = vi.fn(async () => ({
+      ok: false as const,
+      reason: "signed-out" as const,
+    }));
+    const verify = vi.fn(async () => ({ ok: true as const }));
+    const host = logoHostFor(prepare, verify);
+    await host?.verify?.(["a/b.png"]);
+    expect(verify).toHaveBeenCalledWith({ paths: ["a/b.png"] });
+    expect(logoHostFor(prepare)?.verify).toBeUndefined();
+  });
 });
 
 describe("the edit-answers screen", () => {

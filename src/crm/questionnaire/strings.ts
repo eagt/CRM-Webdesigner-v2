@@ -329,6 +329,10 @@ export const LOGO_FAILURES = {
   "storage-full": "There is no room left to store files.",
   "signed-out": "Sign in again to upload a logo.",
   invalid: "The logo could not be uploaded. Try again.",
+  content:
+    "That file is not a PNG, JPEG or WebP picture, so we did not keep it. Try another file.",
+  limit:
+    "You have tried several times. Paste a link to your logo below instead, or ask the team to add it.",
   failed: "The logo could not be uploaded. Try again.",
 } as const;
 
@@ -456,6 +460,8 @@ export const CLIENT_PROBLEM = {
     "You are not allowed to send answers for this company. Ask the person who invited you.",
   not_found: "This company could not be found. Ask the person who invited you.",
   already_done: "Your answers for this company were already sent. Thank you.",
+  logo_rejected:
+    "We could not accept your logo, so nothing was sent. Go back, remove the logo, then upload it again or paste a link to it instead.",
   failed: "Your answers could not be sent. Nothing was lost: try again.",
 } as const;
 

@@ -806,13 +806,24 @@ test("an administrator invites a client to a company; the client answers and the
       step.heading,
     );
     if (step.id === "brand") {
-      // X.3b: a client does not add files; the logo is a link for them.
+      // X.32: a client may upload a logo: a real 1x1 PNG, read back by the
+      // server, stored under the company's client-logo folder.
       await expect(
         client.getByText(/Uploading is not available here/),
-      ).toBeVisible();
-      await expect(
-        client.getByRole("button", { name: "Upload Logo" }),
       ).toHaveCount(0);
+      await expect(
+        client.getByText(/PNG, JPEG or WebP picture, up to 2 MB/),
+      ).toBeVisible();
+      await client.getByLabel("Logo file").setInputFiles({
+        name: "logo.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+          "base64",
+        ),
+      });
+      await expect(client.getByText("Logo uploaded.")).toBeVisible();
+      await expect(client.getByAltText("Your uploaded logo")).toBeVisible();
     }
     await step.fill(client);
     await next(client);
@@ -851,6 +862,14 @@ test("an administrator invites a client to a company; the client answers and the
   ).data.users.find((u) => u.email === email);
   expect(versions[0].author_id).toBe(account!.id);
   expect(await readUsage(stack)).toEqual([]);
+  // X.32: the logo and its icon are stored under the company's client-logo folder.
+  const stored = await service.storage
+    .from("media")
+    .list(`org/${E2E_ORGANISATION_ID}/company/${companyId}/client-logo/1`);
+  expect(stored.data?.map((file) => file.name).sort()).toEqual([
+    "icon.png",
+    "logo.png",
+  ]);
 
   // Opened again, the page says it was done and shows no form; the client can reach it from the account.
   await client.goto(`/companies/${companyId}/questionnaire`);

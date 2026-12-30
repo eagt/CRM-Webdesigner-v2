@@ -3,6 +3,7 @@ import { z } from "zod";
 import { questionnaireAnswersSchema } from "@/spec";
 import type { Database } from "@/types/database.types";
 import { getCompanyAccess } from "./access";
+import { readBackClientLogo } from "./media/client-logo";
 import { createSiteFromAnswers } from "./questionnaire-repository";
 import { SiteRepositoryError } from "./sites";
 
@@ -20,6 +21,8 @@ import { SiteRepositoryError } from "./sites";
  * author and the company's membership come from the session, never the
  * request; only the company and the answers do, and the company is checked.
  *
+ * A client's uploaded logo is read back before anything is saved (X.32).
+ *
  * One submission per company: a client's questionnaire makes the company's
  * first site, so a company that already has a live site answers
  * `already_done` and nothing is written (a second click, a second tab, or a
@@ -29,7 +32,12 @@ import { SiteRepositoryError } from "./sites";
 type Db = SupabaseClient<Database>;
 
 export type ClientSubmitFailure =
-  "invalid" | "not_allowed" | "not_found" | "already_done" | "failed";
+  | "invalid"
+  | "not_allowed"
+  | "not_found"
+  | "already_done"
+  | "logo_rejected"
+  | "failed";
 
 export type ClientSubmitOutcome =
   { ok: true; siteId: string } | { ok: false; code: ClientSubmitFailure };
@@ -44,6 +52,8 @@ export interface ClientSubmitActor {
   organisationId: string;
   /** The person submitting: the author of version 1. */
   authorId: string;
+  /** The storage address a client's logo must be on (X.32). */
+  mediaApiUrl?: string;
 }
 
 export async function submitClientAnswers(
@@ -73,6 +83,22 @@ export async function submitClientAnswers(
     });
     if (!access || !(access.role === "admin" || access.assigned)) {
       return { ok: false, code: "not_allowed" };
+    }
+
+    // X.32: a client's logo must be a file we stored for this company, and it
+    // is read back here whether or not the browser asked for that. A pasted
+    // link (`logoUrl`) is only text and is not touched.
+    if (answers.brand.logo && access.role === "client") {
+      const allowed = await readBackClientLogo(
+        actor.db,
+        {
+          organisationId: actor.organisationId,
+          companyId,
+          apiUrl: actor.mediaApiUrl,
+        },
+        answers.brand.logo,
+      );
+      if (!allowed) return { ok: false, code: "logo_rejected" };
     }
 
     const existing = await actor.db

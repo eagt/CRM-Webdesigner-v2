@@ -1,6 +1,7 @@
 import { putToSignedUrl } from "@/crm/media/send";
 import { readImageSize } from "@/editor/media-browser";
 import type { PrepareOutcome, PrepareRequest } from "@/crm/media/uploads";
+import type { VerifyOutcome } from "@/crm/media/verify";
 import type { LogoHost } from "./logo";
 
 /**
@@ -12,7 +13,12 @@ import type { LogoHost } from "./logo";
 
 export type PrepareUpload = (
   request: PrepareRequest,
-) => Promise<PrepareOutcome | { ok: false; reason: "signed-out" }>;
+) => Promise<PrepareOutcome | { ok: false; reason: "signed-out" | "limit" }>;
+
+/** The server step that reads the stored files back (X.32). */
+export type VerifyUpload = (request: {
+  paths: string[];
+}) => Promise<VerifyOutcome | { ok: false; reason: "signed-out" }>;
 
 /**
  * A square PNG, `size` pixels a side, with the picture inside it (the whole
@@ -62,9 +68,11 @@ export async function makeSquareIcon(
  */
 export function logoHostFor(
   prepare: PrepareUpload | undefined,
+  verify?: VerifyUpload,
 ): LogoHost | null {
   if (!prepare) return null;
   return {
+    ...(verify ? { verify: (paths: string[]) => verify({ paths }) } : {}),
     prepare,
     send: (signedUrl, file) => putToSignedUrl(signedUrl, file),
     readImage: readImageSize,
