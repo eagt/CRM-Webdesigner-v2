@@ -35,10 +35,24 @@ function draftOf(value: unknown): QuestionnaireDraft {
 
 describe("the draft and the answers", () => {
   it("round-trips: answers to a draft and back give the same answers", () => {
-    for (const fixture of [bakery, minimal]) {
+    const brand = { ...bakery.brand, logoUrl: undefined };
+    for (const fixture of [{ ...bakery, brand }, minimal]) {
       const result = draftToAnswers(draftOf(fixture));
       expect(result).toEqual({ ok: true, answers: answers(fixture) });
     }
+  });
+
+  it("drops the old logo link of saved answers, and nothing else (P3.22)", () => {
+    expect(bakery.brand.logoUrl).toBeTruthy();
+    const draft = draftOf(bakery);
+    expect(draft.brand).not.toHaveProperty("logoUrl");
+    const result = draftToAnswers(draft);
+    const brand = { ...bakery.brand, logoUrl: undefined };
+    expect(result).toEqual({
+      ok: true,
+      answers: answers({ ...bakery, brand }),
+    });
+    expect(result.ok && result.answers.brand).not.toHaveProperty("logoUrl");
   });
 
   it("leaves an empty optional field out of the answers (absent, never an empty string)", () => {
@@ -157,13 +171,11 @@ describe("validating one step", () => {
       },
     });
     draft.brand.brandColor = "red";
-    draft.brand.logoUrl = "logo.png";
     draft.brand.fontName = "Inter; evil";
     expect(validateStep("brand", draft)).toEqual({
       ok: false,
       errors: {
         "brand.brandColor": FIELD_ERRORS["brand.brandColor"]?.invalid,
-        "brand.logoUrl": FIELD_ERRORS["brand.logoUrl"]?.invalid,
         "brand.fontName": FIELD_ERRORS["brand.fontName"]?.invalid,
       },
     });

@@ -51,7 +51,7 @@ import {
 export const CLIENT_LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
 /** A hard 2 MB, whatever the organisation allows. */
 export const CLIENT_LOGO_MAX_BYTES = 2 * 1024 * 1024;
-/** How many logos a company may store before it is asked to paste a link. */
+/** How many logos a company may store before the person is told to ask the team. */
 export const CLIENT_LOGO_ATTEMPTS = 3;
 const FOLDER = "client-logo";
 

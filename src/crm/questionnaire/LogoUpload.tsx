@@ -19,7 +19,7 @@ type State =
  * The logo upload on the Brand Style step (P3.14): an Upload Logo button, the
  * picture once it is stored with Remove Logo, and a plain sentence when a file
  * is refused. The picture's own steps are in `logo.ts`. With no host (uploads
- * are not wired here) it says so, and the web address field is the way in.
+ * are not wired here) it says so, and to ask the team.
  * Remove Logo only takes the logo out of the answers: the file stays stored.
  */
 export function LogoUpload({

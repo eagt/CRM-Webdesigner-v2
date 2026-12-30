@@ -238,13 +238,14 @@ export type UploadedLogo = z.infer<typeof uploadedLogoSchema>;
 
 export const brandStepSchema = z.strictObject({
   /**
-   * A link to the logo. Uploading arrives with the media library (P4.4); until
-   * then a link is the only free option that needs no storage of ours.
+   * Old answers only: a link to the logo. The form stopped asking for it in
+   * P3.22, because no site ever used it (only `logo` reaches the site). The key
+   * stays so that answers saved before are still valid.
    */
   logoUrl: httpUrlSchema.max(QUESTIONNAIRE_LIMITS.logoUrl).optional(),
   /**
    * A logo the person uploaded (P3.14). The site uses it in the header and,
-   * as its small copy, as the browser-tab icon. Wins over `logoUrl`.
+   * as its small copy, as the browser-tab icon.
    */
   logo: uploadedLogoSchema.optional(),
   /**

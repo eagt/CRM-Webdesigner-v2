@@ -121,10 +121,6 @@ export const FIELDS = {
     homeNote: "Always included",
   },
   brand: {
-    logoUrl: {
-      label: "Logo web address",
-      hint: "Or paste a link to your logo image that begins with https://",
-    },
     logoUpload: {
       legend: "Logo",
       hint: "A PNG, JPEG or WebP picture, up to 2 MB. We also make a small icon for the browser tab from it.",
@@ -133,7 +129,7 @@ export const FIELDS = {
       remove: "Remove Logo",
       previewAlt: "Your uploaded logo",
       unavailable:
-        "Uploading is not available here. Paste a link to your logo below instead.",
+        "Uploading is not available here. Ask the team to add your logo.",
       uploading: "Uploading…",
       done: "Logo uploaded.",
     },
@@ -288,9 +284,6 @@ export const FIELD_ERRORS: Record<
     required: "Choose at least one page.",
     invalid: "Keep the home page and list each page once.",
   },
-  "brand.logoUrl": {
-    invalid: "Enter a web address that starts with https://",
-  },
   "brand.brandColor": {
     invalid: "Enter a colour as # and six hex digits, such as #1a73e8.",
   },
@@ -331,8 +324,7 @@ export const LOGO_FAILURES = {
   invalid: "The logo could not be uploaded. Try again.",
   content:
     "That file is not a PNG, JPEG or WebP picture, so we did not keep it. Try another file.",
-  limit:
-    "You have tried several times. Paste a link to your logo below instead, or ask the team to add it.",
+  limit: "You have tried several times. Ask the team to add your logo.",
   failed: "The logo could not be uploaded. Try again.",
 } as const;
 
@@ -385,7 +377,7 @@ export const REVIEW_LABELS = {
   voices: "Voice",
   notes: "Voice notes",
   pages: "Pages",
-  logoUrl: "Logo",
+  logo: "Logo",
   brandColor: "Brand colour",
   secondaryColor: "Secondary colour",
   backgroundColor: "Background colour",
@@ -426,8 +418,6 @@ export function fieldLabel(key: string): string {
       return FIELDS.tone.notes.label;
     case "pages.wanted":
       return FIELDS.pages.legend;
-    case "brand.logoUrl":
-      return FIELDS.brand.logoUrl.label;
     case "brand.brandColor":
       return FIELDS.brand.brandColor.label;
     case "brand.secondaryColor":
@@ -461,7 +451,7 @@ export const CLIENT_PROBLEM = {
   not_found: "This company could not be found. Ask the person who invited you.",
   already_done: "Your answers for this company were already sent. Thank you.",
   logo_rejected:
-    "We could not accept your logo, so nothing was sent. Go back, remove the logo, then upload it again or paste a link to it instead.",
+    "We could not accept your logo, so nothing was sent. Go back and remove the logo. Then upload it again, or send your answers without it and ask the team to add it.",
   failed: "Your answers could not be sent. Nothing was lost: try again.",
 } as const;
 
