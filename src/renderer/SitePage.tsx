@@ -315,13 +315,16 @@ export interface StylesProps {
 }
 
 /**
- * The font link (live site and preview only: `head.fontsHref` is `null` for
- * the export) and the site stylesheet. Alone, so a host that owns `<html>`
+ * The font links (`head.fontsHref` for the preview, `head.hostedFonts` for the
+ * served site; both are empty for the export) and the site stylesheet. Alone, so a host that owns `<html>`
  * (the Next app's dev site) can put exactly these in its head.
  */
 export function PageStyles({ head, css, stylesheetHref }: StylesProps) {
   return (
     <>
+      {head.hostedFonts.map((href) => (
+        <link key={href} rel="stylesheet" href={href} />
+      ))}
       {head.fontsHref ? (
         <>
           <link rel="preconnect" href="https://fonts.googleapis.com" />

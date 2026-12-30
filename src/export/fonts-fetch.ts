@@ -24,6 +24,9 @@ export const GOOGLE_FONTS_REPO_REF = "4662aa00aa3cbe69de11428b65ead922c2ab9683";
 const CSS_PREFIX = "https://fonts.googleapis.com/css2?";
 const FILE_PREFIX = "https://fonts.gstatic.com/";
 const REQUEST_MS = 15_000;
+/** Google's replies are small; anything bigger is not a font reply (X.33). */
+export const MAX_CSS_BYTES = 256 * 1024;
+export const MAX_FONT_BYTES = 2 * 1024 * 1024;
 const BROWSER =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
@@ -53,6 +56,34 @@ export function httpFontFetcher(
     if (!response.ok) throw new Error(`${url} answered ${response.status}`);
     return response;
   }
+  /** The body, read with a limit: a longer reply is refused before it is held in memory. */
+  async function read(response: Response, max: number): Promise<Uint8Array> {
+    const declared = Number(response.headers.get("content-length"));
+    const tooLarge = () =>
+      new Error(`${response.url || "A font reply"} is too large`);
+    if (Number.isFinite(declared) && declared > max) throw tooLarge();
+    const reader = response.body?.getReader();
+    if (!reader) return new Uint8Array();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > max) {
+        await reader.cancel();
+        throw tooLarge();
+      }
+      chunks.push(value);
+    }
+    const out = new Uint8Array(size);
+    let at = 0;
+    for (const c of chunks) {
+      out.set(c, at);
+      at += c.length;
+    }
+    return out;
+  }
   const refuse = (url: string): never => {
     throw new Error(`Refused ${url}: not a font address`);
   };
@@ -63,14 +94,14 @@ export function httpFontFetcher(
       const at = test
         ? `${test}/fonts-test/css2?${url.slice(CSS_PREFIX.length)}`
         : url;
-      return (await get(at)).text();
+      return new TextDecoder().decode(await read(await get(at), MAX_CSS_BYTES));
     },
     async file(url) {
       if (!url.startsWith(FILE_PREFIX) || url.includes("@")) refuse(url);
       const at = test
         ? `${test}/fonts-test/gstatic/${url.slice(FILE_PREFIX.length)}`
         : url;
-      return new Uint8Array(await (await get(at)).arrayBuffer());
+      return read(await get(at), MAX_FONT_BYTES);
     },
     async licence(family) {
       if (!isCuratedFamily(family)) refuse(family);

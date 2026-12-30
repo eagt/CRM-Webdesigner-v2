@@ -102,3 +102,24 @@ describe("httpFontFetcher with a test origin (the e2e: nothing leaves the machin
     expect(seen).toHaveLength(3);
   });
 });
+
+describe("httpFontFetcher size limits (X.33)", () => {
+  it("refuses a stylesheet reply over 256 KiB, by header or by bytes", async () => {
+    const big = "a".repeat(300_000);
+    const { fetcher } = setup(() => new Response(big));
+    await expect(fetcher.css(CSS)).rejects.toThrow(/too large/i);
+    const { fetcher: byHeader } = setup(
+      () => new Response("x", { headers: { "content-length": "999999" } }),
+    );
+    await expect(byHeader.css(CSS)).rejects.toThrow(/too large/i);
+  });
+
+  it("refuses a font file over 2 MiB", async () => {
+    const { fetcher } = setup(
+      () => new Response(new Uint8Array(2 * 1024 * 1024 + 1)),
+    );
+    await expect(
+      fetcher.file("https://fonts.gstatic.com/s/inter/v1/a.woff2"),
+    ).rejects.toThrow(/too large/i);
+  });
+});
