@@ -18,12 +18,25 @@ If a client wants their own domain, they do not need their own hosting. If a cli
 
 ## Before any site or domain is opened to the public
 
-- [ ] Publishing works, with its pre-publish checks (P11.7, P11.1).
-- [ ] Hosting for published sites works (P11.2).
-- [ ] SEO output and redirects work (P11.4).
-- [ ] Security review done (X.3).
+- [x] Publishing works, with its pre-publish checks (P11.7, P11.1). Checked 2026-12-30: unit, integration and e2e tests pass. The gate checks contrast, placeholders, alt text, captions, the privacy notice and review; it has no screenshot check (owner decision, see P11.1 in `docs/tasks.md`).
+- [x] Hosting for published sites works (P11.2). Checked 2026-12-30: unit, integration and e2e tests pass.
+- [x] SEO output and redirects work (P11.4). Checked 2026-12-30: unit, integration and e2e tests pass.
+- [x] Security review done (X.3). Checked 2026-12-30: the full integration suite (54 files, 1099 tests), the SSRF, prompt-injection and import-boundary unit tests and the security-headers e2e pass. Accepted residuals are listed under X.3 in `docs/tasks.md`; residual (a) is to be raised with the owner when a site goes live.
 - [x] Error monitoring running (X.2): verified in production on 2026-12-29 (test error NODE-1 arrived in Sentry). The steps below stay as the record.
 - [ ] Custom domains work, including SSL (P11.3): the code is merged and tested with fakes; still needs the owner to create a Vercel token, set `VERCEL_DOMAINS_TOKEN` and `VERCEL_PROJECT_ID` on Vercel and try one real domain (steps in `docs/deployment.md`, "Custom domains"). Hobby allows 50 domains per project.
+
+### Monthly check of Vercel limits (X.35)
+
+Hobby is free but has hard included amounts. Past them Vercel **pauses the team for about 30 days** (it does not charge), and a paused team does not resume by itself. That takes the CRM and every public site down. Sources and the full answer are under X.35 in `docs/tasks.md`.
+
+Once, before `PUBLIC_SITES_ENABLED` is turned on: in Vercel, Account Settings, Notifications, check that usage emails are on and reach an address you read.
+
+Once a month after going live:
+
+1. Open the Vercel project, tab Firewall, rule `live-rate-limit`. Note the allowed requests for the month (included: 1,000,000).
+2. Open the team's Usage page. Note Fast Data Transfer (included: 100 GB), CDN Requests (included: 1,000,000) and Function Invocations (included: 1,000,000).
+3. If any figure nears its included amount, tell Claude. The free options are to unpublish the busiest site or to wait for the next month. Moving to Pro costs money: ask first.
+4. Do nothing else. Vercel's pages do not say what happens past 1,000,000 allowed requests on the rule, so treat it like the others.
 
 ### Turn on error monitoring (X.2), step by step
 
