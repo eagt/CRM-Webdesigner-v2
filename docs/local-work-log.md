@@ -219,6 +219,7 @@ What the owner must know:
 ## Waiting for the owner
 
 
+- **X.35 (go-live check, owner-approved 2026-12-30):** before `PUBLIC_SITES_ENABLED` is turned on, Claude checks Vercel's current Hobby documentation: does Vercel email usage alerts, and what happens when the rate-limit rule passes its 1,000,000 included allowed requests? Report with sources. After going live, once a month the owner opens the project's Firewall tab (traffic for `live-rate-limit`) and the Usage page. Act only if the numbers near 1,000,000 in a month.
 - **P11.2:** `PUBLIC_SITES_ENABLED` is off everywhere. Set it to `true` on Vercel only after **X.3** (security review) and when a site should be public. Until then every `/live/...` address answers 404.
 - **X.3 decisions (owner, 2026-12-30):** `PUBLIC_SITES_ENABLED` stays off until the owner says so, and not before X.32, X.33 and X.34 are done. Upload residuals (a), (b) and (c) are accepted. **When the site goes live, ask the owner whether to close residual (a)** (a quota check on direct storage writes; no free fix known). New tasks: X.32 client logo upload, X.33 self-hosted fonts on served pages, X.34 rate limit on `/live`.
 - **P11.4:** `APP_URL` must be set on Vercel (it is, for emails) for the canonical tag and the sitemap of a published site.
