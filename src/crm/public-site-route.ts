@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { reportError } from "@/monitoring";
+import { LIVE_FONTS_BASE, serveLiveFont } from "./live-fonts";
 import { readSectionCss } from "@/renderer/section-css";
 import {
   PUBLIC_SITE_BASE,
@@ -67,6 +68,15 @@ export async function servePublicRequest(
     return;
   }
   if (!publicSitesEnabled()) return missing();
+
+  // A custom domain's own `/site-fonts/...` (X.33): the page's font links stay
+  // on its host, so the rewrite that sends every foreign host here lands them
+  // in the fonts handler. (A page of that name on such a site is shadowed.)
+  if (mode === "host") {
+    const segs = pathSegments(req.url);
+    if (segs[0] === LIVE_FONTS_BASE.slice(1))
+      return serveLiveFont(req, res, segs.slice(1));
+  }
 
   const lookup: SiteLookup | null =
     mode === "id"

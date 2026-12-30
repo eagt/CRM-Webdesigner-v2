@@ -135,6 +135,7 @@ describe("serving a page", () => {
       renderPageHtml(studio, "", {
         sectionCss: css,
         basePath: `${PUBLIC_SITE_BASE}/${SITE}`,
+        fonts: "self", // X.33: the served page's fonts are on its own address
       }),
     );
   });

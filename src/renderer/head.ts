@@ -1,10 +1,14 @@
 import {
   googleFontsCssUrl,
+  isCuratedFamily,
   uncuratedGoogleFonts,
   type Page,
   type SiteSpec,
   type HeaderStyle,
 } from "@/spec";
+
+/** Where the served site's font stylesheets and files are (X.33): `/site-fonts/<family>.css`. */
+export const LIVE_FONTS_BASE = "/site-fonts";
 
 /**
  * Everything in a page's `<head>` that comes from the spec (P2.8), as plain
@@ -60,6 +64,12 @@ export interface PageHead {
    */
   fontsHref: string | null;
   /**
+   * `fonts: "self"` (the served site, X.33): one same-origin stylesheet address
+   * per curated Google family the page uses, so the visitor's browser never
+   * calls Google. Empty in every other form.
+   */
+  hostedFonts: string[];
+  /**
    * Google families the curated list does not know. No address is built for
    * them (the stack falls back to a system font), so the editor can tell the
    * user. Empty when `fonts` is `none`.
@@ -71,9 +81,10 @@ export interface HeadOptions {
   /**
    * `google` (default): the live site and the preview load fonts from the
    * Google CSS address. `none`: the export, which self-hosts the fonts
-   * (P9.10) and makes no request to Google.
+   * (P9.10) and makes no request to Google. `self`: the served site (X.33):
+   * stylesheets on our own address, which our server fills from Google.
    */
-  fonts?: "google" | "none";
+  fonts?: "google" | "none" | "self";
   /**
    * The address the site is served at, no trailing slash (the live site,
    * P11.4: `https://app.example/live/<id>`, later a verified domain). It wins
@@ -166,7 +177,8 @@ export function pageHead(
   const ogUrl = imageUrl(spec, ogId);
   const ogItem = spec.mediaLibrary.find((m) => m.id === ogId);
 
-  const googleFonts = (options.fonts ?? "google") === "google";
+  const mode = options.fonts ?? "google";
+  const googleFonts = mode === "google";
   // The fonts single sections of this page choose (P3.16), and the header's
   // (X.14), load with the site's.
   const headerFont = spec.design.navbar?.font;
@@ -180,9 +192,22 @@ export function pageHead(
     ].filter((font): font is NonNullable<typeof font> => font !== undefined),
   );
   const sectionFonts = headerFont ? [...ownFonts, headerFont] : ownFonts;
-  const uncurated = googleFonts
-    ? uncuratedGoogleFonts(spec.design.tokens.fonts, sectionFonts)
-    : [];
+  const uncurated =
+    mode === "none"
+      ? []
+      : uncuratedGoogleFonts(spec.design.tokens.fonts, sectionFonts);
+  const hostedFonts: string[] = [];
+  if (mode === "self") {
+    for (const slot of [
+      spec.design.tokens.fonts.heading,
+      spec.design.tokens.fonts.body,
+      ...sectionFonts,
+    ]) {
+      if (slot.source !== "google" || !isCuratedFamily(slot.family)) continue;
+      const href = `${LIVE_FONTS_BASE}/${slot.family.toLowerCase().replace(/ /g, "-")}.css`;
+      if (!hostedFonts.includes(href)) hostedFonts.push(href);
+    }
+  }
   // `googleFontsCssUrl` throws on an unlisted family, so check first.
   const fontsHref =
     googleFonts && uncurated.length === 0
@@ -213,6 +238,7 @@ export function pageHead(
     logo: logoOf(spec),
     darkLogo: darkLogoOf(spec),
     fontsHref,
+    hostedFonts,
     uncuratedFonts: uncurated,
   };
 }

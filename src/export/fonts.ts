@@ -203,19 +203,41 @@ export interface ExportFonts {
 }
 
 /** Whether the bytes start with the woff2 signature (`wOF2`). */
-const isWoff2 = (b: Uint8Array): boolean =>
+export const isWoff2 = (b: Uint8Array): boolean =>
   b.length > 4 &&
   b[0] === 0x77 &&
   b[1] === 0x4f &&
   b[2] === 0x46 &&
   b[3] === 0x32;
 
-const slugOf = (family: string): string =>
+export const slugOf = (family: string): string =>
   family.toLowerCase().replace(/ /g, "-");
 
 /** The folder of a family's files in the site, with its closing slash: `fonts/inter/`. */
 export const exportFontFolder = (family: string): string =>
   `fonts/${slugOf(family)}/`;
+
+/**
+ * The file name of each face, by the face's address: `<family>-<subset>-<weight>-<style>`,
+ * made unique. Shared with the served site's fonts (X.33), so both name a file alike.
+ */
+export function faceFileNames(
+  family: string,
+  faces: readonly FontFace[],
+): Map<string, string> {
+  const slug = slugOf(family);
+  const names = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const f of faces) {
+    if (names.has(f.url)) continue;
+    const stem = `${slug}-${f.subset || "part"}-${f.weight.replace(" ", "-")}-${f.style}`;
+    let name = stem;
+    for (let n = 2; taken.has(name); n++) name = `${stem}-${n}`;
+    taken.add(name);
+    names.set(f.url, name);
+  }
+  return names;
+}
 
 async function fetchFamily(
   family: string,
@@ -227,22 +249,16 @@ async function fetchFamily(
   const faces = parseFontFaces(await fetcher.css(address));
 
   const slug = slugOf(family);
-  const pathOfUrl = new Map<string, string>();
-  const taken = new Set<string>();
-  for (const f of faces) {
-    if (pathOfUrl.has(f.url)) continue;
-    const stem = `${slug}-${f.subset || "part"}-${f.weight.replace(" ", "-")}-${f.style}`;
-    let name = stem;
-    for (let n = 2; taken.has(name); n++) name = `${stem}-${n}`;
-    taken.add(name);
-    pathOfUrl.set(f.url, `fonts/${slug}/${name}.woff2`);
-  }
+  const pathOfUrl = faceFileNames(family, faces);
   const urls = [...pathOfUrl.keys()];
   const bytes = await Promise.all(urls.map((u) => fetcher.file(u)));
   const files: FontBytes[] = urls.map((u, i) => {
     if (!isWoff2(bytes[i]!))
       throw new ExportFontsError(`${u} is not a woff2 file`);
-    return { path: pathOfUrl.get(u)!, bytes: bytes[i]! };
+    return {
+      path: `fonts/${slug}/${pathOfUrl.get(u)!}.woff2`,
+      bytes: bytes[i]!,
+    };
   });
 
   const licence = await fetcher.licence(family);
@@ -258,7 +274,10 @@ async function fetchFamily(
   return {
     css: fontFaceCss(
       family,
-      faces.map((f) => ({ ...f, url: pathOfUrl.get(f.url)! })),
+      faces.map((f) => ({
+        ...f,
+        url: `fonts/${slug}/${pathOfUrl.get(f.url)!}.woff2`,
+      })),
     ),
     files,
   };

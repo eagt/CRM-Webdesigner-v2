@@ -226,6 +226,8 @@ export function servePublicPage(
   return renderPageHtml(spec, slug, {
     sectionCss: options.sectionCss,
     basePath: options.basePath ?? `${PUBLIC_SITE_BASE}/${siteId}`,
+    // X.33: the visitor's browser never calls Google; `/site-fonts` serves the fonts.
+    fonts: "self",
     ...(options.siteUrl ? { siteUrl: options.siteUrl } : {}),
   });
 }

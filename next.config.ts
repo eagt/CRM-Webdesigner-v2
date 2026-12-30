@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
         source: "/live/:siteId/:slug*",
         destination: "/api/live/:siteId/:slug*",
       },
+      // The served site's fonts (X.33), on its own address.
+      { source: "/site-fonts/:path*", destination: "/api/site-fonts/:path*" },
     ],
     fallback: [],
   }),
