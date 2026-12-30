@@ -1,4 +1,6 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import type { Database } from "@/types/database.types";
 import type { GenerationActor } from "../generation/actor";
 import { getOrganisationSettings } from "../organisation-settings-repository";
 import { MAX_CAPTION_BYTES, uploadLimitBytes } from "./limits";
@@ -47,12 +49,10 @@ interface Head {
 
 /** The first bytes, the stored type and the whole size of a file; `null` when it cannot be read. */
 async function readHead(
-  actor: GenerationActor,
+  db: SupabaseClient<Database>,
   path: string,
 ): Promise<Head | null> {
-  const signed = await actor.db.storage
-    .from(MEDIA_BUCKET)
-    .createSignedUrl(path, 60);
+  const signed = await db.storage.from(MEDIA_BUCKET).createSignedUrl(path, 60);
   if (signed.error || !signed.data) return null;
   const response = await fetch(signed.data.signedUrl, {
     headers: { range: `bytes=0-${HEAD_BYTES - 1}` },
@@ -108,36 +108,57 @@ export async function verifyUploads(
     );
     const limitBytes = uploadLimitBytes(settings.limits.maxUploadMb);
     for (const [file, path] of paths.entries()) {
-      const head = await readHead(actor, path);
-      if (!head) {
-        refusal = { ok: false, reason: "failed", file };
-        break;
-      }
-      const extension = EXTENSION[head.contentType];
-      if (
-        !extension ||
-        !path.toLowerCase().endsWith(`.${extension}`) ||
-        !contentMatches(head.contentType, head.bytes)
-      ) {
-        refusal = { ok: false, reason: "content", file };
-        break;
-      }
-      const cap =
-        head.contentType === "text/vtt" ? MAX_CAPTION_BYTES : limitBytes;
-      if (head.size > cap) {
-        refusal = { ok: false, reason: "too-large", file, limitBytes: cap };
-        break;
-      }
+      refusal = await checkStoredFile(actor.db, path, file, limitBytes);
+      if (refusal) break;
     }
   } catch {
     refusal = { ok: false, reason: "failed" };
   }
   if (!refusal) return { ok: true };
 
-  try {
-    await actor.db.storage.from(MEDIA_BUCKET).remove(paths);
-  } catch {
-    // The refusal still stands; an orphan is bounded by the bucket's limits.
-  }
+  await removeStored(actor.db, paths);
   return refusal;
+}
+
+/** Take refused files out of storage; a failure here still leaves the refusal standing. */
+export async function removeStored(
+  db: SupabaseClient<Database>,
+  paths: string[],
+): Promise<void> {
+  try {
+    await db.storage.from(MEDIA_BUCKET).remove(paths);
+  } catch {
+    // An orphan is bounded by the bucket's limits.
+  }
+}
+
+/**
+ * Read one stored file back: its type must be one of `types` (any accepted
+ * type when absent), its name must end in that type's extension, its first
+ * bytes must be what the type says, and its size must be within `limitBytes`
+ * (a caption file, 1 MB). `null` when it is right, else the refusal.
+ */
+export async function checkStoredFile(
+  db: SupabaseClient<Database>,
+  path: string,
+  file: number,
+  limitBytes: number,
+  types?: readonly string[],
+): Promise<Extract<VerifyOutcome, { ok: false }> | null> {
+  const head = await readHead(db, path);
+  if (!head) return { ok: false, reason: "failed", file };
+  const extension = EXTENSION[head.contentType];
+  if (
+    !extension ||
+    (types && !types.includes(head.contentType)) ||
+    !path.toLowerCase().endsWith(`.${extension}`) ||
+    !contentMatches(head.contentType, head.bytes)
+  ) {
+    return { ok: false, reason: "content", file };
+  }
+  const cap = head.contentType === "text/vtt" ? MAX_CAPTION_BYTES : limitBytes;
+  if (head.size > cap) {
+    return { ok: false, reason: "too-large", file, limitBytes: cap };
+  }
+  return null;
 }

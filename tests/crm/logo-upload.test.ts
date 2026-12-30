@@ -163,3 +163,75 @@ describe("uploadLogo", () => {
     );
   });
 });
+
+// X.32: after the files are sent the server reads them back; a refusal is
+// shown in words and nothing is kept.
+describe("uploadLogo with the read-back", () => {
+  it("asks the server to read back both files, by their paths, after sending", async () => {
+    const order: string[] = [];
+    const verify = vi.fn(async (paths: string[]) => {
+      order.push(`verify:${paths.join(",")}`);
+      return { ok: true as const };
+    });
+    const { fake } = host({
+      verify,
+      send: async (url) => {
+        order.push(`send:${url}`);
+        return { ok: true };
+      },
+    });
+    const result = await uploadLogo(fake, file("a.png", "image/png"));
+    expect(result.ok).toBe(true);
+    expect(order).toEqual([
+      "send:https://sign.example/0",
+      "send:https://sign.example/1",
+      "verify:org/x/u/0,org/x/u/1",
+    ]);
+  });
+
+  it.each([
+    ["content", "content"],
+    ["too-large", "too-large"],
+    ["invalid", "invalid"],
+    ["failed", "failed"],
+    ["signed-out", "signed-out"],
+  ] as const)(
+    "says %s when the read-back refuses",
+    async (reason, expected) => {
+      const { fake } = host({
+        verify: async () => ({
+          ok: false as const,
+          reason,
+          ...(reason === "too-large" ? { limitBytes: 5 } : {}),
+        }),
+      });
+      expect(await uploadLogo(fake, file("a.png", "image/png"))).toEqual({
+        ok: false,
+        reason: expected,
+        ...(reason === "too-large" ? { limitBytes: 5 } : {}),
+      });
+    },
+  );
+
+  it("says failed when the read-back throws", async () => {
+    const { fake } = host({
+      verify: async () => {
+        throw new Error("network");
+      },
+    });
+    expect(await uploadLogo(fake, file("a.png", "image/png"))).toEqual({
+      ok: false,
+      reason: "failed",
+    });
+  });
+
+  it("passes on that the logo was tried too often", async () => {
+    const { fake } = host({
+      prepare: async () => ({ ok: false, reason: "limit" }) as never,
+    });
+    expect(await uploadLogo(fake, file("a.png", "image/png"))).toEqual({
+      ok: false,
+      reason: "limit",
+    });
+  });
+});

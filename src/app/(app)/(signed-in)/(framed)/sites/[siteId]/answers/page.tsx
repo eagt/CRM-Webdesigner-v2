@@ -6,7 +6,10 @@ import {
 } from "@/crm/edit-answers-action";
 import { EditAnswersScreen } from "@/crm/edit-answers/EditAnswersScreen";
 import { UI } from "@/crm/edit-answers/strings";
-import { prepareMediaUploadAction } from "@/crm/media/actions";
+import {
+  prepareMediaUploadAction,
+  verifyMediaUploadsAction,
+} from "@/crm/media/actions";
 import { generateSiteAction } from "@/crm/generation/actions";
 import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import { loadStoredAnswers } from "@/app/(app)/(signed-in)/sites/load";
@@ -40,6 +43,7 @@ async function StoredAnswers({
       host={{ read: readAnswersAction, save: saveAnswersAction }}
       generate={generateSiteAction}
       prepareUpload={prepareMediaUploadAction.bind(null, { siteId })}
+      verifyUpload={verifyMediaUploadsAction.bind(null, { siteId })}
     />
   );
 }

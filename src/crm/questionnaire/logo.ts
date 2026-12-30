@@ -28,6 +28,8 @@ export type LogoFailure =
   | "storage-full"
   | "signed-out"
   | "invalid"
+  | "content"
+  | "limit"
   | "failed";
 
 export type LogoOutcome =
@@ -35,12 +37,22 @@ export type LogoOutcome =
   | { ok: false; reason: LogoFailure; limitBytes?: number };
 
 /** What the form needs from its host: the media host's way in, and a square copy. */
-export interface LogoHost extends Pick<
-  MediaHost,
-  "prepare" | "send" | "readImage"
-> {
+export interface LogoHost extends Pick<MediaHost, "send" | "readImage"> {
+  /** The media host's `prepare`, which a client's upload may also refuse with `limit` (X.32). */
+  prepare(
+    ...args: Parameters<MediaHost["prepare"]>
+  ): Promise<
+    Awaited<ReturnType<MediaHost["prepare"]>> | { ok: false; reason: "limit" }
+  >;
   /** A square PNG of `size` pixels with the picture inside it, or `null` when it cannot be made. */
   makeIcon(file: File, size: number): Promise<File | null>;
+  /**
+   * The server reads the stored files back by their paths (X.32). Absent: the
+   * files are kept as sent (the editor's own checks stand).
+   */
+  verify?(
+    paths: string[],
+  ): Promise<{ ok: true } | { ok: false; reason: string; limitBytes?: number }>;
 }
 
 export async function uploadLogo(
@@ -85,6 +97,18 @@ export async function uploadLogo(
     for (const [index, upload] of answer.uploads.entries()) {
       const sent = await host.send(upload.signedUrl, files[index]!);
       if (!sent.ok) return { ok: false, reason: "failed" };
+    }
+    if (host.verify) {
+      const read = await host.verify(answer.uploads.map((u) => u.path));
+      if (!read.ok) {
+        return {
+          ok: false,
+          reason: read.reason as LogoFailure,
+          ...(read.limitBytes !== undefined
+            ? { limitBytes: read.limitBytes }
+            : {}),
+        };
+      }
     }
     const [original, copy] = answer.uploads;
     return {

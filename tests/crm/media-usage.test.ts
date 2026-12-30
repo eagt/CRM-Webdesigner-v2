@@ -58,6 +58,14 @@ describe("orgStorageUsage", () => {
     expect(await orgStorageUsage(db, ORG)).toBe(48);
   });
 
+  it("counts a client's logo, one folder deeper (X.32)", async () => {
+    const db = fakeDb({
+      [`org/${ORG}/company/${A}/client-logo/1/logo.png`]: 5,
+      [`org/${ORG}/company/${A}/client-logo/1/icon.png`]: 3,
+    });
+    expect(await orgStorageUsage(db, ORG)).toBe(8);
+  });
+
   it("reads a folder with more than one page of entries", async () => {
     const files: Record<string, number> = {};
     for (let i = 0; i < 230; i++)

@@ -9,7 +9,11 @@ import {
 import { PageFrame, PageTitle } from "@/crm/PageFrame";
 import type { QuestionnaireAnswers } from "@/spec";
 import { answersToDraft } from "./draft";
-import { logoHostFor, type PrepareUpload } from "./logo-browser";
+import {
+  logoHostFor,
+  type PrepareUpload,
+  type VerifyUpload,
+} from "./logo-browser";
 import { Questionnaire } from "./Questionnaire";
 import { UI } from "./strings";
 
@@ -22,6 +26,7 @@ import { UI } from "./strings";
 export function QuestionnaireScreen({
   generate,
   prepareUpload,
+  verifyUpload,
   autoSave = false,
 }: {
   generate: GenerationFlowProps["run"];
@@ -33,8 +38,13 @@ export function QuestionnaireScreen({
   autoSave?: boolean;
   /** The server step that prepares a logo upload (P3.14); absent: no upload. */
   prepareUpload?: PrepareUpload;
+  /** The server step that reads the stored logo back (X.32). */
+  verifyUpload?: VerifyUpload;
 }) {
-  const logoHost = useMemo(() => logoHostFor(prepareUpload), [prepareUpload]);
+  const logoHost = useMemo(
+    () => logoHostFor(prepareUpload, verifyUpload),
+    [prepareUpload, verifyUpload],
+  );
   const router = useRouter();
   const [answers, setAnswers] = useState<QuestionnaireAnswers | null>(null);
   const [edited, setEdited] = useState<QuestionnaireAnswers | null>(null);

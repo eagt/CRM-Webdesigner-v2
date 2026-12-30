@@ -78,7 +78,9 @@ import {
 } from "@/crm/generation/actions";
 import { latestVersionAction } from "@/crm/latest-version-action";
 import {
+  prepareClientLogoAction,
   prepareMediaUploadAction,
+  verifyClientLogoAction,
   verifyMediaUploadsAction,
 } from "@/crm/media/actions";
 import { companyAction } from "@/crm/portal/company-actions";
@@ -242,6 +244,14 @@ const ACTIONS: Record<
   },
   verifyMediaUploadsAction: {
     run: () => verifyMediaUploadsAction({ siteId: SITE }, { paths: [] }),
+    refused: (o) => (o as { ok: boolean }).ok === false,
+  },
+  prepareClientLogoAction: {
+    run: () => prepareClientLogoAction(COMPANY, { files: [] }),
+    refused: (o) => (o as { ok: boolean }).ok === false,
+  },
+  verifyClientLogoAction: {
+    run: () => verifyClientLogoAction(COMPANY, { paths: [] }),
     refused: (o) => (o as { ok: boolean }).ok === false,
   },
   companyAction: {

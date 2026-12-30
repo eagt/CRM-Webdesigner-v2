@@ -66,7 +66,13 @@ describe("the client's questionnaire", () => {
     await expectNoA11yViolations(container, { page: true });
   });
 
-  it.each(["invalid", "not_allowed", "not_found", "failed"] as const)(
+  it.each([
+    "invalid",
+    "not_allowed",
+    "not_found",
+    "logo_rejected",
+    "failed",
+  ] as const)(
     "says `%s` in words, keeps the answers and offers to send again",
     async (code) => {
       let calls = 0;

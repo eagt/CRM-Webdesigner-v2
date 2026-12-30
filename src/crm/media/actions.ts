@@ -1,6 +1,11 @@
 "use server";
 
 import { resolveGenerationActor } from "../generation/actor";
+import {
+  prepareClientLogo,
+  verifyClientLogo,
+  type ClientPrepareOutcome,
+} from "./client-logo";
 import { prepareUploads, type PrepareOutcome } from "./uploads";
 import { verifyUploads, type VerifyOutcome } from "./verify";
 
@@ -37,4 +42,31 @@ export async function verifyMediaUploadsAction(
   const actor = await resolveGenerationActor();
   if (!actor) return { ok: false, reason: "signed-out" };
   return verifyUploads(actor, target, request);
+}
+
+/**
+ * A client's logo (X.32): the same two steps, for a person who may answer the
+ * company's questionnaire (administrator, or assigned to it), only PNG, JPEG
+ * or WebP up to 2 MB, under the company's `client-logo` folder. `companyId`
+ * is a claim; `prepareClientLogo` checks the person against it.
+ */
+export async function prepareClientLogoAction(
+  companyId: string,
+  request: unknown,
+): Promise<ClientPrepareOutcome | { ok: false; reason: "signed-out" }> {
+  const actor = await resolveGenerationActor();
+  if (!actor) return { ok: false, reason: "signed-out" };
+  const env: Record<string, string | undefined> = process.env;
+  const apiUrl = env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!apiUrl) return { ok: false, reason: "failed" };
+  return prepareClientLogo(actor, { companyId }, request, apiUrl);
+}
+
+export async function verifyClientLogoAction(
+  companyId: string,
+  request: unknown,
+): Promise<VerifyOutcome | { ok: false; reason: "signed-out" }> {
+  const actor = await resolveGenerationActor();
+  if (!actor) return { ok: false, reason: "signed-out" };
+  return verifyClientLogo(actor, { companyId }, request);
 }

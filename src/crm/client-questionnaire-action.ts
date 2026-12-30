@@ -17,11 +17,13 @@ export async function submitClientAnswersAction(
 ): Promise<ClientSubmitOutcome> {
   const actor = await resolveSessionActor();
   if (!actor) return { ok: false, code: "not_allowed" };
+  const env: Record<string, string | undefined> = process.env;
   return submitClientAnswers(
     {
       db: actor.db,
       organisationId: actor.organisationId,
       authorId: actor.authorId,
+      mediaApiUrl: env.NEXT_PUBLIC_SUPABASE_URL,
     },
     request,
   );
