@@ -47,7 +47,7 @@ export interface QuestionnaireProps {
   submitLabel?: string;
   /**
    * How a logo is uploaded (P3.14). Without it the Brand Style step says
-   * uploading is not available and offers the web address only.
+   * uploading is not available and to ask the team.
    */
   logoHost?: LogoHost | null;
 }

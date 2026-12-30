@@ -5,7 +5,8 @@ import { chooseOption } from "./select";
  * Helpers for the questionnaire's end-to-end and screenshot tests: a page with
  * nothing from other hosts, and one function per step that fills it with the
  * answers of the "Fennel & Flour Bakery" fixture
- * (`tests/fixtures/questionnaire/bakery.json`).
+ * (`tests/fixtures/questionnaire/bakery.json`), all but its `logoUrl`, an old
+ * answer the form no longer asks for (P3.22).
  */
 
 /** The form without the signed-in frame (a `/dev` preview, P5.1), for the tests of the form itself. */
@@ -91,9 +92,6 @@ export async function fillPages(page: Page) {
 }
 
 export async function fillBrand(page: Page) {
-  await page
-    .getByLabel(/^Logo web address/)
-    .fill("https://fennelandflour.example/logo.png");
   await page.getByLabel(/^Brand colour/).fill("#b45309");
   await page.getByLabel(/^Classic/).check();
   await page.getByLabel(/^A font you would like/).fill("Playfair Display");

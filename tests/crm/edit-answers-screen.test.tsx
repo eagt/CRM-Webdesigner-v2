@@ -129,6 +129,22 @@ describe("EditAnswersScreen", () => {
     await expectNoA11yViolations(container);
   });
 
+  it("opens and saves answers with an old logo link, without the link (P3.22)", async () => {
+    expect(bakery().brand.logoUrl).toBeTruthy();
+    const { save } = setup();
+    click(/Brand Style/);
+    expect(screen.queryByLabelText(/logo web address/i)).toBeNull();
+    click("Review Answers");
+    await act(async () => click(UI.submit));
+    const sent = save.mock.calls[0]?.[0].answers;
+    expect(sent).toEqual(
+      edited(bakery(), (a) => {
+        delete a.brand.logoUrl;
+      }),
+    );
+    expect(sent?.brand).not.toHaveProperty("logoUrl");
+  });
+
   it("asks before writing the whole site again, and says what is replaced", async () => {
     const { generate } = setup();
     await submit();

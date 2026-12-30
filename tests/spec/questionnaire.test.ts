@@ -335,7 +335,8 @@ describe("brand step", () => {
     ).toBe(true);
   });
 
-  it("takes an http(s) logo address, nothing else", () => {
+  // The form no longer asks for it (P3.22); answers saved before still have it.
+  it("still takes the old logo link of saved answers: an http(s) address, nothing else", () => {
     expect(check({ logoUrl: "https://a.example/logo.svg" }).success).toBe(true);
     expect(check({ logoUrl: "http://a.example/logo.svg" }).success).toBe(true);
     for (const logoUrl of [

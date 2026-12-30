@@ -545,18 +545,6 @@ export function BrandStep({
         host={logoHost}
       />
 
-      <TextField
-        fieldKey="brand.logoUrl"
-        label={f.logoUrl.label}
-        hint={f.logoUrl.hint}
-        error={errors["brand.logoUrl"]}
-        optional
-        type="url"
-        inputMode="url"
-        value={value.logoUrl}
-        onChange={(logoUrl) => set({ logoUrl })}
-      />
-
       {COLOR_KEYS.map((name) => (
         <Fragment key={name}>
           {/* The theme decides what the background is, so it is asked just before it. */}
@@ -733,10 +721,7 @@ export function ReviewStep({ answers, onEdit }: ReviewProps) {
       {section(
         "brand",
         <>
-          <Row
-            label={L.logoUrl}
-            value={brand.logo ? "Uploaded" : brand.logoUrl}
-          />
+          <Row label={L.logo} value={brand.logo ? "Uploaded" : undefined} />
           <Row
             label={L.template}
             value={

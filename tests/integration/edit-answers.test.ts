@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readAnswersFor, saveAnswersFor } from "@/crm/edit-answers";
 import type { GenerationActor } from "@/crm/generation/actor";
+import { answersToDraft, draftToAnswers } from "@/crm/questionnaire/draft";
 import { createSiteFromAnswers } from "@/crm/questionnaire-repository";
-import { createSite, getSite, listVersions } from "@/crm/site-repository";
+import {
+  createSite,
+  getSite,
+  getVersion,
+  listVersions,
+} from "@/crm/site-repository";
 import { bakery, edited } from "../ai/helpers";
 import { AGENCY_ID, SiteFixtures } from "../helpers/site-fixtures";
 import { serviceDb } from "../helpers/supabase";
@@ -74,6 +80,32 @@ describe("readAnswersFor / saveAnswersFor", () => {
       origin: "questionnaire",
       questionnaireAnswers: renamedAnswers(),
     });
+  });
+
+  it("answers with an old logo link: the form's save drops it, the earlier version keeps it (P3.22)", async () => {
+    const link = bakery().brand.logoUrl;
+    expect(link).toBeTruthy();
+    const site = await newSite();
+    const stored = await readAnswersFor(actor(), { siteId: site.id });
+    if (!stored.ok || !stored.answers) throw new Error("no stored answers");
+    expect(stored.answers.brand.logoUrl).toBe(link);
+
+    const form = draftToAnswers(answersToDraft(stored.answers));
+    if (!form.ok) throw new Error(`refused: ${form.failing.join(", ")}`);
+    const outcome = await saveAnswersFor(actor(), {
+      siteId: site.id,
+      baseVersion: 1,
+      answers: form.answers,
+    });
+    expect(outcome).toMatchObject({ ok: true, site: { version: 2 } });
+
+    const where = { organisationId: AGENCY_ID, siteId: site.id };
+    const linkIn = async (version: number) => {
+      const { spec } = await getVersion(db, { ...where, version });
+      return JSON.stringify(spec.source).includes(link ?? "");
+    };
+    expect(await linkIn(1)).toBe(true);
+    expect(await linkIn(2)).toBe(false);
   });
 
   it("refuses a stale save as a conflict and writes nothing", async () => {

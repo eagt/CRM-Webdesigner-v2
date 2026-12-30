@@ -218,6 +218,8 @@ What the owner must know:
 
 **P11.5 client text edits (2026-12-28):** branch `p11.5-client-text-edits` from `main` (185c645f). Tests first: `editable.test.ts` (module missing), `text-edits.test.ts` integration (module missing, then 21 of 22; the one failure was a mistake in the test, `saveSite` returns a version), `text-edits-panel.test.tsx` and `company-header-text-edits.test.tsx` (failed for the missing modules and the missing link). One honest gap: the two server actions were written straight after their signed-out cases were added to `server-actions-signed-out.test.ts`, so that red run was not taken separately; the check passes and covers both. Migration `20261231180000_client_text_edits.sql`, applied locally by the integration reset, types regenerated. The existing sweep and shape tests were updated for the new table, column and seven foreign keys. The integration runs reset the local database.
 
+**P3.22 remove the logo link (2026-12-30):** branch `p3.22-remove-logo-link` from `origin/main` (1efcc205). The owner tried both paths locally (a new questionnaire, and saved answers with an old link) and approved. Tests first, each seen failing for the right reason (unit, component, and the integration test of an old link). No migration, no schema change. The integration runs reset the local database; `pnpm db:dev-setup` restored it. One wide run was stopped and repeated with three workers: the laptop was out of memory (swap full), so its failures meant nothing. Decisions are under the task in `docs/tasks.md`.
+
 ## Waiting for the owner
 
 

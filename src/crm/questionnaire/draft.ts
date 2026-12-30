@@ -45,8 +45,7 @@ export interface QuestionnaireDraft {
   tone: { voices: ToneVoice[]; notes: string };
   pages: PageOption[];
   brand: {
-    logoUrl: string;
-    /** A logo uploaded in the form (P3.14); wins over `logoUrl`. */
+    /** A logo uploaded in the form (P3.14). */
     logo: UploadedLogo | null;
     brandColor: string;
     secondaryColor: string;
@@ -78,7 +77,6 @@ export function emptyDraft(): QuestionnaireDraft {
     tone: { voices: [], notes: "" },
     pages: ["home"],
     brand: {
-      logoUrl: "",
       logo: null,
       brandColor: "",
       secondaryColor: "",
@@ -151,7 +149,6 @@ export function stepInput(
     case "brand": {
       const b = draft.brand;
       return compact({
-        logoUrl: optional(b.logoUrl),
         logo: b.logo ?? undefined,
         brandColor: optional(b.brandColor)?.toLowerCase(),
         secondaryColor: optional(b.secondaryColor)?.toLowerCase(),
@@ -262,7 +259,12 @@ export function draftToAnswers(
   return { ok: true, answers };
 }
 
-/** The draft that would produce `answers` (to edit answers that were saved). */
+/**
+ * The draft that would produce `answers` (to edit answers that were saved).
+ * One answer has no place in the draft: `brand.logoUrl`, an old link that no
+ * site ever used (P3.22). Saving the form drops it; the versions saved before
+ * keep it.
+ */
 export function answersToDraft(
   answers: QuestionnaireAnswers,
 ): QuestionnaireDraft {
@@ -289,7 +291,6 @@ export function answersToDraft(
     tone: { voices: [...tone.voices], notes: tone.notes ?? "" },
     pages: [...pages.wanted],
     brand: {
-      logoUrl: brand.logoUrl ?? "",
       logo: brand.logo ?? null,
       brandColor: brand.brandColor ?? "",
       secondaryColor: brand.secondaryColor ?? "",

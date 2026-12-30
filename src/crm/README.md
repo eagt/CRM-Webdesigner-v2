@@ -60,7 +60,7 @@ The repository over `sites` and `site_versions`. Nothing else reads or writes th
 - `fields.tsx`, `steps.tsx`, `Questionnaire.tsx`, `QuestionnaireScreen.tsx`: the components (shadcn Field, Input, Select, Button and Alert; no CSS module since UI4.4a). Each step is checked when the person moves on; Back never blocks; a failed check focuses an error summary that links to the fields; a move focuses the step heading.
 - Styling is shadcn components from `src/components/ui` and Tailwind classes. Only three CSS module files are left in the app: `auth/auth.module.css` (the company pages and the account bar), `portal/portal.module.css` (`.companyPage`) and `src/editor/editor.module.css`. They hold layout only. The `--crm-*` tokens in `src/app/(app)/globals.css` that remain (widths, heights, status colours, the preview colour) are separate from a site's tokens. `tests/lint/old-css.test.ts` fails on a new module file, an unread class or an unread token; use `expectNoModuleClasses` in component tests (see `docs/testing.md`).
 - The answers leave through `onComplete`, and `QuestionnaireScreen` hands them to the generation flow (below). `Questionnaire` itself stores nothing and calls nothing. No draft is kept in the browser.
-- The logo is a web address; uploading arrives with the media library (P4.4).
+- The logo is uploaded on the Brand Style step (`LogoUpload.tsx`, `logo.ts`; a client's goes through `media/client-logo.ts`) or left out. There is no field for a link (P3.22): `answersToDraft` drops an old `brand.logoUrl`, so the next save has none.
 
 ## Questionnaire answers in the spec (P3.2)
 

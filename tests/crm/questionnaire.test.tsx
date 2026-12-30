@@ -10,7 +10,9 @@ import { describe, expect, it, vi } from "vitest";
 import { answersToDraft } from "@/crm/questionnaire/draft";
 import { Questionnaire } from "@/crm/questionnaire/Questionnaire";
 import type { LogoHost } from "@/crm/questionnaire/logo";
+import { ClientQuestionnaire } from "@/crm/questionnaire/ClientQuestionnaire";
 import { QuestionnaireScreen } from "@/crm/questionnaire/QuestionnaireScreen";
+import * as questionnaireStrings from "@/crm/questionnaire/strings";
 import {
   QUESTIONNAIRE_LIMITS,
   QUESTIONNAIRE_STEPS,
@@ -593,8 +595,10 @@ describe("Questionnaire: review and finish", () => {
       screen.getByRole("button", { name: "Finish Questionnaire" }),
     );
     expect(onComplete).toHaveBeenCalledTimes(1);
+    // Everything but the old logo link, which the form drops (P3.22).
+    const brand = { ...bakery.brand, logoUrl: undefined };
     expect(onComplete).toHaveBeenCalledWith(
-      questionnaireAnswersSchema.parse(bakery),
+      questionnaireAnswersSchema.parse({ ...bakery, brand }),
     );
   });
 
@@ -1097,20 +1101,22 @@ describe("Questionnaire: the logo upload", () => {
     });
   };
 
-  it("offers an Upload Logo button, next to the web address, which stays", () => {
+  it("offers an Upload Logo button, the only way to give a logo", () => {
     toBrand(fakeHost());
     expect(screen.getByRole("button", { name: "Upload Logo" })).toBeTruthy();
-    expect(screen.getByLabelText(/^Logo web address/)).toBeTruthy();
+    expectNoLogoLink();
     const input = screen.getByLabelText("Logo file") as HTMLInputElement;
     expect(input.type).toBe("file");
     expect(input.accept).toBe("image/png,image/jpeg,image/webp");
   });
 
-  it("says plainly that uploading is not available when there is no host", () => {
+  it("says plainly that uploading is not available when there is no host, and to ask the team", () => {
     toBrand(null);
     expect(screen.queryByRole("button", { name: "Upload Logo" })).toBeNull();
-    expect(screen.getByText(/Uploading is not available here/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Logo web address/)).toBeTruthy();
+    expect(
+      screen.getByText(/Uploading is not available here.*[Aa]sk the team/),
+    ).toBeTruthy();
+    expectNoLogoLink();
   });
 
   it("uploads the file, shows the picture with Remove Logo, and sends it with the answers", async () => {
@@ -1199,6 +1205,100 @@ describe("Questionnaire: the logo upload", () => {
     await choose(pngFile());
     await screen.findByAltText("Your uploaded logo");
     await expectNoA11yViolations(container);
+  });
+});
+
+// P3.22: the logo is uploaded or left out. A link was saved but never reached
+// the site, so nobody is asked for one any more.
+
+/** No web address field is on the page, whatever it is called. */
+function expectNoLogoLink() {
+  expect(screen.queryByLabelText(/logo web address/i)).toBeNull();
+  expect(document.querySelector('input[type="url"]')).toBeNull();
+}
+
+/** Every text in a strings module; a function is called with sample values. */
+function wordsOf(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (typeof value === "function") {
+    return wordsOf((value as (...args: unknown[]) => unknown)(1, 2, 3));
+  }
+  if (typeof value === "object" && value !== null) {
+    return Object.values(value).flatMap(wordsOf);
+  }
+  return [];
+}
+
+describe("Questionnaire: no logo web address (P3.22)", () => {
+  /** Answer the required questions of a new form, up to Brand Style. */
+  function answerToBrand() {
+    type(/^Business name/, "Ash Plumbing");
+    type(/^What does the business do/, "Plumbing for homes.");
+    next();
+    type(/^Service 1 name/, "Boiler repair");
+    next();
+    type(/^Who are your customers/, "Homeowners");
+    fireEvent.click(screen.getByLabelText(/^Get in touch/));
+    next();
+    fireEvent.click(screen.getByLabelText(/^Warm/));
+    next();
+    next();
+    expect(heading().textContent).toBe("Brand Style");
+  }
+
+  it.each([
+    ["the team's", <QuestionnaireScreen key="team" generate={generate} />],
+    [
+      "the client's",
+      <ClientQuestionnaire
+        key="client"
+        companyId="11111111-1111-4111-8111-111111111111"
+        send={vi.fn()}
+      />,
+    ],
+  ])("is not asked for in %s questionnaire", (_, form) => {
+    render(form);
+    answerToBrand();
+    expectNoLogoLink();
+  });
+
+  it("drops an old link from saved answers, and never shows it", async () => {
+    expect(bakery.brand.logoUrl).toMatch(/^https:/);
+    const { onComplete, container } = setup(true);
+    for (let i = 0; i < 5; i += 1) next();
+    expectNoLogoLink();
+    await expectNoA11yViolations(container);
+    next();
+    const logo = screen.getByText("Logo", { selector: "dt" }).closest("div");
+    expect(logo?.textContent).toContain("Not provided");
+    expect(container.textContent).not.toContain(bakery.brand.logoUrl);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Finish Questionnaire" }),
+    );
+    const { brand } = onComplete.mock.calls[0]?.[0];
+    expect(brand).not.toHaveProperty("logoUrl");
+    expect(brand.brandColor).toBe(bakery.brand.brandColor);
+  });
+
+  it("no message says to paste a link, or speaks of a logo link; the logo ones name the team", () => {
+    // The tables of words; the helpers that look a word up are left out.
+    const words = wordsOf(
+      Object.values(questionnaireStrings).filter(
+        (value) => typeof value !== "function",
+      ),
+    );
+    expect(words.length).toBeGreaterThan(100);
+    const asksForLink =
+      /\bpast(e|ing)\b|\blogo\b.*(\blink\b|web address)|(\blink\b|web address).*\blogo\b/i;
+    expect(words.filter((text) => asksForLink.test(text))).toEqual([]);
+    const { FIELDS, LOGO_FAILURES, CLIENT_PROBLEM } = questionnaireStrings;
+    for (const text of [
+      FIELDS.brand.logoUpload.unavailable,
+      LOGO_FAILURES.limit,
+      CLIENT_PROBLEM.logo_rejected,
+    ]) {
+      expect(text).toMatch(/ask the team/i);
+    }
   });
 });
 

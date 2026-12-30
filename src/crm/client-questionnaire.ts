@@ -86,8 +86,9 @@ export async function submitClientAnswers(
     }
 
     // X.32: a client's logo must be a file we stored for this company, and it
-    // is read back here whether or not the browser asked for that. A pasted
-    // link (`logoUrl`) is only text and is not touched.
+    // is read back here whether or not the browser asked for that. An old
+    // link (`logoUrl`, no longer asked for: P3.22) is only text and no site
+    // uses it.
     if (answers.brand.logo && access.role === "client") {
       const allowed = await readBackClientLogo(
         actor.db,
