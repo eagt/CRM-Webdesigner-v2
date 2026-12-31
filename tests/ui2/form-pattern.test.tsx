@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { ContactForm } from "@/app/(app)/dev/ui-form-pattern/preview";
 import { contactStrings } from "@/app/(app)/dev/ui-form-pattern/strings";
@@ -40,7 +46,10 @@ it("marks each invalid control and points it at its error", async () => {
 it("moves focus to the first invalid control and keeps typed values", async () => {
   render(<ContactForm action={failing} />);
   await submit();
-  expect(document.activeElement).toBe(screen.getByLabelText("Name"));
+  // The focus moves in an effect, which can run just after the message shows.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByLabelText("Name")),
+  );
   expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe(
     "nope",
   );
