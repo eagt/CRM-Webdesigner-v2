@@ -65,6 +65,13 @@ async function toConfirm() {
   return view;
 }
 
+/**
+ * Focus moves in an effect, which can run just after the new text shows, so
+ * wait for it instead of looking once.
+ */
+const expectFocus = (element: HTMLElement) =>
+  waitFor(() => expect(document.activeElement).toBe(element));
+
 describe("ImportScreen: the address", () => {
   it("asks for the address, with a label, a hint and a Title Case button, and passes axe", async () => {
     const { container } = setup();
@@ -85,7 +92,7 @@ describe("ImportScreen: the address", () => {
     fireEvent.click(button(UI.address.submit));
     expect(await screen.findByText(UI.address.empty)).toBeTruthy();
     expect(field().getAttribute("aria-invalid")).toBe("true");
-    expect(document.activeElement).toBe(field());
+    await expectFocus(field());
     fireEvent.change(field(), { target: { value: "ftp://fennel.example" } });
     fireEvent.click(button(UI.address.submit));
     expect(await screen.findByText(UI.address.invalid)).toBeTruthy();
@@ -102,7 +109,7 @@ describe("ImportScreen: the address", () => {
     const shown1 = await screen.findByRole("heading", {
       name: UI.reading.title,
     });
-    expect(document.activeElement).toBe(shown1);
+    await expectFocus(shown1);
     expect(screen.getByRole("status").textContent).toBe(UI.reading.status);
     await act(async () => pending.resolve(READ_OK));
   });
@@ -133,9 +140,7 @@ describe("ImportScreen: legal pages (X.11)", () => {
 describe("ImportScreen: confirm, then write", () => {
   it("shows what was not read beside the colours and fonts, and moves focus to the step", async () => {
     const { container } = await toConfirm();
-    expect(document.activeElement).toBe(
-      screen.getByRole("heading", { name: UI.title }),
-    );
+    await expectFocus(screen.getByRole("heading", { name: UI.title }));
     expect(
       screen.getByRole("heading", { name: UI.readNotesTitle }),
     ).toBeTruthy();
@@ -154,7 +159,7 @@ describe("ImportScreen: confirm, then write", () => {
     const shown2 = await screen.findByRole("heading", {
       name: UI.importing.title,
     });
-    expect(document.activeElement).toBe(shown2);
+    await expectFocus(shown2);
     // One request at a time: the confirm step is gone.
     expect(screen.queryByRole("button", { name: UI.accept })).toBeNull();
     expect(run).toHaveBeenCalledTimes(1);
@@ -165,7 +170,7 @@ describe("ImportScreen: confirm, then write", () => {
 
     await act(async () => pending.resolve(DONE));
     const done = await screen.findByRole("heading", { name: UI.done.title });
-    expect(document.activeElement).toBe(done);
+    await expectFocus(done);
     expect(screen.getByText(UI.done.body(1))).toBeTruthy();
     // Both steps' notes, the read's first.
     const items = screen
@@ -193,7 +198,7 @@ describe("ImportScreen: confirm, then write", () => {
     const shown3 = await screen.findByRole("heading", {
       name: UI.address.title,
     });
-    expect(document.activeElement).toBe(shown3);
+    await expectFocus(shown3);
     expect((field() as HTMLInputElement).value).toBe("");
   });
 });
@@ -210,7 +215,7 @@ describe("ImportScreen: failures", () => {
     const shown4 = await screen.findByRole("heading", {
       name: FAILURE.blocked.title,
     });
-    expect(document.activeElement).toBe(shown4);
+    await expectFocus(shown4);
     expect(screen.getByText(FAILURE.blocked.body)).toBeTruthy();
     await expectNoA11yViolations(container);
 
