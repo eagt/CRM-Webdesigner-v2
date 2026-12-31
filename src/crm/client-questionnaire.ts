@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { questionnaireAnswersSchema } from "@/spec";
 import type { Database } from "@/types/database.types";
 import { getCompanyAccess } from "./access";
 import { readBackClientLogo } from "./media/client-logo";
+import { submittedAnswersSchema } from "./questionnaire/contact";
 import { createSiteFromAnswers } from "./questionnaire-repository";
 import { SiteRepositoryError } from "./sites";
 
@@ -44,7 +44,7 @@ export type ClientSubmitOutcome =
 
 const requestSchema = z.object({
   companyId: z.uuid(),
-  answers: questionnaireAnswersSchema,
+  answers: submittedAnswersSchema,
 });
 
 export interface ClientSubmitActor {

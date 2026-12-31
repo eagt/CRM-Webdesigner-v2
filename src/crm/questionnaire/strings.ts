@@ -76,6 +76,10 @@ export const FIELDS = {
       label: "Site language",
       hint: "The language the text of the site is written in.",
     },
+    contact: {
+      legend: "How can customers contact you?",
+      hint: "Give an email address or a phone number. One is enough, or give both. Your location alone is not enough.",
+    },
     email: {
       label: "Contact email",
       hint: "Shown on the contact page.",
@@ -261,6 +265,7 @@ export const FIELD_ERRORS: Record<
     invalid: "Choose one of the languages in the list.",
   },
   "business.email": {
+    required: "Enter an email address or a phone number. One is enough.",
     invalid: "Enter an email address such as hello@example.com.",
   },
   "business.phone": {
@@ -407,7 +412,9 @@ export function fieldLabel(key: string): string {
     case "business.language":
     case "business.email":
     case "business.phone":
-      return FIELDS.business[second as keyof typeof FIELDS.business].label;
+      return FIELDS.business[
+        second as Exclude<keyof typeof FIELDS.business, "contact">
+      ].label;
     case "audience.description":
       return FIELDS.audience.description.label;
     case "audience.goals":

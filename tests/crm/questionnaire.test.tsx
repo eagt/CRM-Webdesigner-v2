@@ -136,9 +136,9 @@ describe("Questionnaire: validation", () => {
     expect(heading().textContent).toBe("Your Business");
     const summary = screen.getByRole("alert");
     expect(document.activeElement).toBe(summary);
-    expect(summary.textContent).toContain("There are 2 things to fix");
+    expect(summary.textContent).toContain("There are 3 things to fix");
     const links = summary.querySelectorAll("a");
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(3);
     expect(links[0]?.textContent).toBe("Business nameEnter the business name.");
   });
 
@@ -197,6 +197,81 @@ describe("Questionnaire: validation", () => {
     const text = screen.getByRole("alert").textContent ?? "";
     expect(text).toContain("Business nameThis is too long");
     expect(text).toContain("Contact emailEnter an email address");
+  });
+});
+
+// P3.23: an email or a phone number is needed; one is enough.
+describe("Questionnaire: a way to get in touch", () => {
+  const NEEDED = "Enter an email address or a phone number. One is enough.";
+  const field = (label: RegExp) => screen.getByLabelText(label);
+  /** The form of saved answers, with neither an email nor a phone number. */
+  function withoutContact(): ReturnType<typeof setup> {
+    const view = setup(true);
+    type(/^Contact email/, "");
+    type(/^Contact phone/, "");
+    return view;
+  }
+
+  it("says so before anything is pressed, in the group the two fields share", () => {
+    setup();
+    expect(screen.queryByRole("alert")).toBeNull();
+    const group = screen.getByRole("group", {
+      name: "How can customers contact you?",
+    });
+    expect(within(group).getByLabelText(/^Contact email/)).toBeTruthy();
+    expect(within(group).getByLabelText(/^Contact phone/)).toBeTruthy();
+    expect(within(group).queryByLabelText(/based/)).toBeNull();
+    const hint = document.getElementById(
+      group.getAttribute("aria-describedby") ?? "",
+    );
+    expect(hint?.textContent).toMatch(/One is enough/);
+    // Neither is called optional: one of the two is needed.
+    expect(group.textContent).not.toContain("(optional)");
+  });
+
+  it("refuses a location alone: the message is on the email field and its link goes there", () => {
+    withoutContact();
+    expect((field(/^Where are you based/) as HTMLInputElement).value).toBe(
+      "Bristol",
+    );
+    next();
+    expect(heading().textContent).toBe("Your Business");
+    const summary = screen.getByRole("alert");
+    expect(summary.textContent).toContain("There is 1 thing to fix");
+    const email = field(/^Contact email/);
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    const described = (email.getAttribute("aria-describedby") ?? "").split(" ");
+    expect(
+      described.map((id) => document.getElementById(id)?.textContent),
+    ).toContain(NEEDED);
+    fireEvent.click(within(summary).getByText(NEEDED));
+    expect(document.activeElement).toBe(email);
+  });
+
+  it.each([
+    [/^Contact email/, "hello@ashplumbing.example"],
+    [/^Contact phone/, "+44 117 496 0123"],
+  ])("goes on with %s alone", (label, value) => {
+    withoutContact();
+    next();
+    type(label, value);
+    next();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(heading().textContent).toBe("Services");
+  });
+
+  it("a jump from the progress list stops on it too", () => {
+    withoutContact();
+    fireEvent.click(screen.getByRole("button", { name: /^Review/ }));
+    expect(heading().textContent).toBe("Your Business");
+    expect(screen.getByRole("alert").textContent).toContain(NEEDED);
+  });
+
+  it("the refused step has no axe violations", async () => {
+    const { container } = withoutContact();
+    next();
+    expect(screen.getByRole("alert").textContent).toContain(NEEDED);
+    await expectNoA11yViolations(container);
   });
 });
 
@@ -640,6 +715,7 @@ describe("QuestionnaireScreen", () => {
     // Fill in the whole questionnaire through the UI.
     type(/^Business name/, "Ash Plumbing");
     type(/^What does the business do/, "Plumbing for homes.");
+    type(/^Contact email/, "hello@ashplumbing.example");
     next();
     type(/^Service 1 name/, "Boiler repair");
     next();
@@ -1234,6 +1310,7 @@ describe("Questionnaire: no logo web address (P3.22)", () => {
   function answerToBrand() {
     type(/^Business name/, "Ash Plumbing");
     type(/^What does the business do/, "Plumbing for homes.");
+    type(/^Contact email/, "hello@ashplumbing.example");
     next();
     type(/^Service 1 name/, "Boiler repair");
     next();

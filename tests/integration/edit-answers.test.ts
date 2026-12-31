@@ -9,7 +9,7 @@ import {
   getVersion,
   listVersions,
 } from "@/crm/site-repository";
-import { bakery, edited } from "../ai/helpers";
+import { bakery, edited, minimal } from "../ai/helpers";
 import { AGENCY_ID, SiteFixtures } from "../helpers/site-fixtures";
 import { serviceDb } from "../helpers/supabase";
 import { validSpec } from "../spec/helpers";
@@ -106,6 +106,44 @@ describe("readAnswersFor / saveAnswersFor", () => {
     };
     expect(await linkIn(1)).toBe(true);
     expect(await linkIn(2)).toBe(false);
+  });
+
+  it("answers saved with no email or phone: read as they are, saved again only with one (P3.23)", async () => {
+    const site = await createSiteFromAnswers(db, {
+      organisationId: AGENCY_ID,
+      companyId: company,
+      authorId: author,
+      answers: minimal(),
+    });
+    const where = { organisationId: AGENCY_ID, siteId: site.id };
+    expect(await readAnswersFor(actor(), { siteId: site.id })).toEqual({
+      ok: true,
+      version: 1,
+      answers: minimal(),
+    });
+
+    const save = (answers: unknown) =>
+      saveAnswersFor(actor(), { siteId: site.id, baseVersion: 1, answers });
+    const located = edited(minimal(), (a) => {
+      a.business.location = "Bristol";
+    });
+    for (const refused of [minimal(), located]) {
+      expect(await save(refused)).toEqual({ ok: false, reason: "invalid" });
+    }
+    expect(await listVersions(db, where)).toHaveLength(1);
+
+    const withPhone = edited(located, (a) => {
+      a.business.phone = "+44 117 496 0123";
+    });
+    expect(await save(withPhone)).toMatchObject({
+      ok: true,
+      site: { version: 2 },
+    });
+    expect(await readAnswersFor(actor(), { siteId: site.id })).toEqual({
+      ok: true,
+      version: 2,
+      answers: withPhone,
+    });
   });
 
   it("refuses a stale save as a conflict and writes nothing", async () => {

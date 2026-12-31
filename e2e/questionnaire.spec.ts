@@ -130,6 +130,11 @@ test.describe("questionnaire flow", () => {
     await page.keyboard.type("Ash Plumbing");
     await page.keyboard.press("Tab");
     await page.keyboard.type("Plumbing for homes.");
+    // An email or a phone number is needed (P3.23): the phone alone is enough.
+    await page.getByLabel(/^Contact email/).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel(/^Contact phone/)).toBeFocused();
+    await page.keyboard.type("+44 117 496 0123");
     // Enter in a one-line field submits the step; the description is a textarea.
     await page.getByLabel(/^Tagline/).focus();
     await page.keyboard.press("Enter");
@@ -173,12 +178,41 @@ test.describe("validation", () => {
     );
     const summary = page.getByRole("alert").filter({ hasText: "to fix" });
     await expect(summary).toBeFocused();
-    await expect(summary).toContainText("There are 2 things to fix");
+    await expect(summary).toContainText("There are 3 things to fix");
     await summary.getByRole("link", { name: /Business name/ }).click();
     await expect(page.getByLabel(/^Business name/)).toBeFocused();
     await expect(page.getByLabel(/^Business name/)).toHaveAttribute(
       "aria-invalid",
       "true",
+    );
+  });
+
+  test("an email or a phone number is needed, and one is enough (P3.23)", async ({
+    page,
+  }) => {
+    await openQuestionnaire(page);
+    await page.getByLabel(/^Business name/).fill("Ash");
+    await page.getByLabel(/^What does the business do/).fill("Plumbing");
+    await page.getByLabel(/^Where are you based/).fill("Bristol");
+    // Said before anything is pressed.
+    await expect(
+      page.getByRole("group", { name: "How can customers contact you?" }),
+    ).toContainText("One is enough");
+    await next(page);
+    await expect(page.locator("#q-business-email-error")).toHaveText(
+      "Enter an email address or a phone number. One is enough.",
+    );
+    await checkPage(page, "business with no contact");
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "to fix" })
+      .getByRole("link", { name: /Contact email/ })
+      .click();
+    await expect(page.getByLabel(/^Contact email/)).toBeFocused();
+    await page.getByLabel(/^Contact phone/).fill("+44 117 496 0123");
+    await next(page);
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      "Services",
     );
   });
 

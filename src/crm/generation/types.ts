@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { questionnaireAnswersSchema, type SectionType } from "@/spec";
+import type { SectionType } from "@/spec";
 import type { RewriteSummary } from "@/ai/carry-over";
+import { submittedAnswersSchema } from "../questionnaire/contact";
 
 /**
  * What goes between the generation screen and the server step (P3.6). Safe to
@@ -13,7 +14,7 @@ export const generationRequestSchema = z.discriminatedUnion("kind", [
   /** Save the answers as version 1, then write the whole site (version 2). */
   z.strictObject({
     kind: z.literal("create"),
-    answers: questionnaireAnswersSchema,
+    answers: submittedAnswersSchema,
   }),
   /**
    * Save the answers as a site (version 1) and nothing else: no AI, no limit,
@@ -21,7 +22,7 @@ export const generationRequestSchema = z.discriminatedUnion("kind", [
    */
   z.strictObject({
     kind: z.literal("save"),
-    answers: questionnaireAnswersSchema,
+    answers: submittedAnswersSchema,
   }),
   /**
    * Write the text of a site that has only its saved answers: the first write

@@ -220,6 +220,8 @@ What the owner must know:
 
 **P3.22 remove the logo link (2026-12-30):** branch `p3.22-remove-logo-link` from `origin/main` (1efcc205). The owner tried both paths locally (a new questionnaire, and saved answers with an old link) and approved. Tests first, each seen failing for the right reason (unit, component, and the integration test of an old link). No migration, no schema change. The integration runs reset the local database; `pnpm db:dev-setup` restored it. One wide run was stopped and repeated with three workers: the laptop was out of memory (swap full), so its failures meant nothing. Decisions are under the task in `docs/tasks.md`.
 
+**P3.23 require a contact method (2026-12-31):** branch `p3.23-require-contact` from `origin/main` (89933af6). The owner tried it locally (a new questionnaire, and saved answers with no contact) and approved. Unit and component tests were seen failing first (21, for the missing rule and words). The new integration and browser tests were written before the code but first run after it, because the P3.22 deploy was using the machine. Found by the screenshots: the fixed answers of the `/dev` previews had no contact, so the Edit Answers walk stopped at step 1; they now have an email. No migration, no `src/spec` change. The integration run reset the local database; `pnpm db:dev-setup` restored it. In the P3.22 deploy two e2e tests failed once and passed on the retry: `e2e/auth.spec.ts` "after sign-in the person goes where they were going" and `e2e/admin.spec.ts` "the admin screens fit at every width". Decisions are under the task in `docs/tasks.md`.
+
 ## Waiting for the owner
 
 

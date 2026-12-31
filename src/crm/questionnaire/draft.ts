@@ -15,13 +15,14 @@ import {
   type ToneVoice,
   type UploadedLogo,
 } from "@/spec";
+import { hasContactMethod } from "./contact";
 import { CHARACTERS, errorMessage, type ErrorKind } from "./strings";
 
 /**
  * What the form holds while a person types: plain strings (an empty field is
  * `""`), turned into answers only when a step is checked. The answers schema
- * in `@/spec` is the only judge of what is valid; this file converts and maps
- * its issues to fields.
+ * in `@/spec` judges what is valid, plus one rule for answers being sent
+ * (`contact.ts`, P3.23); this file converts and maps the issues to fields.
  */
 export interface ServiceDraft {
   /** A stable key for React and focus; not part of the answers. */
@@ -217,11 +218,8 @@ export function validateStep<S extends QuestionnaireStep>(
 ): StepResult<S> {
   const input = stepInput(step, draft);
   const result = questionnaireStepSchemas[step].safeParse(input);
-  if (result.success) {
-    return { ok: true, value: result.data as QuestionnaireStepValues[S] };
-  }
   const errors: FieldErrors = {};
-  for (const issue of result.error.issues) {
+  for (const issue of result.error?.issues ?? []) {
     const id = fieldPath(step, issue.path);
     if (id in errors) continue;
     const kind = kindOf(issue, input);
@@ -233,6 +231,21 @@ export function validateStep<S extends QuestionnaireStep>(
       typeof text === "string"
         ? CHARACTERS.over(text.trim().length, Number(issue.maximum))
         : errorMessage(messageKey(step, issue.path), kind);
+  }
+  // Checked beside the schema, not after it, so a person sees it together with
+  // the step's other problems. A mistyped email or phone number counts as
+  // given: its own message says what is wrong.
+  if (
+    step === "business" &&
+    !hasContactMethod({
+      email: optional(draft.business.email),
+      phone: optional(draft.business.phone),
+    })
+  ) {
+    errors["business.email"] = errorMessage("business.email", "required");
+  }
+  if (result.success && Object.keys(errors).length === 0) {
+    return { ok: true, value: result.data as QuestionnaireStepValues[S] };
   }
   return { ok: false, errors };
 }

@@ -4,6 +4,7 @@ import minimalJson from "../fixtures/questionnaire/minimal.json";
 
 export const bakery = (): QuestionnaireAnswers =>
   questionnaireAnswersSchema.parse(structuredClone(bakeryJson));
+/** No email, phone or location: answers saved before P3.23, never a new form. */
 export const minimal = (): QuestionnaireAnswers =>
   questionnaireAnswersSchema.parse(structuredClone(minimalJson));
 

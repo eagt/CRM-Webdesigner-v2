@@ -26,6 +26,7 @@ import {
 } from "@/spec";
 import bakery from "../fixtures/questionnaire/bakery.json";
 import minimal from "../fixtures/questionnaire/minimal.json";
+import minimalContact from "../fixtures/questionnaire/minimal-contact.json";
 
 const answers = (value: unknown) => questionnaireAnswersSchema.parse(value);
 
@@ -36,7 +37,7 @@ function draftOf(value: unknown): QuestionnaireDraft {
 describe("the draft and the answers", () => {
   it("round-trips: answers to a draft and back give the same answers", () => {
     const brand = { ...bakery.brand, logoUrl: undefined };
-    for (const fixture of [{ ...bakery, brand }, minimal]) {
+    for (const fixture of [{ ...bakery, brand }, minimalContact]) {
       const result = draftToAnswers(draftOf(fixture));
       expect(result).toEqual({ ok: true, answers: answers(fixture) });
     }
@@ -56,7 +57,7 @@ describe("the draft and the answers", () => {
   });
 
   it("leaves an empty optional field out of the answers (absent, never an empty string)", () => {
-    const draft = draftOf(minimal);
+    const draft = draftOf(minimalContact);
     const result = draftToAnswers(draft);
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -68,7 +69,7 @@ describe("the draft and the answers", () => {
   });
 
   it("trims what was typed and lower-cases the colour", () => {
-    const draft = draftOf(minimal);
+    const draft = draftOf(minimalContact);
     draft.business.name = "  Ash Plumbing \n";
     draft.brand.brandColor = " #1A73E8 ";
     draft.brand.fontName = "  Inter ";
@@ -131,6 +132,7 @@ describe("validating one step", () => {
       errors: {
         "business.name": FIELD_ERRORS["business.name"]?.required,
         "business.description": FIELD_ERRORS["business.description"]?.required,
+        "business.email": FIELD_ERRORS["business.email"]?.required,
       },
     });
   });
@@ -334,7 +336,7 @@ describe("the four brand colours in the draft", () => {
       brand.backgroundColor,
       brand.textColor,
     ]).toEqual(["", "", ""]);
-    const result = draftToAnswers(draftOf(minimal));
+    const result = draftToAnswers(draftOf(minimalContact));
     expect(result.ok).toBe(true);
     if (result.ok) {
       for (const key of ["secondaryColor", "backgroundColor", "textColor"]) {
@@ -344,7 +346,7 @@ describe("the four brand colours in the draft", () => {
   });
 
   it("trims and lower-cases each colour, and reads them back into the draft", () => {
-    const draft = draftOf(minimal);
+    const draft = draftOf(minimalContact);
     draft.brand.secondaryColor = " #4B5563 ";
     draft.brand.backgroundColor = "#FFFBE6";
     draft.brand.textColor = "#1C1917 ";
@@ -363,7 +365,7 @@ describe("the four brand colours in the draft", () => {
   });
 
   it("puts a malformed colour at its own field, in words", () => {
-    const draft = draftOf(minimal);
+    const draft = draftOf(minimalContact);
     draft.brand.secondaryColor = "grey";
     draft.brand.backgroundColor = "#fff";
     draft.brand.textColor = "black";
@@ -450,7 +452,7 @@ describe("the theme in the draft", () => {
   });
 
   it("leaves light out of the answers, and keeps dark and both", () => {
-    const draft = draftOf(minimal);
+    const draft = draftOf(minimalContact);
     const light = draftToAnswers(draft);
     expect(light.ok && light.answers.brand).not.toHaveProperty("theme");
     for (const theme of ["dark", "both"] as const) {
@@ -500,12 +502,12 @@ describe("the uploaded logo in the draft", () => {
 
   it("starts with none, and leaves it out of the answers", () => {
     expect(emptyDraft().brand.logo).toBeNull();
-    const result = draftToAnswers(draftOf(minimal));
+    const result = draftToAnswers(draftOf(minimalContact));
     expect(result.ok && result.answers.brand).not.toHaveProperty("logo");
   });
 
   it("goes into the answers and back into the draft", () => {
-    const draft = draftOf(minimal);
+    const draft = draftOf(minimalContact);
     draft.brand.logo = logo;
     const result = draftToAnswers(draft);
     expect(result.ok && result.answers.brand.logo).toEqual(logo);

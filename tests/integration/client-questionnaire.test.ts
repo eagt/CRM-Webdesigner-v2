@@ -195,6 +195,43 @@ describe("submitClientAnswers", () => {
   });
 });
 
+// P3.23: an email or a phone number is needed; one is enough.
+describe("submitClientAnswers: a way to get in touch", () => {
+  const minimal = JSON.parse(
+    readFileSync(
+      join(process.cwd(), "tests/fixtures/questionnaire/minimal.json"),
+      "utf8",
+    ),
+  );
+  const withBusiness = (extra: Record<string, string>) => ({
+    ...minimal,
+    business: { ...minimal.business, ...extra },
+  });
+
+  it("refuses answers with neither (a location is not one) and writes nothing; a phone number alone passes", async () => {
+    const companyC = await fixtures.company(org);
+    const send = (sent: unknown) =>
+      submitClientAnswers(actor(admin), { companyId: companyC, answers: sent });
+    const sites = async () =>
+      (
+        await withPg((pg) =>
+          pg.query(
+            "select count(*)::int as n from public.sites where company_id = $1",
+            [companyC],
+          ),
+        )
+      ).rows[0].n as number;
+
+    for (const refused of [minimal, withBusiness({ location: "Bristol" })]) {
+      expect(await send(refused)).toEqual({ ok: false, code: "invalid" });
+    }
+    expect(await sites()).toBe(0);
+    const out = await send(withBusiness({ phone: "+44 117 496 0123" }));
+    expect(out.ok).toBe(true);
+    expect(await sites()).toBe(1);
+  });
+});
+
 describe("an invitation that carries a company", () => {
   const inviter = () => ({ id: admin, email: "boss@example.test" });
   const email = () => `p59-${randomUUID().slice(0, 8)}@example.test`;

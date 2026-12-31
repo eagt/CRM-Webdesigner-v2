@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { questionnaireAnswersSchema, type QuestionnaireAnswers } from "@/spec";
+import type { QuestionnaireAnswers } from "@/spec";
 import type { GenerationActor } from "./generation/actor";
 import { siteView } from "./generation/outcome";
 import type { SiteView } from "./generation/types";
+import { submittedAnswersSchema } from "./questionnaire/contact";
 import {
   getQuestionnaireAnswers,
   saveQuestionnaireAnswers,
@@ -26,6 +27,9 @@ import { SiteRepositoryError } from "./sites";
  * refused with `conflict` when the site has moved on. Nothing calls the AI:
  * writing the text again is a separate, explicit request to the generation
  * step. Both functions return an outcome and never throw.
+ *
+ * Answers saved before P3.23 may have no email or phone number: they are read
+ * as they are, and saving asks for one, as the form does.
  *
  * Both check the person first (X.3a), with the rights a save from the editor
  * is checked against: reading is for an administrator or anyone assigned to
@@ -65,7 +69,7 @@ const readSchema = z.object({ siteId: z.uuid() });
 const saveSchema = z.object({
   siteId: z.uuid(),
   baseVersion: z.number().int().min(1),
-  answers: questionnaireAnswersSchema,
+  answers: submittedAnswersSchema,
 });
 
 async function allowed(
