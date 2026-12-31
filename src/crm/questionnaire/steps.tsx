@@ -29,6 +29,7 @@ import type { FieldErrors, QuestionnaireDraft } from "./draft";
 import { colorsFeedback, fontFeedback, type ColorFeedback } from "./feedback";
 import {
   CheckboxGroup,
+  ChoiceGroup,
   controlId,
   OptionalMark,
   RadioGroup,
@@ -120,30 +121,37 @@ export function BusinessStep({
           label: LANGUAGE_LABELS[code] ?? code,
         }))}
       />
-      <TextField
-        fieldKey="business.email"
-        label={f.email.label}
-        hint={f.email.hint}
-        error={errors["business.email"]}
-        optional
-        type="email"
-        inputMode="email"
-        autoComplete="email"
-        value={value.email}
-        onChange={(email) => set({ email })}
-      />
-      <TextField
-        fieldKey="business.phone"
-        label={f.phone.label}
-        hint={f.phone.hint}
-        error={errors["business.phone"]}
-        optional
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        value={value.phone}
-        onChange={(phone) => set({ phone })}
-      />
+      {/* One of the two is needed (P3.23), so neither is marked optional. */}
+      <ChoiceGroup
+        fieldKey="business.contact"
+        legend={f.contact.legend}
+        hint={f.contact.hint}
+      >
+        <div className="grid gap-6">
+          <TextField
+            fieldKey="business.email"
+            label={f.email.label}
+            hint={f.email.hint}
+            error={errors["business.email"]}
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            value={value.email}
+            onChange={(email) => set({ email })}
+          />
+          <TextField
+            fieldKey="business.phone"
+            label={f.phone.label}
+            hint={f.phone.hint}
+            error={errors["business.phone"]}
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={value.phone}
+            onChange={(phone) => set({ phone })}
+          />
+        </div>
+      </ChoiceGroup>
     </>
   );
 }

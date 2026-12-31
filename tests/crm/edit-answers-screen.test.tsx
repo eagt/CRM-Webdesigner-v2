@@ -13,7 +13,7 @@ import { UI as GEN } from "@/crm/generation/strings";
 import type { GenerationOutcome, SiteView } from "@/crm/generation/types";
 import { expectNoA11yViolations } from "../helpers/axe";
 import { expectNoModuleClasses } from "../helpers/shadcn";
-import { bakery, edited } from "../ai/helpers";
+import { bakery, edited, minimal } from "../ai/helpers";
 
 // P4.11: the edit-answers screen. The host and the generation step are fakes:
 // no server, no database and no AI here.
@@ -127,6 +127,29 @@ describe("EditAnswersScreen", () => {
     expect(screen.getByRole("button", { name: GEN.rewriteAll })).toBeTruthy();
     expect(generate).not.toHaveBeenCalled();
     await expectNoA11yViolations(container);
+  });
+
+  it("opens saved answers with no email or phone, asks for one, then saves them (P3.23)", async () => {
+    const { save, container } = setup({ answers: minimal() });
+    // Opening them is no error: nothing is refused until the person goes on.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      (screen.getByLabelText(/business name/i) as HTMLInputElement).value,
+    ).toBe("Ash Plumbing");
+    click(/^Review/);
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Enter an email address or a phone number.",
+    );
+    await expectNoA11yViolations(container);
+    fireEvent.change(screen.getByLabelText(/^Contact phone/), {
+      target: { value: "+44 117 496 0123" },
+    });
+    await submit();
+    expect(save.mock.calls[0]?.[0].answers).toEqual(
+      edited(minimal(), (a) => {
+        a.business.phone = "+44 117 496 0123";
+      }),
+    );
   });
 
   it("opens and saves answers with an old logo link, without the link (P3.22)", async () => {

@@ -416,6 +416,7 @@ describe("the questionnaire screen", () => {
     const next = () => fireEvent.click(button(/^(Next|Review Answers)$/));
     type(/^Business name/, "Ash Plumbing");
     type(/^What does the business do/, "Plumbing for homes.");
+    type(/^Contact email/, "hello@ashplumbing.example");
     next();
     type(/^Service 1 name/, "Boiler repair");
     next();

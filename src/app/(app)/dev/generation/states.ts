@@ -70,6 +70,7 @@ export const PREVIEW_ANSWERS: QuestionnaireAnswers =
       name: "Ash Plumbing",
       description: "Emergency and planned plumbing for homes.",
       language: "en",
+      email: "hello@ashplumbing.example",
     },
     services: { items: [{ name: "Boiler repair" }] },
     audience: {

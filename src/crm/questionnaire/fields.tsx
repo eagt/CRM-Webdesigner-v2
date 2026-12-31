@@ -339,9 +339,10 @@ interface ChoiceGroupProps {
 
 /**
  * A `fieldset` with its legend, hint and error. The error summary links to the
- * first control of the group (`controlId(fieldKey)`).
+ * first control of the group (`controlId(fieldKey)`). Also used for text fields
+ * that belong together, where each field shows its own error.
  */
-function ChoiceGroup({
+export function ChoiceGroup({
   fieldKey,
   legend,
   hint,

@@ -9,6 +9,7 @@ import type {
   GenerationOutcome,
   GenerationRequest,
 } from "@/crm/generation/types";
+import { createSiteFromAnswers } from "@/crm/questionnaire-repository";
 import {
   getSite,
   getVersion,
@@ -156,13 +157,35 @@ describe("create: the answers are saved first, then the site is written", () => 
     ).toEqual(["hero", "faq", "cta", "about", "services", "contact"]);
   });
 
-  it("tells the person what the plan warned about", async () => {
+  // Answers with no contact are only ever old ones (P3.23): refused as a new
+  // site, still written from when they are stored.
+  it("answers with no email or phone: refused as a new site, and written from a stored one with what the plan warned about", async () => {
     const answers = edited(minimal(), (a) => {
       a.pages.wanted = ["home", "contact"];
     });
     const claude = createMockClaude([wholeMinimal()]);
+    const before = await siteCount();
+    for (const kind of ["create", "save"] as const) {
+      expect(await runGeneration(deps(claude), { kind, answers })).toEqual({
+        ok: false,
+        code: "invalid_request",
+      });
+    }
+    expect(await siteCount()).toBe(before);
+    expect(claude.calls).toHaveLength(0);
+
+    const stored = await createSiteFromAnswers(db, {
+      organisationId: AGENCY_ID,
+      companyId: company,
+      authorId: author,
+      answers,
+    });
     const outcome = await ok(
-      runGeneration(deps(claude), { kind: "create", answers }),
+      runGeneration(deps(claude), {
+        kind: "write",
+        siteId: stored.id,
+        baseVersion: 1,
+      }),
     );
     expect(outcome.warnings).toEqual([
       "The contact page has no section: no email, phone or location was given.",
