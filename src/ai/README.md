@@ -12,6 +12,8 @@ Everything that calls the Claude API: questionnaire answers and scraped content 
 
 ## Questionnaire to content (P3.3)
 
+P3.26 puts the full address (or the town if absent), hours and social footer links into the site in code. Hours are one entry per line, with an optional colon separating days from time (not a colon in a time). Whole-site rewrites take the latest details; a section rewrite keeps its contact details. The current website and social links are not sent to the AI.
+
 Answers in, a valid spec out, with the Claude API behind a narrow interface. Server-side only; nothing here runs without a key.
 
 - `client.ts`: `ClaudeClient` (the interface the rest depends on, and the test mock implements), `createClaudeClient` (plain `fetch` to `https://api.anthropic.com/v1/messages`, no SDK and no new dependency; refuses to be created in a browser), `claudeClientFromEnv` (returns `null` without a key, so callers can say "AI is not set up"), `ClaudeApiError` (`status`, `kind`, `retryable`, `retryAfterMs`; never holds the key). **Env:** `ANTHROPIC_API_KEY` (required to call anything), `ANTHROPIC_MODEL` (optional; default `claude-haiku-5-5`, the cheapest, because every call is billed).

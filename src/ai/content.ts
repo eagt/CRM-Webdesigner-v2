@@ -86,12 +86,30 @@ export function contactDetails(answers: QuestionnaireAnswers): {
   email?: string;
   phone?: string;
   address?: string;
+  hours?: { days: string; time: string }[];
 } {
-  const { email, phone, location } = answers.business;
+  const { email, phone, location, address, hours } = answers.business;
   return {
     ...(email ? { email } : {}),
     ...(phone ? { phone } : {}),
-    ...(location ? { address: location } : {}),
+    ...(address || location ? { address: address || location } : {}),
+    ...(hours
+      ? {
+          hours: hours
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .map((line) => {
+              const index = line.search(/(?<!\d):/);
+              return index > 0 && line.slice(index + 1).trim()
+                ? {
+                    days: line.slice(0, index).trim(),
+                    time: line.slice(index + 1).trim(),
+                  }
+                : { days: "Hours", time: line };
+            }),
+        }
+      : {}),
   };
 }
 
@@ -112,7 +130,8 @@ export function planContent(
   template: SiteTemplate = templateForAnswers(answers),
 ): ContentPlan {
   const wanted = new Set(answers.pages.wanted);
-  const hasContact = Object.keys(contactDetails(answers)).length > 0;
+  const details = contactDetails(answers);
+  const hasContact = Boolean(details.email || details.phone || details.address);
   const warnings: string[] = [];
 
   const home: PlannedPage = {

@@ -419,10 +419,11 @@ function mergeSection(
     }
     case "contact": {
       // The details come from the answers: a detail no longer given goes.
-      const { email, phone, address, ...rest } = old;
+      const { email, phone, address, hours, ...rest } = old;
       void email;
       void phone;
       void address;
+      void hours;
       return build({ ...keep, content: { ...rest, ...text } });
     }
     case "footer": {

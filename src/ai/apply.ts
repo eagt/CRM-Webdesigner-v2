@@ -35,6 +35,7 @@ export interface ContactDetails {
   email?: string;
   phone?: string;
   address?: string;
+  hours?: { days: string; time: string }[];
 }
 
 /**
@@ -209,6 +210,24 @@ export function applyContent(
       },
     },
     pages,
+    navigation: {
+      ...starter.navigation,
+      footer: [
+        ...starter.navigation.footer,
+        ...(
+          [
+            ["Facebook", answers.business.facebook],
+            ["Instagram", answers.business.instagram],
+            [
+              answers.business.otherSocialLabel ?? "Social media",
+              answers.business.otherSocialLink,
+            ],
+          ] as const
+        ).flatMap(([label, url]) =>
+          url ? [{ label, target: { kind: "external", url } }] : [],
+        ),
+      ],
+    },
   });
   return { spec, warnings: [...plan.warnings] };
 }

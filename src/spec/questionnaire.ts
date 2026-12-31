@@ -54,6 +54,8 @@ export const QUESTIONNAIRE_LIMITS = {
   tagline: 120,
   description: 600,
   location: 120,
+  address: 500,
+  hours: 500,
   email: 254,
   phone: 30,
   serviceName: 80,
@@ -118,12 +120,38 @@ const PHONE = /^\+?[\d\s().-]{5,}$/;
 // One schema per step
 // ---------------------------------------------------------------------------
 
+/**
+ * A link for the main button (P3.24): `https` only, no name or password in it,
+ * no longer than `QUESTIONNAIRE_LIMITS.link`. Stricter than `httpUrlSchema`,
+ * which a site's own links use.
+ */
+export const buttonLinkSchema = z
+  .string()
+  .max(QUESTIONNAIRE_LIMITS.link)
+  .pipe(
+    z.url({ protocol: /^https$/ }).refine(
+      (value) => {
+        // Runs even when the address is invalid: say yes then, the check above refuses it.
+        const url = URL.parse(value);
+        return url === null || (url.username === "" && url.password === "");
+      },
+      { message: "Leave out a name and password" },
+    ),
+  );
+
 export const businessStepSchema = z.strictObject({
   name: text(QUESTIONNAIRE_LIMITS.name),
   /** What the business does, in a few sentences. */
   description: text(QUESTIONNAIRE_LIMITS.description),
   tagline: text(QUESTIONNAIRE_LIMITS.tagline).optional(),
   location: text(QUESTIONNAIRE_LIMITS.location).optional(),
+  address: text(QUESTIONNAIRE_LIMITS.address).optional(),
+  hours: text(QUESTIONNAIRE_LIMITS.hours).optional(),
+  facebook: buttonLinkSchema.optional(),
+  instagram: buttonLinkSchema.optional(),
+  currentWebsite: buttonLinkSchema.optional(),
+  otherSocialLabel: text(80).optional(),
+  otherSocialLink: buttonLinkSchema.optional(),
   /** The language the site is written in. */
   language: languageTagSchema,
   email: z.email().max(QUESTIONNAIRE_LIMITS.email).optional(),
@@ -143,25 +171,6 @@ export const serviceSchema = z.strictObject({
 export const servicesStepSchema = z.strictObject({
   items: z.array(serviceSchema).min(1).max(QUESTIONNAIRE_LIMITS.services),
 });
-
-/**
- * A link for the main button (P3.24): `https` only, no name or password in it,
- * no longer than `QUESTIONNAIRE_LIMITS.link`. Stricter than `httpUrlSchema`,
- * which a site's own links use.
- */
-export const buttonLinkSchema = z
-  .string()
-  .max(QUESTIONNAIRE_LIMITS.link)
-  .pipe(
-    z.url({ protocol: /^https$/ }).refine(
-      (value) => {
-        // Runs even when the address is invalid: say yes then, the check above refuses it.
-        const url = URL.parse(value);
-        return url === null || (url.username === "" && url.password === "");
-      },
-      { message: "Leave out a name and password" },
-    ),
-  );
 
 export const audienceStepSchema = z.strictObject({
   /** Who the customers are. */

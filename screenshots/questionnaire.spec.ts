@@ -101,3 +101,23 @@ test("the booking and shop links, on the audience and review steps", async ({
   await shot(page, "review-links");
   expect(attempts).toEqual([]);
 });
+
+test("business details on the business and review steps", async ({ page }) => {
+  const attempts = await openQuestionnaire(page);
+  for (const step of STEP_FILLERS) {
+    await step.fill(page);
+    if (step.id === "business") {
+      await page.getByLabel(/^Full address/).fill("1 High Street, York");
+      await page.getByLabel(/^Opening hours/).fill("Mon–Fri: 9–5");
+      await page.getByLabel(/^Facebook/).fill("https://facebook.com/example");
+      await page.getByLabel(/^Current website/).fill("https://example.com");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shot(page, "business-details");
+    }
+    await next(page);
+  }
+  await expect(page.getByText("1 High Street, York")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, "review-business-details");
+  expect(attempts).toEqual([]);
+});

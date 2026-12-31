@@ -66,6 +66,8 @@ The repository over `sites` and `site_versions`. Nothing else reads or writes th
 
 ## Questionnaire answers in the spec (P3.2)
 
+P3.26 adds optional full address, opening hours, social links and current website to the shared business form and review, including Edit Answers. The current website is for the team and is never fetched by the questionnaire. Empty fields are omitted from saved answers.
+
 `questionnaire-repository.ts` stores the questionnaire's answers where the spec keeps them, `source.questionnaireAnswers`, so they are versioned with the site and kept for re-generation. There is no table of its own. It sits on `site-repository.ts`, which stays the only code that writes the tables.
 
 - `createSiteFromAnswers(db, { organisationId, companyId, authorId, answers, now? })`: validates the answers (`invalid` with `issues` inside the answers, nothing written), builds the starter spec (`starterSpec` in `@/spec`: pages with no sections yet, the chosen template's tokens under the brand, `design.template` its id; the default is used when no template is named) and calls `createSite` (summary "Created from the questionnaire").
