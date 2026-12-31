@@ -33,6 +33,7 @@ const ORG_SPECS = [
   /security-headers\.spec\.ts$/, // X.3d
   /public-site\.spec\.ts$/, // P11.2
   /text-edits\.spec\.ts$/, // P11.5, P11.6
+  /questionnaire-link\.spec\.ts$/, // P3.24
 ];
 
 export default defineConfig({
@@ -145,6 +146,13 @@ export default defineConfig({
       testDir: "./e2e",
       testMatch: ORG_SPECS[12],
       dependencies: ["e2e-public-site"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "e2e-link",
+      testDir: "./e2e",
+      testMatch: ORG_SPECS[13],
+      dependencies: ["e2e-text-edits"],
       use: { ...devices["Desktop Chrome"] },
     },
     // Screenshot tests, one project per width: `pnpm test:screenshots`.

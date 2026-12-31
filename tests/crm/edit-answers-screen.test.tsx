@@ -355,3 +355,56 @@ describe("EditAnswersScreen on the shadcn components", () => {
     noOldClasses(none.container);
   });
 });
+
+describe("EditAnswersScreen: the booking and shop links (P3.24)", () => {
+  it("adds a link, saves it, and removes it again", async () => {
+    const { save } = setup({
+      answers: edited(bakery(), (a) => {
+        a.audience.goals = ["book"];
+      }),
+    });
+    click(/Audience/);
+    const field = screen.getByLabelText(/^Booking link/) as HTMLInputElement;
+    expect(field.value).toBe("");
+    fireEvent.change(field, {
+      target: { value: "https://book.example/visit" },
+    });
+    click(/^Review/);
+    await act(async () => click(UI.submit));
+    expect(save.mock.calls[0]?.[0].answers.audience).toMatchObject({
+      goals: ["book"],
+      bookingLink: "https://book.example/visit",
+    });
+  });
+
+  it("opens a saved link, and saves it empty as no link at all", async () => {
+    const { save, container } = setup({
+      answers: edited(bakery(), (a) => {
+        a.audience.goals = ["buy"];
+        a.audience.shopLink = "https://shop.example/";
+      }),
+    });
+    click(/Audience/);
+    const field = screen.getByLabelText(/^Shop link/) as HTMLInputElement;
+    expect(field.value).toBe("https://shop.example/");
+    await expectNoA11yViolations(container);
+    fireEvent.change(field, { target: { value: "" } });
+    click(/^Review/);
+    await act(async () => click(UI.submit));
+    expect(save.mock.calls[0]?.[0].answers.audience).not.toHaveProperty(
+      "shopLink",
+    );
+  });
+
+  it("opens answers saved before the links, and saves them unchanged", async () => {
+    const { save } = setup();
+    expect(screen.queryByLabelText(/^Booking link/)).toBeNull();
+    click(/^Review/);
+    await act(async () => click(UI.submit));
+    expect(save.mock.calls[0]?.[0].answers).toEqual(
+      edited(bakery(), (a) => {
+        delete a.brand.logoUrl;
+      }),
+    );
+  });
+});

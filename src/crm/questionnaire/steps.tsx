@@ -308,6 +308,44 @@ export function AudienceStep({
         choices={AUDIENCE_GOALS.map((goal) => ({
           value: goal,
           label: GOAL_LABELS[goal],
+          // A link is asked for right under its goal, only while it is ticked (P3.24).
+          ...(goal === "book"
+            ? {
+                below: (
+                  <TextField
+                    fieldKey="audience.bookingLink"
+                    label={f.bookingLink.label}
+                    hint={f.bookingLink.hint}
+                    error={errors["audience.bookingLink"]}
+                    optional
+                    type="url"
+                    inputMode="url"
+                    autoComplete="off"
+                    value={value.bookingLink}
+                    onChange={(bookingLink) =>
+                      onChange({ ...value, bookingLink })
+                    }
+                  />
+                ),
+              }
+            : goal === "buy"
+              ? {
+                  below: (
+                    <TextField
+                      fieldKey="audience.shopLink"
+                      label={f.shopLink.label}
+                      hint={f.shopLink.hint}
+                      error={errors["audience.shopLink"]}
+                      optional
+                      type="url"
+                      inputMode="url"
+                      autoComplete="off"
+                      value={value.shopLink}
+                      onChange={(shopLink) => onChange({ ...value, shopLink })}
+                    />
+                  ),
+                }
+              : {}),
         }))}
       />
     </>
@@ -705,6 +743,12 @@ export function ReviewStep({ answers, onEdit }: ReviewProps) {
             label={L.goals}
             value={audience.goals.map((goal) => GOAL_LABELS[goal]).join(", ")}
           />
+          {audience.goals.includes("book") ? (
+            <Row label={L.bookingLink} value={audience.bookingLink} />
+          ) : null}
+          {audience.goals.includes("buy") ? (
+            <Row label={L.shopLink} value={audience.shopLink} />
+          ) : null}
         </>,
       )}
       {section(

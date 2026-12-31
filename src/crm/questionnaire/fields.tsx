@@ -375,6 +375,8 @@ interface Choice {
   hint?: string;
   disabled?: boolean;
   note?: string;
+  /** Shown right under a ticked checkbox (P3.24: the link a goal needs). */
+  below?: ReactNode;
 }
 
 /** The id of one choice: the first carries the id the error summary links to. */
@@ -471,23 +473,29 @@ export function CheckboxGroup({
         {choices.map((choice, index) => {
           const id = choiceId(fieldKey, choice.value, index);
           const text = choice.note ?? choice.hint;
+          const checked = values.includes(choice.value);
           return (
-            <Field key={choice.value} orientation="horizontal">
-              <Checkbox
-                id={id}
-                checked={values.includes(choice.value)}
-                disabled={choice.disabled}
-                aria-describedby={text ? `${id}-hint` : undefined}
-                onCheckedChange={(checked) =>
-                  onChange(
-                    checked
-                      ? [...values, choice.value]
-                      : values.filter((v) => v !== choice.value),
-                  )
-                }
-              />
-              <ChoiceText id={id} label={choice.label} hint={text} />
-            </Field>
+            <div key={choice.value} className="flex flex-col gap-3">
+              <Field orientation="horizontal">
+                <Checkbox
+                  id={id}
+                  checked={checked}
+                  disabled={choice.disabled}
+                  aria-describedby={text ? `${id}-hint` : undefined}
+                  onCheckedChange={(checked) =>
+                    onChange(
+                      checked
+                        ? [...values, choice.value]
+                        : values.filter((v) => v !== choice.value),
+                    )
+                  }
+                />
+                <ChoiceText id={id} label={choice.label} hint={text} />
+              </Field>
+              {checked && choice.below ? (
+                <div className="pl-7">{choice.below}</div>
+              ) : null}
+            </div>
           );
         })}
       </div>

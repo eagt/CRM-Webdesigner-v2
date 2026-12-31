@@ -97,7 +97,8 @@ export async function saveQuestionnaireAnswers(
   }
   const spec: SiteSpec = {
     ...current.spec,
-    source: { origin: "questionnaire", questionnaireAnswers: answers },
+    // The link the buttons were written from (P3.24) stays until a rewrite.
+    source: { ...current.spec.source, questionnaireAnswers: answers },
   };
   return saveSite(db, {
     organisationId: input.organisationId,

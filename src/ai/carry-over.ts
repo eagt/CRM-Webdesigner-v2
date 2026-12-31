@@ -3,6 +3,7 @@ import {
   readQuestionnaireAnswers,
   findTemplate,
   isAddedPage,
+  mainButtonLink,
   sectionRefs,
   sectionSchema,
   siteSpecSchema,
@@ -31,6 +32,10 @@ import { SCRAPE_SLOTS } from "./scrape-plan";
  *    visual, a service's image, the contact form, a footer's logo) and a hero
  *    button's target. Only the text the AI writes is new (the same rule as
  *    `applySectionContent`, which rewrites one section).
+ *    The target of the hero's and the call to action's button is the exception
+ *    when the ANSWERS made it (P3.24): it follows the booking or shop link, or
+ *    the contact section when there is none. A target the team set by hand is
+ *    still kept. See `ButtonTargets`.
  * 2. **Hidden sections**: a hidden section stays hidden (it is `visible` above).
  * 3. **Sections added by hand**: a stored section the AI did not write is kept
  *    whole, on the page it was on (or, when that page is gone, on the page with
@@ -296,6 +301,55 @@ export function planCarryOver(
 
 type Content = Record<string, unknown>;
 
+type StoredButton = {
+  label: string;
+  target: { kind: string; pageId?: string; anchorId?: string; url?: string };
+};
+
+/**
+ * Which button targets the answers made, and which the team set (P3.24).
+ *
+ * A stored target is the answers' own when it is where the answers would send
+ * it: the contact section (the contact anchor, or a page that holds a contact
+ * section), or the link the buttons were last written from (`source.buttonLink`,
+ * recorded by every rewrite). Anything else is the team's (another page, another
+ * address, a section) and is kept. One case cannot be told apart: a target the
+ * team set by hand to the contact section is the same as the generated one, so
+ * it follows a new link.
+ */
+export interface ButtonTargets {
+  /** Ids of the stored pages that hold a contact section. */
+  contactPageIds: ReadonlySet<string>;
+  /** The link the stored buttons were written from, if any. */
+  writtenLink: string | undefined;
+}
+
+const isGeneratedTarget = (
+  target: StoredButton["target"],
+  generated: ButtonTargets,
+): boolean =>
+  (target.kind === "anchor" && target.anchorId === "contact") ||
+  (target.kind === "page" &&
+    generated.contactPageIds.has(target.pageId ?? "")) ||
+  (target.kind === "external" &&
+    generated.writtenLink !== undefined &&
+    target.url === generated.writtenLink);
+
+/** The stored button, with the new label, when it is the team's own and still works. */
+function keptButton(
+  storedButton: StoredButton | undefined,
+  freshButton: { label: string; target: unknown },
+  pageIds: ReadonlySet<string>,
+  generated: ButtonTargets,
+): unknown {
+  const reusable =
+    storedButton &&
+    (storedButton.target.kind !== "page" ||
+      pageIds.has(storedButton.target.pageId ?? "")) &&
+    !isGeneratedTarget(storedButton.target, generated);
+  return reusable ? { ...storedButton, label: freshButton.label } : freshButton;
+}
+
 /**
  * The fresh section's text on the stored section's body. Only the types the AI
  * writes (and the footer) are ever merged. A hero button keeps the stored
@@ -305,6 +359,7 @@ function mergeSection(
   stored: Section,
   fresh: Section,
   pageIds: ReadonlySet<string>,
+  generated: ButtonTargets,
 ): Section {
   const keep = {
     ...stored,
@@ -319,14 +374,9 @@ function mergeSection(
   switch (stored.type) {
     case "hero": {
       const storedButton = (old.primaryButton ?? undefined) as
-        | { label: string; target: { kind: string; pageId?: string } }
-        | undefined;
+        StoredButton | undefined;
       const freshButton = (text.primaryButton ?? undefined) as
         { label: string; target: unknown } | undefined;
-      const reusable =
-        storedButton &&
-        (storedButton.target.kind !== "page" ||
-          pageIds.has(storedButton.target.pageId ?? ""));
       const { primaryButton: _drop, ...rest } = old;
       void _drop;
       return build({
@@ -337,9 +387,12 @@ function mergeSection(
           subheading: text.subheading,
           ...(freshButton
             ? {
-                primaryButton: reusable
-                  ? { ...storedButton, label: freshButton.label }
-                  : freshButton,
+                primaryButton: keptButton(
+                  storedButton,
+                  freshButton,
+                  pageIds,
+                  generated,
+                ),
               }
             : {}),
         },
@@ -384,23 +437,23 @@ function mergeSection(
         content: { ...old, heading: text.heading, items: text.items },
       });
     case "cta": {
-      const storedButton = old.primaryButton as
-        | { label: string; target: { kind: string; pageId?: string } }
-        | undefined;
-      const freshButton = text.primaryButton as Content;
-      const reusable =
-        storedButton &&
-        (storedButton.target.kind !== "page" ||
-          pageIds.has(storedButton.target.pageId ?? ""));
+      const storedButton = old.primaryButton as StoredButton | undefined;
+      const freshButton = text.primaryButton as {
+        label: string;
+        target: unknown;
+      };
       return build({
         ...keep,
         content: {
           ...old,
           heading: text.heading,
           body: text.body,
-          primaryButton: reusable
-            ? { ...storedButton, label: freshButton.label }
-            : freshButton,
+          primaryButton: keptButton(
+            storedButton,
+            freshButton,
+            pageIds,
+            generated,
+          ),
         },
       });
     }
@@ -467,6 +520,18 @@ const build = (value: unknown): Section => sectionSchema.parse(value);
 // The rewrite
 // ---------------------------------------------------------------------------
 
+/** True when a hero or call-to-action button of these pages opens `url`. */
+function freshHasButtonTo(pages: SiteSpec["pages"], url: string): boolean {
+  return pages.some((page) =>
+    page.sections.some(
+      (section) =>
+        (section.type === "hero" || section.type === "cta") &&
+        section.content.primaryButton?.target.kind === "external" &&
+        section.content.primaryButton.target.url === url,
+    ),
+  );
+}
+
 export interface CarryOverResult {
   /**
    * The stored site with the new pages, navigation and SEO description, and the
@@ -525,8 +590,32 @@ export function carryOverTeamWork(
       ...layoutOf(whole).map((page) => ({ ...page, sections: [] })),
     ],
   );
+  // P3.24: what the buttons of the answers' own making lead to.
+  const answers = readQuestionnaireAnswers(written.source);
+  const link = answers ? mainButtonLink(answers) : null;
+  const generated: ButtonTargets = {
+    contactPageIds: new Set(
+      stored.pages
+        .filter((page) => page.sections.some((s) => s.type === "contact"))
+        .map((page) => page.id),
+    ),
+    writtenLink:
+      stored.source.origin === "questionnaire"
+        ? stored.source.buttonLink
+        : undefined,
+  };
+  // Recorded only when a fresh button really opens it (no contact section: none does).
+  const writtenNow =
+    link !== null && freshHasButtonTo(fresh.pages, link) ? link : undefined;
+  const sourceNow = (): SiteSpec["source"] => {
+    if (stored.source.origin !== "questionnaire") return stored.source;
+    const { buttonLink: _old, ...rest } = stored.source;
+    void _old;
+    return writtenNow ? { ...rest, buttonLink: writtenNow } : rest;
+  };
   const rewritten = (pages: SiteSpec["pages"]): SiteSpec => ({
     ...stored,
+    source: sourceNow(),
     meta: {
       ...stored.meta,
       seo: {
@@ -572,7 +661,7 @@ export function carryOverTeamWork(
         );
         if (!match) return section;
         try {
-          return mergeSection(match.stored, section, pageIds);
+          return mergeSection(match.stored, section, pageIds, generated);
         } catch {
           rejected.add(match.stored.id);
           return section;

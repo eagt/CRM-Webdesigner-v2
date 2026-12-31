@@ -47,7 +47,8 @@ export function slotSection(
   slug: string,
   slot: Slot,
   content: GeneratedContent,
-  plan: Pick<ContentPlan, "template" | "heroButton">,
+  plan: Pick<ContentPlan, "template" | "heroButton"> &
+    Partial<Pick<ContentPlan, "buttonLink">>,
   details: ContactDetails,
 ): Record<string, unknown> | undefined {
   const { variants } = plan.template;
@@ -62,13 +63,17 @@ export function slotSection(
     plan.heroButton?.kind === "page"
       ? { kind: "page", pageId: plan.heroButton.pageId }
       : { kind: "anchor", anchorId: "contact" };
+  // The main button: the booking or shop link when there is one (P3.24).
+  const toMain = plan.buttonLink
+    ? { kind: "external", url: plan.buttonLink }
+    : toContact;
   switch (slot) {
     case "hero": {
       const hero = content.hero;
       if (!hero) return undefined;
       const button =
         plan.heroButton && hero.buttonLabel
-          ? { label: hero.buttonLabel, target: toContact }
+          ? { label: hero.buttonLabel, target: toMain }
           : undefined;
       return {
         ...base,
@@ -136,7 +141,7 @@ export function slotSection(
               body: content.cta.body,
               primaryButton: {
                 label: content.cta.buttonLabel,
-                target: toContact,
+                target: toMain,
               },
             },
           }
