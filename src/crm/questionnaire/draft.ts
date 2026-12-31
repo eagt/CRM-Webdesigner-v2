@@ -42,7 +42,13 @@ export interface QuestionnaireDraft {
     phone: string;
   };
   services: ServiceDraft[];
-  audience: { description: string; goals: AudienceGoal[] };
+  audience: {
+    description: string;
+    goals: AudienceGoal[];
+    /** Kept in the draft while its goal is unticked, so ticking it again brings it back (P3.24). */
+    bookingLink: string;
+    shopLink: string;
+  };
   tone: { voices: ToneVoice[]; notes: string };
   pages: PageOption[];
   brand: {
@@ -74,7 +80,7 @@ export function emptyDraft(): QuestionnaireDraft {
       phone: "",
     },
     services: [{ key: 1, name: "", description: "" }],
-    audience: { description: "", goals: [] },
+    audience: { description: "", goals: [], bookingLink: "", shopLink: "" },
     tone: { voices: [], notes: "" },
     pages: ["home"],
     brand: {
@@ -139,6 +145,13 @@ export function stepInput(
       return compact({
         description: draft.audience.description,
         goals: draft.audience.goals,
+        // A link counts only while its goal is ticked (P3.24).
+        bookingLink: draft.audience.goals.includes("book")
+          ? optional(draft.audience.bookingLink)
+          : undefined,
+        shopLink: draft.audience.goals.includes("buy")
+          ? optional(draft.audience.shopLink)
+          : undefined,
       });
     case "tone":
       return compact({
@@ -300,6 +313,8 @@ export function answersToDraft(
     audience: {
       description: audience.description,
       goals: [...audience.goals],
+      bookingLink: audience.bookingLink ?? "",
+      shopLink: audience.shopLink ?? "",
     },
     tone: { voices: [...tone.voices], notes: tone.notes ?? "" },
     pages: [...pages.wanted],

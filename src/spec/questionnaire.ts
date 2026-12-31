@@ -62,6 +62,8 @@ export const QUESTIONNAIRE_LIMITS = {
   audience: 400,
   toneNotes: 300,
   logoUrl: 2048,
+  /** The booking and shop links (P3.24). */
+  link: 2048,
 } as const;
 
 /** What a visitor should do first. Drives the main button of the site. */
@@ -142,6 +144,25 @@ export const servicesStepSchema = z.strictObject({
   items: z.array(serviceSchema).min(1).max(QUESTIONNAIRE_LIMITS.services),
 });
 
+/**
+ * A link for the main button (P3.24): `https` only, no name or password in it,
+ * no longer than `QUESTIONNAIRE_LIMITS.link`. Stricter than `httpUrlSchema`,
+ * which a site's own links use.
+ */
+export const buttonLinkSchema = z
+  .string()
+  .max(QUESTIONNAIRE_LIMITS.link)
+  .pipe(
+    z.url({ protocol: /^https$/ }).refine(
+      (value) => {
+        // Runs even when the address is invalid: say yes then, the check above refuses it.
+        const url = URL.parse(value);
+        return url === null || (url.username === "" && url.password === "");
+      },
+      { message: "Leave out a name and password" },
+    ),
+  );
+
 export const audienceStepSchema = z.strictObject({
   /** Who the customers are. */
   description: text(QUESTIONNAIRE_LIMITS.audience),
@@ -152,7 +173,29 @@ export const audienceStepSchema = z.strictObject({
     .refine((goals) => new Set(goals).size === goals.length, {
       message: "List each goal once",
     }),
+  /** Where "Book a visit or appointment" leads (P3.24). Optional, `https` only. */
+  bookingLink: buttonLinkSchema.optional(),
+  /** Where "Buy something" leads (P3.24). Optional, `https` only. */
+  shopLink: buttonLinkSchema.optional(),
 });
+
+/**
+ * The link the main button opens (P3.24): the link of the FIRST goal, when that
+ * goal is "book" or "buy" and has one; otherwise `null` and the button leads to
+ * the contact section. A link of any other goal is not used.
+ */
+export function mainButtonLink(answers: {
+  audience: {
+    goals: readonly AudienceGoal[];
+    bookingLink?: string;
+    shopLink?: string;
+  };
+}): string | null {
+  const { goals, bookingLink, shopLink } = answers.audience;
+  if (goals[0] === "book") return bookingLink ?? null;
+  if (goals[0] === "buy") return shopLink ?? null;
+  return null;
+}
 
 /**
  * Answers saved before several choices were allowed hold one string (`goal`,

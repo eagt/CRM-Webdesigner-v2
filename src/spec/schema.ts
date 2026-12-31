@@ -136,6 +136,14 @@ const sourceSchema = z.discriminatedUnion("origin", [
      * `storedQuestionnaireAnswersSchema`.
      */
     questionnaireAnswers: storedQuestionnaireAnswersSchema,
+    /**
+     * The booking or shop link the hero and call-to-action buttons were last
+     * WRITTEN from (P3.24). A whole-site rewrite uses it to tell a button the
+     * answers made (follows the link) from one the team set by hand (kept).
+     * Absent: they were written without a link. Optional and additive, so no
+     * `schemaVersion` bump.
+     */
+    buttonLink: z.url({ protocol: /^https$/ }).optional(),
   }),
 ]);
 

@@ -3,6 +3,7 @@ import {
   DEFAULT_TEMPLATE,
   orderSections,
   templateForAnswers,
+  mainButtonLink,
   type PageOption,
   type QuestionnaireAnswers,
   type SiteTemplate,
@@ -68,6 +69,12 @@ export interface ContentPlan<S extends string = Slot> {
   slots: S[];
   /** Where the hero button leads, or `null` when there is no contact section. */
   heroButton: { kind: "page"; pageId: string } | { kind: "anchor" } | null;
+  /**
+   * The `https` link the hero and call-to-action buttons open instead of the
+   * contact section (P3.24), or `null`/absent. Put in by code: it is never sent
+   * to the AI.
+   */
+  buttonLink?: string | null;
   /** Things worth telling the person (a page that stays empty, for example). */
   warnings: string[];
   /** Whether the answer also holds `seo.description`. False when one section is rewritten (P3.6). */
@@ -147,7 +154,17 @@ export function planContent(
     : contactPage === home
       ? ({ kind: "anchor" } as const)
       : ({ kind: "page", pageId: contactPage.pageId } as const);
-  return { template, pages, slots, heroButton, warnings, writeSeo: true };
+  // A link needs a button to carry it: with no contact section there is none.
+  const buttonLink = heroButton ? mainButtonLink(answers) : null;
+  return {
+    template,
+    pages,
+    slots,
+    heroButton,
+    buttonLink,
+    warnings,
+    writeSeo: true,
+  };
 }
 
 /**

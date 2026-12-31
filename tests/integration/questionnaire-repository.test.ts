@@ -4,7 +4,12 @@ import {
   getQuestionnaireAnswers,
   saveQuestionnaireAnswers,
 } from "@/crm/questionnaire-repository";
-import { getSite, getVersion, listVersions } from "@/crm/site-repository";
+import {
+  getSite,
+  getVersion,
+  listVersions,
+  saveSite,
+} from "@/crm/site-repository";
 import { SiteRepositoryError } from "@/crm/sites";
 import { diffSpecs, questionnaireAnswersSchema } from "@/spec";
 import bakery from "../fixtures/questionnaire/bakery.json";
@@ -168,6 +173,49 @@ describe("saveQuestionnaireAnswers", () => {
       changed: [],
     });
     expect(diff.design).toEqual([]);
+  });
+
+  it("keeps the link the buttons were written from, and takes a booking link in the answers (P3.24)", async () => {
+    const site = await createSiteFromAnswers(db, {
+      ...base(),
+      answers: bakery,
+    });
+    const first = await getSite(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.id,
+    });
+    const link = "https://book.example/visit";
+    await saveSite(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.id,
+      baseVersion: 1,
+      authorId: author,
+      spec: {
+        ...first.current.spec,
+        source: { ...first.current.spec.source, buttonLink: link },
+      },
+    });
+    const edited = structuredClone(bakery);
+    Object.assign(edited.audience, {
+      goals: ["book"],
+      bookingLink: "https://book.example/new",
+    });
+    await saveQuestionnaireAnswers(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.id,
+      baseVersion: 2,
+      authorId: author,
+      answers: edited,
+    });
+    const v3 = await getVersion(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.id,
+      version: 3,
+    });
+    expect(v3.spec.source).toMatchObject({ buttonLink: link });
+    expect(getAnswers(v3.spec).audience).toMatchObject({
+      bookingLink: "https://book.example/new",
+    });
   });
 
   it("refuses invalid answers and writes no version", async () => {

@@ -32,7 +32,11 @@ Rules:
 
 /** What the writing needs from the answers, and nothing else. */
 export function promptAnswers(answers: QuestionnaireAnswers) {
-  const { business, services, audience, tone } = answers;
+  const { business, services, tone } = answers;
+  // The booking and shop links are put in by code (P3.24), never sent.
+  const { bookingLink, shopLink, ...audience } = answers.audience;
+  void bookingLink;
+  void shopLink;
   return {
     business: {
       name: business.name,

@@ -73,3 +73,31 @@ test("every step, the review and the completion page", async ({ page }) => {
 
   expect(attempts).toEqual([]);
 });
+
+// P3.24: the audience step with both links, and the review step that lists them.
+test("the booking and shop links, on the audience and review steps", async ({
+  page,
+}) => {
+  const attempts = await openQuestionnaire(page);
+  for (const step of STEP_FILLERS) {
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      step.heading,
+    );
+    await step.fill(page);
+    if (step.id === "audience") {
+      await page.getByLabel(/^Book a visit or appointment/).check();
+      await page.getByLabel(/^Buy something/).check();
+      await page.getByLabel(/^Booking link/).fill("https://book.example/visit");
+      await page.getByLabel(/^Shop link/).fill("https://shop.example/");
+      await page.getByLabel(/^Shop link/).blur();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shot(page, "audience-links");
+    }
+    await next(page);
+  }
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Review");
+  await expect(page.getByText("https://shop.example/")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, "review-links");
+  expect(attempts).toEqual([]);
+});

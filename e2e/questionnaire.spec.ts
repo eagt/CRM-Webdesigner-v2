@@ -489,3 +489,67 @@ test.describe("import screens in the browser (UI4.4b)", () => {
     });
   }
 });
+
+// P3.24: the booking and shop links (the look at the seven widths is in
+// screenshots/questionnaire.spec.ts).
+test.describe("the booking and shop links (P3.24)", () => {
+  async function toAudience(page: Page) {
+    await openQuestionnaire(page);
+    await walkSteps(page, 2);
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      "Audience",
+    );
+  }
+
+  test("each link shows only while its goal is ticked", async ({ page }) => {
+    await toAudience(page);
+    await expect(page.getByLabel(/^Booking link/)).toHaveCount(0);
+    await expect(page.getByLabel(/^Shop link/)).toHaveCount(0);
+    await page.getByLabel(/^Book a visit or appointment/).check();
+    await expect(page.getByLabel(/^Booking link/)).toBeVisible();
+    await expect(page.getByLabel(/^Shop link/)).toHaveCount(0);
+    await page.getByLabel(/^Book a visit or appointment/).uncheck();
+    await expect(page.getByLabel(/^Booking link/)).toHaveCount(0);
+  });
+
+  test("an address that is not https is refused next to the field", async ({
+    page,
+  }) => {
+    await toAudience(page);
+    await page.getByLabel(/^Who are your customers/).fill("Neighbours");
+    await page.getByLabel(/^Book a visit or appointment/).check();
+    await page.getByLabel(/^Booking link/).fill("http://book.example/visit");
+    await next(page);
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      "Audience",
+    );
+    await expect(page.locator("#q-audience-bookingLink-error")).toContainText(
+      "starts with https://",
+    );
+  });
+
+  for (const width of WIDTHS) {
+    test(`audience and review steps with both links fit and pass axe at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await toAudience(page);
+      await page.getByLabel(/^Who are your customers/).fill("Neighbours");
+      await page.getByLabel(/^Book a visit or appointment/).check();
+      await page.getByLabel(/^Buy something/).check();
+      await page.getByLabel(/^Booking link/).fill("https://book.example/visit");
+      await page.getByLabel(/^Shop link/).fill("https://shop.example/");
+      await checkPage(page, `audience with links at ${width}px`);
+      await next(page);
+      for (const step of STEP_FILLERS.slice(3)) {
+        await step.fill(page);
+        await next(page);
+      }
+      await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+        "Review",
+      );
+      await expect(page.getByText("https://book.example/visit")).toBeVisible();
+      await checkPage(page, `review with links at ${width}px`);
+    });
+  }
+});

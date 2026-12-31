@@ -1529,3 +1529,166 @@ describe("Questionnaire: the shadcn components", () => {
     await expectNoA11yViolations(refused.container);
   });
 });
+
+describe("Questionnaire: the booking and shop links (P3.24)", () => {
+  const BOOKING = /^Booking link/;
+  const SHOP = /^Shop link/;
+  const toAudience = (initial?: ReturnType<typeof full>) => {
+    const onComplete = vi.fn();
+    const view = render(
+      <Questionnaire
+        onComplete={onComplete}
+        initialDraft={initial ?? full()}
+      />,
+    );
+    next();
+    next();
+    expect(heading().textContent).toBe("Audience");
+    return { onComplete, ...view };
+  };
+  const goalsOf = (...goals: ReturnType<typeof full>["audience"]["goals"]) => {
+    const draft = full();
+    draft.audience.goals = goals;
+    return draft;
+  };
+
+  it("shows each link only while its goal is ticked, and hides it again", () => {
+    toAudience(goalsOf("enquire"));
+    expect(screen.queryByLabelText(BOOKING)).toBeNull();
+    expect(screen.queryByLabelText(SHOP)).toBeNull();
+    fireEvent.click(screen.getByLabelText(/Book a visit or appointment/));
+    expect(screen.getByLabelText(BOOKING)).toBeTruthy();
+    expect(screen.queryByLabelText(SHOP)).toBeNull();
+    fireEvent.click(screen.getByLabelText(/Buy something/));
+    expect(screen.getByLabelText(SHOP)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/Book a visit or appointment/));
+    expect(screen.queryByLabelText(BOOKING)).toBeNull();
+    expect(screen.getByLabelText(SHOP)).toBeTruthy();
+  });
+
+  it("puts each link right under its own goal, not at the end of the list", () => {
+    toAudience(goalsOf("book", "buy"));
+    const row = (name: RegExp) =>
+      screen.getByLabelText(name).closest('[data-slot="field"]')!
+        .parentElement!;
+    const book = row(/Book a visit or appointment/);
+    const buy = row(/Buy something/);
+    expect(book.contains(screen.getByLabelText(BOOKING))).toBe(true);
+    expect(buy.contains(screen.getByLabelText(SHOP))).toBe(true);
+    expect(book.contains(screen.getByLabelText(SHOP))).toBe(false);
+    // The next goal after Book is Buy: the booking link sits between them.
+    expect(book.nextElementSibling).toBe(buy);
+  });
+
+  it("marks the link optional, and says it must start with https://", () => {
+    toAudience(goalsOf("book"));
+    const field = screen.getByLabelText(BOOKING) as HTMLInputElement;
+    expect(field.type).toBe("url");
+    expect(field.required).toBe(false);
+    expect(
+      screen.getByText(/must start with https:\/\//, { exact: false }),
+    ).toBeTruthy();
+  });
+
+  it("brings a typed link back when the goal is ticked again", () => {
+    toAudience(goalsOf("enquire"));
+    fireEvent.click(screen.getByLabelText(/Book a visit or appointment/));
+    type(BOOKING, "https://book.example/visit");
+    fireEvent.click(screen.getByLabelText(/Book a visit or appointment/));
+    fireEvent.click(screen.getByLabelText(/Book a visit or appointment/));
+    expect((screen.getByLabelText(BOOKING) as HTMLInputElement).value).toBe(
+      "https://book.example/visit",
+    );
+  });
+
+  it("refuses an address that is not https, tied to the field, and goes on once it is fixed", async () => {
+    const { container } = toAudience(goalsOf("book"));
+    type(BOOKING, "http://book.example/visit");
+    next();
+    expect(heading().textContent).toBe("Audience");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("starts with https://");
+    expect(screen.getByLabelText(BOOKING).getAttribute("aria-invalid")).toBe(
+      "true",
+    );
+    await expectNoA11yViolations(container);
+    type(BOOKING, "https://book.example/visit");
+    next();
+    expect(heading().textContent).toBe("Tone of Voice");
+  });
+
+  it("lets the person go on with the link left empty", () => {
+    toAudience(goalsOf("book", "buy"));
+    next();
+    expect(heading().textContent).toBe("Tone of Voice");
+  });
+
+  it("has no axe violations with both links shown", async () => {
+    const draft = goalsOf("book", "buy");
+    draft.audience.bookingLink = "https://book.example/visit";
+    const { container } = toAudience(draft);
+    expect(screen.getByLabelText(SHOP)).toBeTruthy();
+    await expectNoA11yViolations(container);
+  });
+
+  it("lists the links on the review step, and sends them in the answers", async () => {
+    const draft = goalsOf("book", "buy");
+    draft.audience.bookingLink = "https://book.example/visit";
+    draft.audience.shopLink = "https://shop.example/";
+    const onComplete = vi.fn();
+    const { container } = render(
+      <Questionnaire onComplete={onComplete} initialDraft={draft} />,
+    );
+    for (let i = 0; i < QUESTIONNAIRE_STEPS.length; i += 1) next();
+    expect(screen.getByText("https://book.example/visit")).toBeTruthy();
+    expect(screen.getByText("https://shop.example/")).toBeTruthy();
+    await expectNoA11yViolations(container);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Finish Questionnaire" }),
+    );
+    expect(onComplete.mock.calls[0]?.[0].audience).toMatchObject({
+      goals: ["book", "buy"],
+      bookingLink: "https://book.example/visit",
+      shopLink: "https://shop.example/",
+    });
+  });
+
+  it("does not list a link whose goal is not ticked, and does not send it", () => {
+    const draft = goalsOf("enquire");
+    draft.audience.bookingLink = "https://book.example/visit";
+    const onComplete = vi.fn();
+    render(<Questionnaire onComplete={onComplete} initialDraft={draft} />);
+    for (let i = 0; i < QUESTIONNAIRE_STEPS.length; i += 1) next();
+    expect(screen.queryByText("Booking link", { selector: "dt" })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Finish Questionnaire" }),
+    );
+    expect(onComplete.mock.calls[0]?.[0].audience).not.toHaveProperty(
+      "bookingLink",
+    );
+  });
+
+  it.each([
+    ["the team's", <QuestionnaireScreen key="team" generate={generate} />],
+    [
+      "the client's",
+      <ClientQuestionnaire
+        key="client"
+        companyId="11111111-1111-4111-8111-111111111111"
+        send={vi.fn()}
+      />,
+    ],
+  ])("is asked for in %s questionnaire", (_, form) => {
+    render(form);
+    type(/^Business name/, "Ash Plumbing");
+    type(/^What does the business do/, "Plumbers in Leeds.");
+    type(/^Contact email/, "hi@ash.example");
+    next();
+    type(/^Service 1 name/, "Boiler repair");
+    next();
+    expect(heading().textContent).toBe("Audience");
+    expect(screen.queryByLabelText(BOOKING)).toBeNull();
+    fireEvent.click(screen.getByLabelText(/Book a visit or appointment/));
+    expect(screen.getByLabelText(BOOKING)).toBeTruthy();
+  });
+});

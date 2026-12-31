@@ -543,3 +543,95 @@ describe("the template choice", () => {
     ).toBe("essential");
   });
 });
+
+describe("the booking and shop links in the draft (P3.24)", () => {
+  const withGoals = (goals: QuestionnaireDraft["audience"]["goals"]) => {
+    const draft = draftOf(minimalContact);
+    draft.audience.goals = goals;
+    draft.audience.bookingLink = "https://book.example/visit";
+    draft.audience.shopLink = "https://shop.example/";
+    return draft;
+  };
+
+  it("an empty draft has empty links", () => {
+    expect(emptyDraft().audience).toMatchObject({
+      bookingLink: "",
+      shopLink: "",
+    });
+  });
+
+  it("a link counts only while its own goal is ticked", () => {
+    const only = (goals: QuestionnaireDraft["audience"]["goals"]) =>
+      stepInput("audience", withGoals(goals)) as Record<string, unknown>;
+    expect(only(["book"])).toMatchObject({ bookingLink: expect.any(String) });
+    expect(only(["book"])).not.toHaveProperty("shopLink");
+    expect(only(["buy"])).toMatchObject({ shopLink: expect.any(String) });
+    expect(only(["buy"])).not.toHaveProperty("bookingLink");
+    expect(only(["enquire"])).not.toHaveProperty("bookingLink");
+    expect(only(["enquire"])).not.toHaveProperty("shopLink");
+    expect(only(["book", "buy"])).toMatchObject({
+      bookingLink: expect.any(String),
+      shopLink: expect.any(String),
+    });
+  });
+
+  it("an empty or blank link is absent, never an empty string", () => {
+    const draft = withGoals(["book"]);
+    draft.audience.bookingLink = "   ";
+    expect(stepInput("audience", draft)).not.toHaveProperty("bookingLink");
+  });
+
+  it("round-trips answers with links and keeps a link of a goal that is ticked", () => {
+    const fixture = {
+      ...minimalContact,
+      audience: {
+        ...minimalContact.audience,
+        goals: ["book", "buy"],
+        bookingLink: "https://book.example/visit",
+        shopLink: "https://shop.example/",
+      },
+    };
+    expect(draftToAnswers(draftOf(fixture))).toEqual({
+      ok: true,
+      answers: answers(fixture),
+    });
+  });
+
+  it("saving drops the link of a goal that is no longer ticked", () => {
+    const result = draftToAnswers(withGoals(["enquire"]));
+    expect(result.ok && result.answers.audience).not.toHaveProperty(
+      "bookingLink",
+    );
+    expect(result.ok && result.answers.audience).not.toHaveProperty("shopLink");
+  });
+
+  it("refuses an address that is not https, with words for it", () => {
+    for (const bad of ["http://book.example/", "javascript:alert(1)", "oops"]) {
+      const draft = withGoals(["book"]);
+      draft.audience.bookingLink = bad;
+      const result = validateStep("audience", draft);
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.errors["audience.bookingLink"]).toBe(
+        FIELD_ERRORS["audience.bookingLink"]?.invalid,
+      );
+    }
+    const shop = withGoals(["buy"]);
+    shop.audience.shopLink = "ftp://shop.example/";
+    const result = validateStep("audience", shop);
+    expect(!result.ok && result.errors["audience.shopLink"]).toBe(
+      FIELD_ERRORS["audience.shopLink"]?.invalid,
+    );
+  });
+
+  it("does not check a link of a goal that is not ticked", () => {
+    const draft = withGoals(["enquire"]);
+    draft.audience.bookingLink = "not a link";
+    expect(validateStep("audience", draft).ok).toBe(true);
+  });
+
+  it("an empty link is fine: the link is optional", () => {
+    const draft = withGoals(["book"]);
+    draft.audience.bookingLink = "";
+    expect(validateStep("audience", draft).ok).toBe(true);
+  });
+});

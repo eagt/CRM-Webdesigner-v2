@@ -108,6 +108,14 @@ export const FIELDS = {
       legend: "What should a visitor do first?",
       hint: "Choose one or more. The first one you tick sets the main button on the site.",
     },
+    bookingLink: {
+      label: "Booking link",
+      hint: "Where visitors book. It must start with https://. The main button opens it when this is the first thing you ticked. Leave it empty and the button goes to your contact details.",
+    },
+    shopLink: {
+      label: "Shop link",
+      hint: "Where visitors buy. It must start with https://. The main button opens it when this is the first thing you ticked. Leave it empty and the button goes to your contact details.",
+    },
   },
   tone: {
     voices: {
@@ -281,6 +289,16 @@ export const FIELD_ERRORS: Record<
     required: "Choose at least one thing a visitor should do first.",
     invalid: "List each goal once.",
   },
+  "audience.bookingLink": {
+    invalid:
+      "Enter a web address that starts with https://, such as https://example.com/book.",
+    tooLong: "Use a shorter web address.",
+  },
+  "audience.shopLink": {
+    invalid:
+      "Enter a web address that starts with https://, such as https://example.com/shop.",
+    tooLong: "Use a shorter web address.",
+  },
   "tone.voices": {
     required: "Choose at least one way the site should sound.",
     invalid: "List each voice once.",
@@ -379,6 +397,8 @@ export const REVIEW_LABELS = {
   services: "Services",
   audience: "Customers",
   goals: "First actions",
+  bookingLink: "Booking link",
+  shopLink: "Shop link",
   voices: "Voice",
   notes: "Voice notes",
   pages: "Pages",
@@ -419,6 +439,10 @@ export function fieldLabel(key: string): string {
       return FIELDS.audience.description.label;
     case "audience.goals":
       return FIELDS.audience.goals.legend;
+    case "audience.bookingLink":
+      return FIELDS.audience.bookingLink.label;
+    case "audience.shopLink":
+      return FIELDS.audience.shopLink.label;
     case "tone.voices":
       return FIELDS.tone.voices.legend;
     case "tone.notes":
