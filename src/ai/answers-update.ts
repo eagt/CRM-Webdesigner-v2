@@ -1,5 +1,6 @@
 import {
   DEFAULT_TEMPLATE,
+  PROOF_GALLERY_ID,
   findTemplate,
   mainButtonLink,
   sectionSchema,
@@ -35,8 +36,17 @@ type Questionnaire = Extract<SiteSpec["source"], { origin: "questionnaire" }>;
 const isQuestionnaire = (source: SiteSpec["source"]): source is Questionnaire =>
   source.origin === "questionnaire";
 
-const same = (a: unknown, b: unknown): boolean =>
-  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** The value as text with every object's keys sorted: the database keeps keys in its own order. */
+const canonical = (value: unknown): string =>
+  JSON.stringify(value ?? null, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      : v,
+  );
+
+const same = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b);
 
 /** What code puts in the site from these answers. */
 export function writtenRecord(
@@ -50,8 +60,19 @@ export function writtenRecord(
     ...(reviewsOf(answers).length > 0
       ? { reviews: reviewsOf(answers).map(asRecord) }
       : {}),
+    ...(photosOf(answers).length > 0 ? { photos: photosOf(answers) } : {}),
   };
 }
+
+type Photo = NonNullable<WrittenRecord["photos"]>[number];
+/** The photos of the answers as the record holds them. */
+const photosOf = (answers: QuestionnaireAnswers): Photo[] =>
+  (answers.proof?.photos ?? []).map(({ url, width, height, alt }) => ({
+    url,
+    width,
+    height,
+    alt,
+  }));
 
 const reviewsOf = (answers: QuestionnaireAnswers): readonly Review[] =>
   answers.proof?.reviews ?? [];
@@ -553,6 +574,233 @@ function addReviewsSection(
     (s) => rank(s.type) > rank("testimonials"),
   );
   const sections = [...home.sections];
+  sections.splice(at === -1 ? sections.length : at, 0, section);
+  return stored.pages.map((page) =>
+    page.id === home.id ? { ...page, sections } : page,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The photo gallery
+// ---------------------------------------------------------------------------
+
+/** What an update of the photos left as it was: `changed` (by the team) or `removed` (a gallery section the team deleted). */
+export type KeptPhotos = "changed" | "removed";
+
+export interface PhotosUpdate {
+  spec: SiteSpec;
+  /** False when the gallery and the record already matched: nothing to save. */
+  changed: boolean;
+  kept: KeptPhotos[];
+}
+
+type GalleryRef = Extract<Section, { type: "gallery" }>;
+const isProofGallery = (s: Section): s is GalleryRef =>
+  s.type === "gallery" && s.content.galleryId === PROOF_GALLERY_ID;
+/** The gallery section code made on the home page has the id the AI step gives. */
+const isMadeGallery = (s: Section): boolean =>
+  isProofGallery(s) && /^sec_.+_gallery$/.test(s.id);
+
+/** What the gallery shows now, in order: address, size and description. */
+function shownPhotos(stored: SiteSpec): Photo[] {
+  const gallery = stored.galleries.find((g) => g.id === PROOF_GALLERY_ID);
+  return (gallery?.items ?? []).flatMap(({ mediaId }) => {
+    const item = stored.mediaLibrary.find((m) => m.id === mediaId);
+    return item?.kind === "image"
+      ? [
+          {
+            url: item.url,
+            width: item.width,
+            height: item.height,
+            alt: item.alt,
+          },
+        ]
+      : [];
+  });
+}
+
+const samePhotos = (a: readonly Photo[], b: readonly Photo[]): boolean =>
+  a.length === b.length &&
+  a.every(
+    (photo, i) =>
+      photo.url === b[i]?.url &&
+      photo.alt === b[i]?.alt &&
+      photo.width === b[i]?.width &&
+      photo.height === b[i]?.height,
+  );
+
+/**
+ * The photos a whole-site rewrite records. It keeps the stored media and
+ * galleries, so the record stays the stored one. With none stored, the answers'
+ * photos are recorded only when the gallery already shows them (a site just
+ * made from the answers); otherwise nothing is, so a gallery that differs is
+ * taken for the team's.
+ */
+export function photosRecordAfterRewrite(
+  stored: SiteSpec,
+  answers: QuestionnaireAnswers,
+): Photo[] {
+  const recorded = isQuestionnaire(stored.source)
+    ? stored.source.written?.photos
+    : undefined;
+  if (recorded) return [...recorded];
+  const wanted = photosOf(answers);
+  return samePhotos(shownPhotos(stored), wanted) ? wanted : [];
+}
+
+function withPhotoRecord(
+  record: WrittenRecord | undefined,
+  photos: readonly Photo[],
+): WrittenRecord {
+  const { photos: _old, ...rest } = record ?? {};
+  void _old;
+  return { ...rest, ...(photos.length ? { photos: [...photos] } : {}) };
+}
+
+/**
+ * The photos of the answers, in the gallery of the home page, without the AI.
+ * Only references change: a picture taken out of the gallery stays in the media
+ * library and in storage, and a picture already in the library is reused. A
+ * gallery code made is changed, added or removed to follow the answers, but
+ * only while it still shows what code put in. One the team re-ordered,
+ * re-described or used in a section of its own, or whose section it deleted, is
+ * never touched, and said.
+ */
+export function updatePhotos(
+  stored: SiteSpec,
+  answers: QuestionnaireAnswers,
+): PhotosUpdate {
+  const none: PhotosUpdate = { spec: stored, changed: false, kept: [] };
+  if (!isQuestionnaire(stored.source)) return none;
+  const source = stored.source;
+  const wanted = photosOf(answers);
+  const was = source.written?.photos ?? [];
+  const current = shownPhotos(stored);
+  const sections = stored.pages.flatMap((page) => page.sections);
+  const made = sections.find(isMadeGallery);
+  const hasGallery = stored.galleries.some((g) => g.id === PROOF_GALLERY_ID);
+  const sayKept = (kind: KeptPhotos): PhotosUpdate => ({
+    ...none,
+    kept: same(wanted, was) ? [] : [kind],
+  });
+
+  const finish = (next: SiteSpec, recorded: readonly Photo[]): PhotosUpdate => {
+    const written = withPhotoRecord(source.written, recorded);
+    const spec = siteSpecSchema.parse({
+      ...next,
+      source:
+        source.written || Object.keys(written).length > 0
+          ? { ...source, written }
+          : source,
+    });
+    return same(spec, stored) ? none : { spec, changed: true, kept: [] };
+  };
+
+  // Already what the answers say: only the record may be behind.
+  if (samePhotos(current, wanted)) {
+    if (wanted.length > 0 && !made) return sayKept("removed");
+    return finish(stored, wanted);
+  }
+  // The team changed the gallery (or its pictures): not ours to replace.
+  if (hasGallery ? !samePhotos(current, was) : was.length > 0) {
+    return sayKept(hasGallery ? "changed" : "removed");
+  }
+  if (hasGallery && was.length > 0 && !made) return sayKept("removed");
+
+  if (wanted.length === 0) {
+    // A section of the team's own still points at the gallery: leave it.
+    if (sections.some((s) => isProofGallery(s) && s !== made)) {
+      return sayKept("changed");
+    }
+    return finish(
+      {
+        ...stored,
+        galleries: stored.galleries.filter((g) => g.id !== PROOF_GALLERY_ID),
+        pages: stored.pages.map((page) => ({
+          ...page,
+          sections: page.sections.filter((s) => s.id !== made?.id),
+        })),
+      },
+      [],
+    );
+  }
+
+  // Follow the answers: reuse a picture of the library, change the description
+  // of one the gallery showed (it still held what code wrote), or add one.
+  const library = [...stored.mediaLibrary];
+  const ids = new Set(library.map((m) => m.id));
+  const nextId = () => {
+    let n = 1;
+    while (ids.has(`photo_${n}`)) n += 1;
+    ids.add(`photo_${n}`);
+    return `photo_${n}`;
+  };
+  const shownIds = new Set(
+    stored.galleries
+      .find((g) => g.id === PROOF_GALLERY_ID)
+      ?.items.map((i) => i.mediaId),
+  );
+  const items = wanted.map((photo) => {
+    const exact = library.findIndex(
+      (m) => m.kind === "image" && m.url === photo.url && m.alt === photo.alt,
+    );
+    if (exact >= 0) return { mediaId: library[exact].id };
+    const same_ = library.findIndex(
+      (m) => m.kind === "image" && m.url === photo.url && shownIds.has(m.id),
+    );
+    const item = library[same_];
+    if (item?.kind === "image") {
+      library[same_] = { ...item, alt: photo.alt };
+      return { mediaId: item.id };
+    }
+    const id = nextId();
+    library.push({
+      id,
+      kind: "image",
+      url: photo.url,
+      alt: photo.alt,
+      width: photo.width,
+      height: photo.height,
+    });
+    return { mediaId: id };
+  });
+  const galleries = hasGallery
+    ? stored.galleries.map((g) =>
+        g.id === PROOF_GALLERY_ID ? { ...g, items } : g,
+      )
+    : [...stored.galleries, { id: PROOF_GALLERY_ID, items }];
+  return finish(
+    {
+      ...stored,
+      mediaLibrary: library,
+      galleries,
+      pages: made ? stored.pages : addGallerySection(stored),
+    },
+    wanted,
+  );
+}
+
+/** The pages with a gallery section on home, in the template's place for one. */
+function addGallerySection(stored: SiteSpec): SiteSpec["pages"] {
+  const home = stored.pages.find((page) => page.slug === "") ?? stored.pages[0];
+  if (!home) return stored.pages;
+  const template = findTemplate(stored.design.template) ?? DEFAULT_TEMPLATE;
+  const order: readonly string[] = template.sectionOrder.home;
+  const rank = (type: string) => {
+    const index = order.indexOf(type);
+    return index === -1 ? order.length : index;
+  };
+  const section = sectionSchema.parse({
+    id: `sec_${home.slug || "home"}_gallery`,
+    type: "gallery",
+    variant: template.variants.gallery,
+    content: { galleryId: PROOF_GALLERY_ID },
+    media: [],
+    visible: true,
+    anchorId: "gallery",
+  });
+  const sections = [...home.sections];
+  const at = sections.findIndex((s) => rank(s.type) > rank("gallery"));
   sections.splice(at === -1 ? sections.length : at, 0, section);
   return stored.pages.map((page) =>
     page.id === home.id ? { ...page, sections } : page,

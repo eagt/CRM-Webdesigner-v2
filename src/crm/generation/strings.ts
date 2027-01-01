@@ -31,6 +31,7 @@ export const UI = {
     section: "Writing this section again…",
     footer: "Updating the footer links…",
     reviews: "Updating the customer reviews…",
+    photos: "Updating the photos…",
   } satisfies Record<GenerationRequest["kind"], string>,
   workingHint:
     "Please keep this page open. It can take up to a minute, and nothing is lost if you wait.",
@@ -53,6 +54,7 @@ export const UI = {
     section: "The section was written again",
     footer: "The footer links are up to date",
     reviews: "The customer reviews are up to date",
+    photos: "The photos are up to date",
   } satisfies Record<GenerationRequest["kind"] | "latest", string>,
   doneVersion: (version: number) => `Saved as version ${version}.`,
   doneHistory:
@@ -71,6 +73,11 @@ export const UI = {
     "Puts the customer reviews from your answers in the reviews section, word for word: added, changed or removed. No AI is used. A review your team changed, or a section your team made or deleted, is kept.",
   reviewsButton: "Update Customer Reviews",
   reviewsUpToDate: "The customer reviews already match your answers.",
+  photosTitle: "Update the photos",
+  photosHint:
+    "Puts the photos from your answers in the photo gallery on the home page: added, re-ordered or taken out. No AI is used. Stored photo files are never removed. A gallery your team changed, or a gallery section your team deleted, is kept.",
+  photosButton: "Update Photos",
+  photosUpToDate: "The photos already match your answers.",
   noSections: "There is nothing the AI can write again on this site.",
   rewrite: UI_REWRITE,
   // Starts with the visible words ("Write Again"): the name must contain them.
@@ -209,6 +216,7 @@ export const SUMMARY = {
     `Wrote the ${sectionLabel(type)} section again with AI`,
   footer: "Updated the footer links",
   reviews: "Updated the customer reviews",
+  photos: "Updated the photos",
 } as const;
 
 /** A contact detail or a main button the team had changed, so the answers did not replace it. */
@@ -231,6 +239,12 @@ export const keptReviewsWarning = (
     : kept === "removed"
       ? "Your team removed the reviews section, so it was not put back."
       : "Your team made its own reviews section, so none was added.";
+
+/** What an update of the photos left as it was, in words. */
+export const keptPhotosWarning = (kept: "changed" | "removed"): string =>
+  kept === "changed"
+    ? "The photo gallery was changed by your team, so your answers did not replace it."
+    : "Your team removed the photo gallery section, so it was not put back.";
 
 /** A footer link the team had changed, so the answers did not replace it. */
 export const keptLinkWarning = (label: string): string =>

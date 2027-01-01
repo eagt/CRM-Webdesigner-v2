@@ -19,6 +19,7 @@ import {
 import {
   buttonTargetsOf,
   isGeneratedTarget,
+  photosRecordAfterRewrite,
   writtenRecord,
   type ButtonTargets,
 } from "./answers-update";
@@ -587,10 +588,17 @@ export function carryOverTeamWork(
       ...(writtenNow ? { buttonLink: writtenNow } : {}),
       ...(answers
         ? {
-            written: writtenRecord(
-              answers,
-              writtenNow ? [writtenNow] : undefined,
-            ),
+            written: (() => {
+              // The stored gallery and media stay (P3.25c), so the record of
+              // the photos stays the stored one, not the new answers'.
+              const { photos: _new, ...record } = writtenRecord(
+                answers,
+                writtenNow ? [writtenNow] : undefined,
+              );
+              void _new;
+              const kept = photosRecordAfterRewrite(stored, answers);
+              return { ...record, ...(kept.length ? { photos: kept } : {}) };
+            })(),
           }
         : {}),
     };

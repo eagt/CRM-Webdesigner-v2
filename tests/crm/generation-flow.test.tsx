@@ -981,3 +981,47 @@ describe("Update Customer Reviews (no AI, P3.25a)", () => {
     await expectNoA11yViolations(container);
   });
 });
+
+describe("Update Photos (no AI, P3.25c)", () => {
+  const withAnswers = (): SiteView => ({
+    ...site(),
+    rewrite: {
+      textReplaced: [],
+      pagesRemoved: [],
+      pagesAdded: [],
+      pictures: [],
+      hidden: [],
+      addedByHand: [],
+      pageSeo: [],
+      notKept: [],
+    },
+  });
+
+  it("asks for the photos to be updated with a Title Case button, and says when it is done", async () => {
+    const { run, answer } = setup(done({ site: withAnswers() }));
+    expect(screen.getByText(UI.photosTitle)).toBeTruthy();
+    expect(UI.photosHint).toMatch(/no AI/i);
+    expect(UI.photosHint).toMatch(/stored|kept|never removed/i);
+    expect(UI.photosButton).toBe("Update Photos");
+    fireEvent.click(button("Update Photos"));
+    expect(run).toHaveBeenCalledWith({
+      kind: "photos",
+      siteId: SITE_ID,
+      baseVersion: 2,
+    });
+    expect(heading().textContent).toBe("Updating the photos…");
+    await answer(success("photos", 3));
+    expect(heading().textContent).toBe("The photos are up to date");
+    expect(screen.getByText(/Saved as version 3\./)).toBeTruthy();
+  });
+
+  it("is not offered for a site with no answers to read them from", () => {
+    setup(done());
+    expect(screen.queryByRole("button", { name: "Update Photos" })).toBeNull();
+  });
+
+  it("has no axe problems", async () => {
+    const { container } = setup(done({ site: withAnswers() }));
+    await expectNoA11yViolations(container);
+  });
+});

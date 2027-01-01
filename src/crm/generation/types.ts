@@ -59,6 +59,17 @@ export const generationRequestSchema = z.discriminatedUnion("kind", [
     siteId: z.uuid(),
     baseVersion: z.number().int().min(1),
   }),
+  /**
+   * Put the photos of the answers in the home page gallery: a new version, no
+   * AI, nothing else changes (P3.25c). Only references change; a stored file is
+   * never removed. A gallery the team changed, or whose section it deleted, is
+   * kept.
+   */
+  z.strictObject({
+    kind: z.literal("photos"),
+    siteId: z.uuid(),
+    baseVersion: z.number().int().min(1),
+  }),
   /** Write the text of one section again: a new version, nothing else changes. */
   z.strictObject({
     kind: z.literal("section"),
