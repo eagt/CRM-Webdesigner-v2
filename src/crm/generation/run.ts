@@ -1,5 +1,6 @@
 import {
   updateFooterLinks,
+  updatePhotos,
   updateReviews,
   updateSectionFromAnswers,
   AiGenerationError,
@@ -36,6 +37,7 @@ import {
 import {
   keptDetailWarning,
   keptLinkWarning,
+  keptPhotosWarning,
   keptReviewsWarning,
   notKeptWarning,
   SUMMARY,
@@ -119,7 +121,12 @@ export async function runGeneration(
     }
   }
   // Putting the footer links in needs no AI, so a missing key does not stop it.
-  if (!ai && parsed.data.kind !== "footer" && parsed.data.kind !== "reviews") {
+  if (
+    !ai &&
+    parsed.data.kind !== "footer" &&
+    parsed.data.kind !== "reviews" &&
+    parsed.data.kind !== "photos"
+  ) {
     return { ok: false, code: "ai_not_set_up" };
   }
   try {
@@ -277,6 +284,13 @@ async function run(
   }
   if (request.kind === "reviews") {
     return writeReviews(actor, context, {
+      siteId: request.siteId,
+      baseVersion: current.version,
+      spec: current.spec,
+    });
+  }
+  if (request.kind === "photos") {
+    return writePhotos(actor, context, {
       siteId: request.siteId,
       baseVersion: current.version,
       spec: current.spec,
@@ -620,6 +634,45 @@ async function writeReviews(
   return {
     ok: true,
     did: "reviews",
+    site: context.site,
+    warnings,
+    usage: NO_USAGE,
+  };
+}
+
+/**
+ * `photos`: the photos of the answers in the home page gallery (no AI, nothing
+ * billed, no stored file touched: only references change). When the gallery
+ * already matches, nothing is saved.
+ */
+async function writePhotos(
+  actor: GenerationActor,
+  context: RunContext,
+  target: { siteId: string; baseVersion: number; spec: SiteSpec },
+): Promise<GenerationOutcome> {
+  const update = updatePhotos(target.spec, answersOf(target.spec));
+  const warnings = update.kept.map(keptPhotosWarning);
+  if (!update.changed) {
+    return {
+      ok: true,
+      did: "photos",
+      site: siteView(target.siteId, target.baseVersion, target.spec),
+      warnings: [UI.photosUpToDate, ...warnings],
+      usage: NO_USAGE,
+    };
+  }
+  const saved = await saveSite(actor.db, {
+    organisationId: actor.organisationId,
+    siteId: target.siteId,
+    baseVersion: target.baseVersion,
+    authorId: actor.authorId,
+    spec: update.spec,
+    changeSummary: SUMMARY.photos,
+  });
+  context.site = siteView(target.siteId, saved.version, saved.spec);
+  return {
+    ok: true,
+    did: "photos",
     site: context.site,
     warnings,
     usage: NO_USAGE,

@@ -164,6 +164,13 @@ export const updateFooter = (site: SiteView): GenerationRequest => ({
   baseVersion: site.version,
 });
 
+/** The request that puts the answers' photos in the home page gallery (no AI, no file removed). */
+export const updatePhotosRequest = (site: SiteView): GenerationRequest => ({
+  kind: "photos",
+  siteId: site.siteId,
+  baseVersion: site.version,
+});
+
 /** The request that puts the answers' customer reviews in the reviews section (no AI). */
 export const updateReviewsRequest = (site: SiteView): GenerationRequest => ({
   kind: "reviews",

@@ -169,6 +169,22 @@ const writtenSchema = z.strictObject({
     )
     .max(20)
     .optional(),
+  /**
+   * The photos code put in the home page gallery (P3.25c): the picture's
+   * address, size and the description the person wrote, so a gallery the
+   * answers made can be told from one the team changed. Absent: none were put in.
+   */
+  photos: z
+    .array(
+      z.strictObject({
+        url: httpUrlSchema.max(2000),
+        width: z.number().int().min(1).max(10000),
+        height: z.number().int().min(1).max(10000),
+        alt: z.string().min(1).max(500),
+      }),
+    )
+    .max(20)
+    .optional(),
 });
 export type WrittenRecord = z.infer<typeof writtenSchema>;
 
