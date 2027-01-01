@@ -82,10 +82,15 @@ test("business details are saved, written and editable", async ({ page }) => {
   });
   expect(JSON.stringify(fakeAi.requests)).not.toContain("old.example");
   await page.goto(`${SERVER}/sites/${siteId}/answers`);
+  // Wait for the page's scripts before typing: see the second test.
+  await page.waitForLoadState("networkidle");
   await expect(page.getByLabel(/^Full address/)).toHaveValue(
     "1 High Street, York",
   );
   await page.getByLabel(/^Full address/).fill("2 High Street, York");
+  await expect(page.getByLabel(/^Full address/)).toHaveValue(
+    "2 High Street, York",
+  );
   await page.getByRole("button", { name: /^Review/ }).click();
   await expect(page.getByText("2 High Street, York")).toBeVisible();
   await page.getByRole("button", { name: "Save answers" }).click();
@@ -100,11 +105,18 @@ test("a changed answer reaches only the section or the footer that is updated, w
   const NEW_FB = "https://facebook.com/new-page";
   const [{ siteId }] = await readSites(stack);
   await page.goto(`${SERVER}/sites/${siteId}/answers`);
-  // Wait for the saved answers to be in the form before typing over them.
+  // The server draws the saved answers into the form before the page's scripts
+  // have loaded. Typing at that moment is overwritten when they do (the deploy
+  // run showed "3 High Street, York2 High Street, York"), so wait for the page
+  // to go quiet first, then check the saved answers and what was typed.
+  await page.waitForLoadState("networkidle");
   await expect(page.getByLabel(/^Full address/)).toHaveValue(
     "2 High Street, York",
   );
   await page.getByLabel(/^Full address/).fill("3 High Street, York");
+  await expect(page.getByLabel(/^Full address/)).toHaveValue(
+    "3 High Street, York",
+  );
   await page.getByLabel(/^Facebook/).fill(NEW_FB);
   await page.getByRole("button", { name: /^Review/ }).click();
   await page.getByRole("button", { name: "Save answers" }).click();
