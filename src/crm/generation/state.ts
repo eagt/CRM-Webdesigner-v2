@@ -156,3 +156,10 @@ export const rewriteSection = (
   baseVersion: site.version,
   sectionId,
 });
+
+/** The request that puts the answers' social links in the footer menu. */
+export const updateFooter = (site: SiteView): GenerationRequest => ({
+  kind: "footer",
+  siteId: site.siteId,
+  baseVersion: site.version,
+});

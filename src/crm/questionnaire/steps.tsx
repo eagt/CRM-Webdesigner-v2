@@ -99,6 +99,15 @@ export function BusinessStep({
         value={value.tagline}
         onChange={(tagline) => set({ tagline })}
       />
+      <TextAreaField
+        fieldKey="business.address"
+        label={f.address.label}
+        hint={f.address.hint}
+        error={errors["business.address"]}
+        optional
+        value={value.address}
+        onChange={(address) => set({ address })}
+      />
       <TextField
         fieldKey="business.location"
         label={f.location.label}
@@ -108,6 +117,60 @@ export function BusinessStep({
         value={value.location}
         onChange={(location) => set({ location })}
         autoComplete="address-level2"
+      />
+      <TextAreaField
+        fieldKey="business.hours"
+        label={f.hours.label}
+        hint={f.hours.hint}
+        error={errors["business.hours"]}
+        optional
+        value={value.hours}
+        onChange={(hours) => set({ hours })}
+      />
+      <TextField
+        fieldKey="business.facebook"
+        label={f.facebook.label}
+        hint={f.facebook.hint}
+        error={errors["business.facebook"]}
+        optional
+        value={value.facebook}
+        onChange={(facebook) => set({ facebook })}
+      />
+      <TextField
+        fieldKey="business.instagram"
+        label={f.instagram.label}
+        hint={f.instagram.hint}
+        error={errors["business.instagram"]}
+        optional
+        value={value.instagram}
+        onChange={(instagram) => set({ instagram })}
+      />
+      <TextField
+        fieldKey="business.otherSocialLabel"
+        label={f.otherSocialLabel.label}
+        hint={f.otherSocialLabel.hint}
+        error={errors["business.otherSocialLabel"]}
+        optional
+        value={value.otherSocialLabel}
+        onChange={(otherSocialLabel) => set({ otherSocialLabel })}
+      />
+      <TextField
+        fieldKey="business.otherSocialLink"
+        label={f.otherSocialLink.label}
+        hint={f.otherSocialLink.hint}
+        error={errors["business.otherSocialLink"]}
+        optional
+        value={value.otherSocialLink}
+        onChange={(otherSocialLink) => set({ otherSocialLink })}
+      />
+      <TextField
+        fieldKey="business.currentWebsite"
+        label={f.currentWebsite.label}
+        hint={f.currentWebsite.hint}
+        error={errors["business.currentWebsite"]}
+        optional
+        value={value.currentWebsite}
+        onChange={(currentWebsite) => set({ currentWebsite })}
       />
       <SelectField
         fieldKey="business.language"
@@ -714,7 +777,14 @@ export function ReviewStep({ answers, onEdit }: ReviewProps) {
           <Row label={L.name} value={business.name} />
           <Row label={L.description} value={business.description} />
           <Row label={L.tagline} value={business.tagline} />
+          <Row label={L.address} value={business.address} />
           <Row label={L.location} value={business.location} />
+          <Row label={L.hours} value={business.hours} />
+          <Row label={L.facebook} value={business.facebook} />
+          <Row label={L.instagram} value={business.instagram} />
+          <Row label={L.otherSocialLabel} value={business.otherSocialLabel} />
+          <Row label={L.otherSocialLink} value={business.otherSocialLink} />
+          <Row label={L.currentWebsite} value={business.currentWebsite} />
           <Row
             label={L.language}
             value={LANGUAGE_LABELS[business.language] ?? business.language}

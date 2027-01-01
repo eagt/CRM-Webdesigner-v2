@@ -34,10 +34,13 @@ const ORG_SPECS = [
   /public-site\.spec\.ts$/, // P11.2
   /text-edits\.spec\.ts$/, // P11.5, P11.6
   /questionnaire-link\.spec\.ts$/, // P3.24
+  /questionnaire-business-details\.spec\.ts$/, // P3.26
 ];
 
 export default defineConfig({
   fullyParallel: true,
+  // The full deploy check shares this machine and its test organisation.
+  ...(process.env.DEPLOY_CHECK ? { workers: 1 } : {}),
   forbidOnly: !!(process.env.CI || process.env.DEPLOY_CHECK),
   retries: process.env.CI || process.env.DEPLOY_CHECK ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
@@ -153,6 +156,13 @@ export default defineConfig({
       testDir: "./e2e",
       testMatch: ORG_SPECS[13],
       dependencies: ["e2e-text-edits"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "e2e-business-details",
+      testDir: "./e2e",
+      testMatch: ORG_SPECS[14],
+      dependencies: ["e2e-link"],
       use: { ...devices["Desktop Chrome"] },
     },
     // Screenshot tests, one project per width: `pnpm test:screenshots`.

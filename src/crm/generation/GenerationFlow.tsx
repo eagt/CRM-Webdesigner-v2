@@ -13,6 +13,7 @@ import {
   INITIAL_STATE,
   retryRequest,
   rewriteSection,
+  updateFooter,
   rewriteSite,
   type FlowState,
 } from "./state";
@@ -390,6 +391,21 @@ function Sections({
           ))}
         </ul>
       )}
+      {site.rewrite ? (
+        <div className="grid gap-2">
+          <h3 className="m-0 text-base font-semibold">{UI.footerTitle}</h3>
+          <p className="m-0 text-muted-foreground">{UI.footerHint}</p>
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onRewrite(updateFooter(site))}
+            >
+              {UI.footerButton}
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

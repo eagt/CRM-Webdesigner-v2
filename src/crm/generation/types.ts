@@ -40,6 +40,15 @@ export const generationRequestSchema = z.discriminatedUnion("kind", [
     siteId: z.uuid(),
     baseVersion: z.number().int().min(1),
   }),
+  /**
+   * Put the social links of the answers in the footer menu: a new version, no AI,
+   * nothing else changes (links the team added or changed are kept).
+   */
+  z.strictObject({
+    kind: z.literal("footer"),
+    siteId: z.uuid(),
+    baseVersion: z.number().int().min(1),
+  }),
   /** Write the text of one section again: a new version, nothing else changes. */
   z.strictObject({
     kind: z.literal("section"),

@@ -103,6 +103,26 @@ describe("the preview frame", () => {
     expect(onOpenPage).not.toHaveBeenCalled();
   });
 
+  it("never lets a '#id' button inside a section navigate the frame: it selects the section", () => {
+    // P3.27: a hero button that points at the contact section is "#contact".
+    // It is not a one-page group, so it used to be left alone and the frame
+    // loaded the editor page (a sad-face icon).
+    const { onOpenPage, onSelectSection } = pane();
+    const doc = loaded();
+    const first = studio.pages[0].sections[0];
+    const section = doc
+      .querySelector(`#${first.id}-heading`)
+      ?.closest("section");
+    expect(section).not.toBeNull();
+    const button = doc.createElement("a");
+    button.setAttribute("href", "#contact");
+    button.textContent = "Get in touch";
+    section!.append(button);
+    expect(click(button).defaultPrevented).toBe(true);
+    expect(onSelectSection).toHaveBeenCalledWith(first.id);
+    expect(onOpenPage).not.toHaveBeenCalled();
+  });
+
   it("outlines the selected section, and moves the outline when the selection changes", () => {
     const [first, second] = studio.pages[0].sections;
     const { rerender, props } = pane({ selectedSectionId: first.id });

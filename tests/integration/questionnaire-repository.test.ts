@@ -122,6 +122,37 @@ describe("createSiteFromAnswers", () => {
 });
 
 describe("saveQuestionnaireAnswers", () => {
+  it("reads old answers and saves optional business details", async () => {
+    const site = await createSiteFromAnswers(db, {
+      ...base(),
+      answers: bakery,
+    });
+    const before = await getQuestionnaireAnswers(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.id,
+    });
+    expect(before.answers?.business).not.toHaveProperty("address");
+    const business = {
+      ...bakery.business,
+      address: "1 High Street, York",
+      hours: "Mon–Fri: 9–5",
+      facebook: "https://facebook.com/shop",
+      currentWebsite: "https://example.com",
+    };
+    await saveQuestionnaireAnswers(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.id,
+      baseVersion: 1,
+      authorId: author,
+      answers: { ...bakery, business },
+    });
+    const after = await getQuestionnaireAnswers(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.id,
+    });
+    expect(after.answers?.business).toEqual(business);
+  });
+
   it("saves new answers as the next version, changing only the source", async () => {
     const site = await createSiteFromAnswers(db, {
       ...base(),
@@ -165,6 +196,8 @@ describe("saveQuestionnaireAnswers", () => {
     expect(diff.source.map((c) => c.path.join("."))).toEqual([
       "questionnaireAnswers.audience.description",
       "questionnaireAnswers.brand.template",
+      // The record of what the previous answers wrote (P3.27).
+      "written",
     ]);
     expect(diff.pages).toEqual({
       added: [],

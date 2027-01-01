@@ -440,8 +440,14 @@ export function PreviewPane({
             latest.current.onOpenPage(page.slug);
           }
         }
-        // Any other link inside the same page (the skip link) works as usual.
-        return;
+        // A "#id" link inside a section (a button that points at the contact
+        // section) selects that section below, and is never followed: the
+        // frame would load the editor page. Any other link inside the same
+        // page (the skip link) works as usual.
+        const inSection =
+          latest.current.onSelectSection &&
+          sectionIdOf(doc, latest.current.preview.plan, clicked) !== null;
+        if (!inSection) return;
       }
       // Inside a section, a click selects that section, a link or button
       // included; the link is never followed. In the header, a page link opens

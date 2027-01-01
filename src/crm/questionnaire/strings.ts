@@ -72,6 +72,25 @@ export const FIELDS = {
       label: "Where are you based?",
       hint: "A town or region, if customers visit or you serve one area.",
     },
+    address: { label: "Full address", hint: "Shown on the contact section." },
+    hours: {
+      label: "Opening hours",
+      hint: "One line per entry, for example Mon–Fri: 9–5.",
+    },
+    facebook: { label: "Facebook", hint: "Your https:// profile link." },
+    instagram: { label: "Instagram", hint: "Your https:// profile link." },
+    otherSocialLabel: {
+      label: "Other social media name",
+      hint: "For example, LinkedIn or Mastodon.",
+    },
+    otherSocialLink: {
+      label: "Other social media link",
+      hint: "Your https:// profile link.",
+    },
+    currentWebsite: {
+      label: "Current website",
+      hint: "For the team only; we will not fetch it here.",
+    },
     language: {
       label: "Site language",
       hint: "The language the text of the site is written in.",
@@ -276,6 +295,22 @@ export const FIELD_ERRORS: Record<
     required: "Enter an email address or a phone number. One is enough.",
     invalid: "Enter an email address such as hello@example.com.",
   },
+  "business.facebook": {
+    invalid: "Enter a valid https:// link without a username or password.",
+    tooLong: "Use a shorter web address.",
+  },
+  "business.instagram": {
+    invalid: "Enter a valid https:// link without a username or password.",
+    tooLong: "Use a shorter web address.",
+  },
+  "business.otherSocialLink": {
+    invalid: "Enter a valid https:// link without a username or password.",
+    tooLong: "Use a shorter web address.",
+  },
+  "business.currentWebsite": {
+    invalid: "Enter a valid https:// link without a username or password.",
+    tooLong: "Use a shorter web address.",
+  },
   "business.phone": {
     invalid: "Enter a phone number using digits, spaces and + ( ) . -",
   },
@@ -391,6 +426,13 @@ export const REVIEW_LABELS = {
   description: "What it does",
   tagline: "Tagline",
   location: "Location",
+  address: "Full address",
+  hours: "Opening hours",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  currentWebsite: "Current website",
+  otherSocialLabel: "Other social media name",
+  otherSocialLink: "Other social media link",
   language: "Language",
   email: "Email",
   phone: "Phone",
@@ -429,6 +471,13 @@ export function fieldLabel(key: string): string {
     case "business.description":
     case "business.tagline":
     case "business.location":
+    case "business.address":
+    case "business.hours":
+    case "business.facebook":
+    case "business.instagram":
+    case "business.currentWebsite":
+    case "business.otherSocialLabel":
+    case "business.otherSocialLink":
     case "business.language":
     case "business.email":
     case "business.phone":

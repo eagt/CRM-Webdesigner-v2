@@ -5,8 +5,10 @@ import {
   type Section,
   type SiteSpec,
 } from "@/spec";
+import { writtenRecord } from "./answers-update";
 import {
   contactDetails,
+  socialLinks,
   SLOTS,
   type ContentPlan,
   type GeneratedContent,
@@ -35,6 +37,7 @@ export interface ContactDetails {
   email?: string;
   phone?: string;
   address?: string;
+  hours?: { days: string; time: string }[];
 }
 
 /**
@@ -208,7 +211,27 @@ export function applyContent(
         ...(content.seo ? { description: content.seo.description } : {}),
       },
     },
+    source:
+      starter.source.origin === "questionnaire"
+        ? {
+            ...starter.source,
+            written: writtenRecord(
+              answers,
+              plan.buttonLink ? [plan.buttonLink] : undefined,
+            ),
+          }
+        : starter.source,
     pages,
+    navigation: {
+      ...starter.navigation,
+      footer: [
+        ...starter.navigation.footer,
+        ...socialLinks(answers).map(({ label, url }) => ({
+          label,
+          target: { kind: "external" as const, url },
+        })),
+      ],
+    },
   });
   return { spec, warnings: [...plan.warnings] };
 }

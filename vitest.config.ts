@@ -9,6 +9,8 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   test: {
+    // The deploy check sanitizes its environment; cap it here for this machine.
+    ...(process.env.DEPLOY_CHECK ? { maxWorkers: 3 } : {}),
     projects: [
       {
         extends: true,

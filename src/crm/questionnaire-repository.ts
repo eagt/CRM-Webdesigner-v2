@@ -6,6 +6,7 @@ import {
   type QuestionnaireAnswers,
   type SiteSpec,
 } from "@/spec";
+import { baselineSource } from "@/ai/answers-update";
 import type { Database } from "@/types/database.types";
 import { createSite, getSite, saveSite } from "./site-repository";
 import {
@@ -73,6 +74,15 @@ export async function createSiteFromAnswers(
   });
 }
 
+function withNewAnswers(
+  source: SiteSpec["source"],
+  answers: QuestionnaireAnswers,
+): SiteSpec["source"] {
+  return source.origin === "questionnaire"
+    ? { ...source, questionnaireAnswers: answers }
+    : source;
+}
+
 export async function saveQuestionnaireAnswers(
   db: Db,
   input: {
@@ -98,7 +108,16 @@ export async function saveQuestionnaireAnswers(
   const spec: SiteSpec = {
     ...current.spec,
     // The link the buttons were written from (P3.24) stays until a rewrite.
-    source: { ...current.spec.source, questionnaireAnswers: answers },
+    // A record of what the PREVIOUS answers wrote goes in first (only what is
+    // missing), so a changed answer can reach an old site's contact section,
+    // buttons and footer later without overwriting what the team changed.
+    source: withNewAnswers(
+      baselineSource(
+        current.spec.source,
+        readQuestionnaireAnswers(current.spec.source) ?? answers,
+      ),
+      answers,
+    ),
   };
   return saveSite(db, {
     organisationId: input.organisationId,

@@ -893,3 +893,46 @@ describe("GenerationFlow: the shadcn components", () => {
     await expectNoA11yViolations(container);
   });
 });
+
+describe("Update Footer Links (no AI)", () => {
+  const withAnswers = (): SiteView => ({
+    ...site(),
+    rewrite: {
+      textReplaced: [],
+      pagesRemoved: [],
+      pagesAdded: [],
+      pictures: [],
+      hidden: [],
+      addedByHand: [],
+      pageSeo: [],
+      notKept: [],
+    },
+  });
+
+  it("is offered with its own words, and sends a footer request from the version it is looking at", async () => {
+    const { run, answer } = setup(done({ site: withAnswers() }));
+    expect(screen.getByText(UI.footerTitle)).toBeTruthy();
+    fireEvent.click(button("Update Footer Links"));
+    expect(run).toHaveBeenCalledWith({
+      kind: "footer",
+      siteId: SITE_ID,
+      baseVersion: 2,
+    });
+    expect(heading().textContent).toBe("Updating the footer links…");
+    await answer(success("footer", 3));
+    expect(heading().textContent).toBe("The footer links are up to date");
+    expect(screen.getByText(/Saved as version 3\./)).toBeTruthy();
+  });
+
+  it("is not offered for a site with no answers to read them from", () => {
+    setup(done());
+    expect(
+      screen.queryByRole("button", { name: "Update Footer Links" }),
+    ).toBeNull();
+  });
+
+  it("has no axe problems", async () => {
+    const { container } = setup(done({ site: withAnswers() }));
+    await expectNoA11yViolations(container);
+  });
+});

@@ -37,6 +37,13 @@ export interface QuestionnaireDraft {
     description: string;
     tagline: string;
     location: string;
+    address: string;
+    hours: string;
+    facebook: string;
+    instagram: string;
+    currentWebsite: string;
+    otherSocialLabel: string;
+    otherSocialLink: string;
     language: string;
     email: string;
     phone: string;
@@ -75,6 +82,13 @@ export function emptyDraft(): QuestionnaireDraft {
       description: "",
       tagline: "",
       location: "",
+      address: "",
+      hours: "",
+      facebook: "",
+      instagram: "",
+      currentWebsite: "",
+      otherSocialLabel: "",
+      otherSocialLink: "",
       language: "en",
       email: "",
       phone: "",
@@ -127,6 +141,13 @@ export function stepInput(
         description: b.description,
         tagline: optional(b.tagline),
         location: optional(b.location),
+        address: optional(b.address),
+        hours: optional(b.hours),
+        facebook: optional(b.facebook),
+        instagram: optional(b.instagram),
+        currentWebsite: optional(b.currentWebsite),
+        otherSocialLabel: optional(b.otherSocialLabel),
+        otherSocialLink: optional(b.otherSocialLink),
         language: b.language,
         email: optional(b.email),
         phone: optional(b.phone),
@@ -301,6 +322,13 @@ export function answersToDraft(
       description: business.description,
       tagline: business.tagline ?? "",
       location: business.location ?? "",
+      address: business.address ?? "",
+      hours: business.hours ?? "",
+      facebook: business.facebook ?? "",
+      instagram: business.instagram ?? "",
+      currentWebsite: business.currentWebsite ?? "",
+      otherSocialLabel: business.otherSocialLabel ?? "",
+      otherSocialLink: business.otherSocialLink ?? "",
       language: business.language,
       email: business.email ?? "",
       phone: business.phone ?? "",

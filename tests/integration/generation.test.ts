@@ -139,7 +139,11 @@ describe("create: the answers are saved first, then the site is written", () => 
     const v2 = (await current(siteId)).spec;
     // Version 1 is the starter: the answers, and no text yet.
     expect(v1.pages.every((p) => p.sections.length === 0)).toBe(true);
-    expect(v1.source).toEqual(v2.source);
+    // The same answers; the written site also records what code put in it.
+    expect(v2.source).toEqual({
+      ...v1.source,
+      written: expect.objectContaining({ contact: expect.any(Object) }),
+    });
     // Version 2 is the written site, valid, from the template, authored by the person.
     expect(siteSpecSchema.safeParse(v2).success).toBe(true);
     expect(v2.design.template).toBe("essential");

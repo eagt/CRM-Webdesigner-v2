@@ -16,6 +16,12 @@ import {
   type SiteSpec,
   type SiteTemplate,
 } from "@/spec";
+import {
+  buttonTargetsOf,
+  isGeneratedTarget,
+  writtenRecord,
+  type ButtonTargets,
+} from "./answers-update";
 import { planContent, SLOTS } from "./content";
 import { SCRAPE_SLOTS } from "./scrape-plan";
 
@@ -306,35 +312,6 @@ type StoredButton = {
   target: { kind: string; pageId?: string; anchorId?: string; url?: string };
 };
 
-/**
- * Which button targets the answers made, and which the team set (P3.24).
- *
- * A stored target is the answers' own when it is where the answers would send
- * it: the contact section (the contact anchor, or a page that holds a contact
- * section), or the link the buttons were last written from (`source.buttonLink`,
- * recorded by every rewrite). Anything else is the team's (another page, another
- * address, a section) and is kept. One case cannot be told apart: a target the
- * team set by hand to the contact section is the same as the generated one, so
- * it follows a new link.
- */
-export interface ButtonTargets {
-  /** Ids of the stored pages that hold a contact section. */
-  contactPageIds: ReadonlySet<string>;
-  /** The link the stored buttons were written from, if any. */
-  writtenLink: string | undefined;
-}
-
-const isGeneratedTarget = (
-  target: StoredButton["target"],
-  generated: ButtonTargets,
-): boolean =>
-  (target.kind === "anchor" && target.anchorId === "contact") ||
-  (target.kind === "page" &&
-    generated.contactPageIds.has(target.pageId ?? "")) ||
-  (target.kind === "external" &&
-    generated.writtenLink !== undefined &&
-    target.url === generated.writtenLink);
-
 /** The stored button, with the new label, when it is the team's own and still works. */
 function keptButton(
   storedButton: StoredButton | undefined,
@@ -419,10 +396,11 @@ function mergeSection(
     }
     case "contact": {
       // The details come from the answers: a detail no longer given goes.
-      const { email, phone, address, ...rest } = old;
+      const { email, phone, address, hours, ...rest } = old;
       void email;
       void phone;
       void address;
+      void hours;
       return build({ ...keep, content: { ...rest, ...text } });
     }
     case "footer": {
@@ -593,25 +571,29 @@ export function carryOverTeamWork(
   // P3.24: what the buttons of the answers' own making lead to.
   const answers = readQuestionnaireAnswers(written.source);
   const link = answers ? mainButtonLink(answers) : null;
-  const generated: ButtonTargets = {
-    contactPageIds: new Set(
-      stored.pages
-        .filter((page) => page.sections.some((s) => s.type === "contact"))
-        .map((page) => page.id),
-    ),
-    writtenLink:
-      stored.source.origin === "questionnaire"
-        ? stored.source.buttonLink
-        : undefined,
-  };
+  const generated: ButtonTargets = buttonTargetsOf(stored);
   // Recorded only when a fresh button really opens it (no contact section: none does).
   const writtenNow =
     link !== null && freshHasButtonTo(fresh.pages, link) ? link : undefined;
   const sourceNow = (): SiteSpec["source"] => {
     if (stored.source.origin !== "questionnaire") return stored.source;
-    const { buttonLink: _old, ...rest } = stored.source;
+    const { buttonLink: _old, written: _rec, ...rest } = stored.source;
     void _old;
-    return writtenNow ? { ...rest, buttonLink: writtenNow } : rest;
+    void _rec;
+    // What code wrote now: the details of the new answers, and the link the
+    // fresh buttons open (every button is new, so no older link is left).
+    return {
+      ...rest,
+      ...(writtenNow ? { buttonLink: writtenNow } : {}),
+      ...(answers
+        ? {
+            written: writtenRecord(
+              answers,
+              writtenNow ? [writtenNow] : undefined,
+            ),
+          }
+        : {}),
+    };
   };
   const rewritten = (pages: SiteSpec["pages"]): SiteSpec => ({
     ...stored,
