@@ -61,6 +61,8 @@ test("business details are saved, written and editable", async ({ page }) => {
   await next(page);
   await fillPages(page);
   await next(page);
+  // The proof step is optional and stays empty here.
+  await next(page);
   await fillBrand(page);
   await next(page);
   await expect(page.getByText("1 High Street, York")).toBeVisible();

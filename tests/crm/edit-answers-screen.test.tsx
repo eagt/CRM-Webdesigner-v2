@@ -67,9 +67,9 @@ function setup(
 
 const click = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
-/** Walk the seven steps to the review and press the submit button. */
+/** Walk the eight steps to the review and press the submit button. */
 async function submit() {
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     click(/^(Next|Review Answers)$/);
   }
   await act(async () => click(UI.submit));
@@ -83,6 +83,50 @@ describe("EditAnswersScreen", () => {
       (screen.getByLabelText(/business name/i) as HTMLInputElement).value,
     ).toBe(bakery().business.name);
     expect(screen.getByText(UI.intro(2))).toBeTruthy();
+  });
+
+  it("opens saved proof and reviews, word for word, and saves an edited review (P3.25a)", async () => {
+    const answers = edited(bakery(), (a) => {
+      a.proof = {
+        difference: "We mill our own flour.",
+        reviews: [{ quote: "Great.\nTruly.", name: "Sam" }],
+        reviewsAgreed: true,
+      };
+    });
+    const { save } = setup({ answers });
+    click(/Proof and Photos/);
+    expect(
+      (screen.getByLabelText(/^Review 1 quote/) as HTMLTextAreaElement).value,
+    ).toBe("Great.\nTruly.");
+    fireEvent.change(screen.getByLabelText(/^Review 1 quote/), {
+      target: { value: "Great.\nTruly, truly." },
+    });
+    // From this step: Brand Style, then the review.
+    click(/^Next$/);
+    click(/^Review Answers$/);
+    await act(async () => click(UI.submit));
+    expect(save.mock.calls[0]?.[0].answers.proof).toEqual({
+      difference: "We mill our own flour.",
+      reviews: [{ quote: "Great.\nTruly, truly.", name: "Sam" }],
+      reviewsAgreed: true,
+    });
+  });
+
+  it("saved answers without the proof step open with it empty and save without it", async () => {
+    const { save } = setup();
+    click(/Proof and Photos/);
+    expect(
+      (
+        screen.getByLabelText(
+          /^What makes you different/,
+        ) as HTMLTextAreaElement
+      ).value,
+    ).toBe("");
+    expect(screen.queryByLabelText(/^Review 1 quote/)).toBeNull();
+    click(/^Next$/);
+    click(/^Review Answers$/);
+    await act(async () => click(UI.submit));
+    expect(save.mock.calls[0]?.[0].answers).not.toHaveProperty("proof");
   });
 
   it("tells a site with no answers so, with no form", async () => {
@@ -269,7 +313,7 @@ describe("EditAnswersScreen", () => {
     const { save } = setup({
       save: () => new Promise((resolve) => (finish = resolve)),
     });
-    for (let i = 0; i < 6; i++) click(/^(Next|Review Answers)$/);
+    for (let i = 0; i < 7; i++) click(/^(Next|Review Answers)$/);
     await act(async () => click(UI.submit));
     expect(status()).toBe(UI.saving);
     await act(async () => click(UI.submit));
@@ -295,7 +339,7 @@ describe("EditAnswersScreen", () => {
     const form = screen.getByRole("form");
     expect(form.tagName).toBe("FORM");
     fireEvent.submit(form);
-    expect(screen.getByText("Step 2 of 7")).toBeTruthy();
+    expect(screen.getByText("Step 2 of 8")).toBeTruthy();
   });
 });
 

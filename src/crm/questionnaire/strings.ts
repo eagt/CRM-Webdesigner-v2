@@ -20,6 +20,7 @@ export const STEP_LABELS: Record<QuestionnaireStep | "review", string> = {
   audience: "Audience",
   tone: "Tone of Voice",
   pages: "Pages",
+  proof: "Proof and Photos",
   brand: "Brand Style",
   review: "Review",
 };
@@ -30,6 +31,8 @@ export const STEP_INTRO: Record<QuestionnaireStep | "review", string> = {
   audience: "Who is the site for, and what should a visitor do first?",
   tone: "How should the site sound?",
   pages: "Which pages do you want?",
+  proof:
+    "Show visitors why they can trust you. Everything on this step is optional: leave out what you do not have.",
   brand: "Choose how the site should look. You can change all of this later.",
   review: "Check your answers. Choose Edit to change one.",
 };
@@ -134,6 +137,36 @@ export const FIELDS = {
     shopLink: {
       label: "Shop link",
       hint: "Where visitors buy. It must start with https://. The main button opens it when this is the first thing you ticked. Leave it empty and the button goes to your contact details.",
+    },
+  },
+  proof: {
+    difference: {
+      label: "What makes you different?",
+      hint: "One or two facts a visitor should know. We may use them in the text of the site.",
+    },
+    qualifications: {
+      label: "Qualifications or accreditations",
+      hint: "Only what you really hold. We will not add any.",
+    },
+    yearsTrading: {
+      label: "Years trading",
+      hint: "A whole number, such as 12.",
+    },
+    reviews: {
+      legend: "Customer reviews",
+      hint: `Up to ${QUESTIONNAIRE_LIMITS.reviews}. We show each one exactly as you type it here. We never rewrite a review. With no reviews, the site has no reviews section.`,
+      quote: (n: number) => `Review ${n} quote`,
+      name: (n: number) => `Review ${n} name`,
+      role: (n: number) => `Review ${n} role`,
+      roleHint: "For example, Regular customer.",
+      add: "Add a Review",
+      remove: (n: number) => `Remove Review ${n}`,
+      limit: (max: number) => `You can add up to ${max} reviews.`,
+      removed: (n: number) => `Review ${n} removed.`,
+    },
+    agreed: {
+      label: "Each of these customers agreed to be quoted on my website.",
+      hint: "Only quote people who said yes.",
     },
   },
   tone: {
@@ -334,6 +367,23 @@ export const FIELD_ERRORS: Record<
       "Enter a web address that starts with https://, such as https://example.com/shop.",
     tooLong: "Use a shorter web address.",
   },
+  "proof.difference": { tooLong: "Use a shorter text." },
+  "proof.qualifications": { tooLong: "Use a shorter text." },
+  "proof.yearsTrading": {
+    invalid: "Enter a whole number of years, from 1 to 200.",
+    tooLong: "Enter a whole number of years, from 1 to 200.",
+  },
+  "proof.reviews": { tooLong: "Remove a review: the limit is reached." },
+  "proof.reviews.quote": { required: "Enter what the customer said." },
+  "proof.reviews.name": {
+    required: "Enter the customer's name, or remove this review.",
+  },
+  "proof.reviews.role": { tooLong: "Use a shorter role." },
+  "proof.reviewsAgreed": {
+    required:
+      "Tick the box to confirm that your customers agreed to be quoted.",
+    invalid: "Tick the box to confirm that your customers agreed to be quoted.",
+  },
   "tone.voices": {
     required: "Choose at least one way the site should sound.",
     invalid: "List each voice once.",
@@ -444,6 +494,11 @@ export const REVIEW_LABELS = {
   voices: "Voice",
   notes: "Voice notes",
   pages: "Pages",
+  difference: "What makes you different",
+  qualifications: "Qualifications",
+  yearsTrading: "Years trading",
+  reviews: "Customer reviews",
+  review: "Review",
   logo: "Logo",
   brandColor: "Brand colour",
   secondaryColor: "Secondary colour",
@@ -465,6 +520,15 @@ export function fieldLabel(key: string): string {
     return third === "description"
       ? FIELDS.services.description(n)
       : FIELDS.services.name(n);
+  }
+  if (step === "proof" && second === "reviews" && /^\d+$/.test(third ?? "")) {
+    const n = Number(third) + 1;
+    const r = FIELDS.proof.reviews;
+    return parts[3] === "role"
+      ? r.role(n)
+      : parts[3] === "name"
+        ? r.name(n)
+        : r.quote(n);
   }
   switch (key) {
     case "business.name":
@@ -498,6 +562,16 @@ export function fieldLabel(key: string): string {
       return FIELDS.tone.notes.label;
     case "pages.wanted":
       return FIELDS.pages.legend;
+    case "proof.difference":
+      return FIELDS.proof.difference.label;
+    case "proof.qualifications":
+      return FIELDS.proof.qualifications.label;
+    case "proof.yearsTrading":
+      return FIELDS.proof.yearsTrading.label;
+    case "proof.reviews":
+      return FIELDS.proof.reviews.legend;
+    case "proof.reviewsAgreed":
+      return FIELDS.proof.agreed.label;
     case "brand.brandColor":
       return FIELDS.brand.brandColor.label;
     case "brand.secondaryColor":

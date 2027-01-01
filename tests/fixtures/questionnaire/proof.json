@@ -1,0 +1,31 @@
+{
+  "answersVersion": 1,
+  "business": {
+    "name": "Fennel & Flour Bakery",
+    "description": "A family bakery making sourdough, pastries and celebration cakes every morning with locally milled flour.",
+    "language": "en-GB",
+    "email": "hello@fennelandflour.example"
+  },
+  "services": { "items": [{ "name": "Daily bread" }] },
+  "audience": {
+    "description": "Neighbours who want good bread nearby.",
+    "goals": ["visit"]
+  },
+  "tone": { "voices": ["warm"] },
+  "pages": { "wanted": ["home"] },
+  "proof": {
+    "difference": "We mill our own flour every week.",
+    "qualifications": "Level 3 diploma in baking",
+    "yearsTrading": 12,
+    "reviews": [
+      {
+        "quote": "The best sourdough in Bristol.\nWorth the queue.",
+        "name": "Sam Lee",
+        "role": "Regular customer"
+      },
+      { "quote": "Our wedding cake was perfect.", "name": "Priya N." }
+    ],
+    "reviewsAgreed": true
+  },
+  "brand": { "fontMood": "classic" }
+}

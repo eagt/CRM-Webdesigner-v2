@@ -49,6 +49,16 @@ export const generationRequestSchema = z.discriminatedUnion("kind", [
     siteId: z.uuid(),
     baseVersion: z.number().int().min(1),
   }),
+  /**
+   * Put the customer reviews of the answers in the reviews section, word for
+   * word: a new version, no AI, nothing else changes (P3.25a). A review the
+   * team changed, or a section it deleted or made itself, is kept.
+   */
+  z.strictObject({
+    kind: z.literal("reviews"),
+    siteId: z.uuid(),
+    baseVersion: z.number().int().min(1),
+  }),
   /** Write the text of one section again: a new version, nothing else changes. */
   z.strictObject({
     kind: z.literal("section"),

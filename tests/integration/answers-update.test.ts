@@ -3,7 +3,7 @@ import { runGeneration, type GenerationDeps } from "@/crm/generation/run";
 import type { GenerationOutcome } from "@/crm/generation/types";
 import { saveQuestionnaireAnswers } from "@/crm/questionnaire-repository";
 import { getSite, listVersions, saveSite } from "@/crm/site-repository";
-import type { QuestionnaireAnswers, Section, SiteSpec } from "@/spec";
+import type { QuestionnaireAnswers, Review, Section, SiteSpec } from "@/spec";
 import { bakery, edited, noSleep } from "../ai/helpers";
 import {
   createMockClaude,
@@ -270,6 +270,178 @@ describe("Update Footer Links: no AI, only the footer menu", () => {
       { kind: "footer", siteId: site.siteId, baseVersion: site.version },
     );
     expect(refused).toMatchObject({ ok: false, code: "not_allowed" });
+  });
+});
+
+describe("Update Customer Reviews: no AI, only the reviews section (P3.25a)", () => {
+  const SAM: Review = {
+    quote: "Best bread.\nWorth the queue.",
+    name: "Sam Lee",
+    role: "Regular",
+  };
+  const PRIYA: Review = { quote: "Perfect cake.", name: "Priya N." };
+  const withReviews = (reviews: Review[] | undefined) =>
+    edited(bakery(), (a) => {
+      if (reviews) a.proof = { reviews, reviewsAgreed: true };
+    });
+
+  async function madeWith(
+    first: Review[] | undefined,
+    next: QuestionnaireAnswers,
+  ) {
+    const claude = createMockClaude([
+      loadClaudeFixture(
+        first ? "site-content-bakery-reviews" : "site-content-bakery",
+      ),
+    ]);
+    const made = await ok(
+      runGeneration(deps(claude), {
+        kind: "create",
+        answers: withReviews(first),
+      }),
+    );
+    // No review was sent to the AI.
+    const sent = JSON.stringify(claude.calls);
+    for (const r of first ?? []) {
+      expect(sent).not.toContain(r.quote);
+      expect(sent).not.toContain(r.name);
+    }
+    const saved = await saveQuestionnaireAnswers(db, {
+      organisationId: AGENCY_ID,
+      siteId: made.site.siteId,
+      baseVersion: made.site.version,
+      authorId: author,
+      answers: next,
+    });
+    return { siteId: made.site.siteId, version: saved.version };
+  }
+  const items = (spec: SiteSpec) => {
+    const s = spec.pages
+      .flatMap((p) => p.sections)
+      .find((x) => x.type === "testimonials");
+    return s?.type === "testimonials" ? s.content.items : undefined;
+  };
+
+  it("a whole-site write puts the reviews in unchanged, and the section follows a later edit in one version", async () => {
+    const site = await madeWith([SAM], withReviews([SAM, PRIYA]));
+    const before = await current(site.siteId);
+    expect(items(before.spec)).toEqual([
+      { quote: SAM.quote, author: SAM.name, role: SAM.role },
+    ]);
+    const out = await ok(
+      runGeneration(deps(null), {
+        kind: "reviews",
+        siteId: site.siteId,
+        baseVersion: site.version,
+      }),
+    );
+    expect(out.did).toBe("reviews");
+    expect(out.usage).toEqual({ inputTokens: 0, outputTokens: 0, calls: 0 });
+    expect(out.site.version).toBe(site.version + 1);
+    const after = await current(site.siteId);
+    expect(items(after.spec)).toEqual([
+      { quote: SAM.quote, author: SAM.name, role: SAM.role },
+      { quote: PRIYA.quote, author: PRIYA.name },
+    ]);
+    expect(after.spec.navigation).toEqual(before.spec.navigation);
+    expect((await history(site.siteId))[0]?.[1]).toBe(
+      "Updated the customer reviews",
+    );
+    const again = await ok(
+      runGeneration(deps(null), {
+        kind: "reviews",
+        siteId: site.siteId,
+        baseVersion: out.site.version,
+      }),
+    );
+    expect(again.site.version).toBe(out.site.version);
+    expect(again.warnings.join(" ")).toMatch(/already/i);
+  });
+
+  it("adds a reviews section to a site that had none, and removes it when every review is taken out", async () => {
+    const site = await madeWith(undefined, withReviews([PRIYA]));
+    const added = await ok(
+      runGeneration(deps(null), {
+        kind: "reviews",
+        siteId: site.siteId,
+        baseVersion: site.version,
+      }),
+    );
+    expect(items((await current(site.siteId)).spec)).toEqual([
+      { quote: PRIYA.quote, author: PRIYA.name },
+    ]);
+    const cleared = await saveQuestionnaireAnswers(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.siteId,
+      baseVersion: added.site.version,
+      authorId: author,
+      answers: withReviews(undefined),
+    });
+    await ok(
+      runGeneration(deps(null), {
+        kind: "reviews",
+        siteId: site.siteId,
+        baseVersion: cleared.version,
+      }),
+    );
+    expect(items((await current(site.siteId)).spec)).toBeUndefined();
+  });
+
+  it("keeps a review the team changed, and says so", async () => {
+    const site = await madeWith([SAM], withReviews([SAM, PRIYA]));
+    const { spec } = await current(site.siteId);
+    const hand = structuredClone(spec);
+    for (const page of hand.pages) {
+      for (const s of page.sections) {
+        if (s.type === "testimonials")
+          s.content.items[0]!.quote = "Typo fixed by hand.";
+      }
+    }
+    const saved = await saveSite(db, {
+      organisationId: AGENCY_ID,
+      siteId: site.siteId,
+      baseVersion: site.version,
+      authorId: author,
+      spec: hand,
+      changeSummary: "By hand",
+    });
+    const out = await ok(
+      runGeneration(deps(null), {
+        kind: "reviews",
+        siteId: site.siteId,
+        baseVersion: saved.version,
+      }),
+    );
+    expect(out.warnings.join(" ")).toMatch(/changed by your team/i);
+    expect(items((await current(site.siteId)).spec)?.[0]?.quote).toBe(
+      "Typo fixed by hand.",
+    );
+  });
+
+  it("is refused for a stale version, and for someone who may not write", async () => {
+    const site = await madeWith([SAM], withReviews([SAM]));
+    expect(
+      await runGeneration(deps(null), {
+        kind: "reviews",
+        siteId: site.siteId,
+        baseVersion: site.version - 1,
+      }),
+    ).toMatchObject({ ok: false, code: "conflict" });
+    const stranger = await fixtures.author();
+    expect(
+      await runGeneration(
+        {
+          ...deps(null),
+          actor: {
+            db,
+            organisationId: AGENCY_ID,
+            companyId: company,
+            authorId: stranger,
+          },
+        },
+        { kind: "reviews", siteId: site.siteId, baseVersion: site.version },
+      ),
+    ).toMatchObject({ ok: false, code: "not_allowed" });
   });
 });
 

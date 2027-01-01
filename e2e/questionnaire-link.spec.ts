@@ -112,6 +112,8 @@ test("the main button opens the booking link, and the AI never sees it", async (
   await next(page);
   await fillPages(page);
   await next(page);
+  // The proof step is optional and stays empty here.
+  await next(page);
   await fillBrand(page);
   await next(page);
   await expect(page.getByText(LINK)).toBeVisible();

@@ -93,7 +93,7 @@ test.afterAll(async () => {
 const url = (id: string) => `${SERVER}/sites/${id}/answers`;
 
 async function toReview(page: import("@playwright/test").Page) {
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     await page.getByRole("button", { name: /^(Next|Review Answers)$/ }).click();
   }
 }

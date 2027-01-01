@@ -31,6 +31,14 @@ export interface ServiceDraft {
   description: string;
 }
 
+export interface ReviewDraft {
+  /** A stable key for React and focus; not part of the answers. */
+  key: number;
+  quote: string;
+  name: string;
+  role: string;
+}
+
 export interface QuestionnaireDraft {
   business: {
     name: string;
@@ -58,6 +66,16 @@ export interface QuestionnaireDraft {
   };
   tone: { voices: ToneVoice[]; notes: string };
   pages: PageOption[];
+  /** "Proof and Photos" (P3.25a). Everything in it is optional. */
+  proof: {
+    difference: string;
+    qualifications: string;
+    /** Typed as text; a whole number of years when it is checked. */
+    yearsTrading: string;
+    reviews: ReviewDraft[];
+    /** The person's word that each customer agreed to be quoted. */
+    reviewsAgreed: boolean;
+  };
   brand: {
     /** A logo uploaded in the form (P3.14). */
     logo: UploadedLogo | null;
@@ -97,6 +115,13 @@ export function emptyDraft(): QuestionnaireDraft {
     audience: { description: "", goals: [], bookingLink: "", shopLink: "" },
     tone: { voices: [], notes: "" },
     pages: ["home"],
+    proof: {
+      difference: "",
+      qualifications: "",
+      yearsTrading: "",
+      reviews: [],
+      reviewsAgreed: false,
+    },
     brand: {
       logo: null,
       brandColor: "",
@@ -181,6 +206,34 @@ export function stepInput(
       });
     case "pages":
       return { wanted: draft.pages };
+    case "proof": {
+      const p = draft.proof;
+      // A row left completely blank is not a review.
+      const reviews = p.reviews
+        .filter((r) => [r.quote, r.name, r.role].some((v) => v.trim() !== ""))
+        .map((r) =>
+          compact({
+            quote: r.quote.trim(),
+            name: r.name.trim(),
+            role: optional(r.role),
+          }),
+        );
+      const years = optional(p.yearsTrading);
+      return compact({
+        difference: optional(p.difference),
+        qualifications: optional(p.qualifications),
+        // Text that is not a number goes on as it is, so the schema refuses it.
+        yearsTrading:
+          years === undefined
+            ? undefined
+            : /^\d+$/.test(years)
+              ? Number(years)
+              : years,
+        reviews: reviews.length > 0 ? reviews : undefined,
+        // Only with reviews; unticked is left out, so the schema asks for it.
+        reviewsAgreed: reviews.length > 0 && p.reviewsAgreed ? true : undefined,
+      });
+    }
     case "brand": {
       const b = draft.brand;
       return compact({
@@ -294,6 +347,7 @@ export function draftToAnswers(
     (step) => !validateStep(step, draft).ok,
   );
   if (failing.length > 0) return { ok: false, failing };
+  const proof = stepInput("proof", draft) as Record<string, unknown>;
   const answers = questionnaireAnswersSchema.parse({
     answersVersion: QUESTIONNAIRE_ANSWERS_VERSION,
     business: stepInput("business", draft),
@@ -301,6 +355,8 @@ export function draftToAnswers(
     audience: stepInput("audience", draft),
     tone: stepInput("tone", draft),
     pages: stepInput("pages", draft),
+    // Nothing given: no key, so the answers read as they did before the step.
+    ...(Object.keys(proof).length > 0 ? { proof } : {}),
     brand: stepInput("brand", draft),
   });
   return { ok: true, answers };
@@ -315,7 +371,7 @@ export function draftToAnswers(
 export function answersToDraft(
   answers: QuestionnaireAnswers,
 ): QuestionnaireDraft {
-  const { business, services, audience, tone, pages, brand } = answers;
+  const { business, services, audience, tone, pages, brand, proof } = answers;
   return {
     business: {
       name: business.name,
@@ -346,6 +402,19 @@ export function answersToDraft(
     },
     tone: { voices: [...tone.voices], notes: tone.notes ?? "" },
     pages: [...pages.wanted],
+    proof: {
+      difference: proof?.difference ?? "",
+      qualifications: proof?.qualifications ?? "",
+      yearsTrading:
+        proof?.yearsTrading === undefined ? "" : String(proof.yearsTrading),
+      reviews: (proof?.reviews ?? []).map((review, index) => ({
+        key: index + 1,
+        quote: review.quote,
+        name: review.name,
+        role: review.role ?? "",
+      })),
+      reviewsAgreed: proof?.reviewsAgreed === true,
+    },
     brand: {
       logo: brand.logo ?? null,
       brandColor: brand.brandColor ?? "",

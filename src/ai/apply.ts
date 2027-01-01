@@ -8,6 +8,7 @@ import {
 import { writtenRecord } from "./answers-update";
 import {
   contactDetails,
+  reviewItems,
   socialLinks,
   SLOTS,
   type ContentPlan,
@@ -51,7 +52,7 @@ export function slotSection(
   slot: Slot,
   content: GeneratedContent,
   plan: Pick<ContentPlan, "template" | "heroButton"> &
-    Partial<Pick<ContentPlan, "buttonLink">>,
+    Partial<Pick<ContentPlan, "buttonLink" | "reviews">>,
   details: ContactDetails,
 ): Record<string, unknown> | undefined {
   const { variants } = plan.template;
@@ -114,6 +115,20 @@ export function slotSection(
                 title: item.title,
                 description: item.description,
               })),
+            },
+          }
+        : undefined;
+    case "testimonials":
+      // The heading is the AI's; every quote, name and role is the person's,
+      // copied as given (P3.25a). No reviews: no section.
+      return content.testimonials && plan.reviews?.length
+        ? {
+            ...base,
+            type: "testimonials",
+            variant: variants.testimonials,
+            content: {
+              heading: content.testimonials.heading,
+              items: reviewItems(plan.reviews),
             },
           }
         : undefined;
@@ -306,6 +321,15 @@ export function applySectionContent(
             ...item,
           })),
         },
+      });
+    }
+    case "testimonials": {
+      const testimonials = content.testimonials;
+      if (!testimonials) return missing(section);
+      // Only the heading is new; the reviews stay as they are.
+      return sectionSchema.parse({
+        ...section,
+        content: { ...section.content, heading: testimonials.heading },
       });
     }
     case "faq": {

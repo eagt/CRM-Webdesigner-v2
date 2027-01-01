@@ -426,6 +426,7 @@ describe("the questionnaire screen", () => {
     fireEvent.click(screen.getByLabelText(/Professional/));
     next();
     next();
+    next();
     fireEvent.click(screen.getByLabelText(/^Modern/));
     next();
     fireEvent.click(button("Finish Questionnaire"));
@@ -928,6 +929,50 @@ describe("Update Footer Links (no AI)", () => {
     setup(done());
     expect(
       screen.queryByRole("button", { name: "Update Footer Links" }),
+    ).toBeNull();
+  });
+
+  it("has no axe problems", async () => {
+    const { container } = setup(done({ site: withAnswers() }));
+    await expectNoA11yViolations(container);
+  });
+});
+
+describe("Update Customer Reviews (no AI, P3.25a)", () => {
+  const withAnswers = (): SiteView => ({
+    ...site(),
+    rewrite: {
+      textReplaced: [],
+      pagesRemoved: [],
+      pagesAdded: [],
+      pictures: [],
+      hidden: [],
+      addedByHand: [],
+      pageSeo: [],
+      notKept: [],
+    },
+  });
+
+  it("is offered with its own words, and sends a reviews request from the version it is looking at", async () => {
+    const { run, answer } = setup(done({ site: withAnswers() }));
+    expect(screen.getByText(UI.reviewsTitle)).toBeTruthy();
+    expect(UI.reviewsHint).toMatch(/no AI/i);
+    fireEvent.click(button("Update Customer Reviews"));
+    expect(run).toHaveBeenCalledWith({
+      kind: "reviews",
+      siteId: SITE_ID,
+      baseVersion: 2,
+    });
+    expect(heading().textContent).toBe("Updating the customer reviews…");
+    await answer(success("reviews", 3));
+    expect(heading().textContent).toBe("The customer reviews are up to date");
+    expect(screen.getByText(/Saved as version 3\./)).toBeTruthy();
+  });
+
+  it("is not offered for a site with no answers to read them from", () => {
+    setup(done());
+    expect(
+      screen.queryByRole("button", { name: "Update Customer Reviews" }),
     ).toBeNull();
   });
 

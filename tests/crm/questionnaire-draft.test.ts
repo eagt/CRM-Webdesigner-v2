@@ -27,6 +27,7 @@ import {
 import bakery from "../fixtures/questionnaire/bakery.json";
 import minimal from "../fixtures/questionnaire/minimal.json";
 import minimalContact from "../fixtures/questionnaire/minimal-contact.json";
+import proofFixture from "../fixtures/questionnaire/proof.json";
 
 const answers = (value: unknown) => questionnaireAnswersSchema.parse(value);
 
@@ -101,6 +102,8 @@ describe("the draft and the answers", () => {
       "tone",
       "brand",
     ]);
+    // The proof step is optional: an empty one is valid.
+    expect(validateStep("proof", draft).ok).toBe(true);
   });
 
   it("gives a fresh object each time", () => {
@@ -224,6 +227,10 @@ describe("validating one step", () => {
       "services.items",
       "services.items.name",
       "services.items.description",
+      // Reviews are a list, like the services (P3.25a).
+      "proof.reviews.quote",
+      "proof.reviews.name",
+      "proof.reviews.role",
     ]);
     for (const step of QUESTIONNAIRE_STEPS) {
       for (const key of Object.keys(questionnaireStepSchemas[step].shape)) {
@@ -633,5 +640,145 @@ describe("the booking and shop links in the draft (P3.24)", () => {
     const draft = withGoals(["book"]);
     draft.audience.bookingLink = "";
     expect(validateStep("audience", draft).ok).toBe(true);
+  });
+});
+
+describe("the proof step in the draft (P3.25a)", () => {
+  const blank = () => draftOf(minimalContact);
+  const input = (draft: QuestionnaireDraft) =>
+    stepInput("proof", draft) as Record<string, unknown>;
+
+  it("starts empty, and an empty step gives no proof at all", () => {
+    expect(emptyDraft().proof).toEqual({
+      difference: "",
+      qualifications: "",
+      yearsTrading: "",
+      reviews: [],
+      reviewsAgreed: false,
+    });
+    expect(input(blank())).toEqual({});
+    const result = draftToAnswers(blank());
+    expect(result.ok && result.answers).not.toHaveProperty("proof");
+  });
+
+  it("round-trips answers with proof, reviews word for word", () => {
+    const fixture = answers(proofFixture);
+    expect(draftToAnswers(answersToDraft(fixture))).toEqual({
+      ok: true,
+      answers: fixture,
+    });
+    const draft = answersToDraft(fixture);
+    expect(draft.proof.yearsTrading).toBe("12");
+    expect(draft.proof.reviews[0]).toMatchObject({
+      quote: "The best sourdough in Bristol.\nWorth the queue.",
+      name: "Sam Lee",
+      role: "Regular customer",
+    });
+    expect(draft.proof.reviewsAgreed).toBe(true);
+  });
+
+  it("reads answers saved without the proof step as an empty one", () => {
+    expect(draftOf(bakery).proof).toEqual(emptyDraft().proof);
+    expect(draftToAnswers(draftOf(bakery))).toEqual({
+      ok: true,
+      answers: answers({
+        ...bakery,
+        brand: { ...bakery.brand, logoUrl: undefined },
+      }),
+    });
+  });
+
+  it("trims text, leaves empty fields out and turns the years into a number", () => {
+    const draft = blank();
+    draft.proof.difference = "  Our own flour.  ";
+    draft.proof.qualifications = "   ";
+    draft.proof.yearsTrading = " 7 ";
+    expect(input(draft)).toEqual({
+      difference: "Our own flour.",
+      yearsTrading: 7,
+    });
+  });
+
+  it("keeps a review's words exactly, apart from the outer spaces", () => {
+    const draft = blank();
+    draft.proof.reviews = [
+      {
+        key: 1,
+        quote: "  Good,  really good!\n\nAnd fast.  ",
+        name: " Ann ",
+        role: "",
+      },
+    ];
+    draft.proof.reviewsAgreed = true;
+    expect(input(draft)).toEqual({
+      reviews: [{ quote: "Good,  really good!\n\nAnd fast.", name: "Ann" }],
+      reviewsAgreed: true,
+    });
+  });
+
+  it("ignores a review row that was left completely blank", () => {
+    const draft = blank();
+    draft.proof.reviews = [{ key: 1, quote: " ", name: "", role: "" }];
+    draft.proof.reviewsAgreed = true;
+    // No review, so no confirmation is stored either.
+    expect(input(draft)).toEqual({});
+    expect(validateStep("proof", draft).ok).toBe(true);
+  });
+
+  it("needs the confirmation as soon as there is a review, at its own field", () => {
+    const draft = blank();
+    draft.proof.reviews = [{ key: 1, quote: "Lovely", name: "Jo", role: "" }];
+    const result = validateStep("proof", draft);
+    expect(!result.ok && result.errors).toEqual({
+      "proof.reviewsAgreed": expect.stringContaining("agreed"),
+    });
+    draft.proof.reviewsAgreed = true;
+    expect(validateStep("proof", draft).ok).toBe(true);
+  });
+
+  it("puts a half-filled review's error at that review's field", () => {
+    const draft = blank();
+    draft.proof.reviews = [
+      { key: 1, quote: "Lovely", name: "Jo", role: "" },
+      { key: 2, quote: "Great", name: "", role: "" },
+      { key: 3, quote: "", name: "Al", role: "" },
+    ];
+    draft.proof.reviewsAgreed = true;
+    const result = validateStep("proof", draft);
+    expect(!result.ok && Object.keys(result.errors)).toEqual([
+      "proof.reviews.1.name",
+      "proof.reviews.2.quote",
+    ]);
+    expect(fieldLabel("proof.reviews.1.name")).toBe("Review 2 name");
+    expect(fieldLabel("proof.reviews.2.quote")).toBe("Review 3 quote");
+  });
+
+  it("says in words when the years or a text is wrong", () => {
+    const draft = blank();
+    for (const years of ["abc", "0", "2.5", "201"]) {
+      draft.proof.yearsTrading = years;
+      const result = validateStep("proof", draft);
+      expect(!result.ok && result.errors["proof.yearsTrading"], years).toMatch(
+        /whole number/i,
+      );
+    }
+    draft.proof.yearsTrading = "";
+    draft.proof.difference = "a".repeat(QUESTIONNAIRE_LIMITS.difference + 1);
+    const result = validateStep("proof", draft);
+    expect(!result.ok && Object.keys(result.errors)).toEqual([
+      "proof.difference",
+    ]);
+    expect(fieldLabel("proof.difference")).not.toBe("proof.difference");
+    expect(fieldLabel("proof.qualifications")).not.toBe("proof.qualifications");
+    expect(fieldLabel("proof.yearsTrading")).not.toBe("proof.yearsTrading");
+    expect(fieldLabel("proof.reviewsAgreed")).not.toBe("proof.reviewsAgreed");
+  });
+
+  it("does not change the draft it reads", () => {
+    const draft = answersToDraft(answers(proofFixture));
+    const before = structuredClone(draft);
+    validateStep("proof", draft);
+    draftToAnswers(draft);
+    expect(draft).toEqual(before);
   });
 });

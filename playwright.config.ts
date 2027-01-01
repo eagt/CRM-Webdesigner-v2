@@ -35,6 +35,7 @@ const ORG_SPECS = [
   /text-edits\.spec\.ts$/, // P11.5, P11.6
   /questionnaire-link\.spec\.ts$/, // P3.24
   /questionnaire-business-details\.spec\.ts$/, // P3.26
+  /questionnaire-proof\.spec\.ts$/, // P3.25a
 ];
 
 export default defineConfig({
@@ -163,6 +164,13 @@ export default defineConfig({
       testDir: "./e2e",
       testMatch: ORG_SPECS[14],
       dependencies: ["e2e-link"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "e2e-proof",
+      testDir: "./e2e",
+      testMatch: ORG_SPECS[15],
+      dependencies: ["e2e-business-details"],
       use: { ...devices["Desktop Chrome"] },
     },
     // Screenshot tests, one project per width: `pnpm test:screenshots`.

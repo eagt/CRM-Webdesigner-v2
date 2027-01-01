@@ -9,6 +9,7 @@ import {
   fontPairingsByMood,
   PAGE_OPTIONS,
   pagesStepSchema,
+  proofStepSchema,
   QUESTIONNAIRE_ANSWERS_VERSION,
   QUESTIONNAIRE_LIMITS,
   QUESTIONNAIRE_STEPS,
@@ -69,6 +70,7 @@ describe("questionnaire answers schema", () => {
       "audience",
       "tone",
       "pages",
+      "proof",
       "brand",
     ]);
     expect(Object.keys(questionnaireStepSchemas)).toEqual([
@@ -87,6 +89,7 @@ describe("questionnaire answers schema", () => {
     ).toBe(false);
     for (const step of QUESTIONNAIRE_STEPS) {
       const answers = edited((a) => {
+        a[step] ??= {}; // the optional proof step is absent from the fixture
         a[step].surprise = true;
       });
       const result = questionnaireAnswersSchema.safeParse(answers);
@@ -108,8 +111,8 @@ describe("questionnaire answers schema", () => {
     }
   });
 
-  it("reports a missing step at that step's path", () => {
-    for (const step of QUESTIONNAIRE_STEPS) {
+  it("reports a missing step at that step's path (the optional proof step may be missing)", () => {
+    for (const step of QUESTIONNAIRE_STEPS.filter((s) => s !== "proof")) {
       const answers = edited((a) => {
         delete a[step];
       });
@@ -503,5 +506,139 @@ describe("tone voices in stored answers", () => {
         questionnaireAnswersSchema.safeParse({ ...base, tone }).success,
       ).toBe(false);
     }
+  });
+});
+
+describe("proof step (P3.25a)", () => {
+  const review = { quote: "Lovely bread.", name: "Sam Lee" };
+  const L = QUESTIONNAIRE_LIMITS;
+
+  it("accepts nothing at all: every answer is optional", () => {
+    expect(proofStepSchema.safeParse({}).success).toBe(true);
+  });
+
+  it("accepts every answer, reviews word for word", () => {
+    const full = {
+      difference: "We mill our own flour.",
+      qualifications: "Level 3 baking diploma",
+      yearsTrading: 12,
+      reviews: [
+        {
+          quote: "  Lovely bread.\nWould buy again.  ",
+          name: "Sam",
+          role: "Regular",
+        },
+      ],
+      reviewsAgreed: true,
+    };
+    const parsed = proofStepSchema.parse(full);
+    // Only the outer spaces go; the words and the line break stay.
+    expect(parsed.reviews?.[0]?.quote).toBe("Lovely bread.\nWould buy again.");
+    expect(parsed.reviews?.[0]?.role).toBe("Regular");
+  });
+
+  it("enforces the text limits exactly", () => {
+    const edge = (key: "difference" | "qualifications", max: number) => {
+      expect(
+        proofStepSchema.safeParse({ [key]: "a".repeat(max) }).success,
+      ).toBe(true);
+      expect(
+        proofStepSchema.safeParse({ [key]: "a".repeat(max + 1) }).success,
+      ).toBe(false);
+    };
+    edge("difference", L.difference);
+    edge("qualifications", L.qualifications);
+    const one = (patch: object, ok: boolean) =>
+      expect(
+        proofStepSchema.safeParse({
+          reviews: [{ ...review, ...patch }],
+          reviewsAgreed: true,
+        }).success,
+      ).toBe(ok);
+    one({ quote: "a".repeat(L.reviewQuote) }, true);
+    one({ quote: "a".repeat(L.reviewQuote + 1) }, false);
+    one({ name: "a".repeat(L.reviewName) }, true);
+    one({ name: "a".repeat(L.reviewName + 1) }, false);
+    one({ role: "a".repeat(L.reviewRole) }, true);
+    one({ role: "a".repeat(L.reviewRole + 1) }, false);
+  });
+
+  it("needs a quote and a name for each review, and a role is optional but never empty", () => {
+    const run = (r: object) =>
+      proofStepSchema.safeParse({ reviews: [r], reviewsAgreed: true }).success;
+    expect(run({ name: "Sam" })).toBe(false);
+    expect(run({ quote: "Good" })).toBe(false);
+    expect(run({ quote: "  ", name: "Sam" })).toBe(false);
+    expect(run({ ...review, role: "" })).toBe(false);
+    expect(run({ ...review, extra: 1 })).toBe(false);
+  });
+
+  it("takes between 1 and the limit of reviews", () => {
+    const many = (n: number) => ({
+      reviews: Array.from({ length: n }, () => review),
+      reviewsAgreed: true,
+    });
+    expect(proofStepSchema.safeParse(many(L.reviews)).success).toBe(true);
+    expect(proofStepSchema.safeParse(many(L.reviews + 1)).success).toBe(false);
+    expect(proofStepSchema.safeParse(many(0)).success).toBe(false);
+  });
+
+  it("needs the person's confirmation that the customers agreed to be quoted", () => {
+    const result = proofStepSchema.safeParse({ reviews: [review] });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["reviewsAgreed"]);
+    expect(
+      proofStepSchema.safeParse({ reviews: [review], reviewsAgreed: false })
+        .success,
+    ).toBe(false);
+    expect(
+      proofStepSchema.safeParse({ reviews: [review], reviewsAgreed: true })
+        .success,
+    ).toBe(true);
+  });
+
+  it("takes whole years from 1 to 200", () => {
+    const years = (yearsTrading: unknown) =>
+      proofStepSchema.safeParse({ yearsTrading }).success;
+    expect(years(1)).toBe(true);
+    expect(years(200)).toBe(true);
+    expect(years(0)).toBe(false);
+    expect(years(201)).toBe(false);
+    expect(years(2.5)).toBe(false);
+    expect(years("12")).toBe(false);
+  });
+
+  it("is strict and keeps optional text absent or non-empty", () => {
+    expect(proofStepSchema.safeParse({ nope: 1 }).success).toBe(false);
+    expect(proofStepSchema.safeParse({ difference: "" }).success).toBe(false);
+    expect(proofStepSchema.safeParse({ qualifications: "   " }).success).toBe(
+      false,
+    );
+  });
+
+  it("is optional in the answers: answers saved without it still read and parse unchanged", () => {
+    expect("proof" in bakery).toBe(false);
+    expect(questionnaireAnswersSchema.parse(bakery)).toEqual(bakery);
+    const withProof = {
+      ...clone(bakery),
+      proof: { difference: "Our own flour." },
+    };
+    expect(questionnaireAnswersSchema.parse(withProof).proof?.difference).toBe(
+      "Our own flour.",
+    );
+  });
+
+  it("reports a problem inside the answers at its path, and fits a spec's source", () => {
+    const bad = { ...clone(bakery), proof: { reviews: [review] } };
+    const result = questionnaireAnswersSchema.safeParse(bad);
+    expect(result.error?.issues[0]?.path).toEqual(["proof", "reviewsAgreed"]);
+    const spec = validSpec();
+    at(spec, "source").questionnaireAnswers = {
+      ...clone(bakery),
+      proof: { yearsTrading: 3 },
+    };
+    expect(siteSpecSchema.safeParse(spec).success).toBe(true);
+    at(spec, "source").questionnaireAnswers = bad;
+    expect(siteSpecSchema.safeParse(spec).success).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import {
   updateFooterLinks,
+  updateReviews,
   updateSectionFromAnswers,
   AiGenerationError,
   applySectionContent,
@@ -35,6 +36,7 @@ import {
 import {
   keptDetailWarning,
   keptLinkWarning,
+  keptReviewsWarning,
   notKeptWarning,
   SUMMARY,
   UI,
@@ -117,7 +119,7 @@ export async function runGeneration(
     }
   }
   // Putting the footer links in needs no AI, so a missing key does not stop it.
-  if (!ai && parsed.data.kind !== "footer") {
+  if (!ai && parsed.data.kind !== "footer" && parsed.data.kind !== "reviews") {
     return { ok: false, code: "ai_not_set_up" };
   }
   try {
@@ -268,6 +270,13 @@ async function run(
 
   if (request.kind === "footer") {
     return writeFooterLinks(actor, context, {
+      siteId: request.siteId,
+      baseVersion: current.version,
+      spec: current.spec,
+    });
+  }
+  if (request.kind === "reviews") {
+    return writeReviews(actor, context, {
       siteId: request.siteId,
       baseVersion: current.version,
       spec: current.spec,
@@ -573,6 +582,44 @@ async function writeFooterLinks(
   return {
     ok: true,
     did: "footer",
+    site: context.site,
+    warnings,
+    usage: NO_USAGE,
+  };
+}
+
+/**
+ * `reviews`: the customer reviews of the answers in the reviews section (no AI,
+ * nothing billed). When the section already matches, nothing is saved.
+ */
+async function writeReviews(
+  actor: GenerationActor,
+  context: RunContext,
+  target: { siteId: string; baseVersion: number; spec: SiteSpec },
+): Promise<GenerationOutcome> {
+  const update = updateReviews(target.spec, answersOf(target.spec));
+  const warnings = update.kept.map(keptReviewsWarning);
+  if (!update.changed) {
+    return {
+      ok: true,
+      did: "reviews",
+      site: siteView(target.siteId, target.baseVersion, target.spec),
+      warnings: [UI.reviewsUpToDate, ...warnings],
+      usage: NO_USAGE,
+    };
+  }
+  const saved = await saveSite(actor.db, {
+    organisationId: actor.organisationId,
+    siteId: target.siteId,
+    baseVersion: target.baseVersion,
+    authorId: actor.authorId,
+    spec: update.spec,
+    changeSummary: SUMMARY.reviews,
+  });
+  context.site = siteView(target.siteId, saved.version, saved.spec);
+  return {
+    ok: true,
+    did: "reviews",
     site: context.site,
     warnings,
     usage: NO_USAGE,

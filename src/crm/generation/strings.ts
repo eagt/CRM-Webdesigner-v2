@@ -30,6 +30,7 @@ export const UI = {
     all: "Writing the whole site again…",
     section: "Writing this section again…",
     footer: "Updating the footer links…",
+    reviews: "Updating the customer reviews…",
   } satisfies Record<GenerationRequest["kind"], string>,
   workingHint:
     "Please keep this page open. It can take up to a minute, and nothing is lost if you wait.",
@@ -51,6 +52,7 @@ export const UI = {
     all: "The whole site was written again",
     section: "The section was written again",
     footer: "The footer links are up to date",
+    reviews: "The customer reviews are up to date",
   } satisfies Record<GenerationRequest["kind"] | "latest", string>,
   doneVersion: (version: number) => `Saved as version ${version}.`,
   doneHistory:
@@ -64,6 +66,11 @@ export const UI = {
     "Puts the Facebook, Instagram and other social links from your answers in the footer menu: added, changed or removed. No AI is used. Links your team added or changed are kept.",
   footerButton: "Update Footer Links",
   footerUpToDate: "The footer links already match your answers.",
+  reviewsTitle: "Update the customer reviews",
+  reviewsHint:
+    "Puts the customer reviews from your answers in the reviews section, word for word: added, changed or removed. No AI is used. A review your team changed, or a section your team made or deleted, is kept.",
+  reviewsButton: "Update Customer Reviews",
+  reviewsUpToDate: "The customer reviews already match your answers.",
   noSections: "There is nothing the AI can write again on this site.",
   rewrite: UI_REWRITE,
   // Starts with the visible words ("Write Again"): the name must contain them.
@@ -201,16 +208,29 @@ export const SUMMARY = {
   section: (type: SectionType) =>
     `Wrote the ${sectionLabel(type)} section again with AI`,
   footer: "Updated the footer links",
+  reviews: "Updated the customer reviews",
 } as const;
 
 /** A contact detail or a main button the team had changed, so the answers did not replace it. */
 export const keptDetailWarning = (
-  detail: "email" | "phone" | "address" | "hours" | "button",
+  detail: "email" | "phone" | "address" | "hours" | "button" | "reviews",
   section: SectionType,
 ): string =>
   detail === "button"
     ? `The button in the ${sectionLabel(section)} section leads where your team set it, so your answers did not change it.`
-    : `The ${detail} in the ${sectionLabel(section)} section was changed by your team, so your answers did not replace it.`;
+    : detail === "reviews"
+      ? `The reviews in the ${sectionLabel(section)} section were changed by your team, so your answers did not replace them.`
+      : `The ${detail} in the ${sectionLabel(section)} section was changed by your team, so your answers did not replace it.`;
+
+/** What an update of the reviews left as it was, in words. */
+export const keptReviewsWarning = (
+  kept: "changed" | "removed" | "own",
+): string =>
+  kept === "changed"
+    ? "The reviews were changed by your team, so your answers did not replace them."
+    : kept === "removed"
+      ? "Your team removed the reviews section, so it was not put back."
+      : "Your team made its own reviews section, so none was added.";
 
 /** A footer link the team had changed, so the answers did not replace it. */
 export const keptLinkWarning = (label: string): string =>

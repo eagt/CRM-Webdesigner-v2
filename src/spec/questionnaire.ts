@@ -44,6 +44,7 @@ export const QUESTIONNAIRE_STEPS = [
   "audience",
   "tone",
   "pages",
+  "proof",
   "brand",
 ] as const;
 export type QuestionnaireStep = (typeof QUESTIONNAIRE_STEPS)[number];
@@ -66,6 +67,15 @@ export const QUESTIONNAIRE_LIMITS = {
   logoUrl: 2048,
   /** The booking and shop links (P3.24). */
   link: 2048,
+  /** "Proof and Photos" (P3.25a). */
+  difference: 500,
+  qualifications: 500,
+  /** The most reviews a site shows. */
+  reviews: 6,
+  reviewQuote: 500,
+  reviewName: 80,
+  reviewRole: 80,
+  yearsTrading: 200,
 } as const;
 
 /** What a visitor should do first. Drives the main button of the site. */
@@ -335,12 +345,57 @@ export const brandStepSchema = z.strictObject({
   fontName: namedFontSchema.optional(),
 });
 
+/** One customer review, shown word for word (P3.25a). */
+export const reviewSchema = z.strictObject({
+  quote: text(QUESTIONNAIRE_LIMITS.reviewQuote),
+  name: text(QUESTIONNAIRE_LIMITS.reviewName),
+  /** For example "Regular customer". */
+  role: text(QUESTIONNAIRE_LIMITS.reviewRole).optional(),
+});
+export type Review = z.infer<typeof reviewSchema>;
+
+/**
+ * "Proof and Photos" (P3.25a), all optional. The difference, qualifications and
+ * years are facts the AI may use. The reviews are never sent to the AI: code
+ * puts them, unchanged, in a testimonials section. Reviews need the person's
+ * word that each customer agreed to be quoted (`reviewsAgreed`).
+ */
+export const proofStepSchema = z
+  .strictObject({
+    /** What makes the business different. */
+    difference: text(QUESTIONNAIRE_LIMITS.difference).optional(),
+    qualifications: text(QUESTIONNAIRE_LIMITS.qualifications).optional(),
+    yearsTrading: z
+      .number()
+      .int()
+      .min(1)
+      .max(QUESTIONNAIRE_LIMITS.yearsTrading)
+      .optional(),
+    reviews: z
+      .array(reviewSchema)
+      .min(1)
+      .max(QUESTIONNAIRE_LIMITS.reviews)
+      .optional(),
+    /** The person confirms every customer agreed to be quoted. Only ever `true`. */
+    reviewsAgreed: z.literal(true).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.reviews && value.reviewsAgreed !== true) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["reviewsAgreed"],
+        message: "Confirm that each customer agreed to be quoted",
+      });
+    }
+  });
+
 export const questionnaireStepSchemas = {
   business: businessStepSchema,
   services: servicesStepSchema,
   audience: audienceStepSchema,
   tone: toneStepSchema,
   pages: pagesStepSchema,
+  proof: proofStepSchema,
   brand: brandStepSchema,
 } as const satisfies Record<QuestionnaireStep, z.ZodType>;
 
@@ -355,6 +410,8 @@ export const questionnaireAnswersSchema = z.strictObject({
   audience: storedAudienceSchema,
   tone: storedToneSchema,
   pages: pagesStepSchema,
+  /** Optional and additive (P3.25a): answers saved without it are still valid. */
+  proof: proofStepSchema.optional(),
   brand: brandStepSchema,
 });
 
@@ -362,6 +419,7 @@ export type QuestionnaireAnswers = z.infer<typeof questionnaireAnswersSchema>;
 export type QuestionnaireStepValues = {
   [S in QuestionnaireStep]: z.infer<(typeof questionnaireStepSchemas)[S]>;
 };
+export type ProofAnswers = z.infer<typeof proofStepSchema>;
 
 // ---------------------------------------------------------------------------
 // The named font

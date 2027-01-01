@@ -29,6 +29,7 @@ import {
   BrandStep,
   BusinessStep,
   PagesStep,
+  ProofStep,
   ReviewStep,
   ServicesStep,
   ToneStep,
@@ -53,7 +54,7 @@ export interface QuestionnaireProps {
 }
 
 /**
- * The questionnaire (P3.1): six steps and a review. Each step is checked with
+ * The questionnaire (P3.1): seven steps (P3.25a added Proof and Photos) and a review. Each step is checked with
  * its schema from `@/spec` when the person moves forward; going back never
  * blocks. A step already reached can be opened again from the progress list,
  * also one ahead of the current step (checked on the way). After a failed check an error summary takes focus and links to the
@@ -208,6 +209,14 @@ export function Questionnaire({
           <PagesStep
             value={draft.pages}
             onChange={(pages) => setDraft({ ...draft, pages })}
+            errors={errors}
+          />
+        );
+      case "proof":
+        return (
+          <ProofStep
+            value={draft.proof}
+            onChange={(proof) => setDraft({ ...draft, proof })}
             errors={errors}
           />
         );

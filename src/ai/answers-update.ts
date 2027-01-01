@@ -1,22 +1,25 @@
 import {
+  DEFAULT_TEMPLATE,
+  findTemplate,
   mainButtonLink,
   sectionSchema,
   siteSpecSchema,
   type QuestionnaireAnswers,
+  type Review,
   type Section,
   type SiteSpec,
   type WrittenRecord,
 } from "@/spec";
-import { contactDetails, socialLinks } from "./content";
+import { contactDetails, reviewItems, socialLinks } from "./content";
 
 /**
  * A changed answer reaches ONE part of a stored site, without a whole-site
  * rewrite. Pure: no API, no database, no clock.
  *
- * Three places hold values that code (never the AI) takes from the answers:
+ * Four places hold values that code (never the AI) takes from the answers:
  * the contact section (email, phone, address, hours), the hero's and the call
- * to action's main button (the booking or shop link), and the footer menu
- * (social links). `source.written` records what code last put there. A value
+ * to action's main button (the booking or shop link), the footer menu
+ * (social links) and the reviews section (customer reviews, word for word). `source.written` records what code last put there. A value
  * is the answers' own, and follows them, only while the site still holds
  * exactly what was recorded; anything else was changed by the team and is
  * kept, and reported. No record (a site that was never written, or edited
@@ -44,8 +47,19 @@ export function writtenRecord(
     contact: contactDetails(answers),
     social: socialLinks(answers),
     ...(buttonLinks?.length ? { buttonLinks: [...buttonLinks] } : {}),
+    ...(reviewsOf(answers).length > 0
+      ? { reviews: reviewsOf(answers).map(asRecord) }
+      : {}),
   };
 }
+
+const reviewsOf = (answers: QuestionnaireAnswers): readonly Review[] =>
+  answers.proof?.reviews ?? [];
+const asRecord = ({ quote, name, role }: Review): Review => ({
+  quote,
+  name,
+  ...(role ? { role } : {}),
+});
 
 /**
  * The source with a record of what the PREVIOUS answers wrote, for every part
@@ -67,7 +81,8 @@ export function baselineSource(
 }
 
 /** What a focused update kept because the team had changed it. */
-export type KeptDetail = "email" | "phone" | "address" | "hours" | "button";
+export type KeptDetail =
+  "email" | "phone" | "address" | "hours" | "button" | "reviews";
 
 // ---------------------------------------------------------------------------
 // Buttons
@@ -194,6 +209,31 @@ export function updateSectionFromAnswers(
       source: { ...source, written: { ...record, contact: next } },
       kept,
     };
+  }
+
+  if (section.type === "testimonials") {
+    const wanted = reviewsOf(answers);
+    const was = record?.reviews ?? [];
+    const items = section.content.items;
+    const done = (
+      nextItems: typeof items,
+      written: readonly Review[],
+      kept: KeptDetail[],
+    ): SectionUpdate => ({
+      section: sectionSchema.parse({
+        ...section,
+        content: { ...section.content, items: nextItems },
+      }),
+      source: { ...source, written: withReviewRecord(record, written) },
+      kept,
+    });
+    if (matches(items, wanted)) return done(items, wanted, []);
+    if (wanted.length > 0 && matches(items, was)) {
+      return done(followReviews(items, wanted), wanted, []);
+    }
+    // The team changed them (or none are left to show): kept, and said, when
+    // the answers ask for something else.
+    return { ...none, kept: same(wanted, was) ? [] : ["reviews"] };
   }
 
   if (section.type === "hero" || section.type === "cta") {
@@ -338,4 +378,183 @@ export function updateFooterLinks(
   });
   const changed = !same(spec, stored);
   return { spec: changed ? spec : stored, changed, kept };
+}
+
+// ---------------------------------------------------------------------------
+// The reviews section
+// ---------------------------------------------------------------------------
+
+type Item = Extract<
+  Section,
+  { type: "testimonials" }
+>["content"]["items"][number];
+
+/** True when the items show exactly these reviews (a photo or video on an item is not a review's text). */
+function matches(items: readonly Item[], reviews: readonly Review[]): boolean {
+  return (
+    items.length === reviews.length &&
+    items.every((item, index) => {
+      const review = reviews[index];
+      return (
+        review !== undefined &&
+        item.quote === review.quote &&
+        item.author === review.name &&
+        (item.role ?? null) === (review.role ?? null)
+      );
+    })
+  );
+}
+
+/** The reviews as items; the same item in the same place keeps its photo or video. */
+function followReviews(
+  old: readonly Item[],
+  reviews: readonly Review[],
+): Item[] {
+  return reviewItems(reviews).map((item, index) => ({
+    ...(old[index]?.avatar ? { avatar: old[index].avatar } : {}),
+    ...(old[index]?.video ? { video: old[index].video } : {}),
+    ...item,
+  }));
+}
+
+/** The record with its reviews replaced, or with none when there are none. */
+function withReviewRecord(
+  record: WrittenRecord | undefined,
+  reviews: readonly Review[],
+): WrittenRecord {
+  const { reviews: _old, ...rest } = record ?? {};
+  void _old;
+  return {
+    ...rest,
+    ...(reviews.length ? { reviews: reviews.map(asRecord) } : {}),
+  };
+}
+
+/** What an update of the reviews left as it was: `changed` (edited), `removed` (deleted) or `own` (a section the team made). */
+export type KeptReviews = "changed" | "removed" | "own";
+
+export interface ReviewsUpdate {
+  spec: SiteSpec;
+  /** False when the section and the record already matched: nothing to save. */
+  changed: boolean;
+  kept: KeptReviews[];
+}
+
+/** A reviews section the answers made has the id the AI step gives: `sec_<page>_testimonials`. */
+const isMade = (section: Section): boolean =>
+  section.type === "testimonials" && /^sec_.+_testimonials$/.test(section.id);
+
+/**
+ * The customer reviews of the answers, in the reviews section, word for word
+ * and without the AI. A section code made is changed, added or removed to
+ * follow the answers, but only while it still shows what code put in (a photo
+ * on a review does not count). One the team rewrote, deleted or made itself is
+ * never touched, and said.
+ */
+export function updateReviews(
+  stored: SiteSpec,
+  answers: QuestionnaireAnswers,
+): ReviewsUpdate {
+  if (!isQuestionnaire(stored.source)) {
+    return { spec: stored, changed: false, kept: [] };
+  }
+  const source = stored.source;
+  const wanted = reviewsOf(answers);
+  const was = source.written?.reviews ?? [];
+  const sections = stored.pages.flatMap((page) => page.sections);
+  const made = sections.find(isMade);
+  const others = sections.filter(
+    (s) => s.type === "testimonials" && s !== made,
+  );
+  let pages = stored.pages;
+  let recorded: readonly Review[] = was;
+  const kept: KeptReviews[] = [];
+
+  if (made && made.type === "testimonials") {
+    const items = made.content.items;
+    if (matches(items, wanted)) {
+      recorded = wanted;
+    } else if (matches(items, was)) {
+      if (wanted.length === 0) {
+        pages = pages.map((page) => ({
+          ...page,
+          sections: page.sections.filter((s) => s.id !== made.id),
+        }));
+      } else {
+        pages = pages.map((page) => ({
+          ...page,
+          sections: page.sections.map((s) =>
+            s.id === made.id && s.type === "testimonials"
+              ? {
+                  ...s,
+                  content: {
+                    ...s.content,
+                    items: followReviews(items, wanted),
+                  },
+                }
+              : s,
+          ),
+        }));
+      }
+      recorded = wanted;
+    } else if (!same(wanted, was)) {
+      kept.push("changed");
+    }
+  } else if (wanted.length === 0) {
+    recorded = [];
+  } else if (!same(wanted, was)) {
+    if (was.length > 0) kept.push("removed");
+    else if (others.length > 0) kept.push("own");
+    else {
+      pages = addReviewsSection(stored, wanted);
+      recorded = wanted;
+    }
+  }
+
+  // Nothing to do: the section and the record are as they were.
+  if (pages === stored.pages && same(recorded.map(asRecord), was)) {
+    return { spec: stored, changed: false, kept };
+  }
+  const written = withReviewRecord(source.written, recorded);
+  const next = siteSpecSchema.parse({
+    ...stored,
+    pages,
+    source:
+      source.written || Object.keys(written).length > 0
+        ? { ...source, written }
+        : source,
+  });
+  return { spec: next, changed: true, kept };
+}
+
+/** The pages with a reviews section on home, before the first section the template puts after it. */
+function addReviewsSection(
+  stored: SiteSpec,
+  reviews: readonly Review[],
+): SiteSpec["pages"] {
+  const home = stored.pages.find((page) => page.slug === "") ?? stored.pages[0];
+  if (!home) return stored.pages;
+  const template = findTemplate(stored.design.template) ?? DEFAULT_TEMPLATE;
+  const order: readonly string[] = template.sectionOrder.home;
+  const rank = (type: string) => {
+    const index = order.indexOf(type);
+    return index === -1 ? order.length : index;
+  };
+  const section = sectionSchema.parse({
+    id: `sec_${home.slug || "home"}_testimonials`,
+    type: "testimonials",
+    variant: template.variants.testimonials,
+    content: { items: reviewItems(reviews) },
+    media: [],
+    visible: true,
+    anchorId: "testimonials",
+  });
+  const at = home.sections.findIndex(
+    (s) => rank(s.type) > rank("testimonials"),
+  );
+  const sections = [...home.sections];
+  sections.splice(at === -1 ? sections.length : at, 0, section);
+  return stored.pages.map((page) =>
+    page.id === home.id ? { ...page, sections } : page,
+  );
 }

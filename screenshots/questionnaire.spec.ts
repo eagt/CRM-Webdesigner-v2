@@ -121,3 +121,46 @@ test("business details on the business and review steps", async ({ page }) => {
   await shot(page, "review-business-details");
   expect(attempts).toEqual([]);
 });
+
+// P3.25a: the proof step with reviews, with its problems, and the review step that lists them.
+test("reviews on the proof and review steps", async ({ page }) => {
+  const attempts = await openQuestionnaire(page);
+  for (const step of STEP_FILLERS) {
+    await step.fill(page);
+    if (step.id === "proof") {
+      await page
+        .getByLabel(/^What makes you different/)
+        .fill("We mill our own flour every week.");
+      await page
+        .getByLabel(/^Qualifications/)
+        .fill("Level 3 diploma in baking");
+      await page.getByLabel(/^Years trading/).fill("12");
+      await page.getByRole("button", { name: "Add a Review" }).click();
+      await page
+        .getByLabel(/^Review 1 quote/)
+        .fill("The best sourdough in Bristol.");
+      await page.getByLabel(/^Review 1 name/).fill("Sam Lee");
+      await page.getByLabel(/^Review 1 role/).fill("Regular customer");
+      await page.getByRole("button", { name: "Add a Review" }).click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shot(page, "proof-reviews");
+      // Without the confirmation, and with a review missing its name, the step stops.
+      await next(page);
+      await expect(
+        page.getByRole("alert").filter({ hasText: "to fix" }),
+      ).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shot(page, "proof-errors");
+      await page
+        .getByLabel(/^Review 2 quote/)
+        .fill("Our wedding cake was perfect.");
+      await page.getByLabel(/^Review 2 name/).fill("Priya N.");
+      await page.getByLabel(/^Each of these customers agreed/).check();
+    }
+    await next(page);
+  }
+  await expect(page.getByText("Sam Lee")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, "review-proof");
+  expect(attempts).toEqual([]);
+});

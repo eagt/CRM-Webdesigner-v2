@@ -30,6 +30,7 @@ import { colorsFeedback, fontFeedback, type ColorFeedback } from "./feedback";
 import {
   CheckboxGroup,
   ChoiceGroup,
+  ConfirmBox,
   controlId,
   OptionalMark,
   RadioGroup,
@@ -333,6 +334,174 @@ export function ServicesStep({
           {f.limit(QUESTIONNAIRE_LIMITS.services)}
         </FieldDescription>
       ) : null}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Proof (P3.25a)
+// ---------------------------------------------------------------------------
+
+export function ProofStep({ value, onChange, errors }: StepProps<"proof">) {
+  const f = FIELDS.proof;
+  const r = f.reviews;
+  const [status, setStatus] = useState("");
+  // The control to focus after the list changed; `n` makes a repeat count.
+  const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
+  useEffect(() => {
+    if (focus) document.getElementById(focus.id)?.focus();
+  }, [focus]);
+  const focusOn = (id: string) =>
+    setFocus((current) => ({ id, n: (current?.n ?? 0) + 1 }));
+
+  const { reviews } = value;
+  const atLimit = reviews.length >= QUESTIONNAIRE_LIMITS.reviews;
+  const set = (patch: Partial<typeof value>) =>
+    onChange({ ...value, ...patch });
+  const change = (index: number, patch: Partial<(typeof reviews)[number]>) =>
+    set({
+      reviews: reviews.map((item, i) =>
+        i === index ? { ...item, ...patch } : item,
+      ),
+    });
+
+  function add() {
+    const key = reviews.reduce((max, item) => Math.max(max, item.key), 0) + 1;
+    set({ reviews: [...reviews, { key, quote: "", name: "", role: "" }] });
+    setStatus("");
+    focusOn(controlId(`proof.reviews.${reviews.length}.quote`));
+  }
+
+  function remove(index: number) {
+    set({ reviews: reviews.filter((_, i) => i !== index) });
+    setStatus(r.removed(index + 1));
+    // The add button is always there once a row is removed.
+    focusOn(controlId("proof.reviews"));
+  }
+
+  return (
+    <>
+      <TextAreaField
+        fieldKey="proof.difference"
+        label={f.difference.label}
+        hint={f.difference.hint}
+        error={errors["proof.difference"]}
+        optional
+        maxCharacters={QUESTIONNAIRE_LIMITS.difference}
+        rows={3}
+        value={value.difference}
+        onChange={(difference) => set({ difference })}
+      />
+      <TextAreaField
+        fieldKey="proof.qualifications"
+        label={f.qualifications.label}
+        hint={f.qualifications.hint}
+        error={errors["proof.qualifications"]}
+        optional
+        maxCharacters={QUESTIONNAIRE_LIMITS.qualifications}
+        rows={2}
+        value={value.qualifications}
+        onChange={(qualifications) => set({ qualifications })}
+      />
+      <TextField
+        fieldKey="proof.yearsTrading"
+        label={f.yearsTrading.label}
+        hint={f.yearsTrading.hint}
+        error={errors["proof.yearsTrading"]}
+        optional
+        inputMode="numeric"
+        autoComplete="off"
+        value={value.yearsTrading}
+        onChange={(yearsTrading) => set({ yearsTrading })}
+      />
+      <ChoiceGroup
+        fieldKey="proof.reviews"
+        legend={r.legend}
+        hint={r.hint}
+        error={errors["proof.reviews"]}
+      >
+        {reviews.length > 0 ? (
+          <ol className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-4 p-0">
+            {reviews.map((review, index) => (
+              <li key={review.key}>
+                <Card size="sm">
+                  <CardContent className="flex flex-col gap-4">
+                    <TextAreaField
+                      fieldKey={`proof.reviews.${index}.quote`}
+                      label={r.quote(index + 1)}
+                      maxCharacters={QUESTIONNAIRE_LIMITS.reviewQuote}
+                      error={errors[`proof.reviews.${index}.quote`]}
+                      rows={3}
+                      value={review.quote}
+                      onChange={(quote) => change(index, { quote })}
+                    />
+                    <TextField
+                      fieldKey={`proof.reviews.${index}.name`}
+                      label={r.name(index + 1)}
+                      maxCharacters={QUESTIONNAIRE_LIMITS.reviewName}
+                      error={errors[`proof.reviews.${index}.name`]}
+                      autoComplete="off"
+                      value={review.name}
+                      onChange={(name) => change(index, { name })}
+                    />
+                    <TextField
+                      fieldKey={`proof.reviews.${index}.role`}
+                      label={r.role(index + 1)}
+                      hint={r.roleHint}
+                      maxCharacters={QUESTIONNAIRE_LIMITS.reviewRole}
+                      error={errors[`proof.reviews.${index}.role`]}
+                      optional
+                      autoComplete="off"
+                      value={review.role}
+                      onChange={(role) => change(index, { role })}
+                    />
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      className="self-end"
+                      onClick={() => remove(index)}
+                    >
+                      {r.remove(index + 1)}
+                    </Button>
+                  </CardContent>
+                </Card>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        {/* Said to screen readers only: the row has gone and focus moves to the add button. */}
+        <p role="status" className="sr-only">
+          {status}
+        </p>
+        <Button
+          type="button"
+          id={controlId("proof.reviews")}
+          variant="outline"
+          className="self-start"
+          onClick={add}
+          disabled={atLimit}
+          aria-describedby={
+            atLimit ? `${controlId("proof.reviews")}-limit` : undefined
+          }
+        >
+          {r.add}
+        </Button>
+        {atLimit ? (
+          <FieldDescription id={`${controlId("proof.reviews")}-limit`}>
+            {r.limit(QUESTIONNAIRE_LIMITS.reviews)}
+          </FieldDescription>
+        ) : null}
+        {reviews.length > 0 ? (
+          <ConfirmBox
+            fieldKey="proof.reviewsAgreed"
+            label={f.agreed.label}
+            hint={f.agreed.hint}
+            error={errors["proof.reviewsAgreed"]}
+            checked={value.reviewsAgreed}
+            onChange={(reviewsAgreed) => set({ reviewsAgreed })}
+          />
+        ) : null}
+      </ChoiceGroup>
     </>
   );
 }
@@ -739,7 +908,7 @@ function Row({ label, value }: { label: string; value: string | undefined }) {
 }
 
 export function ReviewStep({ answers, onEdit }: ReviewProps) {
-  const { business, services, audience, tone, pages, brand } = answers;
+  const { business, services, audience, tone, pages, brand, proof } = answers;
   const section = (step: QuestionnaireStep, rows: ReactNode) => (
     <Card size="sm" key={step}>
       <CardContent>
@@ -839,6 +1008,32 @@ export function ReviewStep({ answers, onEdit }: ReviewProps) {
           label={L.pages}
           value={pages.wanted.map((page) => PAGE_LABELS[page]).join(", ")}
         />,
+      )}
+      {section(
+        "proof",
+        <>
+          <Row label={L.difference} value={proof?.difference} />
+          <Row label={L.qualifications} value={proof?.qualifications} />
+          <Row
+            label={L.yearsTrading}
+            value={
+              proof?.yearsTrading === undefined
+                ? undefined
+                : String(proof.yearsTrading)
+            }
+          />
+          {proof?.reviews?.length ? (
+            proof.reviews.map((review, index) => (
+              <Row
+                key={index}
+                label={`${L.review} ${index + 1}`}
+                value={`${review.quote} — ${review.name}${review.role ? `, ${review.role}` : ""}`}
+              />
+            ))
+          ) : (
+            <Row label={L.reviews} value={undefined} />
+          )}
+        </>,
       )}
       {section(
         "brand",
