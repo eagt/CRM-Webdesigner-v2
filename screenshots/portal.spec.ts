@@ -1,6 +1,7 @@
 import { chooseOptionAt } from "../e2e/support/select";
 import { expect, test, type Page } from "@playwright/test";
 import { blockOtherHosts } from "../e2e/support/questionnaire";
+import { settled } from "./preview-frame";
 
 /**
  * P6.1: the client portal screens at every width (one Playwright project each,
@@ -14,24 +15,6 @@ async function open(page: Page, state: string) {
   await page.goto(`/dev/portal/${state}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   return attempts;
-}
-
-/** Wait until every image in the preview frame has loaded or failed (they are blocked here), so the shot is of a settled page. */
-async function settled(page: Page) {
-  await page
-    .frameLocator("iframe")
-    .locator("body")
-    .evaluate(async (body) => {
-      await Promise.all(
-        [...body.querySelectorAll("img")].map((img) =>
-          img.complete
-            ? null
-            : new Promise((done) => {
-                img.onload = img.onerror = done;
-              }),
-        ),
-      );
-    });
 }
 
 const shot = (page: Page, name: string) =>
