@@ -1,0 +1,341 @@
+import {
+  mainButtonLink,
+  sectionSchema,
+  siteSpecSchema,
+  type QuestionnaireAnswers,
+  type Section,
+  type SiteSpec,
+  type WrittenRecord,
+} from "@/spec";
+import { contactDetails, socialLinks } from "./content";
+
+/**
+ * A changed answer reaches ONE part of a stored site, without a whole-site
+ * rewrite. Pure: no API, no database, no clock.
+ *
+ * Three places hold values that code (never the AI) takes from the answers:
+ * the contact section (email, phone, address, hours), the hero's and the call
+ * to action's main button (the booking or shop link), and the footer menu
+ * (social links). `source.written` records what code last put there. A value
+ * is the answers' own, and follows them, only while the site still holds
+ * exactly what was recorded; anything else was changed by the team and is
+ * kept, and reported. No record (a site that was never written, or edited
+ * before the record existed) means nothing can be told apart, so nothing is
+ * overwritten: `baselineSource` takes the record from the previous answers
+ * when the answers are edited, so an old site is covered from then on.
+ *
+ * The AI never sees a link, an address or an hour: these functions run after
+ * it, and `promptAnswers` strips them before it.
+ */
+
+type Questionnaire = Extract<SiteSpec["source"], { origin: "questionnaire" }>;
+const isQuestionnaire = (source: SiteSpec["source"]): source is Questionnaire =>
+  source.origin === "questionnaire";
+
+const same = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** What code puts in the site from these answers. */
+export function writtenRecord(
+  answers: QuestionnaireAnswers,
+  buttonLinks?: readonly string[],
+): WrittenRecord {
+  return {
+    contact: contactDetails(answers),
+    social: socialLinks(answers),
+    ...(buttonLinks?.length ? { buttonLinks: [...buttonLinks] } : {}),
+  };
+}
+
+/**
+ * The source with a record of what the PREVIOUS answers wrote, for every part
+ * of the record that is missing. Called when answers are saved over a site, so
+ * the site's current values are not taken for the team's. A part that is there
+ * is never replaced.
+ */
+export function baselineSource(
+  source: SiteSpec["source"],
+  previous: QuestionnaireAnswers,
+): SiteSpec["source"] {
+  if (!isQuestionnaire(source)) return source;
+  const base = writtenRecord(
+    previous,
+    source.buttonLink ? [source.buttonLink] : undefined,
+  );
+  const written = { ...base, ...source.written };
+  return same(written, source.written) ? source : { ...source, written };
+}
+
+/** What a focused update kept because the team had changed it. */
+export type KeptDetail = "email" | "phone" | "address" | "hours" | "button";
+
+// ---------------------------------------------------------------------------
+// Buttons
+// ---------------------------------------------------------------------------
+
+export interface ButtonTargets {
+  /** Ids of the stored pages that hold a contact section. */
+  contactPageIds: ReadonlySet<string>;
+  /** The links the buttons may still have been written from. */
+  writtenLinks: ReadonlySet<string>;
+}
+
+type Target = {
+  kind: string;
+  pageId?: string;
+  anchorId?: string;
+  url?: string;
+};
+
+/** Which button targets the answers made, read from a stored site. */
+export function buttonTargetsOf(stored: SiteSpec): ButtonTargets {
+  const links = new Set<string>();
+  if (isQuestionnaire(stored.source)) {
+    if (stored.source.buttonLink) links.add(stored.source.buttonLink);
+    for (const link of stored.source.written?.buttonLinks ?? []) {
+      links.add(link);
+    }
+  }
+  return {
+    contactPageIds: new Set(
+      stored.pages
+        .filter((page) => page.sections.some((s) => s.type === "contact"))
+        .map((page) => page.id),
+    ),
+    writtenLinks: links,
+  };
+}
+
+/** True when the answers made this target, not the team (P3.24). */
+export const isGeneratedTarget = (
+  target: Target,
+  generated: ButtonTargets,
+): boolean =>
+  (target.kind === "anchor" && target.anchorId === "contact") ||
+  (target.kind === "page" &&
+    generated.contactPageIds.has(target.pageId ?? "")) ||
+  (target.kind === "external" && generated.writtenLinks.has(target.url ?? ""));
+
+/** Where the contact section is from this section: its anchor, or its page. */
+function contactTarget(stored: SiteSpec, section: Section): Target | undefined {
+  const page = stored.pages.find((p) =>
+    p.sections.some((s) => s.type === "contact"),
+  );
+  if (!page) return undefined;
+  const here = stored.pages.find((p) =>
+    p.sections.some((s) => s.id === section.id),
+  );
+  return here?.id === page.id
+    ? { kind: "anchor", anchorId: "contact" }
+    : { kind: "page", pageId: page.id };
+}
+
+const buttonLinksOn = (pages: SiteSpec["pages"]): Set<string> =>
+  new Set(
+    pages.flatMap((page) =>
+      page.sections.flatMap((s) =>
+        (s.type === "hero" || s.type === "cta") &&
+        s.content.primaryButton?.target.kind === "external"
+          ? [s.content.primaryButton.target.url]
+          : [],
+      ),
+    ),
+  );
+
+// ---------------------------------------------------------------------------
+// One section
+// ---------------------------------------------------------------------------
+
+export interface SectionUpdate {
+  section: Section;
+  /** The source with the record brought up to date. */
+  source: SiteSpec["source"];
+  /** What the team had changed, and so was not touched. */
+  kept: KeptDetail[];
+}
+
+/**
+ * The section a focused rewrite produced, with the answers' own values put
+ * back in by code: the contact details of a contact section, the target of a
+ * hero's or call to action's main button. Every other section is returned as
+ * it is. `stored` is the site as stored (its answers may already be the new
+ * ones), `section` the stored section with its new text.
+ */
+export function updateSectionFromAnswers(
+  stored: SiteSpec,
+  section: Section,
+  answers: QuestionnaireAnswers,
+): SectionUpdate {
+  const none: SectionUpdate = { section, source: stored.source, kept: [] };
+  if (!isQuestionnaire(stored.source)) return none;
+  const source = stored.source;
+  const record = source.written;
+
+  if (section.type === "contact") {
+    const now = contactDetails(answers);
+    const was = record?.contact;
+    const kept: KeptDetail[] = [];
+    const content: Record<string, unknown> = { ...section.content };
+    const next: NonNullable<WrittenRecord["contact"]> = { ...was };
+    for (const key of ["email", "phone", "address", "hours"] as const) {
+      const have = content[key];
+      const want = now[key];
+      if (same(have, want)) {
+        setOrDrop(next, key, want);
+      } else if (record && same(have, was?.[key])) {
+        setOrDrop(content, key, want);
+        setOrDrop(next, key, want);
+      } else {
+        kept.push(key);
+      }
+    }
+    return {
+      section: sectionSchema.parse({ ...section, content }),
+      source: { ...source, written: { ...record, contact: next } },
+      kept,
+    };
+  }
+
+  if (section.type === "hero" || section.type === "cta") {
+    const button = section.content.primaryButton;
+    const to = contactTarget(stored, section);
+    if (!button || !to) return none;
+    const link = mainButtonLink(answers);
+    const want: Target = link ? { kind: "external", url: link } : to;
+    if (same(button.target, want)) return none;
+    if (!isGeneratedTarget(button.target, buttonTargetsOf(stored))) {
+      return { ...none, kept: ["button"] };
+    }
+    const next = sectionSchema.parse({
+      ...section,
+      content: {
+        ...section.content,
+        primaryButton: { ...button, target: want },
+      },
+    });
+    // Forget a link no button has any more; remember the ones that are left.
+    const pages = stored.pages.map((page) => ({
+      ...page,
+      sections: page.sections.map((s) => (s.id === next.id ? next : s)),
+    }));
+    const present = buttonLinksOn(pages);
+    const known = [
+      ...(source.buttonLink ? [source.buttonLink] : []),
+      ...(record?.buttonLinks ?? []),
+      ...(link ? [link] : []),
+    ];
+    const links = [...new Set(known)].filter((url) => present.has(url));
+    const latest =
+      link ??
+      (source.buttonLink && links.includes(source.buttonLink)
+        ? source.buttonLink
+        : undefined);
+    const { buttonLink: _old, written: _rec, ...rest } = source;
+    void _old;
+    void _rec;
+    return {
+      section: next,
+      source: {
+        ...rest,
+        ...(latest ? { buttonLink: latest } : {}),
+        written: {
+          ...record,
+          ...(links.length ? { buttonLinks: links } : {}),
+        },
+      },
+      kept: [],
+    };
+  }
+  return none;
+}
+
+function setOrDrop(target: object, key: string, value: unknown): void {
+  const bag = target as Record<string, unknown>;
+  if (value === undefined) delete bag[key];
+  else bag[key] = value;
+}
+
+// ---------------------------------------------------------------------------
+// The footer menu
+// ---------------------------------------------------------------------------
+
+export interface FooterUpdate {
+  spec: SiteSpec;
+  /** False when the footer and the record already matched: nothing to save. */
+  changed: boolean;
+  /** Labels of links the team had changed, left as they were. */
+  kept: string[];
+}
+
+/**
+ * The social links of the answers, in the footer menu. A link code wrote is
+ * found by its recorded label and address: it is added, changed in place or
+ * removed to follow the answers. A link the team added or edited is never
+ * touched, and one with the same label or address is not added next to it.
+ */
+export function updateFooterLinks(
+  stored: SiteSpec,
+  answers: QuestionnaireAnswers,
+): FooterUpdate {
+  if (!isQuestionnaire(stored.source)) {
+    return { spec: stored, changed: false, kept: [] };
+  }
+  const source = stored.source;
+  const wanted = socialLinks(answers);
+  // No record: the answers have not changed since the site was written.
+  const recorded = source.written?.social ?? socialLinks(answers);
+  const footer = [...stored.navigation.footer];
+  const next: NonNullable<WrittenRecord["social"]> = [];
+  const kept: string[] = [];
+
+  for (const slot of ["facebook", "instagram", "other"] as const) {
+    const was = recorded.find((r) => r.slot === slot);
+    const want = wanted.find((w) => w.slot === slot);
+    const index = was
+      ? footer.findIndex(
+          (l) =>
+            l.target.kind === "external" &&
+            l.label === was.label &&
+            l.target.url === was.url,
+        )
+      : -1;
+    const link = want && {
+      label: want.label,
+      target: { kind: "external" as const, url: want.url },
+    };
+    if (index >= 0) {
+      if (link) {
+        footer[index] = { ...footer[index], ...link };
+        next.push(want);
+      } else footer.splice(index, 1);
+    } else if (want && link) {
+      const clash = footer.find(
+        (l) =>
+          l.target.kind === "external" &&
+          (l.label === want.label || l.target.url === want.url),
+      );
+      if (!clash) {
+        footer.push(link);
+        next.push(want);
+      } else if (
+        clash.label === want.label &&
+        clash.target.kind === "external" &&
+        clash.target.url === want.url
+      ) {
+        next.push(want);
+      } else if (clash.label === want.label) {
+        kept.push(want.label);
+        if (was) next.push(was);
+      }
+    }
+  }
+
+  const written = { ...source.written, social: next };
+  const spec = siteSpecSchema.parse({
+    ...stored,
+    navigation: { ...stored.navigation, footer },
+    source: { ...source, written },
+  });
+  const changed = !same(spec, stored);
+  return { spec: changed ? spec : stored, changed, kept };
+}

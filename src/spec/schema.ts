@@ -25,7 +25,10 @@ import { storedDesignMdSchema } from "./design-md";
 import { endpointProblem, ownDomainProblem } from "./endpoint";
 import { mediaItemSchema, type MediaAccepts } from "./media";
 import { headerStyleSchema, sectionRefs, sectionSchema } from "./sections";
-import { storedQuestionnaireAnswersSchema } from "./questionnaire";
+import {
+  buttonLinkSchema,
+  storedQuestionnaireAnswersSchema,
+} from "./questionnaire";
 import { tokensSchema } from "./tokens";
 import { CURRENT_SCHEMA_VERSION } from "./version";
 
@@ -123,6 +126,37 @@ const metaSchema = z.strictObject({
 // source
 // ---------------------------------------------------------------------------
 
+const writtenSchema = z.strictObject({
+  contact: z
+    .strictObject({
+      email: z.string().max(500).optional(),
+      phone: z.string().max(500).optional(),
+      address: z.string().max(1000).optional(),
+      hours: z
+        .array(
+          z.strictObject({
+            days: z.string().max(500),
+            time: z.string().max(500),
+          }),
+        )
+        .max(50)
+        .optional(),
+    })
+    .optional(),
+  social: z
+    .array(
+      z.strictObject({
+        slot: z.enum(["facebook", "instagram", "other"]),
+        label: z.string().min(1).max(200),
+        url: buttonLinkSchema,
+      }),
+    )
+    .max(3)
+    .optional(),
+  buttonLinks: z.array(buttonLinkSchema).max(8).optional(),
+});
+export type WrittenRecord = z.infer<typeof writtenSchema>;
+
 const sourceSchema = z.discriminatedUnion("origin", [
   z.strictObject({
     origin: z.literal("url"),
@@ -144,6 +178,16 @@ const sourceSchema = z.discriminatedUnion("origin", [
      * `schemaVersion` bump.
      */
     buttonLink: z.url({ protocol: /^https$/ }).optional(),
+    /**
+     * What code last PUT in the site from the answers, so that a change in the
+     * answers can reach one part of the site without a whole-site rewrite, and
+     * a value the team changed by hand is told apart and kept. Contact details
+     * (contact section), social links (footer menu) and every button link that
+     * may still be on a hero or call-to-action button. Written by every
+     * whole-site rewrite and every focused update; never read by the renderer.
+     * Optional and additive, so no `schemaVersion` bump.
+     */
+    written: writtenSchema.optional(),
   }),
 ]);
 

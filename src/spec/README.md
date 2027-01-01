@@ -184,6 +184,8 @@ A form may only post to a third-party service, so an exported site never depends
 
 P3.26 adds optional business address and hours (up to 500 characters each), Facebook and Instagram links, an optional named additional social link, and a current website. Links use the HTTPS-only questionnaire link rule and are limited to 2048 characters. Existing answers remain valid without a version bump.
 
+P3.27 adds the optional `source.written` (questionnaire sites only): the contact details, social links and button links that code last put in the site from the answers. It lets a changed answer reach one section or the footer, and tells a value the answers made from one the team set by hand. The renderer and the export never read it. Additive: no `schemaVersion` bump; a site without it is read as before.
+
 `questionnaire.ts` (P3.1) defines what the questionnaire collects: the six steps (`QUESTIONNAIRE_STEPS`), one schema per step (`questionnaireStepSchemas`) and the whole (`questionnaireAnswersSchema`, type `QuestionnaireAnswers`). It holds no words for people (the UI's `strings.ts` has them) and no UI. It lives here because `src/ai` may import only `src/spec`.
 
 - **Same rules as the spec:** every object strict, no defaults, an optional text absent or non-empty, text trimmed. Limits are in `QUESTIONNAIRE_LIMITS`. The answers are plain JSON and fit `source.questionnaireAnswers` (an open JSON object) as they are.

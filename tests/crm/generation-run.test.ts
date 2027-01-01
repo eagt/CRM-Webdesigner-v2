@@ -132,6 +132,27 @@ describe("runGeneration: refused before anything is spent", () => {
     expect(claude.calls).toHaveLength(0);
   });
 
+  it("accepts the footer request, and it does not need an AI key", async () => {
+    // It gets as far as reading the site (the stand-in database throws there):
+    // it is not turned away for the missing key, and no AI is called.
+    const claude = createMockClaude([]);
+    for (const ai of [null, { client: claude }]) {
+      const out = await runGeneration(
+        { actor, ai },
+        { kind: "footer", siteId: SITE_ID, baseVersion: 1 },
+      );
+      expect(out).not.toEqual({ ok: false, code: "ai_not_set_up" });
+      expect(out).not.toEqual({ ok: false, code: "invalid_request" });
+    }
+    expect(claude.calls).toHaveLength(0);
+    expect(
+      await runGeneration(
+        { actor, ai: null },
+        { kind: "footer", siteId: SITE_ID },
+      ),
+    ).toEqual({ ok: false, code: "invalid_request" });
+  });
+
   it("says AI is not set up when there is no key, and writes nothing", async () => {
     // `untouchedDb` throws if used: no site is created for a key that is missing.
     for (const request of [

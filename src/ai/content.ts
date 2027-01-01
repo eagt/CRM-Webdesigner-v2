@@ -113,6 +113,35 @@ export function contactDetails(answers: QuestionnaireAnswers): {
   };
 }
 
+/**
+ * The social links of the answers, in the order the footer shows them. `slot`
+ * names which answer a link came from, so a renamed or changed link is still the
+ * same one. Put in by code: never sent to the AI.
+ */
+export function socialLinks(
+  answers: QuestionnaireAnswers,
+): { slot: "facebook" | "instagram" | "other"; label: string; url: string }[] {
+  const { facebook, instagram, otherSocialLabel, otherSocialLink } =
+    answers.business;
+  return [
+    ...(facebook
+      ? [{ slot: "facebook" as const, label: "Facebook", url: facebook }]
+      : []),
+    ...(instagram
+      ? [{ slot: "instagram" as const, label: "Instagram", url: instagram }]
+      : []),
+    ...(otherSocialLink
+      ? [
+          {
+            slot: "other" as const,
+            label: otherSocialLabel ?? "Social media",
+            url: otherSocialLink,
+          },
+        ]
+      : []),
+  ];
+}
+
 const pageIdOf = (page: string) => `page_${page}`;
 
 /**

@@ -93,3 +93,63 @@ test("business details are saved, written and editable", async ({ page }) => {
     page.getByRole("heading", { name: "Answers saved" }),
   ).toBeFocused();
 });
+
+test("a changed answer reaches only the section or the footer that is updated, with no whole-site rewrite", async ({
+  page,
+}) => {
+  const NEW_FB = "https://facebook.com/new-page";
+  const [{ siteId }] = await readSites(stack);
+  await page.goto(`${SERVER}/sites/${siteId}/answers`);
+  // Wait for the saved answers to be in the form before typing over them.
+  await expect(page.getByLabel(/^Full address/)).toHaveValue(
+    "2 High Street, York",
+  );
+  await page.getByLabel(/^Full address/).fill("3 High Street, York");
+  await page.getByLabel(/^Facebook/).fill(NEW_FB);
+  await page.getByRole("button", { name: /^Review/ }).click();
+  await page.getByRole("button", { name: "Save answers" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Answers saved" }),
+  ).toBeFocused();
+  const latest = async () => {
+    const [{ versions }] = await readSites(stack);
+    return siteSpecSchema.parse(versions.at(-1)!.spec);
+  };
+  const saved = await latest();
+
+  // The contact section is written again: the new address, and the AI never sees it.
+  fakeAi.use("section-contact");
+  const before = fakeAi.requests.length;
+  await page
+    .getByRole("button", {
+      name: "Write Again: contact section on the Contact page",
+    })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "The section was written again" }),
+  ).toBeFocused();
+  const afterSection = await latest();
+  const contact = afterSection.pages
+    .flatMap((p) => p.sections)
+    .find((s) => s.type === "contact");
+  expect(contact?.content).toMatchObject({ address: "3 High Street, York" });
+  expect(fakeAi.requests).toHaveLength(before + 1);
+  expect(JSON.stringify(fakeAi.requests.at(-1))).not.toContain("3 High Street");
+  // The footer links have not moved yet: that is its own action.
+  expect(afterSection.navigation).toEqual(saved.navigation);
+
+  // The footer links follow the answers, with no AI call.
+  await page.getByRole("button", { name: "Update Footer Links" }).click();
+  await expect(
+    page.getByRole("heading", { name: "The footer links are up to date" }),
+  ).toBeFocused();
+  expect(fakeAi.requests).toHaveLength(before + 1);
+  const afterFooter = await latest();
+  expect(afterFooter.navigation.footer).toContainEqual({
+    label: "Facebook",
+    target: { kind: "external", url: NEW_FB },
+  });
+  expect(JSON.stringify(afterFooter.navigation.footer)).not.toContain(
+    "facebook.com/example",
+  );
+});

@@ -79,6 +79,9 @@ describe("readAnswersFor / saveAnswersFor", () => {
     expect(after.current.spec.source).toEqual({
       origin: "questionnaire",
       questionnaireAnswers: renamedAnswers(),
+      // The record of what the previous answers wrote (P3.27), taken when
+      // the answers are saved over a site that has none.
+      written: expect.objectContaining({ contact: expect.any(Object) }),
     });
   });
 

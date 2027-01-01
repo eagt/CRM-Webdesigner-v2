@@ -196,6 +196,8 @@ describe("saveQuestionnaireAnswers", () => {
     expect(diff.source.map((c) => c.path.join("."))).toEqual([
       "questionnaireAnswers.audience.description",
       "questionnaireAnswers.brand.template",
+      // The record of what the previous answers wrote (P3.27).
+      "written",
     ]);
     expect(diff.pages).toEqual({
       added: [],

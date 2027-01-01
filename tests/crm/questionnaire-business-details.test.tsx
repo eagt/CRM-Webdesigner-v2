@@ -37,4 +37,12 @@ describe("business details", () => {
     }
     await expectNoA11yViolations(container);
   });
+  it("asks for the full address before the town", () => {
+    render(<Questionnaire onComplete={vi.fn()} />);
+    const address = screen.getByLabelText(/^Full address/);
+    const town = screen.getByLabelText(/^Where are you based/);
+    expect(
+      address.compareDocumentPosition(town) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });

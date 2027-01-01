@@ -226,6 +226,8 @@ What the owner must know:
 
 **P3.26 business details (2026-12-31):** branch `p3.26-business-details` from `origin/main` (53e2e42a). Optional full address, opening hours, social links and current website in the shared questionnaire, review and Edit Answers; details go into contact and footer by code, and links never go to the AI. No schema version bump or migration. Tests for the schema, component and mapping failed before the initial implementation; the integration, browser and screenshot cases were added afterward. A time-only hours bug and the deploy-check worker cap each had a failing test before its fix. The scoped integration run used a temporary setup against the local stack without a database reset. The task and item 15d remain unticked until the owner approves.
 
+**P3.27 focused updates from Edit Answers (2026-12-31):** built on `p3.26-business-details`, uncommitted, with P3.26's own uncommitted change (address before the town, its tests and screenshot baselines) left as it was. A changed answer now reaches the contact section, the two main buttons and the footer links through Write Again and a new "Update Footer Links" action, and what the team set by hand is kept. One optional key, `source.written`, so `pnpm run deploy -- --check` runs at close-out. Decisions are under the task in `docs/tasks.md`.
+
 ## Waiting for the owner
 
 

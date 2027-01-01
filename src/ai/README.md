@@ -12,7 +12,9 @@ Everything that calls the Claude API: questionnaire answers and scraped content 
 
 ## Questionnaire to content (P3.3)
 
-P3.26 puts the full address (or the town if absent), hours and social footer links into the site in code. Hours are one entry per line, with an optional colon separating days from time (not a colon in a time). Whole-site rewrites take the latest details; a section rewrite keeps its contact details. The current website and social links are not sent to the AI.
+P3.26 puts the full address (or the town if absent), hours and social footer links into the site in code. Hours are one entry per line, with an optional colon separating days from time (not a colon in a time). Whole-site rewrites take the latest details. The current website, the social links and every other link are not sent to the AI.
+
+**Focused updates (P3.27, `answers-update.ts`):** a changed answer reaches one part of a stored site without a whole-site rewrite. Write Again on a contact section puts the answers' email, phone, address and hours in; on a hero or call to action it points the main button at the booking or shop link (or back to the contact section); `updateFooterLinks` adds, changes and removes the social links in the footer menu (no AI). `source.written` records what code last wrote (contact details, social links, button links), which is how a value the answers made is told from one the team set by hand: only a value equal to the record follows the answers, anything else is kept and reported. `baselineSource` takes the record from the previous answers when answers are saved over a site that has none. Code runs these after the AI; nothing here sends a link, address or hour to it.
 
 Answers in, a valid spec out, with the Claude API behind a narrow interface. Server-side only; nothing here runs without a key.
 

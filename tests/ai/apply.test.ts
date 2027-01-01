@@ -130,7 +130,11 @@ describe("applyContent", () => {
     const answers = bakery();
     const before = starter(answers);
     const { spec } = apply(answers, "site-content-bakery");
-    expect(spec.source).toEqual(before.source);
+    // The same answers, plus the record of what code wrote from them.
+    expect(spec.source).toEqual({
+      ...before.source,
+      written: expect.objectContaining({ contact: expect.any(Object) }),
+    });
     expect(spec.design).toEqual(before.design);
     expect(spec.navigation).toEqual(before.navigation);
     expect(spec.pages.map((p) => [p.id, p.slug, p.title])).toEqual(

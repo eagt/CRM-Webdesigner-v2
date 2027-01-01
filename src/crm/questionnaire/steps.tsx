@@ -99,6 +99,15 @@ export function BusinessStep({
         value={value.tagline}
         onChange={(tagline) => set({ tagline })}
       />
+      <TextAreaField
+        fieldKey="business.address"
+        label={f.address.label}
+        hint={f.address.hint}
+        error={errors["business.address"]}
+        optional
+        value={value.address}
+        onChange={(address) => set({ address })}
+      />
       <TextField
         fieldKey="business.location"
         label={f.location.label}
@@ -108,15 +117,6 @@ export function BusinessStep({
         value={value.location}
         onChange={(location) => set({ location })}
         autoComplete="address-level2"
-      />
-      <TextAreaField
-        fieldKey="business.address"
-        label={f.address.label}
-        hint={f.address.hint}
-        error={errors["business.address"]}
-        optional
-        value={value.address}
-        onChange={(address) => set({ address })}
       />
       <TextAreaField
         fieldKey="business.hours"
@@ -777,8 +777,8 @@ export function ReviewStep({ answers, onEdit }: ReviewProps) {
           <Row label={L.name} value={business.name} />
           <Row label={L.description} value={business.description} />
           <Row label={L.tagline} value={business.tagline} />
-          <Row label={L.location} value={business.location} />
           <Row label={L.address} value={business.address} />
+          <Row label={L.location} value={business.location} />
           <Row label={L.hours} value={business.hours} />
           <Row label={L.facebook} value={business.facebook} />
           <Row label={L.instagram} value={business.instagram} />

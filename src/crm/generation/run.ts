@@ -1,4 +1,6 @@
 import {
+  updateFooterLinks,
+  updateSectionFromAnswers,
   AiGenerationError,
   applySectionContent,
   carryOverTeamWork,
@@ -30,7 +32,13 @@ import {
   siteView,
   type RunContext,
 } from "./outcome";
-import { notKeptWarning, SUMMARY } from "./strings";
+import {
+  keptDetailWarning,
+  keptLinkWarning,
+  notKeptWarning,
+  SUMMARY,
+  UI,
+} from "./strings";
 import {
   generationRequestSchema,
   type FailureCode,
@@ -108,7 +116,10 @@ export async function runGeneration(
       return outcomeFor(error, context);
     }
   }
-  if (!ai) return { ok: false, code: "ai_not_set_up" };
+  // Putting the footer links in needs no AI, so a missing key does not stop it.
+  if (!ai && parsed.data.kind !== "footer") {
+    return { ok: false, code: "ai_not_set_up" };
+  }
   try {
     return await run(deps, actor, ai, parsed.data, context);
   } catch (error) {
@@ -180,13 +191,14 @@ async function runSave(
 async function run(
   deps: GenerationDeps,
   actor: GenerationActor,
-  ai: Ai,
+  ai: Ai | null,
   request: Exclude<GenerationRequest, { kind: "save" }>,
   context: RunContext,
 ): Promise<GenerationOutcome> {
   const { db, organisationId, authorId } = actor;
 
   if (request.kind === "create") {
+    if (!ai) return { ok: false, code: "ai_not_set_up" };
     // Who may write comes first: before a limit is read, before the answers are saved.
     if (
       !(await mayStartWriting(db, {
@@ -254,6 +266,14 @@ async function run(
     });
   }
 
+  if (request.kind === "footer") {
+    return writeFooterLinks(actor, context, {
+      siteId: request.siteId,
+      baseVersion: current.version,
+      spec: current.spec,
+    });
+  }
+  if (!ai) return { ok: false, code: "ai_not_set_up" };
   const spend = { companyId, siteId: request.siteId };
   if (request.kind === "write") {
     // The first text of a site that has only its answers: like writing the
@@ -485,9 +505,18 @@ async function writeSection(
   const usage: TokenUsage = generated.usage;
   context.usage = usage;
 
-  const rewritten = applySectionContent(section, generated.content);
+  // The text is the AI's. What the answers decide (the contact details, where
+  // the main button leads) is put in by code, so a changed answer reaches this
+  // section without a whole-site rewrite; what the team changed is kept.
+  const written = applySectionContent(section, generated.content);
+  const {
+    section: rewritten,
+    source,
+    kept,
+  } = updateSectionFromAnswers(stored, written, target.answers);
   const spec: SiteSpec = {
     ...stored,
+    source,
     pages: stored.pages.map((page) => ({
       ...page,
       sections: page.sections.map((candidate) =>
@@ -507,7 +536,45 @@ async function writeSection(
     ok: true,
     did: "section",
     site: siteView(target.siteId, saved.version, saved.spec),
-    warnings: [],
+    warnings: kept.map((detail) => keptDetailWarning(detail, section.type)),
     usage,
+  };
+}
+
+/**
+ * `footer`: the social links of the answers in the footer menu (no AI, nothing
+ * billed). When the menu already matches, nothing is saved.
+ */
+async function writeFooterLinks(
+  actor: GenerationActor,
+  context: RunContext,
+  target: { siteId: string; baseVersion: number; spec: SiteSpec },
+): Promise<GenerationOutcome> {
+  const update = updateFooterLinks(target.spec, answersOf(target.spec));
+  const warnings = update.kept.map(keptLinkWarning);
+  if (!update.changed) {
+    return {
+      ok: true,
+      did: "footer",
+      site: siteView(target.siteId, target.baseVersion, target.spec),
+      warnings: [UI.footerUpToDate, ...warnings],
+      usage: NO_USAGE,
+    };
+  }
+  const saved = await saveSite(actor.db, {
+    organisationId: actor.organisationId,
+    siteId: target.siteId,
+    baseVersion: target.baseVersion,
+    authorId: actor.authorId,
+    spec: update.spec,
+    changeSummary: SUMMARY.footer,
+  });
+  context.site = siteView(target.siteId, saved.version, saved.spec);
+  return {
+    ok: true,
+    did: "footer",
+    site: context.site,
+    warnings,
+    usage: NO_USAGE,
   };
 }
