@@ -47,6 +47,9 @@ let company: string, otherCompany: string, doneCompany: string;
 let client: string, otherClient: string, team: string, unassigned: string;
 let admin: string, outsider: string;
 const written: string[] = [];
+// A real account (with a password) for the client-session tests; removed after
+// the fixtures, whose memberships still point at it until then.
+let accountId = "";
 
 const PNG_HEAD = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13];
 const png = (size = 64) =>
@@ -147,6 +150,10 @@ afterAll(async () => {
   await clearPhotos();
   if (written.length) await bucket().remove(written);
   await fixtures.cleanup();
+  if (accountId) {
+    const gone = await serviceClient().auth.admin.deleteUser(accountId);
+    if (gone.error) throw gone.error;
+  }
 }, 60_000);
 
 describe("prepareClientPhoto", () => {
@@ -350,7 +357,6 @@ describe("verifyClientPhoto", () => {
 
 describe("a client can never delete or write a stored photo", () => {
   let session: SupabaseClient;
-  let accountId = "";
 
   beforeAll(async () => {
     const email = `p3-25b-${randomUUID()}@example.test`;
@@ -374,10 +380,6 @@ describe("a client can never delete or write a stored photo", () => {
     });
     const signedIn = await session.auth.signInWithPassword({ email, password });
     if (signedIn.error) throw signedIn.error;
-  }, 30_000);
-
-  afterAll(async () => {
-    if (accountId) await serviceClient().auth.admin.deleteUser(accountId);
   }, 30_000);
 
   it("cannot remove a stored photo with its own session", async () => {
