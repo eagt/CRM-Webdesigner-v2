@@ -825,6 +825,41 @@ test("an administrator invites a client to a company; the client answers and the
       await expect(client.getByText("Logo uploaded.")).toBeVisible();
       await expect(client.getByAltText("Your uploaded logo")).toBeVisible();
     }
+    if (step.id === "proof") {
+      // P3.25b: a client may upload photos: two real 1x1 PNGs, each read back
+      // by the server and stored under the company's client-photo folder. A
+      // photo without a description stops the step.
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "base64",
+      );
+      await expect(
+        client.getByText(/PNG, JPEG or WebP picture, up to 5 MB each/),
+      ).toBeVisible();
+      for (const n of [1, 2]) {
+        await client.getByLabel("Photo file").setInputFiles({
+          name: `front-${n}.png`,
+          mimeType: "image/png",
+          buffer: png,
+        });
+        await expect(client.getByLabel(`Photo ${n} description`)).toBeVisible();
+      }
+      await client.getByRole("button", { name: "Next" }).click();
+      await expect(client.locator("main [role='alert']")).toContainText(
+        "Describe this photo in a few words.",
+      );
+      await client.getByLabel("Photo 1 description").fill("The shop front");
+      await client.getByLabel("Photo 2 description").fill("Fresh loaves");
+      expect(await axeViolations(client), "axe on the photos").toEqual([]);
+      // Removing only takes it out of the answers; the stored file stays.
+      await client.getByRole("button", { name: "Remove Photo 2" }).click();
+      await client.getByLabel("Photo file").setInputFiles({
+        name: "back.png",
+        mimeType: "image/png",
+        buffer: png,
+      });
+      await client.getByLabel("Photo 2 description").fill("The bakers at work");
+    }
     await step.fill(client);
     await next(client);
   }
@@ -843,7 +878,7 @@ test("an administrator invites a client to a company; the client answers and the
   const sites = await service
     .from("sites")
     .select(
-      "id, site_versions!site_versions_site_same_organisation_fkey(version, author_id, change_summary)",
+      "id, site_versions!site_versions_site_same_organisation_fkey(version, author_id, change_summary, spec)",
     )
     .eq("company_id", companyId);
   expect(sites.data).toHaveLength(1);
@@ -851,6 +886,7 @@ test("an administrator invites a client to a company; the client answers and the
     version: number;
     author_id: string;
     change_summary: string;
+    spec: unknown;
   }[];
   expect(versions).toHaveLength(1);
   expect(versions[0]).toMatchObject({
@@ -870,6 +906,33 @@ test("an administrator invites a client to a company; the client answers and the
     "icon.png",
     "logo.png",
   ]);
+
+  // P3.25b: three photos were stored (one was removed from the answers only),
+  // and the saved answers hold the two that were kept, with their descriptions.
+  const photos = await service.storage
+    .from("media")
+    .list(`org/${E2E_ORGANISATION_ID}/company/${companyId}/client-photo`);
+  expect(photos.data?.map((folder) => folder.name).sort()).toEqual([
+    "1",
+    "2",
+    "3",
+  ]);
+  const proof = (
+    versions[0].spec as {
+      source: {
+        questionnaireAnswers: {
+          proof?: { photos?: { alt: string; url: string }[] };
+        };
+      };
+    }
+  ).source.questionnaireAnswers.proof;
+  expect(proof?.photos?.map((photo) => photo.alt)).toEqual([
+    "The shop front",
+    "The bakers at work",
+  ]);
+  expect(
+    proof?.photos?.map((photo) => photo.url.split("/client-photo/")[1]),
+  ).toEqual(["1/photo.png", "3/photo.png"]);
 
   // Opened again, the page says it was done and shows no form; the client can reach it from the account.
   await client.goto(`/companies/${companyId}/questionnaire`);

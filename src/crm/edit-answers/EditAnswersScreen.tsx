@@ -18,6 +18,7 @@ import {
   type PrepareUpload,
   type VerifyUpload,
 } from "@/crm/questionnaire/logo-browser";
+import { photoHostFor } from "@/crm/questionnaire/photo-browser";
 import { Questionnaire } from "@/crm/questionnaire/Questionnaire";
 import type { SiteView } from "@/crm/generation/types";
 import type { QuestionnaireAnswers } from "@/spec";
@@ -83,6 +84,10 @@ export function EditAnswersScreen({
 }: EditAnswersScreenProps) {
   const logoHost = useMemo(
     () => logoHostFor(prepareUpload, verifyUpload),
+    [prepareUpload, verifyUpload],
+  );
+  const photoHost = useMemo(
+    () => photoHostFor(prepareUpload, verifyUpload),
     [prepareUpload, verifyUpload],
   );
   const [version, setVersion] = useState(initialVersion);
@@ -262,6 +267,7 @@ export function EditAnswersScreen({
         submitLabel={UI.submit}
         onComplete={save}
         logoHost={logoHost}
+        photoHost={photoHost}
       />
     </div>
   );

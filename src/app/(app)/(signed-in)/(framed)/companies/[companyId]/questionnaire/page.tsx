@@ -6,8 +6,10 @@ import { questionnaireDone } from "@/crm/client-questionnaire";
 import { submitClientAnswersAction } from "@/crm/client-questionnaire-action";
 import {
   prepareClientLogoAction,
+  prepareClientPhotoAction,
   prepareMediaUploadAction,
   verifyClientLogoAction,
+  verifyClientPhotoAction,
   verifyMediaUploadsAction,
 } from "@/crm/media/actions";
 import { ClientQuestionnaire } from "@/crm/questionnaire/ClientQuestionnaire";
@@ -90,6 +92,18 @@ async function Body({
       verifyUpload={
         access.role === "client"
           ? verifyClientLogoAction.bind(null, companyId)
+          : verifyMediaUploadsAction.bind(null, { companyId })
+      }
+      // A client's photos go through the same two steps with their own folder,
+      // up to 5 MB each (P3.25b).
+      preparePhoto={
+        access.role === "client"
+          ? prepareClientPhotoAction.bind(null, companyId)
+          : prepareMediaUploadAction.bind(null, { companyId })
+      }
+      verifyPhoto={
+        access.role === "client"
+          ? verifyClientPhotoAction.bind(null, companyId)
           : verifyMediaUploadsAction.bind(null, { companyId })
       }
     />

@@ -39,6 +39,8 @@ import {
   TextField,
 } from "./fields";
 import { LogoUpload } from "./LogoUpload";
+import { PhotosField } from "./PhotosField";
+import type { PhotoHost } from "./photo";
 import type { LogoHost } from "./logo";
 import {
   FIELDS,
@@ -342,7 +344,12 @@ export function ServicesStep({
 // Proof (P3.25a)
 // ---------------------------------------------------------------------------
 
-export function ProofStep({ value, onChange, errors }: StepProps<"proof">) {
+export function ProofStep({
+  value,
+  onChange,
+  errors,
+  photoHost = null,
+}: StepProps<"proof"> & { photoHost?: PhotoHost | null }) {
   const f = FIELDS.proof;
   const r = f.reviews;
   const [status, setStatus] = useState("");
@@ -502,6 +509,12 @@ export function ProofStep({ value, onChange, errors }: StepProps<"proof">) {
           />
         ) : null}
       </ChoiceGroup>
+      <PhotosField
+        photos={value.photos}
+        onChange={(photos) => set({ photos })}
+        errors={errors}
+        host={photoHost}
+      />
     </>
   );
 }
@@ -1033,6 +1046,14 @@ export function ReviewStep({ answers, onEdit }: ReviewProps) {
           ) : (
             <Row label={L.reviews} value={undefined} />
           )}
+          {/* Only when there are photos: a step with none reads as before. */}
+          {proof?.photos?.map((photo, index) => (
+            <Row
+              key={`photo-${index}`}
+              label={`${L.photo} ${index + 1}`}
+              value={photo.alt}
+            />
+          ))}
         </>,
       )}
       {section(

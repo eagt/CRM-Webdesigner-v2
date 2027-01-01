@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Database } from "@/types/database.types";
 import { getCompanyAccess } from "./access";
 import { readBackClientLogo } from "./media/client-logo";
+import { readBackClientPhotos } from "./media/client-photo";
 import { submittedAnswersSchema } from "./questionnaire/contact";
 import { createSiteFromAnswers } from "./questionnaire-repository";
 import { SiteRepositoryError } from "./sites";
@@ -21,7 +22,7 @@ import { SiteRepositoryError } from "./sites";
  * author and the company's membership come from the session, never the
  * request; only the company and the answers do, and the company is checked.
  *
- * A client's uploaded logo is read back before anything is saved (X.32).
+ * A client's uploaded logo (X.32) and photos (P3.25b) are read back before anything is saved.
  *
  * One submission per company: a client's questionnaire makes the company's
  * first site, so a company that already has a live site answers
@@ -37,6 +38,7 @@ export type ClientSubmitFailure =
   | "not_found"
   | "already_done"
   | "logo_rejected"
+  | "photos_rejected"
   | "failed";
 
 export type ClientSubmitOutcome =
@@ -100,6 +102,21 @@ export async function submitClientAnswers(
         answers.brand.logo,
       );
       if (!allowed) return { ok: false, code: "logo_rejected" };
+    }
+
+    // P3.25b: the same for a client's photos, each a stored file of this
+    // company's client-photo folder, read back, and none used twice.
+    if (answers.proof?.photos && access.role === "client") {
+      const allowed = await readBackClientPhotos(
+        actor.db,
+        {
+          organisationId: actor.organisationId,
+          companyId,
+          apiUrl: actor.mediaApiUrl,
+        },
+        answers.proof.photos,
+      );
+      if (!allowed) return { ok: false, code: "photos_rejected" };
     }
 
     const existing = await actor.db

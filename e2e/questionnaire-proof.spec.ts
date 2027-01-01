@@ -84,6 +84,16 @@ test("reviews go into the site word for word and the AI never sees them", async 
   await next(page);
   await expect(page.locator("#q-proof-reviewsAgreed-error")).toBeVisible();
   await page.getByLabel(/^Each of these customers agreed/).check();
+  // P3.25b: a photo, uploaded for real (a 1x1 PNG), with its description.
+  await page.getByLabel("Photo file").setInputFiles({
+    name: "front.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await page.getByLabel(/^Photo 1 description/).fill("The shop front at dawn");
   await next(page);
   await fillBrand(page);
   await next(page);
@@ -104,6 +114,20 @@ test("reviews go into the site word for word and the AI never sees them", async 
       },
     ],
   });
+  // The photo is one gallery on the home page, with its description as alt
+  // text, and the AI never saw it.
+  const home = spec.pages.find((p) => p.slug === "")!;
+  const [gallery] = home.sections.filter((s) => s.type === "gallery");
+  expect(gallery?.content).toMatchObject({ galleryId: "gallery_proof" });
+  expect(spec.galleries).toHaveLength(1);
+  expect(spec.galleries[0]?.items).toHaveLength(1);
+  expect(spec.mediaLibrary.find((m) => m.id === "photo_1")).toMatchObject({
+    kind: "image",
+    alt: "The shop front at dawn",
+    width: 1,
+    height: 1,
+  });
+  expect(JSON.stringify(fakeAi.requests)).not.toContain("shop front at dawn");
   const sent = JSON.stringify(fakeAi.requests);
   expect(sent).not.toContain("best sourdough");
   expect(sent).not.toContain("Sam Lee");

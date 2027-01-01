@@ -230,6 +230,8 @@ What the owner must know:
 
 **P3.25a Proof and Photos, text and reviews (2027-01-01):** branch `p3.25a-proof-text` from `main` (b26c904e), uncommitted, waiting for the owner. New optional `proof` step and answers key, reviews put in by code (the AI never sees them), new no-AI "Update Customer Reviews". Touches `src/spec`, so `pnpm run deploy -- --check` runs at close-out. No migration. Photos and uploads are P3.25b and are not here. Decisions are under the task in `docs/tasks.md`. The scoped integration files were run one at a time; each run reset the local database, so `pnpm db:dev-setup` was run after.
 
+**P3.25b Proof and Photos, the photos (2027-01-01):** branch `p3.25b-proof-photos` from `main` (1be0d4aa, PR #188 for P3.25a), uncommitted, waiting for the owner. Client photo upload with the X.32 safeguards (new `src/crm/media/client-photo.ts`), a required description per photo, one gallery on the home page built by code, the AI never sees a photo. Touches `src/spec`, so `pnpm run deploy -- --check` runs at close-out. No migration. Decisions are under the task in `docs/tasks.md`; the follow-up P3.25c (Edit Answers updating an existing site) is recorded there. The integration run reset the local database; `pnpm db:dev-setup` was run after. Port 3100 was busy with another session's deploy check for a while, so the e2e and screenshots ran after it finished.
+
 ## Waiting for the owner
 
 

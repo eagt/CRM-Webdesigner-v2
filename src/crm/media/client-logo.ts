@@ -120,7 +120,7 @@ const targetSchema = z.strictObject({ companyId: z.uuid() });
  * The company the person may add a logo for, or `null`: they must be an
  * administrator or assigned to it, and it must not have sent its answers yet.
  */
-async function logoCompany(
+export async function clientUploadCompany(
   actor: GenerationActor,
   target: unknown,
 ): Promise<string | null> {
@@ -155,8 +155,8 @@ async function logoCompany(
   }
 }
 
-/** Slots with a stored file: the folder names under `client-logo/`. */
-async function usedSlots(
+/** Slots with a stored file: the folder names under a client upload folder (`client-logo/`, `client-photo/`). */
+export async function usedSlots(
   db: SupabaseClient<Database>,
   prefix: string,
 ): Promise<Set<number>> {
@@ -187,7 +187,7 @@ export async function prepareClientLogo(
     return { ok: false, reason: "invalid" };
   }
 
-  const companyId = await logoCompany(actor, target);
+  const companyId = await clientUploadCompany(actor, target);
   if (!companyId) return { ok: false, reason: "failed" };
 
   let limitBytes: number;
@@ -257,21 +257,17 @@ export async function prepareClientLogo(
   return { ok: true, uploads, limitBytes };
 }
 
-/** Read the named files back as client logos; a file that fails removes them all. */
-async function readBack(
+/** Read the named files back as client uploads; a file that fails removes them all. */
+export async function readBack(
   db: SupabaseClient<Database>,
   paths: string[],
+  maxBytes: number = CLIENT_LOGO_MAX_BYTES,
+  types: string[] = CLIENT_LOGO_TYPES,
 ): Promise<VerifyOutcome> {
   let refusal: Extract<VerifyOutcome, { ok: false }> | null = null;
   try {
     for (const [file, path] of paths.entries()) {
-      refusal = await checkStoredFile(
-        db,
-        path,
-        file,
-        CLIENT_LOGO_MAX_BYTES,
-        CLIENT_LOGO_TYPES,
-      );
+      refusal = await checkStoredFile(db, path, file, maxBytes, types);
       if (refusal) break;
     }
   } catch {
@@ -291,7 +287,7 @@ export async function verifyClientLogo(
   const parsed = verifyRequestSchema.safeParse(request);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const { paths } = parsed.data;
-  const companyId = await logoCompany(actor, target);
+  const companyId = await clientUploadCompany(actor, target);
   if (!companyId) return { ok: false, reason: "failed" };
   if (
     !paths.every((path) =>

@@ -31,6 +31,16 @@ export interface ServiceDraft {
   description: string;
 }
 
+/** An uploaded photo with the description the person typed (P3.25b). */
+export interface PhotoDraft {
+  /** A stable key for React and focus; not part of the answers. */
+  key: number;
+  url: string;
+  width: number;
+  height: number;
+  alt: string;
+}
+
 export interface ReviewDraft {
   /** A stable key for React and focus; not part of the answers. */
   key: number;
@@ -75,6 +85,8 @@ export interface QuestionnaireDraft {
     reviews: ReviewDraft[];
     /** The person's word that each customer agreed to be quoted. */
     reviewsAgreed: boolean;
+    /** Photos already stored (P3.25b); each needs a description. */
+    photos: PhotoDraft[];
   };
   brand: {
     /** A logo uploaded in the form (P3.14). */
@@ -121,6 +133,7 @@ export function emptyDraft(): QuestionnaireDraft {
       yearsTrading: "",
       reviews: [],
       reviewsAgreed: false,
+      photos: [],
     },
     brand: {
       logo: null,
@@ -232,6 +245,17 @@ export function stepInput(
         reviews: reviews.length > 0 ? reviews : undefined,
         // Only with reviews; unticked is left out, so the schema asks for it.
         reviewsAgreed: reviews.length > 0 && p.reviewsAgreed ? true : undefined,
+        // The description is kept as typed (trimmed), empty included, so the
+        // schema asks for it.
+        photos:
+          p.photos.length > 0
+            ? p.photos.map(({ url, width, height, alt }) => ({
+                url,
+                width,
+                height,
+                alt: alt.trim(),
+              }))
+            : undefined,
       });
     }
     case "brand": {
@@ -414,6 +438,10 @@ export function answersToDraft(
         role: review.role ?? "",
       })),
       reviewsAgreed: proof?.reviewsAgreed === true,
+      photos: (proof?.photos ?? []).map((photo, index) => ({
+        key: index + 1,
+        ...photo,
+      })),
     },
     brand: {
       logo: brand.logo ?? null,

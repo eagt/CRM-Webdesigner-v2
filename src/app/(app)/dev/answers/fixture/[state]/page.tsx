@@ -4,6 +4,7 @@ import { devPreviewsEnabled } from "@/app/dev-previews";
 import { EditAnswersScreen } from "@/crm/edit-answers/EditAnswersScreen";
 import { UI } from "@/crm/edit-answers/strings";
 import { PageFrame, PageTitle } from "@/crm/PageFrame";
+import { questionnaireAnswersSchema, type QuestionnaireAnswers } from "@/spec";
 import { PREVIEW_ANSWERS } from "../../../generation/states";
 
 /**
@@ -26,7 +27,41 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const STATES = ["with-answers", "none"] as const;
+const STATES = ["with-answers", "none", "with-photos"] as const;
+
+/**
+ * The fixed example with two saved photos (P3.25b), for the screenshots of the
+ * photos on the Proof and Photos step. The pictures are drawn by the test
+ * (`/dev-photos/<n>.svg`), never stored.
+ */
+const WITH_PHOTOS: QuestionnaireAnswers = questionnaireAnswersSchema.parse({
+  ...PREVIEW_ANSWERS,
+  proof: {
+    photos: [
+      {
+        url: "http://localhost:3100/dev-photos/1.svg",
+        width: 400,
+        height: 300,
+        alt: "The van outside a customer's house",
+      },
+      {
+        url: "http://localhost:3100/dev-photos/2.svg",
+        width: 400,
+        height: 300,
+        alt: "A new boiler fitted in a utility room",
+      },
+    ],
+  },
+});
+
+/**
+ * A stand-in for the server step that prepares an upload, so the preview
+ * shows the Add Photo button. It stores nothing and always says it failed.
+ */
+async function refuseUpload() {
+  "use server";
+  return { ok: false as const, reason: "failed" as const };
+}
 
 export function generateStaticParams() {
   if (!devPreviewsEnabled()) return [{ state: "off" }];
@@ -44,7 +79,14 @@ export default async function AnswersPreviewPage({
       <EditAnswersScreen
         siteId="6f1f4c0e-2b1d-4c53-9d1e-0a1b2c3d4e5f"
         version={2}
-        answers={state === "none" ? null : PREVIEW_ANSWERS}
+        answers={
+          state === "none"
+            ? null
+            : state === "with-photos"
+              ? WITH_PHOTOS
+              : PREVIEW_ANSWERS
+        }
+        {...(state === "with-photos" ? { prepareUpload: refuseUpload } : {})}
       />
     </PageFrame>
   );

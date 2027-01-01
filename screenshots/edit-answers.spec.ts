@@ -45,3 +45,58 @@ test("saving is unavailable on the fixed example", async ({ page }) => {
   ).toBeVisible();
   await shot(page, "unavailable");
 });
+
+// P3.25b: the photos on the Proof and Photos step: two saved photos (drawn by
+// the test), their problems, and an upload the server refuses.
+const PHOTO = (colour: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="${colour}"/></svg>`;
+
+async function openPhotos(page: Page) {
+  await page.route("**/dev-photos/*.svg", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: PHOTO(
+        route.request().url().includes("/1.") ? "#0f766e" : "#b45309",
+      ),
+    }),
+  );
+  const attempts = await open(page, "with-photos");
+  await page.getByRole("button", { name: /Proof and Photos/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Proof and Photos" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Photo 2 description")).toBeVisible();
+  return attempts;
+}
+
+test("photos on the proof step", async ({ page }) => {
+  const attempts = await openPhotos(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, "photos");
+  // A photo with no description stops the step.
+  await page.getByLabel("Photo 1 description").fill("");
+  await page.getByRole("button", { name: /^(Next|Review Answers)$/ }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "to fix" }),
+  ).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, "photos-errors");
+  expect(attempts).toEqual([]);
+});
+
+test("an upload the server refuses says so", async ({ page }) => {
+  const attempts = await openPhotos(page);
+  await page.getByLabel("Photo file").setInputFiles({
+    name: "front.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await expect(
+    page.getByText("The photo could not be uploaded. Try again."),
+  ).toBeVisible();
+  await shot(page, "photos-upload-failed");
+  expect(attempts).toEqual([]);
+});

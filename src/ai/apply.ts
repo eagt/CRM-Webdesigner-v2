@@ -1,4 +1,5 @@
 import {
+  PROOF_GALLERY_ID,
   sectionSchema,
   siteSpecSchema,
   type QuestionnaireAnswers,
@@ -208,12 +209,33 @@ export function applyContent(
     visible: true,
   });
 
+  // A gallery only when the starter holds the gallery it points at.
+  const hasPhotos = starter.galleries.some((g) => g.id === PROOF_GALLERY_ID);
   const planned = new Map(plan.pages.map((page) => [page.pageId, page]));
   const pages = starter.pages.map((page) => {
     const slots = planned.get(page.id)?.slots ?? [];
     const sections = slots
       .map((slot) => section(page.slug, slot))
       .filter((s): s is Record<string, unknown> => s !== undefined);
+    // The photos (P3.25b): one gallery on home, put in by code, in the
+    // template's place for a gallery. The AI writes nothing for it.
+    if (page.slug === "" && hasPhotos) {
+      const order: readonly string[] = plan.template.sectionOrder.home;
+      const rank = (type: unknown) => {
+        const index = order.indexOf(String(type));
+        return index === -1 ? order.length : index;
+      };
+      const at = sections.findIndex((s) => rank(s.type) > rank("gallery"));
+      sections.splice(at === -1 ? sections.length : at, 0, {
+        id: idOf(page.slug, "gallery"),
+        type: "gallery",
+        variant: variants.gallery,
+        content: { galleryId: PROOF_GALLERY_ID },
+        media: [],
+        visible: true,
+        anchorId: "gallery",
+      });
+    }
     return { ...page, sections: [...sections, footer(page.slug)] };
   });
 

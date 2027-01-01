@@ -168,6 +168,22 @@ export const FIELDS = {
       label: "Each of these customers agreed to be quoted on my website.",
       hint: "Only quote people who said yes.",
     },
+    photos: {
+      legend: "Photos",
+      hint: `A PNG, JPEG or WebP picture, up to 5 MB each. Up to ${QUESTIONNAIRE_LIMITS.photos} photos, shown together in a gallery on the home page. Each photo needs a short description for people who cannot see it. With no photos, the site has no gallery.`,
+      button: "Add Photo",
+      fileLabel: "Photo file",
+      alt: (n: number) => `Photo ${n} description`,
+      altHint: "What the photo shows, in a few words.",
+      previewAlt: "",
+      remove: (n: number) => `Remove Photo ${n}`,
+      removed: (n: number) => `Photo ${n} removed.`,
+      uploading: "Uploading…",
+      done: (n: number) => `Photo ${n} uploaded. Describe it below.`,
+      limit: (max: number) => `You can add up to ${max} photos.`,
+      unavailable:
+        "Uploading is not available here. Ask the team to add your photos.",
+    },
   },
   tone: {
     voices: {
@@ -379,6 +395,11 @@ export const FIELD_ERRORS: Record<
     required: "Enter the customer's name, or remove this review.",
   },
   "proof.reviews.role": { tooLong: "Use a shorter role." },
+  "proof.photos": { tooLong: "Remove a photo: the limit is reached." },
+  "proof.photos.alt": {
+    required: "Describe this photo in a few words.",
+    tooLong: "Use a shorter description.",
+  },
   "proof.reviewsAgreed": {
     required:
       "Tick the box to confirm that your customers agreed to be quoted.",
@@ -434,6 +455,22 @@ export const LOGO_FAILURES = {
     "That file is not a PNG, JPEG or WebP picture, so we did not keep it. Try another file.",
   limit: "You have tried several times. Ask the team to add your logo.",
   failed: "The logo could not be uploaded. Try again.",
+} as const;
+
+/** Why a photo was not uploaded, in words. */
+export const PHOTO_FAILURES = {
+  type: "Use a PNG, JPEG or WebP picture.",
+  empty: "That file is empty.",
+  "too-large": (limitBytes: number) =>
+    `That file is too large. The most is ${Math.floor(limitBytes / (1024 * 1024))} MB.`,
+  unreadable: "We could not read that picture. Try another file.",
+  "storage-full": "There is no room left to store files.",
+  "signed-out": "Sign in again to upload a photo.",
+  invalid: "The photo could not be uploaded. Try again.",
+  content:
+    "That file is not a PNG, JPEG or WebP picture, so we did not keep it. Try another file.",
+  limit: "You have tried several times. Ask the team to add your photos.",
+  failed: "The photo could not be uploaded. Try again.",
 } as const;
 
 export const COLOR_FEEDBACK = {
@@ -499,6 +536,7 @@ export const REVIEW_LABELS = {
   yearsTrading: "Years trading",
   reviews: "Customer reviews",
   review: "Review",
+  photo: "Photo",
   logo: "Logo",
   brandColor: "Brand colour",
   secondaryColor: "Secondary colour",
@@ -529,6 +567,11 @@ export function fieldLabel(key: string): string {
       : parts[3] === "name"
         ? r.name(n)
         : r.quote(n);
+  }
+  if (step === "proof" && second === "photos") {
+    return /^\d+$/.test(third ?? "")
+      ? FIELDS.proof.photos.alt(Number(third) + 1)
+      : FIELDS.proof.photos.legend;
   }
   switch (key) {
     case "business.name":
@@ -606,6 +649,8 @@ export const CLIENT_PROBLEM = {
   already_done: "Your answers for this company were already sent. Thank you.",
   logo_rejected:
     "We could not accept your logo, so nothing was sent. Go back and remove the logo. Then upload it again, or send your answers without it and ask the team to add it.",
+  photos_rejected:
+    "We could not accept your photos, so nothing was sent. Go back and remove the photo that failed. Then upload it again, or send your answers without it and ask the team to add it.",
   failed: "Your answers could not be sent. Nothing was lost: try again.",
 } as const;
 

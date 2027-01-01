@@ -14,6 +14,7 @@ import {
   type PrepareUpload,
   type VerifyUpload,
 } from "./logo-browser";
+import { photoHostFor } from "./photo-browser";
 import { Questionnaire } from "./Questionnaire";
 import { UI } from "./strings";
 
@@ -45,6 +46,10 @@ export function QuestionnaireScreen({
     () => logoHostFor(prepareUpload, verifyUpload),
     [prepareUpload, verifyUpload],
   );
+  const photoHost = useMemo(
+    () => photoHostFor(prepareUpload, verifyUpload),
+    [prepareUpload, verifyUpload],
+  );
   const router = useRouter();
   const [answers, setAnswers] = useState<QuestionnaireAnswers | null>(null);
   const [edited, setEdited] = useState<QuestionnaireAnswers | null>(null);
@@ -74,6 +79,7 @@ export function QuestionnaireScreen({
           {...(edited ? { initialDraft: answersToDraft(edited) } : {})}
           onComplete={setAnswers}
           logoHost={logoHost}
+          photoHost={photoHost}
         />
       )}
     </PageFrame>
