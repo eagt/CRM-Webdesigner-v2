@@ -91,6 +91,9 @@ export async function fillPages(page: Page) {
   }
 }
 
+/** The proof step is optional: nothing to fill, so the step passes empty (P3.25a). */
+export async function fillProof(_page: Page) {}
+
 export async function fillBrand(page: Page) {
   await page.getByLabel(/^Brand colour/).fill("#b45309");
   await page.getByLabel(/^Classic/).check();
@@ -104,5 +107,6 @@ export const STEP_FILLERS = [
   { id: "audience", heading: "Audience", fill: fillAudience },
   { id: "tone", heading: "Tone of Voice", fill: fillTone },
   { id: "pages", heading: "Pages", fill: fillPages },
+  { id: "proof", heading: "Proof and Photos", fill: fillProof },
   { id: "brand", heading: "Brand Style", fill: fillBrand },
 ] as const;

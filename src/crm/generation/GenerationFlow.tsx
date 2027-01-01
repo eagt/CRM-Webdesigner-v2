@@ -14,6 +14,7 @@ import {
   retryRequest,
   rewriteSection,
   updateFooter,
+  updateReviewsRequest,
   rewriteSite,
   type FlowState,
 } from "./state";
@@ -402,6 +403,21 @@ function Sections({
               onClick={() => onRewrite(updateFooter(site))}
             >
               {UI.footerButton}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {site.rewrite ? (
+        <div className="grid gap-2">
+          <h3 className="m-0 text-base font-semibold">{UI.reviewsTitle}</h3>
+          <p className="m-0 text-muted-foreground">{UI.reviewsHint}</p>
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onRewrite(updateReviewsRequest(site))}
+            >
+              {UI.reviewsButton}
             </Button>
           </div>
         </div>

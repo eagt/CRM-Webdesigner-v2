@@ -89,8 +89,14 @@ const LEFT_OUT_NAMES: Record<string, string> = {
   custom: "custom",
 };
 
-const isQuestionnaireSlot = (slot: ScrapeSlot): slot is Slot =>
-  (SLOTS as readonly string[]).includes(slot);
+/**
+ * A slot written by the questionnaire's rules. Testimonials are not: there the
+ * questionnaire's AI writes a heading and the person's reviews are the items
+ * (P3.25a), while the URL path copies items from the source.
+ */
+type SharedSlot = Exclude<Slot, "testimonials">;
+const isQuestionnaireSlot = (slot: ScrapeSlot): slot is SharedSlot =>
+  slot !== "testimonials" && (SLOTS as readonly string[]).includes(slot);
 
 /**
  * The section of a slot only the URL path writes (P8.6b), or `"empty"` when
@@ -100,7 +106,7 @@ const isQuestionnaireSlot = (slot: ScrapeSlot): slot is Slot =>
  */
 function scrapedOnlySection(
   slug: string,
-  slot: Exclude<ScrapeSlot, Slot>,
+  slot: Exclude<ScrapeSlot, SharedSlot>,
   content: ScrapedContent,
   plan: ScrapePlan,
 ): Record<string, unknown> | "empty" | undefined {

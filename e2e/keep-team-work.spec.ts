@@ -149,7 +149,7 @@ test("edit the answers, write again: the team's work is still there", async ({
   await blockOtherHosts(page);
   await page.goto(`${SERVER}/sites/${siteId}/answers`);
   await page.getByLabel("Business name").fill("Fennel & Flour, Reborn");
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     await page.getByRole("button", { name: /^(Next|Review Answers)$/ }).click();
   }
   await page.getByRole("button", { name: "Save answers" }).click();

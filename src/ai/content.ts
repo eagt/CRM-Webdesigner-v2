@@ -6,6 +6,7 @@ import {
   mainButtonLink,
   type PageOption,
   type QuestionnaireAnswers,
+  type Review,
   type SiteTemplate,
 } from "@/spec";
 
@@ -25,6 +26,7 @@ export const SLOTS = [
   "hero",
   "about",
   "services",
+  "testimonials",
   "faq",
   "cta",
   "contact",
@@ -75,6 +77,12 @@ export interface ContentPlan<S extends string = Slot> {
    * to the AI.
    */
   buttonLink?: string | null;
+  /**
+   * The customer reviews of the answers (P3.25a), put in the testimonials
+   * section by code, word for word. The AI writes only that section's heading
+   * and never sees a review. Absent or empty: no section.
+   */
+  reviews?: readonly Review[];
   /** Things worth telling the person (a page that stays empty, for example). */
   warnings: string[];
   /** Whether the answer also holds `seo.description`. False when one section is rewritten (P3.6). */
@@ -142,6 +150,15 @@ export function socialLinks(
   ];
 }
 
+/** The reviews of the answers as testimonial items, word for word (P3.25a). */
+export function reviewItems(reviews: readonly Review[]) {
+  return reviews.map(({ quote, name, role }) => ({
+    quote,
+    author: name,
+    ...(role ? { role } : {}),
+  }));
+}
+
 const pageIdOf = (page: string) => `page_${page}`;
 
 /**
@@ -186,6 +203,10 @@ export function planContent(
     }
   }
 
+  const reviews = answers.proof?.reviews ?? [];
+  // On home, in the template's place for it; never on the other pages.
+  if (reviews.length > 0) home.slots.push("testimonials");
+
   const contactPage = pages.find((page) => page.slots.includes("contact"));
   home.slots.push("faq");
   if (contactPage && contactPage !== home) home.slots.push("cta");
@@ -210,6 +231,7 @@ export function planContent(
     slots,
     heroButton,
     buttonLink,
+    ...(reviews.length > 0 ? { reviews } : {}),
     warnings,
     writeSeo: true,
   };
@@ -373,6 +395,8 @@ export function generatedContentSchema(
       heading: text(TEXT_LIMITS.heading),
       intro: text(TEXT_LIMITS.intro),
     }),
+    // The heading only: the reviews are the person's, put in by code (P3.25a).
+    testimonials: z.strictObject({ heading: text(TEXT_LIMITS.heading) }),
     ...faqAndCtaShapes,
   } as const;
 
@@ -403,6 +427,7 @@ export type GeneratedContent = {
     items: { title: string; description: string }[];
   };
   contact?: { heading: string; intro: string };
+  testimonials?: { heading: string };
   faq?: { heading: string; items: { question: string; answer: string }[] };
   cta?: { heading: string; body: string; buttonLabel: string };
 };

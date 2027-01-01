@@ -66,10 +66,19 @@ describe("the plan offers the FAQ and the CTA", () => {
     expect(SLOTS).toContain("faq");
     expect(SLOTS).toContain("cta");
     const home = DEFAULT_TEMPLATE.sectionOrder.home;
-    // With the URL path's types between them (P8.6b).
+    // With the URL path's types between them (P8.6b). The reviews' heading
+    // (P3.25a) is a slot too, planned only when reviews were given.
     expect(
       home.filter((type) => (SLOTS as readonly string[]).includes(type)),
-    ).toEqual(["hero", "services", "about", "faq", "cta", "contact"]);
+    ).toEqual([
+      "hero",
+      "services",
+      "about",
+      "testimonials",
+      "faq",
+      "cta",
+      "contact",
+    ]);
     expect(DEFAULT_TEMPLATE.variants.faq).toBe("accordion");
     expect(DEFAULT_TEMPLATE.variants.cta).toBe("banner");
   });

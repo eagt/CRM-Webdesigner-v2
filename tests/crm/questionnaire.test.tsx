@@ -57,15 +57,15 @@ const type = (label: RegExp | string, value: string) =>
 const heading = () => screen.getByRole("heading", { level: 2 });
 
 describe("Questionnaire: navigation and progress", () => {
-  it("starts on the business step, step 1 of 7, with no Back button", () => {
+  it("starts on the business step, step 1 of 8, with no Back button", () => {
     setup();
     expect(heading().textContent).toBe("Your Business");
-    expect(screen.getByText("Step 1 of 7")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 8")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
     const items = screen
       .getAllByRole("listitem")
       .filter((li) => li.dataset.slot === "progress-item");
-    expect(items).toHaveLength(7);
+    expect(items).toHaveLength(8);
     expect(items[0]?.getAttribute("aria-current")).toBe("step");
     expect(items.filter((li) => li.hasAttribute("aria-current"))).toHaveLength(
       1,
@@ -86,10 +86,11 @@ describe("Questionnaire: navigation and progress", () => {
       "Audience",
       "Tone of Voice",
       "Pages",
+      "Proof and Photos",
       "Brand Style",
     ]);
     expect(heading().textContent).toBe("Review");
-    expect(screen.getByText("Step 7 of 7")).toBeTruthy();
+    expect(screen.getByText("Step 8 of 8")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Finish Questionnaire" }),
     ).toBeTruthy();
@@ -102,7 +103,7 @@ describe("Questionnaire: navigation and progress", () => {
     const current = document.querySelector('[aria-current="step"]');
     expect(current?.textContent).toContain("Audience");
     // Saved answers: every step but the current one is done.
-    expect(screen.getAllByText("(done)", { exact: false })).toHaveLength(6);
+    expect(screen.getAllByText("(done)", { exact: false })).toHaveLength(7);
   });
 
   it("Back never blocks, even with an empty step, and keeps what was typed", () => {
@@ -299,6 +300,7 @@ describe("Questionnaire: empty radio groups", () => {
     next();
     next();
     next();
+    next();
     expect(screen.getByRole("alert").textContent).toContain(
       "Choose a font mood.",
     );
@@ -468,6 +470,7 @@ describe("Questionnaire: pages", () => {
     fireEvent.click(screen.getByLabelText(/^About/));
     next();
     next();
+    next();
     expect(screen.getByText("Home, About, Services, Contact")).toBeTruthy();
   });
 });
@@ -475,7 +478,7 @@ describe("Questionnaire: pages", () => {
 describe("Questionnaire: brand style", () => {
   const goToBrand = (filled = true) => {
     const view = setup(filled);
-    for (let i = 0; i < 5; i += 1) next();
+    for (let i = 0; i < 6; i += 1) next();
     return view;
   };
 
@@ -593,7 +596,7 @@ describe("Questionnaire: brand style", () => {
 
   it("sends the four colours with the answers", () => {
     const { onComplete } = setup(true);
-    for (let i = 0; i < 5; i += 1) next();
+    for (let i = 0; i < 6; i += 1) next();
     type(/^Brand colour/, "#b45309");
     type(/^Secondary colour/, "#4b5563");
     type(/^Background colour/, "#fffbe6");
@@ -647,7 +650,7 @@ describe("Questionnaire: brand style", () => {
 describe("Questionnaire: review and finish", () => {
   const toReview = () => {
     const view = setup(true);
-    for (let i = 0; i < 6; i += 1) next();
+    for (let i = 0; i < 7; i += 1) next();
     return view;
   };
 
@@ -683,7 +686,7 @@ describe("Questionnaire: review and finish", () => {
     expect(heading().textContent).toBe("Audience");
     expect(document.activeElement).toBe(heading());
     type(/^Who are your customers/, "Everyone nearby");
-    for (let i = 0; i < 4; i += 1) next();
+    for (let i = 0; i < 5; i += 1) next();
     expect(screen.getByText("Everyone nearby")).toBeTruthy();
   });
 });
@@ -723,6 +726,7 @@ describe("QuestionnaireScreen", () => {
     fireEvent.click(screen.getByLabelText(/Get in touch/));
     next();
     fireEvent.click(screen.getByLabelText(/Professional/));
+    next();
     next();
     next();
     fireEvent.click(screen.getByLabelText(/^Modern/));
@@ -790,7 +794,7 @@ describe("Questionnaire: several voices", () => {
     expect(within(group).queryAllByRole("radio")).toHaveLength(0);
     fireEvent.click(screen.getByLabelText(/Playful/));
     fireEvent.click(screen.getByLabelText(/Friendly/));
-    for (let i = 0; i < 3; i += 1) next();
+    for (let i = 0; i < 4; i += 1) next();
     expect(screen.getByText("Playful, Friendly")).toBeTruthy();
   });
 });
@@ -814,7 +818,7 @@ describe("Questionnaire: accessibility (axe)", () => {
 
   it("has no violations on the brand step with a colour and font warning", async () => {
     const { container } = setup(true);
-    for (let i = 0; i < 5; i += 1) next();
+    for (let i = 0; i < 6; i += 1) next();
     type(/^Brand colour/, "#ffeb3b");
     type(/^A font you would like/, "Papyrus");
     await expectNoA11yViolations(container);
@@ -899,7 +903,7 @@ describe("Questionnaire: going forward again through the progress list", () => {
 
   it("opens with every step a button when it starts from saved answers (Edit answers)", () => {
     setup(true);
-    expect(progress().getAllByRole("button")).toHaveLength(6);
+    expect(progress().getAllByRole("button")).toHaveLength(7);
     for (const name of [/Services/, /Review/, /Brand Style/]) {
       expect(progress().getByRole("button", { name })).toBeTruthy();
     }
@@ -940,7 +944,7 @@ describe("Questionnaire: going forward again through the progress list", () => {
     type(/business name/i, "Edited bakery");
     await go(/Pages/);
     expect(heading().textContent).toBe("Pages");
-    expect(screen.getByText("Step 5 of 7")).toBeTruthy();
+    expect(screen.getByText("Step 5 of 8")).toBeTruthy();
     expect(document.activeElement).toBe(heading());
     await go(/Your Business/);
     expect(
@@ -999,7 +1003,7 @@ describe("Questionnaire: the four colours in review and accessibility", () => {
     const draft = withColours();
     draft.brand.textColor = "";
     render(<Questionnaire onComplete={vi.fn()} initialDraft={draft} />);
-    for (let i = 0; i < 6; i += 1) next();
+    for (let i = 0; i < 7; i += 1) next();
     const row = (label: string) =>
       screen.getByText(label).closest("div")?.textContent ?? "";
     expect(row("Brand colour")).toContain("#b45309");
@@ -1012,7 +1016,7 @@ describe("Questionnaire: the four colours in review and accessibility", () => {
     const { container } = render(
       <Questionnaire onComplete={vi.fn()} initialDraft={withColours()} />,
     );
-    for (let i = 0; i < 5; i += 1) next();
+    for (let i = 0; i < 6; i += 1) next();
     expect(screen.getAllByRole("status").length).toBeGreaterThanOrEqual(4);
     await expectNoA11yViolations(container);
   });
@@ -1022,7 +1026,7 @@ describe("Questionnaire: the theme question", () => {
   const goToBrand = (draft = full()) => {
     const onComplete = vi.fn();
     render(<Questionnaire onComplete={onComplete} initialDraft={draft} />);
-    for (let i = 0; i < 5; i += 1) next();
+    for (let i = 0; i < 6; i += 1) next();
     return onComplete;
   };
   const group = () =>
@@ -1120,7 +1124,7 @@ describe("Questionnaire: the theme question", () => {
     const draft = full();
     draft.brand.theme = "both";
     render(<Questionnaire onComplete={vi.fn()} initialDraft={draft} />);
-    for (let i = 0; i < 6; i += 1) next();
+    for (let i = 0; i < 7; i += 1) next();
     expect(screen.getByText("Theme").closest("div")?.textContent).toContain(
       "Light and Dark",
     );
@@ -1131,7 +1135,7 @@ describe("Questionnaire: the theme question", () => {
     const { container } = render(
       <Questionnaire onComplete={onComplete} initialDraft={full()} />,
     );
-    for (let i = 0; i < 5; i += 1) next();
+    for (let i = 0; i < 6; i += 1) next();
     await expectNoA11yViolations(container);
   });
 });
@@ -1166,7 +1170,7 @@ describe("Questionnaire: the logo upload", () => {
         {...(logoHost ? { logoHost } : {})}
       />,
     );
-    for (let i = 0; i < 5; i += 1) next();
+    for (let i = 0; i < 6; i += 1) next();
     return { onComplete, ...view };
   };
   const choose = async (file: File) => {
@@ -1320,6 +1324,7 @@ describe("Questionnaire: no logo web address (P3.22)", () => {
     fireEvent.click(screen.getByLabelText(/^Warm/));
     next();
     next();
+    next();
     expect(heading().textContent).toBe("Brand Style");
   }
 
@@ -1342,7 +1347,7 @@ describe("Questionnaire: no logo web address (P3.22)", () => {
   it("drops an old link from saved answers, and never shows it", async () => {
     expect(bakery.brand.logoUrl).toMatch(/^https:/);
     const { onComplete, container } = setup(true);
-    for (let i = 0; i < 5; i += 1) next();
+    for (let i = 0; i < 6; i += 1) next();
     expectNoLogoLink();
     await expectNoA11yViolations(container);
     next();
@@ -1450,6 +1455,7 @@ describe("Questionnaire: the shadcn components", () => {
       "done",
       "done",
       "done",
+      "done",
     ]);
     const jump = within(items[1]!).getByRole("button");
     expect(slotOf(jump)).toBe("button");
@@ -1467,7 +1473,7 @@ describe("Questionnaire: the shadcn components", () => {
     const boxes = within(group).getAllByRole("checkbox");
     expect(boxes).toHaveLength(5);
     expect(boxes.every((box) => slotOf(box) === "checkbox")).toBe(true);
-    for (let i = 0; i < 3; i += 1) next();
+    for (let i = 0; i < 4; i += 1) next();
     const look = screen.getByRole("group", { name: /Which look/ });
     const radios = within(look).getAllByRole("radio");
     expect(radios.length).toBeGreaterThan(1);
@@ -1478,7 +1484,7 @@ describe("Questionnaire: the shadcn components", () => {
 
   it("changes the look and the theme with the Radio Group, keeping one chosen", () => {
     setup(true);
-    for (let i = 0; i < 5; i += 1) next();
+    for (let i = 0; i < 6; i += 1) next();
     const dark = screen.getByRole("radio", { name: /^Dark/ });
     fireEvent.click(dark);
     expect(isChecked(screen.getByRole("radio", { name: /^Dark/ }))).toBe(true);

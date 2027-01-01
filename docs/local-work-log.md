@@ -228,6 +228,8 @@ What the owner must know:
 
 **P3.27 focused updates from Edit Answers (2026-12-31):** built on `p3.26-business-details`, uncommitted, with P3.26's own uncommitted change (address before the town, its tests and screenshot baselines) left as it was. A changed answer now reaches the contact section, the two main buttons and the footer links through Write Again and a new "Update Footer Links" action, and what the team set by hand is kept. One optional key, `source.written`, so `pnpm run deploy -- --check` runs at close-out. Decisions are under the task in `docs/tasks.md`.
 
+**P3.25a Proof and Photos, text and reviews (2027-01-01):** branch `p3.25a-proof-text` from `main` (b26c904e), uncommitted, waiting for the owner. New optional `proof` step and answers key, reviews put in by code (the AI never sees them), new no-AI "Update Customer Reviews". Touches `src/spec`, so `pnpm run deploy -- --check` runs at close-out. No migration. Photos and uploads are P3.25b and are not here. Decisions are under the task in `docs/tasks.md`. The scoped integration files were run one at a time; each run reset the local database, so `pnpm db:dev-setup` was run after.
+
 ## Waiting for the owner
 
 

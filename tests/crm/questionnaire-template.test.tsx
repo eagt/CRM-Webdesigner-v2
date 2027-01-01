@@ -18,7 +18,7 @@ const next = () =>
 function onBrandStep() {
   const onComplete = vi.fn();
   render(<Questionnaire onComplete={onComplete} initialDraft={full()} />);
-  for (let i = 0; i < 5; i += 1) next();
+  for (let i = 0; i < 6; i += 1) next();
   return onComplete;
 }
 
@@ -75,7 +75,7 @@ describe("the template picker on the brand step", () => {
     const { container } = render(
       <Questionnaire onComplete={vi.fn()} initialDraft={full()} />,
     );
-    for (let i = 0; i < 5; i += 1) next();
+    for (let i = 0; i < 6; i += 1) next();
     await expectNoA11yViolations(container);
   });
 });

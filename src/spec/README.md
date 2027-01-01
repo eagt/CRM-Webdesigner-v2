@@ -252,3 +252,5 @@ The result is checked with `designMdResultSchema`: `tokens`, a `designMd` object
 ## Uploaded fonts (P10.5)
 
 A font slot may retain an optional `file` for an upload: the storage path, public URL and recorded licence note. Older `upload` slots without a file remain valid. File paths and URLs are constrained to the WOFF2 media-object shape, and Google slots cannot carry a file. `uploaded-font.ts` checks the bounded WOFF2 container header; it is not a complete font decoder.
+
+P3.25a adds the optional `proof` answers key: `difference` and `qualifications` (500 characters), `yearsTrading` (a whole number, 1 to 200), up to 6 `reviews` (`quote`, `name`, optional `role`) and `reviewsAgreed`, which must be `true` whenever reviews exist. Also the optional `source.written.reviews`: the reviews code last put in the testimonials section. The renderer and the export never read it. Additive: no version bump.

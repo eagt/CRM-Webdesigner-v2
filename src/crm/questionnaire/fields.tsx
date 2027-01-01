@@ -173,7 +173,7 @@ interface TextFieldProps {
   onChange: (value: string) => void;
   type?: "text" | "email" | "tel" | "url";
   autoComplete?: string;
-  inputMode?: "text" | "email" | "tel" | "url";
+  inputMode?: "text" | "email" | "tel" | "url" | "numeric";
 }
 
 export function TextField({
@@ -500,5 +500,49 @@ export function CheckboxGroup({
         })}
       </div>
     </ChoiceGroup>
+  );
+}
+
+interface ConfirmBoxProps {
+  fieldKey: string;
+  label: string;
+  hint?: string | undefined;
+  error?: string | undefined;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+/** One box the person ticks to confirm something (P3.25a: the customers agreed to be quoted). */
+export function ConfirmBox({
+  fieldKey,
+  label,
+  hint,
+  error,
+  checked,
+  onChange,
+}: ConfirmBoxProps) {
+  const id = controlId(fieldKey);
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+  return (
+    <div className="flex flex-col gap-2">
+      <Field orientation="horizontal" data-invalid={error ? "true" : undefined}>
+        <Checkbox
+          id={id}
+          checked={checked}
+          aria-describedby={describedBy}
+          aria-invalid={error ? true : undefined}
+          onCheckedChange={(value) => onChange(value === true)}
+        />
+        <FieldContent>
+          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          {hint ? (
+            <FieldDescription id={hintId}>{hint}</FieldDescription>
+          ) : null}
+        </FieldContent>
+      </Field>
+      {error ? <FieldMessage id={errorId!}>{error}</FieldMessage> : null}
+    </div>
   );
 }

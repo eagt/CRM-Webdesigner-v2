@@ -154,6 +154,21 @@ const writtenSchema = z.strictObject({
     .max(3)
     .optional(),
   buttonLinks: z.array(buttonLinkSchema).max(8).optional(),
+  /**
+   * The customer reviews code put in the reviews section (P3.25a), word for
+   * word, so a review the answers made can be told from one the team changed.
+   * Absent: none were put in.
+   */
+  reviews: z
+    .array(
+      z.strictObject({
+        quote: z.string().min(1).max(1000),
+        name: z.string().min(1).max(200),
+        role: z.string().min(1).max(200).optional(),
+      }),
+    )
+    .max(20)
+    .optional(),
 });
 export type WrittenRecord = z.infer<typeof writtenSchema>;
 

@@ -118,7 +118,7 @@ test.describe("questionnaire flow", () => {
     await walkSteps2(page);
     await page.getByRole("button", { name: "Edit Services" }).click();
     await page.getByLabel(/^Service 2 name/).fill("Wedding cakes");
-    for (let i = 0; i < 5; i += 1) await next(page);
+    for (let i = 0; i < 6; i += 1) await next(page);
     await expect(page.getByText("Wedding cakes")).toBeVisible();
   });
 
@@ -236,7 +236,7 @@ test.describe("validation", () => {
 test.describe("brand style feedback", () => {
   test("warns about a pale colour and an unlisted font", async ({ page }) => {
     await openQuestionnaire(page);
-    await walkSteps(page, 5);
+    await walkSteps(page, 6);
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(
       "Brand Style",
     );
@@ -305,7 +305,7 @@ test.describe("accessibility in the browser", () => {
     ).toBeVisible();
     await checkPage(page, "business with errors");
     await page.goto(QUESTIONNAIRE_PATH);
-    await walkSteps(page, 5);
+    await walkSteps(page, 6);
     await page.getByLabel(/^Brand colour/).fill("#ffeb3b");
     await page.getByLabel(/^Modern/).check();
     await page.getByLabel(/^A font you would like/).fill("Papyrus");

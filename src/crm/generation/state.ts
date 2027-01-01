@@ -163,3 +163,10 @@ export const updateFooter = (site: SiteView): GenerationRequest => ({
   siteId: site.siteId,
   baseVersion: site.version,
 });
+
+/** The request that puts the answers' customer reviews in the reviews section (no AI). */
+export const updateReviewsRequest = (site: SiteView): GenerationRequest => ({
+  kind: "reviews",
+  siteId: site.siteId,
+  baseVersion: site.version,
+});

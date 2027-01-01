@@ -36,7 +36,7 @@ test("a site with no answers says so", async ({ page }) => {
 
 test("saving is unavailable on the fixed example", async ({ page }) => {
   await open(page, "with-answers");
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     await page.getByRole("button", { name: /^(Next|Review Answers)$/ }).click();
   }
   await page.getByRole("button", { name: "Save answers" }).click();
