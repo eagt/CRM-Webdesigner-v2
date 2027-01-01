@@ -6,6 +6,7 @@ import {
   verifyClientLogo,
   type ClientPrepareOutcome,
 } from "./client-logo";
+import { prepareClientPhoto, verifyClientPhoto } from "./client-photo";
 import { prepareUploads, type PrepareOutcome } from "./uploads";
 import { verifyUploads, type VerifyOutcome } from "./verify";
 
@@ -69,4 +70,31 @@ export async function verifyClientLogoAction(
   const actor = await resolveGenerationActor();
   if (!actor) return { ok: false, reason: "signed-out" };
   return verifyClientLogo(actor, { companyId }, request);
+}
+
+/**
+ * A client's photos (P3.25b): the same two steps as the logo, one photo at a
+ * time, PNG, JPEG or WebP up to 5 MB, under the company's `client-photo`
+ * folder. `companyId` is a claim; `prepareClientPhoto` checks the person
+ * against it.
+ */
+export async function prepareClientPhotoAction(
+  companyId: string,
+  request: unknown,
+): Promise<ClientPrepareOutcome | { ok: false; reason: "signed-out" }> {
+  const actor = await resolveGenerationActor();
+  if (!actor) return { ok: false, reason: "signed-out" };
+  const env: Record<string, string | undefined> = process.env;
+  const apiUrl = env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!apiUrl) return { ok: false, reason: "failed" };
+  return prepareClientPhoto(actor, { companyId }, request, apiUrl);
+}
+
+export async function verifyClientPhotoAction(
+  companyId: string,
+  request: unknown,
+): Promise<VerifyOutcome | { ok: false; reason: "signed-out" }> {
+  const actor = await resolveGenerationActor();
+  if (!actor) return { ok: false, reason: "signed-out" };
+  return verifyClientPhoto(actor, { companyId }, request);
 }

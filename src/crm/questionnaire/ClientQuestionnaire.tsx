@@ -13,6 +13,7 @@ import {
   type PrepareUpload,
   type VerifyUpload,
 } from "./logo-browser";
+import { photoHostFor } from "./photo-browser";
 import { Questionnaire } from "./Questionnaire";
 import { CLIENT_PROBLEM, clientStrings as t } from "./strings";
 
@@ -35,6 +36,8 @@ export function ClientQuestionnaire({
   send,
   prepareUpload,
   verifyUpload,
+  preparePhoto,
+  verifyPhoto,
 }: {
   companyId: string;
   send: Send;
@@ -42,10 +45,21 @@ export function ClientQuestionnaire({
   prepareUpload?: PrepareUpload;
   /** The server step that reads the stored logo back (X.32). */
   verifyUpload?: VerifyUpload;
+  /**
+   * The same two steps for a client's photos (P3.25b). Absent: the logo's
+   * steps are used (the team's own upload).
+   */
+  preparePhoto?: PrepareUpload;
+  verifyPhoto?: VerifyUpload;
 }) {
   const logoHost = useMemo(
     () => logoHostFor(prepareUpload, verifyUpload),
     [prepareUpload, verifyUpload],
+  );
+  const photoHost = useMemo(
+    () =>
+      photoHostFor(preparePhoto ?? prepareUpload, verifyPhoto ?? verifyUpload),
+    [preparePhoto, verifyPhoto, prepareUpload, verifyUpload],
   );
   const [answers, setAnswers] = useState<QuestionnaireAnswers | null>(null);
   // The answers being changed after "Go back": the form starts from them.
@@ -163,6 +177,7 @@ export function ClientQuestionnaire({
       {...(edited ? { initialDraft: answersToDraft(edited) } : {})}
       onComplete={setAnswers}
       logoHost={logoHost}
+      photoHost={photoHost}
     />
   );
 }

@@ -74,6 +74,39 @@ export function templateForAnswers(
   return (id === undefined ? undefined : findTemplate(id)) ?? DEFAULT_TEMPLATE;
 }
 
+/** The id of the gallery that holds the photos of "Proof and Photos" (P3.25b). */
+export const PROOF_GALLERY_ID = "gallery_proof";
+
+/**
+ * The photos of the answers as media (each with the description the person
+ * wrote, word for word) and the one gallery that lists them in order, or
+ * nothing when there are none. The gallery section that shows it is put on the
+ * home page by `applyContent`.
+ */
+function photoMedia(answers: QuestionnaireAnswers) {
+  const photos = answers.proof?.photos ?? [];
+  const media = photos.map(({ url, width, height, alt }, index) => ({
+    id: `photo_${index + 1}`,
+    kind: "image" as const,
+    url,
+    alt,
+    width,
+    height,
+  }));
+  return {
+    media,
+    galleries:
+      media.length > 0
+        ? [
+            {
+              id: PROOF_GALLERY_ID,
+              items: media.map(({ id }) => ({ mediaId: id })),
+            },
+          ]
+        : [],
+  };
+}
+
 export function starterSpec(
   answers: QuestionnaireAnswers,
   { siteId, now, updatedBy, template: given }: StarterSpecInput,
@@ -111,6 +144,7 @@ export function starterSpec(
           : []),
       ]
     : [];
+  const photos = photoMedia(checked);
   return siteSpecSchema.parse({
     schemaVersion: CURRENT_SCHEMA_VERSION,
     meta: {
@@ -142,8 +176,8 @@ export function starterSpec(
       title: PAGE_TITLES[page],
       sections: [],
     })),
-    mediaLibrary: logoMedia,
-    galleries: [],
+    mediaLibrary: [...logoMedia, ...photos.media],
+    galleries: photos.galleries,
     blog: { posts: [], settings: { postsPerPage: 10, categories: [] } },
     navigation: {
       header: pages.map((page) => ({

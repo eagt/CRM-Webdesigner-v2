@@ -76,6 +76,9 @@ export const QUESTIONNAIRE_LIMITS = {
   reviewName: 80,
   reviewRole: 80,
   yearsTrading: 200,
+  /** Photos (P3.25b): at most six, each with a short description (alt text). */
+  photos: 6,
+  photoAlt: 150,
 } as const;
 
 /** What a visitor should do first. Drives the main button of the site. */
@@ -354,6 +357,13 @@ export const reviewSchema = z.strictObject({
 });
 export type Review = z.infer<typeof reviewSchema>;
 
+/** A photo the person uploaded (P3.25b): where it is stored, how big, and what it shows. */
+export const proofPhotoSchema = storedPictureSchema.extend({
+  /** Required: a short description for people who cannot see the photo. */
+  alt: text(QUESTIONNAIRE_LIMITS.photoAlt),
+});
+export type ProofPhoto = z.infer<typeof proofPhotoSchema>;
+
 /**
  * "Proof and Photos" (P3.25a), all optional. The difference, qualifications and
  * years are facts the AI may use. The reviews are never sent to the AI: code
@@ -378,6 +388,12 @@ export const proofStepSchema = z
       .optional(),
     /** The person confirms every customer agreed to be quoted. Only ever `true`. */
     reviewsAgreed: z.literal(true).optional(),
+    /** Photos of the business (P3.25b), shown in a gallery on the home page. */
+    photos: z
+      .array(proofPhotoSchema)
+      .min(1)
+      .max(QUESTIONNAIRE_LIMITS.photos)
+      .optional(),
   })
   .superRefine((value, ctx) => {
     if (value.reviews && value.reviewsAgreed !== true) {

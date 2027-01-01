@@ -1373,11 +1373,15 @@ describe("Questionnaire: no logo web address (P3.22)", () => {
     const asksForLink =
       /\bpast(e|ing)\b|\blogo\b.*(\blink\b|web address)|(\blink\b|web address).*\blogo\b/i;
     expect(words.filter((text) => asksForLink.test(text))).toEqual([]);
-    const { FIELDS, LOGO_FAILURES, CLIENT_PROBLEM } = questionnaireStrings;
+    const { FIELDS, LOGO_FAILURES, PHOTO_FAILURES, CLIENT_PROBLEM } =
+      questionnaireStrings;
     for (const text of [
       FIELDS.brand.logoUpload.unavailable,
       LOGO_FAILURES.limit,
       CLIENT_PROBLEM.logo_rejected,
+      FIELDS.proof.photos.unavailable,
+      PHOTO_FAILURES.limit,
+      CLIENT_PROBLEM.photos_rejected,
     ]) {
       expect(text).toMatch(/ask the team/i);
     }

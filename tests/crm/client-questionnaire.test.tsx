@@ -71,6 +71,7 @@ describe("the client's questionnaire", () => {
     "not_allowed",
     "not_found",
     "logo_rejected",
+    "photos_rejected",
     "failed",
   ] as const)(
     "says `%s` in words, keeps the answers and offers to send again",

@@ -642,3 +642,77 @@ describe("proof step (P3.25a)", () => {
     expect(siteSpecSchema.safeParse(spec).success).toBe(false);
   });
 });
+
+describe("proof photos (P3.25b)", () => {
+  const L = QUESTIONNAIRE_LIMITS;
+  const photo = {
+    url: "https://example.supabase.co/storage/v1/object/public/media/org/o/company/c/client-photo/1/photo.png",
+    width: 800,
+    height: 600,
+    alt: "The shop front at dawn",
+  };
+
+  it("accepts photos, each with its own alt text", () => {
+    const parsed = proofStepSchema.parse({ photos: [photo, photo] });
+    expect(parsed.photos).toHaveLength(2);
+    expect(parsed.photos?.[0]?.alt).toBe("The shop front at dawn");
+  });
+
+  it("needs alt text on every photo", () => {
+    for (const alt of [undefined, "", "   "]) {
+      const { alt: _alt, ...rest } = photo;
+      void _alt;
+      const result = proofStepSchema.safeParse({
+        photos: [alt === undefined ? rest : { ...photo, alt }],
+      });
+      expect(result.success, String(alt)).toBe(false);
+      expect(result.error?.issues[0]?.path.slice(0, 3)).toEqual([
+        "photos",
+        0,
+        "alt",
+      ]);
+    }
+  });
+
+  it("limits the alt text, the number of photos and the picture's size", () => {
+    const one = (patch: object) =>
+      proofStepSchema.safeParse({ photos: [{ ...photo, ...patch }] }).success;
+    expect(one({ alt: "a".repeat(L.photoAlt) })).toBe(true);
+    expect(one({ alt: "a".repeat(L.photoAlt + 1) })).toBe(false);
+    expect(one({ width: 0 })).toBe(false);
+    expect(one({ height: 10001 })).toBe(false);
+    expect(one({ url: "javascript:alert(1)" })).toBe(false);
+    const many = (n: number) => ({ photos: Array(n).fill(photo) });
+    expect(L.photos).toBe(6);
+    expect(proofStepSchema.safeParse(many(L.photos)).success).toBe(true);
+    expect(proofStepSchema.safeParse(many(L.photos + 1)).success).toBe(false);
+    expect(proofStepSchema.safeParse(many(0)).success).toBe(false);
+  });
+
+  it("refuses a photo key it does not know", () => {
+    expect(
+      proofStepSchema.safeParse({ photos: [{ ...photo, nope: 1 }] }).success,
+    ).toBe(false);
+  });
+
+  it("leaves answers saved without photos, and the reviews, unchanged", () => {
+    const withProof = {
+      ...clone(bakery),
+      proof: { difference: "Our own flour." },
+    };
+    expect(questionnaireAnswersSchema.parse(withProof).proof).toEqual({
+      difference: "Our own flour.",
+    });
+    const both = {
+      ...clone(bakery),
+      proof: {
+        reviews: [{ quote: "Lovely.", name: "Sam" }],
+        reviewsAgreed: true,
+        photos: [photo],
+      },
+    };
+    const parsed = questionnaireAnswersSchema.parse(both);
+    expect(parsed.proof?.reviews).toHaveLength(1);
+    expect(parsed.proof?.photos).toHaveLength(1);
+  });
+});

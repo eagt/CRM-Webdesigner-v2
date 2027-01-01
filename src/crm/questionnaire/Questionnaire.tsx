@@ -24,6 +24,7 @@ import {
 } from "./draft";
 import { controlId } from "./fields";
 import type { LogoHost } from "./logo";
+import type { PhotoHost } from "./photo";
 import {
   AudienceStep,
   BrandStep,
@@ -51,6 +52,11 @@ export interface QuestionnaireProps {
    * uploading is not available and to ask the team.
    */
   logoHost?: LogoHost | null;
+  /**
+   * How a photo is uploaded on the Proof and Photos step (P3.25b). Without it
+   * the step says uploading is not available and to ask the team.
+   */
+  photoHost?: PhotoHost | null;
 }
 
 /**
@@ -67,6 +73,7 @@ export function Questionnaire({
   initialDraft,
   submitLabel,
   logoHost = null,
+  photoHost = null,
 }: QuestionnaireProps) {
   const [draft, setDraft] = useState<QuestionnaireDraft>(
     () => initialDraft ?? emptyDraft(),
@@ -218,6 +225,7 @@ export function Questionnaire({
             value={draft.proof}
             onChange={(proof) => setDraft({ ...draft, proof })}
             errors={errors}
+            photoHost={photoHost}
           />
         );
       case "brand":

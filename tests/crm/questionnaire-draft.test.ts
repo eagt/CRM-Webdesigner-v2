@@ -14,6 +14,7 @@ import {
 } from "@/crm/questionnaire/feedback";
 import {
   DEFAULT_ERRORS,
+  errorMessage,
   fieldLabel,
   FIELD_ERRORS,
 } from "@/crm/questionnaire/strings";
@@ -231,6 +232,8 @@ describe("validating one step", () => {
       "proof.reviews.quote",
       "proof.reviews.name",
       "proof.reviews.role",
+      // Photos are a list too (P3.25b).
+      "proof.photos.alt",
     ]);
     for (const step of QUESTIONNAIRE_STEPS) {
       for (const key of Object.keys(questionnaireStepSchemas[step].shape)) {
@@ -655,6 +658,7 @@ describe("the proof step in the draft (P3.25a)", () => {
       yearsTrading: "",
       reviews: [],
       reviewsAgreed: false,
+      photos: [],
     });
     expect(input(blank())).toEqual({});
     const result = draftToAnswers(blank());
@@ -780,5 +784,58 @@ describe("the proof step in the draft (P3.25a)", () => {
     validateStep("proof", draft);
     draftToAnswers(draft);
     expect(draft).toEqual(before);
+  });
+});
+
+describe("the photos in the draft (P3.25b)", () => {
+  const photo = {
+    url: "https://media.example/p/1.png",
+    width: 800,
+    height: 600,
+    alt: "The shop front",
+  };
+  const withPhotos = (photos: { alt: string }[]) => {
+    const draft = emptyDraft();
+    draft.proof.photos = photos.map((p, i) => ({
+      key: i + 1,
+      ...photo,
+      ...p,
+    }));
+    return draft;
+  };
+
+  it("round-trips answers with photos, and gives each a stable key", () => {
+    const fixture = questionnaireAnswersSchema.parse({
+      ...proofFixture,
+      proof: { ...proofFixture.proof, photos: [photo, { ...photo, alt: "B" }] },
+    });
+    const draft = answersToDraft(fixture);
+    expect(draft.proof.photos.map((p) => p.key)).toEqual([1, 2]);
+    expect(draftToAnswers(draft)).toEqual({ ok: true, answers: fixture });
+  });
+
+  it("gives no photos key when there are none", () => {
+    expect(stepInput("proof", emptyDraft())).not.toHaveProperty("photos");
+  });
+
+  it("trims the description, and a photo with none blocks the step at that photo", () => {
+    expect(
+      (
+        stepInput("proof", withPhotos([{ alt: "  Front  " }])) as {
+          photos: { alt: string }[];
+        }
+      ).photos[0]?.alt,
+    ).toBe("Front");
+    const result = validateStep(
+      "proof",
+      withPhotos([{ alt: "A" }, { alt: "  " }]),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(Object.keys(result.errors)).toEqual(["proof.photos.1.alt"]);
+    expect(result.errors["proof.photos.1.alt"]).toBe(
+      errorMessage("proof.photos.alt", "required"),
+    );
+    expect(fieldLabel("proof.photos.1.alt")).toBe("Photo 2 description");
   });
 });
