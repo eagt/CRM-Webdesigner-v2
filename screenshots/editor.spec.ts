@@ -49,8 +49,28 @@ async function open(page: Page) {
   return attempts;
 }
 
+/**
+ * X.21: the preview's size bar is `position: sticky`, and a full-page capture
+ * draws it wherever the page happens to be scrolled. What the page is scrolled
+ * to is left by the click that selected the section (Playwright scrolls the
+ * button into view), and under load it differed: 2 of 120 runs at 390px drew
+ * the bar 2,143px lower (8,150 pixels, the bar only). So before a shot the page
+ * is scrolled to the top, and the mouse is parked in the corner: where it was
+ * left also came from that scroll, and decides which element looks hovered.
+ * At 1280px the page is only 54px taller than the window, and the scroll made
+ * no difference to the picture there.
+ */
+const still = async (page: Page) => {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect
+    .poll(() => page.evaluate(() => Math.round(window.scrollY)))
+    .toBe(0);
+  await page.mouse.move(0, 0);
+};
+
 const shot = async (page: Page, name: string) => {
   await settled(page);
+  await still(page);
   await expect(page).toHaveScreenshot(`editor-${name}.png`, { fullPage: true });
 };
 
