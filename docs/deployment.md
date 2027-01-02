@@ -24,11 +24,17 @@ Free-plan limits that matter (Hobby): 100 deployments a day, 1 concurrent build,
 1. If the change has a migration, apply it first: `supabase migration list --linked`, then `supabase db push`. The command never touches the production database.
 2. On `main`, clean and pulled: `pnpm run deploy`.
 
-It refuses unless the branch is `main`, there are no uncommitted or untracked files, `HEAD` equals `origin/main`, Node matches `.nvmrc`, the folder is linked to Vercel (`.vercel/project.json`, from `vercel link`) and Docker is running. It then runs every check on a fresh export of that commit (`docs/testing.md`, "The full run"), repeats the Git checks, and uploads a second fresh export of the same commit with `vercel deploy --prod --meta gitCommitSha=<sha>`. Vercel builds it with the Production variables. Each deploy is logged in `.vercel/deployments.log` (local, not committed).
+Before the checks, the command compares `main` with the **last version that went live** (the last line of `.vercel/deployments.log`, not the last commit). If the only differences are under `docs/`, `tests/`, `e2e/`, `screenshots/` or are `.md` files in the root, it says "Nothing to deploy" and stops. Anything else, an unknown file, a missing or broken log line or an unknown commit, means it goes on. Do not run the command after a docs-only or tests-only merge; if you do, it does nothing.
+
+`pnpm run deploy -- --redeploy` deploys even when no file differs. Use it after changing an environment variable on Vercel, or after the live version was changed outside the command (a rollback in the dashboard), because the log cannot know about that.
+
+A passed full check is saved in `.vercel/check-record.json` (local, not committed): the files' fingerprint (git's tree hash), the Node version and the time. The next `pnpm run deploy` skips the checks only if the fingerprint and Node version match and the record is under 24 hours old. It is saved only when every step passed and the working folder had no uncommitted or untracked files, because the check script runs from that folder. Any doubt runs the full check. `--full` ignores the record; `--check` always runs the full check. **Bring the branch up to date with `main` before `pnpm run deploy -- --check`**, so that after the squash-merge the files are identical and the deploy reuses the check.
+
+It refuses unless the branch is `main`, there are no uncommitted or untracked files, `HEAD` equals `origin/main`, Node matches `.nvmrc`, the folder is linked to Vercel (`.vercel/project.json`, from `vercel link`) and Docker is running. It then runs every check (unless a saved pass for the same files is reused, see below) on a fresh export of that commit (`docs/testing.md`, "The full run"), repeats the Git checks, and uploads a second fresh export of the same commit with `vercel deploy --prod --meta gitCommitSha=<sha>`. Vercel builds it with the Production variables. Each deploy is logged in `.vercel/deployments.log` (local, not committed).
 
 If a check fails, nothing is deployed. If the upload or the Vercel build fails, **it may or may not be live**: look at the Vercel dashboard.
 
-`pnpm run deploy -- --check` runs the checks on the current commit and deploys nothing.
+`pnpm run deploy -- --check` runs the checks on the current commit and deploys nothing. Options: `--check`, `--full`, `--redeploy` (not together with `--check`); anything else is refused.
 
 A changed environment variable also goes live with the next `pnpm run deploy`.
 

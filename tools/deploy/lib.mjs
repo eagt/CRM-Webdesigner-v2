@@ -8,14 +8,149 @@ export const DB_PORT = "55822";
 /** The fixed ports of the Playwright servers and fakes (playwright.config.ts, e2e/). */
 export const TEST_PORTS = [3100, 3101, 3190, 3191];
 
+const OPTIONS = ["--check", "--redeploy", "--full"];
+
 export function parseArgs(argv) {
   // pnpm passes the "--" of `pnpm run deploy -- --check` on to the script.
   const args = argv[0] === "--" ? argv.slice(1) : argv;
-  if (args.length === 0) return { checkOnly: false };
-  if (args.length === 1 && args[0] === "--check") return { checkOnly: true };
-  throw new Error(
-    `Unknown option "${args.join(" ")}". Use no option to deploy, or --check to only run the checks.`,
-  );
+  const unknown = args.filter((arg) => !OPTIONS.includes(arg));
+  if (unknown.length > 0) {
+    throw new Error(
+      `Unknown option "${args.join(" ")}". Use no option to deploy, --check to only run the checks, --full to ignore a saved check, or --redeploy to deploy although no file changed.`,
+    );
+  }
+  const has = (option) => args.includes(option);
+  if (has("--check") && has("--redeploy")) {
+    throw new Error(
+      "--check never deploys and --redeploy always deploys. Use only one of them.",
+    );
+  }
+  return {
+    checkOnly: has("--check"),
+    redeploy: has("--redeploy"),
+    full: has("--full"),
+  };
+}
+
+// X.37, 1A. Only these are known not to be part of the live app. Anything else,
+// including a file this list has never heard of, means deploy.
+const NOT_IN_THE_APP = ["docs/", "tests/", "e2e/", "screenshots/"];
+
+function notInTheApp(file) {
+  if (!file || file.startsWith("/") || file.split("/").includes("..")) {
+    return false;
+  }
+  if (NOT_IN_THE_APP.some((folder) => file.startsWith(folder))) return true;
+  return !file.includes("/") && file.endsWith(".md") && file.length > 3;
+}
+
+/**
+ * `files` are the paths that differ from the version that is live (renames
+ * listed as a delete and an add), or null when they could not be listed.
+ */
+export function deployDecision(files) {
+  if (files === null) {
+    return {
+      deploy: true,
+      reason:
+        "Could not compare with the version that is live, so it is not assumed to be unchanged.",
+    };
+  }
+  const app = files.filter((file) => !notInTheApp(file));
+  if (app.length === 0) {
+    return {
+      deploy: false,
+      reason:
+        files.length === 0
+          ? "No file differs from the version that is live."
+          : `Only docs, tests and screenshots differ from the version that is live (${files.length} file${files.length === 1 ? "" : "s"}).`,
+    };
+  }
+  return {
+    deploy: true,
+    reason: `${app[0]} differs from the version that is live${app.length > 1 ? ` (and ${app.length - 1} more outside docs, tests and screenshots)` : ""}.`,
+  };
+}
+
+const COMMIT = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+
+/** The last line of `.vercel/deployments.log`: "<ISO time> <commit>". */
+export function lastLiveCommit(log) {
+  const lines = String(log ?? "")
+    .split("\n")
+    .filter((line) => line.trim());
+  const match = /^(\S+) (\S+)$/.exec(lines.at(-1) ?? "");
+  if (!match || Number.isNaN(Date.parse(match[1]))) return null;
+  return COMMIT.test(match[2]) ? match[2] : null;
+}
+
+/** `git(args)` returns stdout and throws when git fails. Null means "do not skip". */
+export function filesChangedSinceLive({ log, sha, git }) {
+  const live = lastLiveCommit(log);
+  if (!live) return null;
+  try {
+    git(["cat-file", "-e", `${live}^{commit}`]);
+    const out = git([
+      "diff",
+      "--name-only",
+      "--no-renames",
+      "-z",
+      live,
+      sha,
+      "--",
+    ]);
+    return out.split("\0").filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
+// X.37, 1B. A passed full check is remembered in .vercel/check-record.json
+// (local, not committed) for exactly the files it ran on.
+export const RECORD_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export function makeCheckRecord({ tree, node, now }) {
+  return JSON.stringify({ tree, node, time: now.toISOString() });
+}
+
+/** Null when the record may stand in for a full check of `current.tree`. */
+export function checkRecordProblem(text, { tree, node, now }) {
+  let record;
+  try {
+    record = JSON.parse(text ?? "");
+  } catch {
+    return "There is no usable check record.";
+  }
+  const time =
+    typeof record?.time === "string" ? Date.parse(record.time) : Number.NaN;
+  if (
+    typeof record?.tree !== "string" ||
+    typeof record?.node !== "string" ||
+    !record.tree ||
+    Number.isNaN(time)
+  ) {
+    return "The check record is damaged.";
+  }
+  if (!tree || record.tree !== tree) {
+    return "The check record is for other files.";
+  }
+  if (record.node !== node) {
+    return `The check record was made with Node ${record.node}, this is ${node}.`;
+  }
+  const age = now.getTime() - time;
+  if (age < 0) return "The check record is dated in the future.";
+  if (age >= RECORD_MAX_AGE_MS)
+    return "The check record is too old (24 hours).";
+  return null;
+}
+
+/** Null when a passed check may be saved. Both statuses are `git status --porcelain`. */
+export function recordSaveProblem({ passed, statusBefore, statusAfter }) {
+  if (!passed) return "The check did not pass completely.";
+  if (statusBefore || statusAfter) {
+    return "The working folder has uncommitted or untracked files, and the check script runs from it.";
+  }
+  return null;
 }
 
 export function mainProblem({ branch, status, head, originMain, sha }) {
