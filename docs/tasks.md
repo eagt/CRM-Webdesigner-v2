@@ -959,12 +959,16 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - Done 2026-12-18 (owner approved): the 243 ready preview deployments made before this were deleted, since each kept the values it was built with. Left: the Development scope still holds the same variable names.
 - [ ] **X.4** Client billing and plans (after X.1 is decided). Billing records hang off the organisation, so a future agency-billing layer can sit above them.
 - [ ] **X.5** Keep `CLAUDE.md` commands and conventions up to date.
-- [ ] **X.6** Wide screens: look at the sites above 1280 px, then decide on a content width token. (Added during P6.7; not part of it.)
+- [x] **X.6** Wide screens: look at the sites above 1280 px, then decide on a content width token. (Added during P6.7; not part of it.)
   - Why: every section sits in `.section-container` (`src/sections/shared/shared.css`), centred and capped at `--space-96 * 12` (about 1150 px). The section blocks around it (`.section-block`) are full width, so backgrounds probably run edge to edge, but this was read from the CSS and not looked at. Nothing is screenshot-tested above 1280 px (`screenshots/widths.ts`), and the type scale stops at 1280 px, so nobody has seen a site on a 1920 or 2560 px monitor.
   - Step 1 (look, no code): open the fixture sites (`/dev/site/<fixture>/<page>`) at 1920 and 2560 px, by hand, and write down what is wrong, if anything (a narrow box in empty space, a hero that does not fill, a very long line of text).
   - Step 2 (only if step 1 finds a problem): make the content width a design token (an additive optional key in the spec, default as today, so old specs stay valid and no export changes), shown in the token panel with a few steps, never a free number. Backgrounds stay full width.
   - Tests if step 2 is built: unit tests for the token (schema, default, old spec unchanged, CSS output), component and axe tests as for the other tokens, and screenshots at the existing widths only. Do not add a width to `SCREENSHOT_WIDTHS` for this: it adds a Playwright project to every screenshot spec. If a wide shot is wanted, add a single wide company for the section specs only, and say why.
   - Done when: step 1 is written down here; and, if a problem was found, the token exists, is covered by the tests above, and the wide look is fine.
+  - **Step 1 result (2027-01-02): nothing is broken, so step 2 was not built.** Looked at 1920 and 2560 px (1280 as the comparison) in Chrome on macOS, on the production build: the three `valid-*` fixtures with their inner pages tried, the five templates and every variant page in the section screenshot baselines. Measured on 42 pages at both widths: no horizontal overflow, every `.section-block` is the full window width (backgrounds run edge to edge), no `.section-container` is wider than 1152 px, and body text stays within its line limit. The `hero-background` photo fills the window and is cropped wider (about 2.5:1 at 2560 px), with its panel lined up with the sections.
+  - Noted, not a fault: the header is full width by default, so the logo and menu sit at the window's edges while the sections are centred. This is the X.14 choice; the header's width setting "lined up with the sections" already changes it per site.
+  - Not looked at: `styled-themes`, `one-page` and `dark-logo` (the screenshot test serves them itself), other browsers, and a real wide monitor (viewport emulation only).
+  - No code, test, baseline or token changed, so no failing test was written: there was no behaviour to change.
 - [x] **X.7** Create a company from the CRM, and a clear message when there is none. (Added 2026-11-30 after the live questionnaire ended with "You are not signed in".)
   - Why: nothing in the app creates a company (`src/crm/README.md`: "no createCompany yet"), and `actorFor` returns null when the organisation has no live company, so `FAILURE` shows the "not signed in" text to a signed-in person. The hosted database had no company until one was inserted by query (see `docs/deployment.md`). Local tests pass because their seed inserts one.
   - Create and archive: an administrator can create a company (name, optional client or team assignment) and archive it from a screen under the signed-in routes, with the data access in `src/crm`. No SQL query needed.
@@ -1092,7 +1096,7 @@ Agreed order of work (2026-12-17). Work top to bottom. When an item is done, tic
 - [x] 17. **X.8** Flaky portal screenshot.
 - [x] 18. **X.21** Flaky editor toolbar screenshot.
 - [x] 19. **X.19** macOS 320px editor baseline mismatch (same spec file as X.21).
-- [ ] 20. **X.6** Check sites on wide screens (1920px and 2560px).
+- [x] 20. **X.6** Check sites on wide screens (1920px and 2560px).
 
 **Later or on demand**
 
