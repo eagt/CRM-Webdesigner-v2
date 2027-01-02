@@ -1937,7 +1937,25 @@ test("upload a licensed font, preview it and save it as a version", async ({
     .getByLabel("Choose WOFF2 file")
     .setInputFiles(join(process.cwd(), "tests/fixtures/fonts/test-font.woff2"));
   await panel.getByRole("checkbox").check();
+  // X.24: an upload that fails leaves the status empty and says nothing about
+  // why. Read the server's answer and the panel's own error first, so a failure
+  // names its cause (a 404 is a server from another build, a 401 or 403 a
+  // session or origin problem, a 400 the upload's own refusal) instead of
+  // timing out on an empty status.
+  const answers: number[] = [];
+  page.on("response", (response) => {
+    if (new URL(response.url()).pathname === "/api/font-upload")
+      answers.push(response.status());
+  });
   await panel.getByRole("button", { name: "Upload Font" }).click();
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Font added to the draft" })
+      .or(panel.getByRole("alert")),
+  ).toBeAttached();
+  expect(answers, "answers of POST /api/font-upload").toEqual([200]);
+  await expect(panel.getByRole("alert")).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText(
     "Font added to the draft",
   );
