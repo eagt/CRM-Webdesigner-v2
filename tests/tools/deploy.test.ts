@@ -23,6 +23,7 @@ import {
   mainProblem,
   nodeProblem,
   parseArgs,
+  SCREENSHOT_WORKERS,
   stackProblem,
 } from "../../tools/deploy/lib.mjs";
 
@@ -610,5 +611,48 @@ describe("the deploy script (X.37)", () => {
     );
     expect(script).toContain("exportCommit(sha, release)");
     expect(script).toContain("deployments.log");
+  });
+});
+
+// X.38: the screenshots use no database and no shared organisation (they open
+// the /dev previews), so they may run in parallel. The end-to-end tests write
+// to one seeded organisation and stay at one worker.
+describe("worker counts (X.38)", () => {
+  const read = (file: string) =>
+    readFileSync(join(process.cwd(), file), "utf8");
+
+  it("gives the screenshot step more than one worker, and a number measured to be stable", () => {
+    expect(Number.isInteger(SCREENSHOT_WORKERS)).toBe(true);
+    expect(SCREENSHOT_WORKERS).toBeGreaterThan(1);
+    expect(SCREENSHOT_WORKERS).toBeLessThanOrEqual(4);
+  });
+
+  it("passes that number to the screenshot step only", () => {
+    const deploy = read("tools/deploy/deploy.mjs");
+    expect(deploy).toContain(
+      '["test:screenshots", `--workers=${SCREENSHOT_WORKERS}`]',
+    );
+    expect(deploy).toContain(
+      'run("End-to-end tests", ["test:e2e"], serveBuild)',
+    );
+    expect(deploy.match(/--workers/g)).toHaveLength(1);
+  });
+
+  it("keeps one worker for everything else in a deploy check", () => {
+    expect(read("playwright.config.ts")).toContain(
+      "...(process.env.DEPLOY_CHECK ? { workers: 1 } : {}),",
+    );
+  });
+
+  it("has no screenshot spec that uses the seeded organisation", () => {
+    const specs = readdirSync(join(process.cwd(), "screenshots")).filter((f) =>
+      f.endsWith(".ts"),
+    );
+    for (const spec of specs) {
+      const text = read(`screenshots/${spec}`);
+      expect(text, spec).not.toMatch(
+        /e2e\/support\/(e2e-stack|sign-in)|E2E_ORGANISATION/,
+      );
+    }
   });
 });

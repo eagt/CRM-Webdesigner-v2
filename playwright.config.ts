@@ -40,7 +40,9 @@ const ORG_SPECS = [
 
 export default defineConfig({
   fullyParallel: true,
-  // The full deploy check shares this machine and its test organisation.
+  // The end-to-end tests of a deploy check share this machine and one seeded
+  // test organisation, so they run one at a time. The screenshots use neither,
+  // and the deploy gives that step its own count (SCREENSHOT_WORKERS, X.38).
   ...(process.env.DEPLOY_CHECK ? { workers: 1 } : {}),
   forbidOnly: !!(process.env.CI || process.env.DEPLOY_CHECK),
   retries: process.env.CI || process.env.DEPLOY_CHECK ? 1 : 0,
