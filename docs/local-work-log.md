@@ -236,6 +236,8 @@ What the owner must know:
 
 **P3.25c Update Photos (2027-01-01):** branch `p3.25c-update-photos` from `main` (b68b64da, PR #189). New no-AI "Update Photos" in Edit Answers: adds, re-orders, re-describes or removes the home gallery from the saved answers, references only (no stored file removed). New optional `source.written.photos` (touches `src/spec`, so `pnpm run deploy -- --check` runs before the merge). No migration. Decisions are under the task in `docs/tasks.md`. The integration run reset the local database; `pnpm db:dev-setup` was run after.
 
+**X.37 Faster deploys (2027-01-02):** PR #196 (`f417acec`) from `main` (f88a05b2). `pnpm run deploy` deploys nothing when only docs, tests, e2e, screenshots or root `.md` files differ from the last live version (`--redeploy` overrides), and reuses a passed full check for identical files, same Node, under 24 hours (`--full` overrides). Verified live: the deploy after the merge reused the check (47 s) and the next run said "Nothing to deploy"; `/sign-in` answers 200. Results in `docs/plans/jan_deployment_plan.md`, section 8. Phase 2 (X.38, screenshot workers) not started; waits for the owner.
+
 ## Waiting for the owner
 
 
