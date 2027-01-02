@@ -71,12 +71,12 @@ Branch: `x.37-deploy-skip-and-reuse`. Files: `tools/deploy/lib.mjs` (decisions),
 
 Branch: `x.38-screenshot-workers`. Files: `playwright.config.ts`, `tools/deploy/deploy.mjs`, their tests.
 
-- [ ] **2.1** Find out why #186 added the limit (its pull request, the work log, past runs), and confirm whether any screenshot test reads or writes the shared test organisation.
-- [ ] **2.2** Measure the screenshots with 1, 2, 3 and 4 workers on the same commit, with no other heavy work on the Mac. Note the time and any failure or retry.
-- [ ] **2.3** Test first, then code: the screenshot step gets its own number of workers, and the end-to-end step stays at 1.
-- [ ] **2.4** Prove it is stable: three full screenshot runs in a row with no failure and no retry. If one fails, use fewer workers. Do not change a picture or loosen a test to get a pass.
-- [ ] **2.5** `pnpm run deploy -- --check` passes. Update `docs/testing.md`.
-- [ ] **2.6** Owner approves. Then pull request, merge and deploy. Write the new times in section 8.
+- [x] **2.1** Find out why #186 added the limit (its pull request, the work log, past runs), and confirm whether any screenshot test reads or writes the shared test organisation.
+- [x] **2.2** Measure the screenshots with 1, 2, 3 and 4 workers on the same commit, with no other heavy work on the Mac. Note the time and any failure or retry.
+- [x] **2.3** Test first, then code: the screenshot step gets its own number of workers, and the end-to-end step stays at 1.
+- [x] **2.4** Prove it is stable: three full screenshot runs in a row with no failure and no retry. If one fails, use fewer workers. Do not change a picture or loosen a test to get a pass.
+- [x] **2.5** `pnpm run deploy -- --check` passes. Update `docs/testing.md`.
+- [x] **2.6** Owner approves. Then pull request, merge and deploy. Write the new times in section 8.
 
 **Phase 2 is done when:** the screenshots are clearly faster than the baseline and three runs in a row were clean. If more workers are not stable, keep 1, write down why, and close the phase.
 
@@ -108,5 +108,9 @@ Scoped checks wait because they are the only idea here that could let a bug go l
 | 2027-01-02 | `d6efbeeb` (branch, same files as `f417acec`) | full check (`--check`), baseline per step | 556 s | 22 min | install 4 s, typecheck 16, lint 17, format 12, unit and component 110, build 21, database 31, integration 130, e2e 382, screenshots 556 |
 | 2027-01-02 | `f417acec` | `pnpm run deploy` after the merge | reused | 47 s | the saved check matched (same tree hash, same Node); only the upload ran (36 s). HTTP 200 on `/sign-in`. |
 | 2027-01-02 | `f417acec` | `pnpm run deploy` straight after | skipped | 2 s | "Nothing to deploy. No file differs from the version that is live." |
+| 2027-01-02 | `ef48f0c1` (branch) | full check (`--check`), 3 screenshot workers | 219 s | 15 min | install 3 s, typecheck 12, lint 14, format 12, unit and component 98, build 22, database 32, integration 128, e2e 367, screenshots 219. Workers measured on 1,022 shots: 1 = 514 s, 2 = 284, 3 = 217, 4 = 198; three runs at 3 workers: 215, 220, 219 s, no retry. |
+| 2027-01-02 | `ed0e3fe3` | `pnpm run deploy` after the merge (#198) | reused | about 1 min | only the upload ran (36 s). `/sign-in` answers 200. |
 
 Phase 1 result: the full check ran once (22 min) instead of twice, and a docs-only change now deploys nothing. Note for later: any commit after a `--check` (even a tick in the plan) changes the tree hash, so ticks and results go in a follow-up docs-only pull request, as done here.
+
+Phase 2 result: the screenshots run with 3 workers (they use no database or organisation); the end-to-end tests stay at 1. Screenshots went from 556 s to 219 s and the full check from 22 to 15 min.
