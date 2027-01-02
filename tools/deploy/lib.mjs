@@ -8,6 +8,15 @@ export const DB_PORT = "55822";
 /** The fixed ports of the Playwright servers and fakes (playwright.config.ts, e2e/). */
 export const TEST_PORTS = [3100, 3101, 3190, 3191];
 
+/**
+ * Workers for the screenshot step of a check (X.38). The screenshots open the
+ * /dev previews and use no database and no organisation, so they can run side
+ * by side; the end-to-end tests cannot and stay at one worker (playwright.config.ts).
+ * Measured on 1,022 screenshots: 1 worker 514 s, 2: 284 s, 3: 217 s, 4: 198 s.
+ * Three leaves room for the rest of the machine.
+ */
+export const SCREENSHOT_WORKERS = 3;
+
 const OPTIONS = ["--check", "--redeploy", "--full"];
 
 export function parseArgs(argv) {

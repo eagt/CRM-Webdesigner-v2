@@ -40,6 +40,7 @@ import {
   nodeProblem,
   parseArgs,
   recordSaveProblem,
+  SCREENSHOT_WORKERS,
   stackProblem,
 } from "./lib.mjs";
 
@@ -245,7 +246,11 @@ async function checks(sha, work) {
   try {
     await run("Integration tests", ["test:integration"]);
     await run("End-to-end tests", ["test:e2e"], serveBuild);
-    await run("Screenshot tests", ["test:screenshots"], serveBuild);
+    await run(
+      "Screenshot tests",
+      ["test:screenshots", `--workers=${SCREENSHOT_WORKERS}`],
+      serveBuild,
+    );
   } catch (error) {
     const results = join(work, "test-results");
     if (!interrupted && existsSync(results)) {
