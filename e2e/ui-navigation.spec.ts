@@ -3,6 +3,7 @@ import {
   focusIndicatorContrast,
   paintedTextContrast,
 } from "./support/painted-contrast";
+import { animationsFinished, hydrated } from "./support/ready";
 
 /**
  * UI2.3: Tabs, Table, Dropdown Menu, Card, Separator and Sidebar, on the
@@ -25,6 +26,8 @@ async function open(page: Page, viewport = WIDE) {
 }
 
 async function axeViolations(page: Page) {
+  // An open menu or sheet fades in with a CSS animation: wait for its end.
+  await animationsFinished(page);
   if (!(await page.evaluate(() => "axe" in window)))
     await page.addScriptTag({ path: require.resolve("axe-core") });
   return page.evaluate(async () => {
@@ -287,11 +290,14 @@ test("axe with colour contrast: the open menu, and the open phone sidebar", asyn
   page,
 }) => {
   await open(page);
+  await hydrated(page.getByRole("button", { name: "Account Menu" }));
   await page.getByRole("button", { name: "Account Menu" }).click();
   await expect(page.getByRole("menu")).toBeVisible();
   expect(await axeViolations(page), "open menu").toEqual([]);
   await page.keyboard.press("Escape");
   await open(page, PHONE);
+  // A click before React has hydrated the button does nothing.
+  await hydrated(page.getByRole("button", { name: "Toggle Sidebar" }));
   await page.getByRole("button", { name: "Toggle Sidebar" }).click();
   await expect(page.getByRole("dialog", { name: "Sidebar" })).toBeVisible();
   expect(await axeViolations(page), "open phone sidebar").toEqual([]);

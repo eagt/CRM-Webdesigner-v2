@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { hydrated } from "./support/ready";
 
 test("keyboard operates the controls", async ({ page }) => {
   await page.goto("/dev/ui-forms");
+  // Focus works before React attaches its handlers; Space and the arrows do not.
+  await hydrated(page.getByRole("checkbox", { name: "Agree to terms" }));
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
