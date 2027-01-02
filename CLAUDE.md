@@ -72,6 +72,12 @@ Code lives in `src/`. Each folder has a short `README.md` saying what belongs th
 
 Owner instruction, 2026-12-25: carry each authorized task through to completion. Investigate and fix errors, failed checks, missing coverage and unmet requirements at every level; do not treat a passing subset as completion. Do not tick or merge an incomplete task or offer the next-task prompt until the current task is fully complete. If a required process step was missed, record it honestly and correct what can be corrected; never imply that later tests ran before implementation. Stop only for the owner-only decisions or other explicit stop conditions stated in the current instructions.
 
+## X.38 Phase 3: deploy counter (owner, 2027-01-02)
+
+Every deploy that runs counts as one, whatever it contained. The count starts at the `ed0e3fe3` line in `.vercel/deployments.log` (that line is deploy 1). A launchd job on the owner's Mac (`~/Library/LaunchAgents/com.antonio.x38-counter.plist`, script in `~/.claude/x38-counter/`) counts hourly. At 5 it sends a macOS notification, writes the Phase 3 prompt to `~/phase3-prompt.md` and removes itself. The owner then pastes that prompt into a new chat.
+
+When asked, count the log the same way and report it. If the count is 5 or more in a session and the owner has not yet run Phase 3, tell them and offer the prompt. Do not start Phase 3 work before the owner pastes it. Remove this section when 3.2 is decided.
+
 ## Task tracking
 
 The task list is `docs/tasks.md`. It follows the brief's build order.
