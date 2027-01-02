@@ -1,6 +1,6 @@
 # Plan: faster deploys without weaker checks
 
-Status: **approved by the owner on 2027-01-02; phases 0 and 1 may start.** Phase 1 is built on branch `x.37-deploy-skip-and-reuse`, waiting for the full check and the owner (1.10 to 1.12). Written 2027-01-02.
+Status: **approved by the owner on 2027-01-02; phases 0 and 1 may start.** Phase 1 is done and live (PR #196, `f417acec`, 2027-01-02). Phase 2 has not started. Written 2027-01-02.
 
 Tick a task (`- [x]`) only when its tests exist and pass. If a task is partly done, leave it unticked and write what is left under it.
 
@@ -27,7 +27,7 @@ Shipping a change takes 30 to 50 minutes. Cut that by removing wasted work, not 
 
 - [x] **0.1** Owner approves this plan (2027-01-02).
 - [x] **0.2** Add the work to `docs/tasks.md` under "Cross-cutting" as **X.37** (phase 1) and **X.38** (phase 2), each pointing here.
-- [ ] **0.3** Record a baseline: the seconds per step of one full check on `main`, in section 8.
+- [x] **0.3** Record a baseline: the seconds per step of one full check on `main`, in section 8.
 
 ## 4. Phase 1: Stop wasted work (X.37)
 
@@ -58,9 +58,9 @@ Branch: `x.37-deploy-skip-and-reuse`. Files: `tools/deploy/lib.mjs` (decisions),
 ### 1C. Rules, documents and release
 
 - [x] **1.9** Update `CLAUDE.md` ("Repository, GitHub and deploying", "Scoped test runs", "Commands"), `docs/deployment.md` and `docs/testing.md`. Add two rules: bring the branch up to date with `main` before `--check`, and do not run the deploy after a docs-only or tests-only merge.
-- [ ] **1.10** Scoped checks pass, then `pnpm run deploy -- --check` passes on the branch.
-- [ ] **1.11** Owner approves. Then pull request and squash-merge.
-- [ ] **1.12** Try it for real and write the results in section 8:
+- [x] **1.10** Scoped checks pass, then `pnpm run deploy -- --check` passes on the branch.
+- [x] **1.11** Owner approves. Then pull request and squash-merge.
+- [x] **1.12** Try it for real and write the results in section 8:
   - `pnpm run deploy` after this merge. `tools/` is not on the "not in the app" list, so it deploys, and it must reuse the check from 1.10.
   - `pnpm run deploy` again straight after. It must say there is nothing to deploy.
   - The live address answers with HTTP 200.
@@ -105,3 +105,8 @@ Scoped checks wait because they are the only idea here that could let a bug go l
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | before #186 | full check | 199 s | 13 min | from past logs |
 | 2027-01-01 | `744e5b72` | full check | 543 s | 22 min | from past logs |
+| 2027-01-02 | `d6efbeeb` (branch, same files as `f417acec`) | full check (`--check`), baseline per step | 556 s | 22 min | install 4 s, typecheck 16, lint 17, format 12, unit and component 110, build 21, database 31, integration 130, e2e 382, screenshots 556 |
+| 2027-01-02 | `f417acec` | `pnpm run deploy` after the merge | reused | 47 s | the saved check matched (same tree hash, same Node); only the upload ran (36 s). HTTP 200 on `/sign-in`. |
+| 2027-01-02 | `f417acec` | `pnpm run deploy` straight after | skipped | 2 s | "Nothing to deploy. No file differs from the version that is live." |
+
+Phase 1 result: the full check ran once (22 min) instead of twice, and a docs-only change now deploys nothing. Note for later: any commit after a `--check` (even a tick in the plan) changes the tree hash, so ticks and results go in a follow-up docs-only pull request, as done here.
