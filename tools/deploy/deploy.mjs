@@ -2,6 +2,12 @@
 //
 //   pnpm run deploy               check main, then deploy it to production if everything passes
 //   pnpm run deploy -- --check    run the same checks on the current commit and deploy nothing
+//   pnpm run deploy -- --redeploy deploy even when no app file differs from the live version
+//   pnpm run deploy -- --full     ignore a saved check and run everything
+//
+// Nothing is deployed when only docs, tests and screenshots differ from the
+// last version that went live. A full check that passed is saved for exactly
+// those files and reused for 24 hours (X.37, docs/deployment.md).
 //
 // The checks and the upload each use a fresh export of one commit, so
 // uncommitted files and .env.local take no part. Database tests get a
@@ -20,21 +26,28 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   TEST_PORTS,
   checkEnv,
+  checkRecordProblem,
+  deployDecision,
+  filesChangedSinceLive,
   isolateConfig,
   mainProblem,
+  makeCheckRecord,
   nodeProblem,
   parseArgs,
+  recordSaveProblem,
   stackProblem,
 } from "./lib.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const env = checkEnv(process.env);
 const link = join(root, ".vercel/project.json");
+const deploymentsLog = join(root, ".vercel/deployments.log");
+const checkRecord = join(root, ".vercel/check-record.json");
 
 let scratch;
 let database; // { directory, project } while a throwaway stack may exist
@@ -173,7 +186,17 @@ function cleanUp() {
   }
 }
 
+function readOrNull(file) {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
 async function checks(sha, work) {
+  // A failed or interrupted run must leave no old record behind.
+  rmSync(checkRecord, { force: true });
   exportCommit(sha, work);
   const run = (name, argv, extra = {}) =>
     step(name, "pnpm", argv, { cwd: work, env: { ...env, ...extra } });
@@ -237,22 +260,7 @@ async function checks(sha, work) {
   }
 }
 
-async function main() {
-  const { checkOnly } = parseArgs(process.argv.slice(2));
-  const sha = read("git", ["rev-parse", "HEAD"]);
-
-  if (!checkOnly) requireMain(sha);
-  const node = nodeProblem(
-    process.version,
-    readFileSync(join(root, ".nvmrc"), "utf8"),
-  );
-  if (node) refuse(node);
-  if (!existsSync(link)) {
-    const message =
-      "This folder is not linked to the Vercel project (.vercel/project.json is missing).";
-    if (!checkOnly) refuse(message);
-    console.log(`Note: ${message} A real deploy would refuse.`);
-  }
+async function runFullCheck(sha, tree) {
   try {
     read("docker", ["info"]);
   } catch {
@@ -266,14 +274,86 @@ async function main() {
       );
   }
 
-  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, onSignal);
   scratch = realpathSync(
     mkdtempSync(join(tmpdir(), "webdesigner-crm-deploy-")),
   );
   console.log(`Checking commit ${sha}`);
-  const started = Date.now();
+  // The check script itself runs from this folder, not from the export, so a
+  // pass is only saved when the folder matches the commit.
+  const statusBefore = read("git", ["status", "--porcelain"]);
   await checks(sha, join(scratch, "checks"));
   cleanUp();
+  const problem = recordSaveProblem({
+    passed: true,
+    statusBefore,
+    statusAfter: read("git", ["status", "--porcelain"]),
+  });
+  if (problem) {
+    console.log(`The passed check was not saved for reuse. ${problem}`);
+    return;
+  }
+  mkdirSync(dirname(checkRecord), { recursive: true });
+  writeFileSync(
+    checkRecord,
+    makeCheckRecord({ tree, node: process.version, now: new Date() }),
+  );
+}
+
+async function main() {
+  const { checkOnly, redeploy, full } = parseArgs(process.argv.slice(2));
+  const sha = read("git", ["rev-parse", "HEAD"]);
+  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, onSignal);
+
+  if (!checkOnly) requireMain(sha);
+  if (!checkOnly && !redeploy) {
+    const { deploy, reason } = deployDecision(
+      filesChangedSinceLive({
+        log: readOrNull(deploymentsLog),
+        sha,
+        git: (argv) =>
+          execFileSync("git", argv, { cwd: root, encoding: "utf8" }),
+      }),
+    );
+    if (!deploy) {
+      console.log(
+        `Nothing to deploy. ${reason} Use --redeploy to deploy anyway.`,
+      );
+      return;
+    }
+    console.log(`Deploying: ${reason}`);
+  }
+  const node = nodeProblem(
+    process.version,
+    readFileSync(join(root, ".nvmrc"), "utf8"),
+  );
+  if (node) refuse(node);
+  if (!existsSync(link)) {
+    const message =
+      "This folder is not linked to the Vercel project (.vercel/project.json is missing).";
+    if (!checkOnly) refuse(message);
+    console.log(`Note: ${message} A real deploy would refuse.`);
+  }
+
+  // A saved pass for exactly these files stands in for the checks. --check
+  // always runs them, because it is what makes the record.
+  const tree = read("git", ["rev-parse", `${sha}^{tree}`]);
+  const saved = checkOnly || full ? "Not reused (--check or --full)." : null;
+  const recordProblem =
+    saved ??
+    checkRecordProblem(readOrNull(checkRecord), {
+      tree,
+      node: process.version,
+      now: new Date(),
+    });
+  const started = Date.now();
+  if (recordProblem === null) {
+    console.log(
+      `Reusing the full check that passed for these exact files (tree ${tree.slice(0, 12)}, Node ${process.version}). Use --full to run it again.`,
+    );
+  } else {
+    console.log(`Running the full check. ${recordProblem}`);
+    await runFullCheck(sha, tree);
+  }
   const minutes = Math.round((Date.now() - started) / 60_000);
 
   if (checkOnly) {
@@ -314,10 +394,7 @@ async function main() {
     );
     process.exit(1);
   }
-  appendFileSync(
-    join(root, ".vercel/deployments.log"),
-    `${new Date().toISOString()} ${sha}\n`,
-  );
+  appendFileSync(deploymentsLog, `${new Date().toISOString()} ${sha}\n`);
   cleanUp();
   console.log(
     `\nDeployed ${sha} to production. Recorded in .vercel/deployments.log and on the Vercel deployment.`,

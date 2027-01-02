@@ -1043,6 +1043,8 @@ Task IDs are `P<phase>.<n>`. Each phase ends with a "Done when" check. Work top 
   - `e2e/ui-forms.spec.ts:3` "keyboard operates the controls": `toBeChecked()` failed.
   - `e2e/ui-navigation.spec.ts:286` "axe with colour contrast: the open menu, and the open phone sidebar": failed around the "Toggle Sidebar" step.
   - Find the cause; do not loosen or skip either test.
+- [ ] **X.37** Faster deploys without weaker checks, phase 1 (owner-approved 2027-01-02; plan: `docs/plans/jan_deployment_plan.md`, tasks 0.2 to 1.12). `pnpm run deploy` (a) deploys nothing when only docs, tests and screenshots differ from the last version that went live (`--redeploy` overrides), and (b) reuses a passed full check for exactly the same files, same Node, under 24 hours (`--full` overrides). Every version that goes live has still passed the full check. The owner's approval covers changing the deploy script's checks as the plan describes.
+- [ ] **X.38** Faster screenshots, phase 2 of the same plan (tasks 2.1 to 2.6): find out why #186 set one worker, measure 1 to 4 workers, give the screenshot step its own worker count only if three runs in a row are clean. Starts only after X.37 is merged and the owner says so.
 
 ## Deferred: multi-agency (only when a real second agency exists)
 

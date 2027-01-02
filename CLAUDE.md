@@ -105,6 +105,7 @@ Then **stop and wait**. Do not push, open a pull request, merge or deploy until 
 The repo is `eagt/CRM-Webdesigner-v2` (the old `CRM-Webdesigner` is a private archive: never push to it). It is private, on the GitHub Free plan, with **no CI**. Never wait for checks on a pull request: there are none. Never change the repo's visibility; that is the owner's.
 
 - **The only way to deploy production is `pnpm run deploy`**, from a clean `main` that equals `origin/main`. It tests a fresh copy of that commit on this machine and deploys it only if everything passes. `pnpm run deploy -- --check` runs the same checks on the current commit and deploys nothing. Details: `docs/deployment.md`.
+- **Nothing to deploy, and reuse (X.37, owner-approved 2027-01-02).** The command deploys nothing when only `docs/`, `tests/`, `e2e/`, `screenshots/` or root `.md` files differ from the last version that went live (`--redeploy` deploys anyway, for example after changing a Vercel environment variable). It reuses a passed full check for exactly the same files (same Node, under 24 hours; `--full` ignores it). Every version that goes live has still passed the full check, and any doubt runs it. Do not run `pnpm run deploy` after a docs-only or tests-only merge. Bring the branch up to date with `main` before `pnpm run deploy -- --check`, so the check carries over to the deploy. Details: `docs/deployment.md`.
 - Never deploy another way (`vercel deploy`, `vercel --prod`, `vercel redeploy`, the dashboard's Redeploy, turning Git deployments back on): each bypasses the checks. If the command fails, fix the cause. Never edit or skip its checks to get a deploy out.
 - After a task is merged, deploy it with the command. If the deploy step itself fails, it may or may not be live: check Vercel before doing anything else.
 - The command applies no migrations. Apply them first (see below).
@@ -159,7 +160,7 @@ Tests are part of every task, not a separate phase. A task is done only when:
 - Screenshots and e2e: only if the diff touches `src/sections`, `src/renderer`, `src/editor`, design tokens, global CSS or `src/app` UI. Run just the affected specs (`pnpm exec playwright test <file>`), not the whole set.
 - Never run screenshots or e2e for docs, schema-only, AI-prompt or pure-logic changes.
 
-**Run the full suite with `pnpm run deploy -- --check` before merging when the diff touches shared code** (it uses a throwaway database; `pnpm test:all` resets the owner's dev database): `src/spec` schemas or types, design tokens, shared layout or global CSS, `package.json`/lockfile, config files (ESLint, Vitest, Playwright, tsconfig, Next), `supabase/migrations`, or `tools/deploy`. Also run it before closing the last task of a phase.
+**Run the full suite with `pnpm run deploy -- --check` (on a branch up to date with `main`, from a clean working folder, so the deploy after the merge reuses it) before merging when the diff touches shared code** (it uses a throwaway database; `pnpm test:all` resets the owner's dev database): `src/spec` schemas or types, design tokens, shared layout or global CSS, `package.json`/lockfile, config files (ESLint, Vitest, Playwright, tsconfig, Next), `supabase/migrations`, or `tools/deploy`. Also run it before closing the last task of a phase.
 
 **Merge gate:** squash-merge only when the checks above have passed. A scoped run never replaces the full run in `pnpm run deploy`. If the deploy checks fail on something the scoped run skipped, fix it, and add that path to the full-suite list above.
 
@@ -189,7 +190,7 @@ integration:    pnpm test:integration   (needs `pnpm db:start`; resets this proj
 e2e:            pnpm test:e2e       (Playwright; builds and serves the app on port 3100)
 screenshots:    pnpm test:screenshots   (Playwright at 320/360/390/430/768/1024/1280px; update baselines: pnpm test:screenshots:update)
 full suite:     pnpm test:all       (typecheck, lint, format check, all tests; slow. See "Scoped test runs" for when to run it locally)
-deploy:         pnpm run deploy     (production; checks a fresh copy of main first. Checks only: pnpm run deploy -- --check)
+deploy:         pnpm run deploy     (production; checks a fresh copy of main first, unless a saved pass for the same files exists; nothing to deploy for docs/tests-only changes. Checks only: pnpm run deploy -- --check. Also --full, --redeploy)
 backup:         pnpm run backup    (hosted database and files to BACKUP_DIR, outside the repo; --list, --restore-test. Daily by launchd. See docs/deployment.md)
 db:start:       pnpm db:start       (local Supabase in Docker; needs Docker running)
 db:stop:        pnpm db:stop

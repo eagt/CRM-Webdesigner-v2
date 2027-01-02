@@ -351,6 +351,7 @@ It exports one commit with `git archive` into a temp folder and runs there, stop
 - **Servers:** `DEPLOY_CHECK` switches `reuseExistingServer` off, and the command refuses to start while 3100, 3101, 3190 or 3191 is taken. Port 3000 is not used. One retry per Playwright test, `test.only` is refused.
 - **Environment:** only `PATH`, `HOME` and `TMPDIR` are passed on. No keys, no `.env.local`.
 - **On failure** the Playwright output (diffs, traces) is copied to `test-results/deploy-failure/`.
+- **Reuse (X.37):** after a full pass from a clean working folder, the run saves `.vercel/check-record.json` (tree hash, Node version, time). `pnpm run deploy` reuses it only for identical files, the same Node and under 24 hours; `--full` runs everything again and `--check` always does. A docs-only or tests-only change deploys nothing. Details: `docs/deployment.md`. Tests: `tests/tools/deploy.test.ts`.
 - `pnpm test:all` still exists, but it uses the working folder and **resets the dev database**. Prefer `--check`.
 - Memory matters: with several other Supabase stacks running in Docker, the database container has been killed mid-run. Stop stacks you do not need.
 
